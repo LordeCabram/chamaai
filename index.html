@@ -87,6 +87,24 @@
     <ul id="outgoing-list" class="people"></ul>
   </div>
 
+  <!-- Conversa por mensagem normal (texto, mesmo offline) -->
+  <div id="tab-conversation" class="tab-page hidden">
+    <div class="dm-head">
+      <button id="dm-back" class="btn small" type="button">⬅️ Voltar</button>
+      <div id="dm-avatar" class="avatar"></div>
+      <div class="info">
+        <div class="name"><span id="dm-dot" class="dot offline"></span><span id="dm-name"></span></div>
+        <div id="dm-status" class="sub"></div>
+      </div>
+    </div>
+    <div id="dm-box"></div>
+    <p class="muted">Mensagem normal, sem videochamada: se a pessoa estiver offline, ela vê quando entrar. 💬</p>
+    <form id="dm-form" class="row">
+      <input id="dm-input" type="text" maxlength="2000" placeholder="Digite sua mensagem…" autocomplete="off" enterkeyhint="send">
+      <button class="btn primary" type="submit">Enviar</button>
+    </form>
+  </div>
+
   <!-- Radar -->
   <div id="tab-radar" class="tab-page hidden">
     <label class="check"><input type="checkbox" id="radar-toggle"> Aparecer no radar (distância aproximada)</label>

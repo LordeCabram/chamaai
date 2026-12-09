@@ -122,7 +122,32 @@ input[type="text"], input[type="email"], input[type="password"], select {
 .person .info { flex: 1; min-width: 0; }
 .person .name { font-weight: 700; display: flex; gap: 7px; align-items: center; }
 .person .sub { color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.person .actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.person .actions { display: flex; gap: 5px; flex-wrap: wrap; justify-content: flex-end; }
+/* 3 opções compactas por contato: Chamar, Mensagem e Remover.
+   Botões menores, em coluna estreita, sem apertar foto/nome no celular. */
+.person .actions.compact { flex-direction: column; flex-wrap: nowrap; flex: none; }
+.person .actions.compact .btn {
+  padding: 5px 9px; font-size: 12px; line-height: 1.25; white-space: nowrap;
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+}
+.badge {
+  background: #d92b2b; color: #fff; border-radius: 999px; min-width: 19px;
+  padding: 1px 5px; font-size: 11px; font-weight: 800; text-align: center;
+  box-shadow: 0 1px 4px rgba(0,0,0,.3);
+}
+
+/* Conversa por mensagem normal */
+.dm-head { display: flex; gap: 10px; align-items: center; margin-bottom: 10px; }
+.dm-head .info { flex: 1; min-width: 0; }
+.dm-head .name { font-weight: 700; display: flex; gap: 7px; align-items: center; }
+.dm-head .sub { color: var(--muted); font-size: 13px; }
+#dm-box {
+  background: #fff; border: 1px solid #d4e9f4; border-radius: 14px;
+  height: 46dvh; min-height: 220px; overflow-y: auto; padding: 10px;
+  display: flex; flex-direction: column; gap: 7px;
+}
+#dm-box .msg .time { display: block; font-size: 11px; color: var(--muted); margin-top: 3px; text-align: right; }
+#dm-box .msg .read-status { font-weight: 700; color: #2e7d32; }
 
 /* Palco de vídeo */
 #stage {

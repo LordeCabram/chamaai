@@ -26,6 +26,8 @@ const state = {
   remoteConnected: false,
   incomingCallId: null,
   pendingAvatar: null,
+  contacts: [],          // contatos aceitos (para abrir conversa por mensagem)
+  openConversation: null, // { id, nickname, ... } da conversa de texto aberta
 };
 const EMOTICONS = ['😀','😂','😍','😎','😉','😜','😴','😱','🥳','😡','👍','👏','🙏','❤️','💔','🎵','📣','🔥','⭐','🌙','☀️','🍕','⚽','🎮'];
 const AVATAR_EMOJIS = ['📣','😎','🦁','🐼','🦊','🐸','🚀','🎧','⚽','🌟'];
@@ -135,6 +137,7 @@ $('btn-logout').addEventListener('click', () => {
   endCall(true, false); // libera câmera/microfone antes de sair
   if (state.ws) state.ws.close();
   state.token = ''; state.me = null;
+  state.contacts = []; state.openConversation = null;
   localStorage.removeItem('chamaai_token');
   $('app').classList.add('hidden');
   $('auth').classList.remove('hidden');
@@ -281,16 +284,18 @@ document.querySelectorAll('#main-tabs .tab').forEach((tab) => {
 });
 function switchTab(name) {
   document.querySelectorAll('#main-tabs .tab').forEach((t) => t.classList.toggle('active', t.dataset.tab === name));
-  for (const page of ['contacts', 'radar', 'video']) {
+  for (const page of ['contacts', 'radar', 'video', 'conversation']) {
     $('tab-' + page).classList.toggle('hidden', page !== name);
   }
+  // Saiu da conversa de texto: mensagem nova volta a contar como não lida.
+  if (name !== 'conversation') state.openConversation = null;
   if (name === 'radar' && state.me && state.me.radarOptIn) refreshRadar();
 }
 
 // ---------- Contatos ----------
 // "Ouvindo agora" só aparece na lista de contatos aceitos (showNowPlaying),
 // nunca no radar, em pedidos pendentes ou na tela da chamada.
-function personHtml(p, actionsHtml, subExtra = '', showNowPlaying = false) {
+function personHtml(p, actionsHtml, subExtra = '', showNowPlaying = false, compactActions = false) {
   const np = showNowPlaying && p.nowPlaying ? `<div class="sub">🎵 ouvindo: ${esc(p.nowPlaying)}</div>` : '';
   return `<li class="person">
     <div class="avatar">${avatarHtml(p)}</div>
@@ -298,7 +303,7 @@ function personHtml(p, actionsHtml, subExtra = '', showNowPlaying = false) {
       <div class="name"><span class="dot ${esc(p.status)}"></span>${nameHtml(p)}</div>
       <div class="sub">${esc(p.phrase || statusLabel(p.status))}${subExtra}</div>${np}
     </div>
-    <div class="actions">${actionsHtml}</div>
+    <div class="actions${compactActions ? ' compact' : ''}">${actionsHtml}</div>
   </li>`;
 }
 async function loadContacts() {
@@ -310,9 +315,13 @@ async function loadContacts() {
       `<button class="btn small primary" data-accept="${p.friendshipId}">Aceitar</button>
        <button class="btn small" data-decline="${p.friendshipId}">Recusar</button>`,
       ` · ${esc(p.email)}`)).join('');
+    state.contacts = data.contacts;
+    // 3 opções compactas por contato: Chamar (só online), Mensagem
+    // (funciona mesmo offline) e Remover.
     $('contacts-list').innerHTML = data.contacts.length ? data.contacts.map((p) => personHtml(p,
       `<button class="btn small primary" data-call="${p.id}" ${p.online ? '' : 'disabled'}>🎥 Chamar</button>
-       <button class="btn small" data-remove="${p.friendshipId}">Remover</button>`, '', true)).join('')
+       <button class="btn small" data-message="${p.id}">💬 Mensagem${p.unreadCount ? ` <span class="badge">${p.unreadCount > 99 ? '99+' : p.unreadCount}</span>` : ''}</button>
+       <button class="btn small" data-remove="${p.friendshipId}">Remover</button>`, '', true, true)).join('')
       : '<li class="muted">Nenhum contato ainda. Adicione alguém pelo e-mail aqui em cima. 👆</li>';
     $('outgoing-list').innerHTML = data.outgoing.map((p) => personHtml(p,
       `<button class="btn small" data-remove="${p.friendshipId}">Cancelar</button>`, ' · aguardando')).join('');
@@ -332,12 +341,95 @@ document.addEventListener('click', async (e) => {
   const decline = e.target.closest('[data-decline]');
   const remove = e.target.closest('[data-remove]');
   const call = e.target.closest('[data-call]');
+  const message = e.target.closest('[data-message]');
   try {
     if (accept) { await api(`/api/contacts/${accept.dataset.accept}/respond`, { method: 'POST', body: { accept: true } }); loadContacts(); }
     if (decline) { await api(`/api/contacts/${decline.dataset.decline}/respond`, { method: 'POST', body: { accept: false } }); loadContacts(); }
     if (remove) { await api(`/api/contacts/${remove.dataset.remove}`, { method: 'DELETE' }); loadContacts(); }
     if (call) inviteCall(call.dataset.call, 'direct');
+    if (message) openConversation(message.dataset.message);
   } catch (ex) { toast(ex.message); }
+});
+
+// ---------- Mensagem normal (texto, mesmo offline) ----------
+function dmTime(iso) {
+  const d = new Date(iso);
+  if (isNaN(d)) return '';
+  const hora = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  const hoje = new Date();
+  const mesmoDia = d.getDate() === hoje.getDate() && d.getMonth() === hoje.getMonth() &&
+    d.getFullYear() === hoje.getFullYear();
+  return mesmoDia ? hora : `${d.toLocaleDateString('pt-BR')} ${hora}`;
+}
+function addDmMsg(m) {
+  if (document.querySelector(`#dm-box [data-msg-id="${m.id}"]`)) return; // sem duplicar
+  const mine = state.me && m.fromId === state.me.id;
+  const div = document.createElement('div');
+  div.className = 'msg ' + (mine ? 'me' : 'them');
+  div.dataset.msgId = m.id;
+  const status = mine
+    ? ` <span class="read-status">${m.read ? '✓✓ lida' : '✓ enviada'}</span>` : '';
+  div.innerHTML = `${esc(m.text)}<span class="time">${esc(dmTime(m.createdAt))}${status}</span>`;
+  $('dm-box').appendChild(div);
+  $('dm-box').scrollTop = $('dm-box').scrollHeight;
+}
+async function markConversationRead(userId) {
+  try { await api(`/api/messages/${userId}/read`, { method: 'POST', body: {} }); } catch { /* segue */ }
+}
+async function openConversation(userId) {
+  const contact = state.contacts.find((c) => c.id === userId) || { id: userId, nickname: 'Contato', status: 'offline' };
+  state.openConversation = contact;
+  $('dm-avatar').innerHTML = avatarHtml(contact);
+  $('dm-name').innerHTML = nameHtml(contact);
+  $('dm-dot').className = 'dot ' + (contact.status || 'offline');
+  $('dm-status').textContent = contact.online
+    ? statusLabel(contact.status)
+    : 'Offline — a pessoa vê a mensagem quando entrar';
+  $('dm-box').innerHTML = '<div class="msg system">Carregando conversa…</div>';
+  switchTab('conversation');
+  state.openConversation = contact; // switchTab limpa ao sair; aqui estamos entrando
+  try {
+    const data = await api(`/api/messages/${userId}`);
+    if (!state.openConversation || state.openConversation.id !== userId) return;
+    state.openConversation = data.contact;
+    $('dm-avatar').innerHTML = avatarHtml(data.contact);
+    $('dm-name').innerHTML = nameHtml(data.contact);
+    $('dm-dot').className = 'dot ' + (data.contact.status || 'offline');
+    $('dm-status').textContent = data.contact.online
+      ? statusLabel(data.contact.status)
+      : 'Offline — a pessoa vê a mensagem quando entrar';
+    $('dm-box').innerHTML = data.messages.length ? '' :
+      '<div class="msg system">Nenhuma mensagem ainda. Manda a primeira! 💬</div>';
+    for (const m of data.messages) addDmMsg(m);
+    await markConversationRead(userId);
+    loadContacts(); // zera o selo de não lidas na lista
+    $('dm-input').focus();
+  } catch (ex) {
+    toast(ex.message);
+    switchTab('contacts');
+  }
+}
+$('dm-back').addEventListener('click', () => {
+  switchTab('contacts');
+  loadContacts();
+});
+// Enter envia (o form cuida disso também no teclado do celular).
+$('dm-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const conv = state.openConversation;
+  const text = $('dm-input').value.trim();
+  if (!conv || !text) return;
+  $('dm-input').value = '';
+  try {
+    const data = await api('/api/messages', { method: 'POST', body: { toUserId: conv.id, text } });
+    const empty = $('dm-box').querySelector('.msg.system');
+    if (empty) empty.remove();
+    addDmMsg(data.message);
+    $('dm-input').focus();
+  } catch (ex) {
+    $('dm-input').value = text; // não perde o que a pessoa escreveu
+    toast(ex.message);
+  }
 });
 
 // ---------- Radar ----------
@@ -460,6 +552,29 @@ function handleWs(msg) {
     case 'chat':
       addChatMsg(msg.from.nickname, msg.text, false);
       sounds.message();
+      break;
+    case 'message:new': {
+      // Mensagem normal: se a conversa com a pessoa está aberta, entra
+      // ao vivo e já marca como lida; senão avisa e atualiza o selo.
+      const fromId = msg.message && msg.message.fromId;
+      if (state.openConversation && state.openConversation.id === fromId) {
+        const empty = $('dm-box').querySelector('.msg.system');
+        if (empty) empty.remove();
+        addDmMsg(msg.message);
+        markConversationRead(fromId);
+      } else {
+        toast(`💬 Nova mensagem de ${msg.from ? msg.from.nickname : 'um contato'}`);
+        loadContacts();
+      }
+      sounds.message();
+      break;
+    }
+    case 'message:read':
+      if (state.openConversation && state.openConversation.id === msg.byUserId) {
+        document.querySelectorAll('#dm-box .msg.me .read-status').forEach((el) => {
+          el.textContent = '✓✓ lida';
+        });
+      }
       break;
     case 'nudge':
       document.body.classList.remove('nudge');

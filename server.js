@@ -29,12 +29,13 @@ const DATA_DIR = path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const MAX_AVATAR_CHARS = 400 * 1024;      // foto de exibição (base64)
 const MAX_PHOTO_CHARS = 2.5 * 1024 * 1024; // foto compartilhada (base64)
+const MAX_MESSAGE_CHARS = 2000;            // mensagem de texto normal
 const STATUSES = ['online', 'ausente', 'ocupado'];
 // Cores do apelido (estilo MSN Plus, identidade própria): lista fechada.
 const NAME_COLORS = ['', 'verde', 'amarelo', 'azul', 'vermelho', 'roxo', 'rosa', 'laranja'];
 
 // ---------- Banco em arquivo JSON (escrita atômica) ----------
-let db = { users: [], friendships: [], blocks: [], reports: [] };
+let db = { users: [], friendships: [], blocks: [], reports: [], messages: [] };
 function loadDb() {
   try {
     fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -45,6 +46,7 @@ function loadDb() {
         friendships: parsed.friendships || [],
         blocks: parsed.blocks || [],
         reports: parsed.reports || [],
+        messages: parsed.messages || [],
       };
     }
   } catch (err) {
@@ -86,6 +88,29 @@ function friendshipBetween(a, b) {
   return db.friendships.find(
     (f) => (f.fromId === a && f.toId === b) || (f.fromId === b && f.toId === a)
   );
+}
+function areContacts(a, b) {
+  const f = friendshipBetween(a, b);
+  return !!f && f.status === 'accepted';
+}
+// Mensagem normal (texto): só entre contatos mútuos aceitos, sem bloqueio.
+// Fica guardada no banco; quem está offline vê quando entrar.
+function canMessage(meId, other) {
+  return !!other && other.id !== meId && !isBlocked(meId, other.id) && areContacts(meId, other.id);
+}
+function cleanMessageText(v) {
+  if (typeof v !== 'string') return '';
+  // Remove caracteres de controle (menos quebra de linha) e limita o tamanho.
+  return v.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').trim().slice(0, MAX_MESSAGE_CHARS);
+}
+function publicMessage(m) {
+  return {
+    id: m.id, fromId: m.fromId, toId: m.toId, text: m.text,
+    createdAt: m.createdAt, read: !!m.read,
+  };
+}
+function unreadFrom(meId, otherId) {
+  return db.messages.filter((m) => m.fromId === otherId && m.toId === meId && !m.read).length;
 }
 // Perfil público: NUNCA inclui e-mail nem coordenadas.
 // "Ouvindo agora" só vai para contato mútuo aceito (includeNowPlaying),
@@ -320,6 +345,7 @@ app.get('/api/contacts', auth, (req, res) => {
     const other = userById(otherId);
     if (!other) continue;
     const entry = { friendshipId: f.id, ...publicProfile(other, f.status === 'accepted'), email: other.email };
+    if (f.status === 'accepted') entry.unreadCount = unreadFrom(me.id, other.id);
     if (f.status === 'accepted') contacts.push(entry);
     else if (f.toId === me.id) incoming.push(entry);
     else outgoing.push(entry);
@@ -373,6 +399,80 @@ app.delete('/api/contacts/:friendshipId', auth, (req, res) => {
   saveDb();
   notifyContactsChanged(me.id, f.fromId === me.id ? f.toId : f.fromId);
   res.json({ ok: true });
+});
+
+// ---------- Mensagens normais (texto, mesmo offline) ----------
+// Contagem de não lidas (total e por contato). Antes de /:userId!
+app.get('/api/messages/unread', auth, (req, res) => {
+  const me = req.user;
+  const byContact = {};
+  let total = 0;
+  for (const m of db.messages) {
+    if (m.toId === me.id && !m.read) {
+      byContact[m.fromId] = (byContact[m.fromId] || 0) + 1;
+      total += 1;
+    }
+  }
+  res.json({ total, byContact });
+});
+
+// Enviar mensagem: guarda no banco e, se a pessoa estiver online,
+// entrega na hora via WebSocket. Offline, ela vê quando entrar.
+app.post('/api/messages', auth, (req, res) => {
+  const me = req.user;
+  const other = userById(clean(req.body && req.body.toUserId, 60));
+  if (!other || other.id === me.id) return res.status(400).json({ error: 'Usuário inválido.' });
+  if (!canMessage(me.id, other)) {
+    return res.status(403).json({ error: 'Só dá para mandar mensagem para contatos aceitos.' });
+  }
+  const text = cleanMessageText(req.body && req.body.text);
+  if (!text) return res.status(400).json({ error: 'Escreva uma mensagem.' });
+  const message = {
+    id: id(), fromId: me.id, toId: other.id, text,
+    createdAt: now(), read: false,
+  };
+  db.messages.push(message);
+  saveDb();
+  sendTo(other.id, { type: 'message:new', message: publicMessage(message), from: publicProfile(me, true) });
+  res.status(201).json({ message: publicMessage(message) });
+});
+
+// Histórico da conversa com um contato (em ordem, últimas 300).
+app.get('/api/messages/:userId', auth, (req, res) => {
+  const me = req.user;
+  const other = userById(clean(req.params.userId, 60));
+  if (!other || other.id === me.id) return res.status(400).json({ error: 'Usuário inválido.' });
+  if (!canMessage(me.id, other)) {
+    return res.status(403).json({ error: 'Só dá para ver conversa com contatos aceitos.' });
+  }
+  const messages = db.messages
+    .filter((m) => (m.fromId === me.id && m.toId === other.id) ||
+                   (m.fromId === other.id && m.toId === me.id))
+    .slice(-300)
+    .map(publicMessage);
+  res.json({ contact: publicProfile(other, true), messages });
+});
+
+// Marcar como lidas as mensagens recebidas desse contato.
+app.post('/api/messages/:userId/read', auth, (req, res) => {
+  const me = req.user;
+  const other = userById(clean(req.params.userId, 60));
+  if (!other || other.id === me.id) return res.status(400).json({ error: 'Usuário inválido.' });
+  if (!canMessage(me.id, other)) {
+    return res.status(403).json({ error: 'Só dá para marcar leitura de contatos aceitos.' });
+  }
+  let marked = 0;
+  for (const m of db.messages) {
+    if (m.fromId === other.id && m.toId === me.id && !m.read) {
+      m.read = true;
+      marked += 1;
+    }
+  }
+  if (marked) {
+    saveDb();
+    sendTo(other.id, { type: 'message:read', byUserId: me.id });
+  }
+  res.json({ ok: true, marked, unread: 0 });
 });
 
 // ---------- Bloquear / denunciar ----------
