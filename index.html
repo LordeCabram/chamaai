@@ -4,12 +4,23 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>ChamaAí 📣 — vídeo chat</title>
-<link rel="stylesheet" href="style.css?v=20261209b">
+<link rel="stylesheet" href="style.css?v=20261209c">
 </head>
 <body>
 
+<!-- Tela de entrada (splash aprovada pelo wilton) -->
+<section id="splash" aria-label="ChamaAí — tela de entrada">
+  <div class="splash-frame">
+    <img class="splash-img" src="splash.webp?v=20261209c" alt="ChamaNego, o megafone do ChamaAí. Quem chama, resolve!">
+    <div class="splash-actions" id="splash-actions">
+      <button id="splash-login" class="splash-btn splash-btn-login" type="button">Entrar</button>
+      <button id="splash-register" class="splash-btn splash-btn-register" type="button">Criar conta</button>
+    </div>
+  </div>
+</section>
+
 <!-- Tela de aviso 18+ e regras -->
-<section id="gate" class="screen">
+<section id="gate" class="screen hidden">
   <div class="card gate-card">
     <div class="mascot" aria-hidden="true"></div>
     <h1>ChamaAí</h1>
@@ -212,6 +223,6 @@
 
 <div id="toast" class="hidden"></div>
 
-<script src="app.js?v=20261209b"></script>
+<script src="app.js?v=20261209c"></script>
 </body>
 </html>

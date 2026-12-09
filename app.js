@@ -96,6 +96,26 @@ function statusLabel(s) {
   return { online: 'Online', ausente: 'Ausente', ocupado: 'Ocupado', offline: 'Offline' }[s] || s;
 }
 
+// ---------- Tela de entrada (splash) ----------
+// Sem login: fica até tocar em Entrar/Criar conta (vai para a tela de
+// login/cadastro no modo certo; quem ainda não confirmou 18+ passa antes
+// pela tela de regras). Já logado e 18+ confirmado: mostra rapidinho
+// (~1,2s) e entra direto no app.
+function hideSplash() {
+  const splash = $('splash');
+  if (!splash || splash.classList.contains('hidden')) return;
+  splash.classList.add('splash-out');
+  setTimeout(() => splash.classList.add('hidden'), 380);
+}
+function splashGo(mode) {
+  setAuthMode(mode);
+  hideSplash();
+  if (localStorage.getItem('chamaai_18') === '1') showAuthOrApp();
+  else $('gate').classList.remove('hidden'); // 18+ continua obrigatório
+}
+$('splash-login').addEventListener('click', () => splashGo('login'));
+$('splash-register').addEventListener('click', () => splashGo('register'));
+
 // ---------- Tela 18+ ----------
 $('gate-check').addEventListener('change', (e) => { $('gate-btn').disabled = !e.target.checked; });
 $('gate-btn').addEventListener('click', () => {
@@ -144,6 +164,7 @@ $('btn-logout').addEventListener('click', () => {
 });
 
 async function showAuthOrApp() {
+  hideSplash();
   $('gate').classList.add('hidden');
   if (!state.token) { $('auth').classList.remove('hidden'); return; }
   try {
@@ -763,6 +784,7 @@ function endCall(silent, goToContacts = true) {
   teardownPeer();
   state.searching = false;
   if (!silent) resetCallUi(goToContacts);
+  setTimeout(checkForUpdate, 1500); // atualização esperou a chamada acabar
 }
 async function startPeer(partner, initiator) {
   const mySeq = state.callSeq;
@@ -1078,5 +1100,45 @@ $('emoticons').addEventListener('click', (e) => {
   }
 });
 
+// ---------- Atualização automática ----------
+// O servidor injeta window.CHAMAAI_VERSION (hash do frontend) na página.
+// Se /api/version mostrar outra versão, recarrega UMA vez para pegar a
+// versão nova sozinho — a pessoa não baixa nada, só precisa de internet.
+// Nunca recarrega no meio de chamada/busca nem com mensagem digitada:
+// espera terminar e tenta de novo na próxima checagem.
+const EMBEDDED_VERSION = window.CHAMAAI_VERSION || '';
+let updateReloading = false;
+async function checkForUpdate() {
+  if (!EMBEDDED_VERSION || updateReloading) return;
+  if (state.inCall || state.searching || state.incomingCallId) return;
+  const dm = $('dm-input');
+  if (dm && dm.value.trim()) return; // não apagar mensagem digitada
+  try {
+    const res = await fetch('/api/version', { cache: 'no-store' });
+    if (!res.ok) return;
+    const data = await res.json();
+    if (!data.version || data.version === EMBEDDED_VERSION) return;
+    // Proteção contra loop: só recarrega uma vez para cada versão.
+    try {
+      if (sessionStorage.getItem('chamaai_updated_to') === data.version) return;
+      sessionStorage.setItem('chamaai_updated_to', data.version);
+    } catch { /* sem sessionStorage, segue e recarrega */ }
+    updateReloading = true;
+    toast('Atualizando o ChamaAí… 📣');
+    setTimeout(() => window.location.reload(), 900);
+  } catch { /* sem internet agora: tenta de novo depois */ }
+}
+setTimeout(checkForUpdate, 4000);
+setInterval(checkForUpdate, 2 * 60 * 1000);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) checkForUpdate();
+});
+window.addEventListener('online', checkForUpdate);
+
 // ---------- Início ----------
-if (localStorage.getItem('chamaai_18') === '1') showAuthOrApp();
+// Já logado e 18+ confirmado: splash rapidinha e direto para o app.
+// Sem login: a splash fica esperando tocar em Entrar ou Criar conta.
+if (state.token && localStorage.getItem('chamaai_18') === '1') {
+  $('splash-actions').classList.add('hidden');
+  setTimeout(showAuthOrApp, 1200);
+}

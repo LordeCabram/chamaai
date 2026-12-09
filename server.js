@@ -194,7 +194,7 @@ function notifyContactsChanged(a, b) {
 // ---------- Express ----------
 const app = express();
 app.use(express.json({ limit: '1mb' }));
-// Pacote plano (sem subpasta public/): servir SOMENTE os 3 arquivos do
+// Pacote plano (sem subpasta public/): servir SOMENTE os 4 arquivos do
 // frontend da mesma pasta. Nunca usar express.static(__dirname), que
 // exporia server.js, package.json e data/db.json.
 // Sem cache para o frontend: o celular sempre pega a versão nova
@@ -203,10 +203,37 @@ function sendNoCache(res, file) {
   res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
   res.sendFile(path.join(__dirname, file));
 }
-app.get('/', (req, res) => sendNoCache(res, 'index.html'));
-app.get('/index.html', (req, res) => sendNoCache(res, 'index.html'));
+// Atualização automática: a versão do frontend é o hash dos 4 arquivos
+// (inclui a imagem da tela de entrada, para ela atualizar sozinha também).
+// Publicou algo novo -> o hash muda sozinho, sem ninguém precisar lembrar
+// de trocar número de versão. O cliente compara com /api/version e
+// recarrega uma vez para pegar a versão nova (só precisa de internet).
+function frontendVersion() {
+  const hash = crypto.createHash('sha256');
+  for (const file of ['index.html', 'app.js', 'style.css', 'splash.webp']) {
+    try { hash.update(fs.readFileSync(path.join(__dirname, file))); } catch { /* arquivo ausente */ }
+  }
+  return hash.digest('hex').slice(0, 12);
+}
+function sendIndex(req, res) {
+  const version = frontendVersion();
+  let html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  // ?v=<hash> fura qualquer cache antigo de app.js/style.css no aparelho.
+  html = html.replace(/(app\.js|style\.css|splash\.webp)\?v=[^"']+/g, '$1?v=' + version);
+  html = html.replace('<script src="app.js',
+    '<script>window.CHAMAAI_VERSION = "' + version + '";</script>\n<script src="app.js');
+  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+  res.type('html').send(html);
+}
+app.get('/', sendIndex);
+app.get('/index.html', sendIndex);
 app.get('/style.css', (req, res) => sendNoCache(res, 'style.css'));
 app.get('/app.js', (req, res) => sendNoCache(res, 'app.js'));
+app.get('/splash.webp', (req, res) => sendNoCache(res, 'splash.webp'));
+app.get('/api/version', (req, res) => {
+  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+  res.json({ ok: true, app: 'ChamaAí', version: frontendVersion() });
+});
 
 function auth(req, res, next) {
   const header = req.headers.authorization || '';
