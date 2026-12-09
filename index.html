@@ -81,6 +81,7 @@
     <button data-tab="contacts" class="tab active">👥 Contatos</button>
     <button data-tab="radar" class="tab">📡 Radar</button>
     <button data-tab="video" class="tab">🎥 Vídeo</button>
+    <button data-tab="photos" class="tab">📷 Fotos</button>
   </nav>
 
   <!-- Contatos -->
@@ -114,6 +115,35 @@
       <input id="dm-input" type="text" maxlength="2000" placeholder="Digite sua mensagem…" autocomplete="off" enterkeyhint="send">
       <button class="btn primary" type="submit">Enviar</button>
     </form>
+  </div>
+
+  <!-- Fotos: postar na galeria e/ou status de 24h -->
+  <div id="tab-photos" class="tab-page hidden">
+    <label class="btn primary file-btn">📷 Postar foto<input id="input-post-photo" type="file" accept="image/*" hidden></label>
+    <p class="muted">Poste na galeria do seu perfil e/ou como status de 24 horas. O status é privado: só seus contatos aceitos veem. 🔒</p>
+
+    <div id="photo-editor" class="hidden">
+      <img id="photo-preview" alt="Prévia da foto">
+      <div class="muted">Filtro pra ficar elegante:</div>
+      <div class="row wrap" id="photo-filters">
+        <button type="button" class="btn small primary" data-filter="normal">Normal</button>
+        <button type="button" class="btn small" data-filter="pb">Preto e branco</button>
+        <button type="button" class="btn small" data-filter="quente">Quente</button>
+        <button type="button" class="btn small" data-filter="frio">Frio</button>
+        <button type="button" class="btn small" data-filter="vivo">Vivo</button>
+      </div>
+      <label>Legenda (opcional)<input id="photo-caption" type="text" maxlength="200" placeholder="Escreva uma legenda…"></label>
+      <label class="check"><input type="checkbox" id="photo-to-gallery" checked> Galeria do perfil</label>
+      <label class="check"><input type="checkbox" id="photo-to-status" checked> Status de 24 horas (só contatos)</label>
+      <p id="photo-error" class="error hidden"></p>
+      <div class="row">
+        <button id="btn-photo-publish" class="btn primary" type="button">Publicar 📣</button>
+        <button id="btn-photo-cancel" class="btn" type="button">Cancelar</button>
+      </div>
+    </div>
+
+    <h3>Minhas fotos</h3>
+    <div id="my-photos" class="photo-grid"></div>
   </div>
 
   <!-- Radar -->
@@ -218,6 +248,22 @@
       <button id="btn-profile-save" class="btn primary">Salvar</button>
       <button id="btn-profile-close" class="btn">Fechar</button>
     </div>
+  </div>
+</div>
+
+<!-- Modal: fotos de um contato (galeria + status vigente) -->
+<div id="photos-viewer" class="modal hidden">
+  <div class="card">
+    <h2 id="photos-viewer-title">Fotos</h2>
+    <img id="photos-viewer-img" alt="Foto">
+    <p id="photos-viewer-caption"></p>
+    <p id="photos-viewer-meta" class="muted"></p>
+    <div class="row">
+      <button id="photos-prev" class="btn" type="button">⬅️ Anterior</button>
+      <span id="photos-counter" class="muted"></span>
+      <button id="photos-next" class="btn" type="button">Próxima ➡️</button>
+    </div>
+    <button id="photos-close" class="btn primary" type="button">Fechar</button>
   </div>
 </div>
 

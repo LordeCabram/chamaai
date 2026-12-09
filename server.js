@@ -30,12 +30,15 @@ const DB_FILE = path.join(DATA_DIR, 'db.json');
 const MAX_AVATAR_CHARS = 400 * 1024;      // foto de exibição (base64)
 const MAX_PHOTO_CHARS = 2.5 * 1024 * 1024; // foto compartilhada (base64)
 const MAX_MESSAGE_CHARS = 2000;            // mensagem de texto normal
+const MAX_POST_PHOTO_CHARS = 1400 * 1024;  // foto postada (base64, já redimensionada)
+const MAX_PHOTOS_PER_USER = 60;            // galeria + status por pessoa
+const STATUS_TTL_MS = 24 * 60 * 60 * 1000; // status dura 24 horas
 const STATUSES = ['online', 'ausente', 'ocupado'];
 // Cores do apelido (estilo MSN Plus, identidade própria): lista fechada.
 const NAME_COLORS = ['', 'verde', 'amarelo', 'azul', 'vermelho', 'roxo', 'rosa', 'laranja'];
 
 // ---------- Banco em arquivo JSON (escrita atômica) ----------
-let db = { users: [], friendships: [], blocks: [], reports: [], messages: [] };
+let db = { users: [], friendships: [], blocks: [], reports: [], messages: [], photos: [] };
 function loadDb() {
   try {
     fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -47,6 +50,7 @@ function loadDb() {
         blocks: parsed.blocks || [],
         reports: parsed.reports || [],
         messages: parsed.messages || [],
+        photos: parsed.photos || [],
       };
     }
   } catch (err) {
@@ -111,6 +115,39 @@ function publicMessage(m) {
 }
 function unreadFrom(meId, otherId) {
   return db.messages.filter((m) => m.fromId === otherId && m.toId === meId && !m.read).length;
+}
+// ---------- Fotos postadas (galeria do perfil e/ou status de 24h) ----------
+// Status é privado: só contato mútuo aceito vê (e o dono). Estranho não
+// vê nada. Status vencido some das listagens; se a foto também está na
+// galeria, ela continua lá, só perde o selo de status.
+function photoStatusActive(p, at = Date.now()) {
+  return !!p.isStatus && !!p.expiresAt && new Date(p.expiresAt).getTime() > at;
+}
+function photoVisible(p, at = Date.now()) {
+  return !!p.inGallery || photoStatusActive(p, at);
+}
+function publicPhoto(p) {
+  return {
+    id: p.id, ownerId: p.ownerId, image: p.image, caption: p.caption || '',
+    inGallery: !!p.inGallery, isStatus: photoStatusActive(p),
+    createdAt: p.createdAt, expiresAt: p.expiresAt || null,
+  };
+}
+function visiblePhotosOf(ownerId) {
+  return db.photos
+    .filter((p) => p.ownerId === ownerId && photoVisible(p))
+    .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+}
+function canViewPhotos(meId, owner) {
+  if (!owner) return false;
+  if (owner.id === meId) return true;
+  return !isBlocked(meId, owner.id) && areContacts(meId, owner.id);
+}
+function notifyPhotosChanged(ownerId) {
+  sendTo(ownerId, { type: 'photos:changed', userId: ownerId });
+  for (const cid of contactIdsOf(ownerId)) {
+    if (!isBlocked(ownerId, cid)) sendTo(cid, { type: 'photos:changed', userId: ownerId });
+  }
 }
 // Perfil público: NUNCA inclui e-mail nem coordenadas.
 // "Ouvindo agora" só vai para contato mútuo aceito (includeNowPlaying),
@@ -193,7 +230,7 @@ function notifyContactsChanged(a, b) {
 
 // ---------- Express ----------
 const app = express();
-app.use(express.json({ limit: '1mb' }));
+app.use(express.json({ limit: '2mb' }));
 // Pacote plano (sem subpasta public/): servir SOMENTE os 4 arquivos do
 // frontend da mesma pasta. Nunca usar express.static(__dirname), que
 // exporia server.js, package.json e data/db.json.
@@ -378,7 +415,13 @@ app.get('/api/contacts', auth, (req, res) => {
     const other = userById(otherId);
     if (!other) continue;
     const entry = { friendshipId: f.id, ...publicProfile(other, f.status === 'accepted'), email: other.email };
-    if (f.status === 'accepted') entry.unreadCount = unreadFrom(me.id, other.id);
+    if (f.status === 'accepted') {
+      entry.unreadCount = unreadFrom(me.id, other.id);
+      const fotos = visiblePhotosOf(other.id);
+      entry.photoCount = fotos.length;
+      entry.statusCount = fotos.filter((p) => photoStatusActive(p)).length;
+      entry.hasStatus = entry.statusCount > 0;
+    }
     if (f.status === 'accepted') contacts.push(entry);
     else if (f.toId === me.id) incoming.push(entry);
     else outgoing.push(entry);
@@ -506,6 +549,80 @@ app.post('/api/messages/:userId/read', auth, (req, res) => {
     sendTo(other.id, { type: 'message:read', byUserId: me.id });
   }
   res.json({ ok: true, marked, unread: 0 });
+});
+
+// ---------- Fotos: postar, listar, apagar ----------
+app.post('/api/photos', auth, (req, res) => {
+  const me = req.user;
+  const b = req.body || {};
+  const image = typeof b.image === 'string' ? b.image : '';
+  if (!/^data:image\/(jpeg|png|webp);base64,/.test(image)) {
+    return res.status(400).json({ error: 'Foto inválida.' });
+  }
+  if (image.length > MAX_POST_PHOTO_CHARS) {
+    return res.status(400).json({ error: 'Foto muito grande. Tente outra foto.' });
+  }
+  const inGallery = !!b.gallery;
+  const isStatus = !!b.status;
+  if (!inGallery && !isStatus) {
+    return res.status(400).json({ error: 'Escolha galeria, status de 24h, ou os dois.' });
+  }
+  const mine = db.photos.filter((p) => p.ownerId === me.id && photoVisible(p));
+  if (mine.length >= MAX_PHOTOS_PER_USER) {
+    return res.status(409).json({ error: `Limite de ${MAX_PHOTOS_PER_USER} fotos. Apague alguma para postar outra.` });
+  }
+  const created = new Date();
+  const photo = {
+    id: id(), ownerId: me.id, image,
+    caption: clean(b.caption, 200),
+    inGallery, isStatus,
+    createdAt: created.toISOString(),
+    expiresAt: isStatus ? new Date(created.getTime() + STATUS_TTL_MS).toISOString() : null,
+  };
+  db.photos.push(photo);
+  saveDb();
+  notifyPhotosChanged(me.id);
+  res.status(201).json({ photo: publicPhoto(photo) });
+});
+
+// Minhas fotos (galeria + status vigente).
+app.get('/api/photos/me', auth, (req, res) => {
+  const photos = visiblePhotosOf(req.user.id).map(publicPhoto);
+  res.json({
+    photos,
+    gallery: photos.filter((p) => p.inGallery),
+    status: photos.filter((p) => p.isStatus),
+  });
+});
+
+// Fotos de um contato: só contato mútuo aceito (status é privado).
+app.get('/api/photos/user/:userId', auth, (req, res) => {
+  const me = req.user;
+  const owner = userById(clean(req.params.userId, 60));
+  if (!owner) return res.status(404).json({ error: 'Usuário não encontrado.' });
+  if (!canViewPhotos(me.id, owner)) {
+    return res.status(403).json({ error: 'Só contatos aceitos veem as fotos e o status.' });
+  }
+  const photos = visiblePhotosOf(owner.id).map(publicPhoto);
+  res.json({
+    user: publicProfile(owner, owner.id !== me.id),
+    photos,
+    gallery: photos.filter((p) => p.inGallery),
+    status: photos.filter((p) => p.isStatus),
+  });
+});
+
+// Apagar uma foto minha.
+app.delete('/api/photos/:photoId', auth, (req, res) => {
+  const me = req.user;
+  const photo = db.photos.find((p) => p.id === req.params.photoId);
+  if (!photo || photo.ownerId !== me.id) {
+    return res.status(404).json({ error: 'Foto não encontrada.' });
+  }
+  db.photos = db.photos.filter((p) => p.id !== photo.id);
+  saveDb();
+  notifyPhotosChanged(me.id);
+  res.json({ ok: true });
 });
 
 // ---------- Bloquear / denunciar ----------

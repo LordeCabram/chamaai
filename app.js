@@ -28,6 +28,9 @@ const state = {
   pendingAvatar: null,
   contacts: [],          // contatos aceitos (para abrir conversa por mensagem)
   openConversation: null, // { id, nickname, ... } da conversa de texto aberta
+  pendingPhoto: null,     // dataURL da foto escolhida, aguardando publicar
+  photoFilter: 'normal',  // filtro escolhido na prévia
+  photosViewer: null,     // { userId, nickname, photos, index } aberto
 };
 const EMOTICONS = ['😀','😂','😍','😎','😉','😜','😴','😱','🥳','😡','👍','👏','🙏','❤️','💔','🎵','📣','🔥','⭐','🌙','☀️','🍕','⚽','🎮'];
 const AVATAR_EMOJIS = ['📣','😎','🦁','🐼','🦊','🐸','🚀','🎧','⚽','🌟'];
@@ -305,24 +308,30 @@ document.querySelectorAll('#main-tabs .tab').forEach((tab) => {
 });
 function switchTab(name) {
   document.querySelectorAll('#main-tabs .tab').forEach((t) => t.classList.toggle('active', t.dataset.tab === name));
-  for (const page of ['contacts', 'radar', 'video', 'conversation']) {
+  for (const page of ['contacts', 'radar', 'video', 'conversation', 'photos']) {
     $('tab-' + page).classList.toggle('hidden', page !== name);
   }
   // Saiu da conversa de texto: mensagem nova volta a contar como não lida.
   if (name !== 'conversation') state.openConversation = null;
   if (name === 'radar' && state.me && state.me.radarOptIn) refreshRadar();
+  if (name === 'photos' && state.me) loadMyPhotos();
 }
 
 // ---------- Contatos ----------
 // "Ouvindo agora" só aparece na lista de contatos aceitos (showNowPlaying),
 // nunca no radar, em pedidos pendentes ou na tela da chamada.
-function personHtml(p, actionsHtml, subExtra = '', showNowPlaying = false, compactActions = false) {
+function personHtml(p, actionsHtml, subExtra = '', showNowPlaying = false, compactActions = false, showPhotos = false) {
   const np = showNowPlaying && p.nowPlaying ? `<div class="sub">🎵 ouvindo: ${esc(p.nowPlaying)}</div>` : '';
+  // Contato aceito: tocar na foto/nome abre galeria + status dele.
+  // Anel colorido = tem status de 24h no ar.
+  const photoAttr = showPhotos ? ` data-photos="${p.id}" title="Ver fotos" role="button"` : '';
+  const photoLine = showPhotos && (p.hasStatus || p.photoCount)
+    ? `<div class="sub photo-line">${p.hasStatus ? '📷 Status novo — toque para ver' : '📷 Toque para ver as fotos'}</div>` : '';
   return `<li class="person">
-    <div class="avatar">${avatarHtml(p)}</div>
-    <div class="info">
+    <div class="avatar${showPhotos && p.hasStatus ? ' has-status' : ''}${showPhotos ? ' clickable' : ''}"${photoAttr}>${avatarHtml(p)}</div>
+    <div class="info${showPhotos ? ' clickable' : ''}"${photoAttr}>
       <div class="name"><span class="dot ${esc(p.status)}"></span>${nameHtml(p)}</div>
-      <div class="sub">${esc(p.phrase || statusLabel(p.status))}${subExtra}</div>${np}
+      <div class="sub">${esc(p.phrase || statusLabel(p.status))}${subExtra}</div>${np}${photoLine}
     </div>
     <div class="actions${compactActions ? ' compact' : ''}">${actionsHtml}</div>
   </li>`;
@@ -342,7 +351,7 @@ async function loadContacts() {
     $('contacts-list').innerHTML = data.contacts.length ? data.contacts.map((p) => personHtml(p,
       `<button class="btn small primary" data-call="${p.id}" ${p.online ? '' : 'disabled'}>🎥 Chamar</button>
        <button class="btn small" data-message="${p.id}">💬 Mensagem${p.unreadCount ? ` <span class="badge">${p.unreadCount > 99 ? '99+' : p.unreadCount}</span>` : ''}</button>
-       <button class="btn small" data-remove="${p.friendshipId}">Remover</button>`, '', true, true)).join('')
+       <button class="btn small" data-remove="${p.friendshipId}">Remover</button>`, '', true, true, true)).join('')
       : '<li class="muted">Nenhum contato ainda. Adicione alguém pelo e-mail aqui em cima. 👆</li>';
     $('outgoing-list').innerHTML = data.outgoing.map((p) => personHtml(p,
       `<button class="btn small" data-remove="${p.friendshipId}">Cancelar</button>`, ' · aguardando')).join('');
@@ -363,12 +372,21 @@ document.addEventListener('click', async (e) => {
   const remove = e.target.closest('[data-remove]');
   const call = e.target.closest('[data-call]');
   const message = e.target.closest('[data-message]');
+  const photos = e.target.closest('[data-photos]');
+  const delPhoto = e.target.closest('[data-delete-photo]');
   try {
     if (accept) { await api(`/api/contacts/${accept.dataset.accept}/respond`, { method: 'POST', body: { accept: true } }); loadContacts(); }
     if (decline) { await api(`/api/contacts/${decline.dataset.decline}/respond`, { method: 'POST', body: { accept: false } }); loadContacts(); }
     if (remove) { await api(`/api/contacts/${remove.dataset.remove}`, { method: 'DELETE' }); loadContacts(); }
     if (call) inviteCall(call.dataset.call, 'direct');
     if (message) openConversation(message.dataset.message);
+    if (photos) openPhotosViewer(photos.dataset.photos);
+    if (delPhoto) {
+      await api(`/api/photos/${delPhoto.dataset.deletePhoto}`, { method: 'DELETE' });
+      toast('Foto apagada.');
+      loadMyPhotos();
+      loadContacts();
+    }
   } catch (ex) { toast(ex.message); }
 });
 
@@ -453,6 +471,146 @@ $('dm-form').addEventListener('submit', async (e) => {
   }
 });
 
+// ---------- Fotos: galeria do perfil e status de 24h ----------
+// Filtros "pra ficar elegante": prévia em CSS e o mesmo efeito é
+// aplicado no canvas ao publicar, então a foto salva já vai filtrada.
+const PHOTO_FILTERS = {
+  normal: 'none',
+  pb: 'grayscale(1)',
+  quente: 'sepia(0.45) saturate(1.4) hue-rotate(-10deg)',
+  frio: 'saturate(1.1) hue-rotate(15deg) brightness(1.05)',
+  vivo: 'saturate(1.7) contrast(1.15)',
+};
+function applyPhotoFilter(dataUrl, filter) {
+  if (!filter || filter === 'normal') return Promise.resolve(dataUrl);
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = img.width;
+      canvas.height = img.height;
+      const ctx = canvas.getContext('2d');
+      try { ctx.filter = PHOTO_FILTERS[filter] || 'none'; } catch { /* sem filtro, segue */ }
+      ctx.drawImage(img, 0, 0);
+      resolve(canvas.toDataURL('image/jpeg', 0.85));
+    };
+    img.onerror = () => resolve(dataUrl);
+    img.src = dataUrl;
+  });
+}
+function photoBadges(p) {
+  const parts = [];
+  if (p.isStatus) parts.push('⏳ Status 24h');
+  if (p.inGallery) parts.push('🖼️ Galeria');
+  return parts.join(' · ');
+}
+async function loadMyPhotos() {
+  try {
+    const data = await api('/api/photos/me');
+    $('my-photos').innerHTML = data.photos.length ? data.photos.map((p) => `
+      <figure class="photo-card">
+        <img src="${esc(p.image)}" alt="Minha foto">
+        <figcaption>
+          <span class="photo-badges">${esc(photoBadges(p))}</span>
+          ${p.caption ? `<span class="photo-caption">${esc(p.caption)}</span>` : ''}
+          <span class="muted">${esc(dmTime(p.createdAt))}</span>
+          <button class="btn small danger" data-delete-photo="${p.id}" type="button">Apagar</button>
+        </figcaption>
+      </figure>`).join('')
+      : '<p class="muted">Nenhuma foto ainda. Toque em 📷 Postar foto aqui em cima. 👆</p>';
+  } catch (ex) { toast(ex.message); }
+}
+$('input-post-photo').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  try {
+    state.pendingPhoto = await resizeImage(file, 1080);
+    state.photoFilter = 'normal';
+    $('photo-preview').src = state.pendingPhoto;
+    $('photo-preview').style.filter = 'none';
+    document.querySelectorAll('#photo-filters [data-filter]').forEach((b) =>
+      b.classList.toggle('primary', b.dataset.filter === 'normal'));
+    $('photo-caption').value = '';
+    $('photo-to-gallery').checked = true;
+    $('photo-to-status').checked = true;
+    $('photo-error').classList.add('hidden');
+    $('photo-editor').classList.remove('hidden');
+    $('photo-editor').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } catch { toast('Não consegui ler essa foto.'); }
+});
+$('photo-filters').addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-filter]');
+  if (!btn) return;
+  state.photoFilter = btn.dataset.filter;
+  $('photo-preview').style.filter = PHOTO_FILTERS[state.photoFilter] || 'none';
+  document.querySelectorAll('#photo-filters [data-filter]').forEach((b) =>
+    b.classList.toggle('primary', b === btn));
+});
+$('btn-photo-cancel').addEventListener('click', () => {
+  state.pendingPhoto = null;
+  $('photo-editor').classList.add('hidden');
+});
+$('btn-photo-publish').addEventListener('click', async () => {
+  const err = $('photo-error');
+  err.classList.add('hidden');
+  if (!state.pendingPhoto) return;
+  const gallery = $('photo-to-gallery').checked;
+  const status = $('photo-to-status').checked;
+  if (!gallery && !status) {
+    err.textContent = 'Escolha galeria, status de 24h, ou os dois.';
+    err.classList.remove('hidden');
+    return;
+  }
+  $('btn-photo-publish').disabled = true;
+  try {
+    const image = await applyPhotoFilter(state.pendingPhoto, state.photoFilter);
+    await api('/api/photos', {
+      method: 'POST',
+      body: { image, caption: $('photo-caption').value, gallery, status },
+    });
+    state.pendingPhoto = null;
+    $('photo-editor').classList.add('hidden');
+    toast('Foto publicada! 📷📣');
+    loadMyPhotos();
+    loadContacts();
+  } catch (ex) {
+    err.textContent = ex.message;
+    err.classList.remove('hidden');
+  } finally {
+    $('btn-photo-publish').disabled = false;
+  }
+});
+// Ver fotos de um contato (galeria + status vigente), com anterior/próxima.
+async function openPhotosViewer(userId) {
+  try {
+    const data = await api(`/api/photos/user/${userId}`);
+    if (!data.photos.length) { toast('Essa pessoa ainda não postou fotos.'); return; }
+    state.photosViewer = { userId, nickname: data.user.nickname, photos: data.photos, index: 0 };
+    renderPhotosViewer();
+    $('photos-viewer').classList.remove('hidden');
+  } catch (ex) { toast(ex.message); }
+}
+function renderPhotosViewer() {
+  const v = state.photosViewer;
+  if (!v || !v.photos.length) return;
+  v.index = Math.max(0, Math.min(v.index, v.photos.length - 1));
+  const p = v.photos[v.index];
+  $('photos-viewer-title').textContent = `Fotos de ${v.nickname}`;
+  $('photos-viewer-img').src = p.image;
+  $('photos-viewer-caption').textContent = p.caption || '';
+  $('photos-viewer-meta').textContent = `${photoBadges(p)} · ${dmTime(p.createdAt)}`;
+  $('photos-counter').textContent = `${v.index + 1} de ${v.photos.length}`;
+  $('photos-prev').disabled = v.index === 0;
+  $('photos-next').disabled = v.index === v.photos.length - 1;
+}
+$('photos-prev').addEventListener('click', () => { if (state.photosViewer) { state.photosViewer.index -= 1; renderPhotosViewer(); } });
+$('photos-next').addEventListener('click', () => { if (state.photosViewer) { state.photosViewer.index += 1; renderPhotosViewer(); } });
+$('photos-close').addEventListener('click', () => {
+  state.photosViewer = null;
+  $('photos-viewer').classList.add('hidden');
+});
+
 // ---------- Radar ----------
 $('radar-toggle').addEventListener('change', async (e) => {
   const on = e.target.checked;
@@ -519,6 +677,13 @@ function handleWs(msg) {
     case 'contacts:changed':
       loadContacts();
       if (state.me.radarOptIn) refreshRadar();
+      break;
+    case 'photos:changed':
+      loadContacts(); // indicador de status na lista
+      if (state.me && msg.userId === state.me.id) loadMyPhotos();
+      if (state.photosViewer && msg.userId === state.photosViewer.userId) {
+        openPhotosViewer(msg.userId);
+      }
       break;
     case 'random:waiting':
       setStageText('Procurando alguém… 📡');
