@@ -78,17 +78,34 @@ function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 async function api(path, opts = {}) {
-  const res = await fetch(path, {
-    method: opts.method || 'GET',
-    headers: {
-      'Content-Type': 'application/json',
-      ...(state.token ? { Authorization: 'Bearer ' + state.token } : {}),
-    },
-    body: opts.body ? JSON.stringify(opts.body) : undefined,
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || 'Algo deu errado. Tente de novo.');
-  return data;
+  const method = opts.method || 'GET';
+  // Leitura (GET) tenta de novo em falha passageira — servidor
+  // reiniciando numa atualização ou rede oscilando não pode esvaziar
+  // a tela. Erro 4xx (sessão, validação) não repete.
+  const attempts = method === 'GET' ? 3 : 1;
+  let lastError = null;
+  for (let attempt = 0; attempt < attempts; attempt++) {
+    if (attempt > 0) await new Promise((r) => setTimeout(r, attempt * 900));
+    let res;
+    try {
+      res = await fetch(path, {
+        method,
+        headers: {
+          'Content-Type': 'application/json',
+          ...(state.token ? { Authorization: 'Bearer ' + state.token } : {}),
+        },
+        body: opts.body ? JSON.stringify(opts.body) : undefined,
+      });
+    } catch (ex) {
+      lastError = new Error('Sem conexão com o ChamaAí. Confira sua internet e tente de novo.');
+      continue;
+    }
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) return data;
+    lastError = new Error(data.error || 'Algo deu errado. Tente de novo.');
+    if (res.status < 500) break;
+  }
+  throw lastError;
 }
 // ---------- Níveis e bordas (grátis, só CSS) ----------
 const LEVEL_NAMES = { 1: 'Iniciante', 2: 'Bronze', 3: 'Prata', 4: 'Ouro', 5: 'Diamante', 6: 'Lenda' };
@@ -109,7 +126,7 @@ function levelChipHtml(user) {
   return `<span class="level-chip lvl-${lvl}" title="Nível ${lvl} ${esc(levelNameOf(user))}">${lvl === 6 ? '👑 ' : ''}Nv ${lvl} ${esc(levelNameOf(user))}</span>`;
 }
 function avatarHtml(user) {
-  const a = (user && user.avatar) || '';
+  const a = user && typeof user.avatar === 'string' ? user.avatar : '';
   const inner = a.startsWith('data:image/') ? `<img src="${a}" alt="">`
     : a.startsWith('emoji:') ? esc(a.slice(6)) : '📣';
   // Lenda (nível 6) ganha a coroa sobre a foto.
@@ -458,7 +475,13 @@ async function loadContacts() {
       : '<li class="muted">Nenhum contato ainda. Adicione alguém pelo e-mail aqui em cima. 👆</li>';
     $('outgoing-list').innerHTML = data.outgoing.map((p) => personHtml(p,
       `<button class="btn small" data-remove="${p.friendshipId}">Cancelar</button>`, ' · aguardando')).join('');
-  } catch (ex) { toast(ex.message); }
+  } catch (ex) {
+    toast(ex.message);
+    if (!state.contacts.length) {
+      $('contacts-list').innerHTML = `<li class="muted">Não consegui carregar seus contatos agora. `
+        + `<button class="btn small primary" data-reload-contacts="1">Tentar de novo</button></li>`;
+    }
+  }
 }
 $('add-contact-form').addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -481,6 +504,7 @@ document.addEventListener('click', async (e) => {
     if (accept) { await api(`/api/contacts/${accept.dataset.accept}/respond`, { method: 'POST', body: { accept: true } }); loadContacts(); loadMissions(); }
     if (decline) { await api(`/api/contacts/${decline.dataset.decline}/respond`, { method: 'POST', body: { accept: false } }); loadContacts(); }
     if (remove) { await api(`/api/contacts/${remove.dataset.remove}`, { method: 'DELETE' }); loadContacts(); }
+    if (e.target.closest('[data-reload-contacts]')) loadContacts();
     if (call) inviteCall(call.dataset.call, 'direct');
     if (message) openConversation(message.dataset.message);
     if (photos) openPhotosViewer(photos.dataset.photos);

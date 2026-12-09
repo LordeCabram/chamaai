@@ -44,14 +44,22 @@ function loadDb() {
     fs.mkdirSync(DATA_DIR, { recursive: true });
     if (fs.existsSync(DB_FILE)) {
       const parsed = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
+      // Defensivo: banco antigo ou com registro malformado (null, tipo
+      // errado) não pode derrubar rota nenhuma. Coleção que não é lista
+      // vira lista vazia e registro que não é objeto é descartado.
+      const listOf = (v) => (Array.isArray(v)
+        ? v.filter((x) => x && typeof x === 'object')
+        : []);
       db = {
-        users: parsed.users || [],
-        friendships: parsed.friendships || [],
-        blocks: parsed.blocks || [],
-        reports: parsed.reports || [],
-        messages: parsed.messages || [],
-        photos: parsed.photos || [],
-        scoredFriendPairs: parsed.scoredFriendPairs || [],
+        users: listOf(parsed.users),
+        friendships: listOf(parsed.friendships),
+        blocks: listOf(parsed.blocks),
+        reports: listOf(parsed.reports),
+        messages: listOf(parsed.messages),
+        photos: listOf(parsed.photos),
+        scoredFriendPairs: Array.isArray(parsed.scoredFriendPairs)
+          ? parsed.scoredFriendPairs.filter((x) => typeof x === 'string')
+          : [],
       };
     }
   } catch (err) {
@@ -79,19 +87,19 @@ loadDb();
 // ---------- Utilidades ----------
 const id = () => crypto.randomUUID();
 const now = () => new Date().toISOString();
-const userById = (uid) => db.users.find((u) => u.id === uid);
-const userByEmail = (email) => db.users.find((u) => u.email === email);
+const userById = (uid) => db.users.find((u) => u && u.id === uid);
+const userByEmail = (email) => db.users.find((u) => u && u.email === email);
 const clean = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function isBlocked(a, b) {
   return db.blocks.some(
-    (x) => (x.blockerId === a && x.blockedId === b) || (x.blockerId === b && x.blockedId === a)
+    (x) => x && ((x.blockerId === a && x.blockedId === b) || (x.blockerId === b && x.blockedId === a))
   );
 }
 function friendshipBetween(a, b) {
   return db.friendships.find(
-    (f) => (f.fromId === a && f.toId === b) || (f.fromId === b && f.toId === a)
+    (f) => f && ((f.fromId === a && f.toId === b) || (f.fromId === b && f.toId === a))
   );
 }
 function areContacts(a, b) {
@@ -115,17 +123,17 @@ function publicMessage(m) {
   };
 }
 function unreadFrom(meId, otherId) {
-  return db.messages.filter((m) => m.fromId === otherId && m.toId === meId && !m.read).length;
+  return db.messages.filter((m) => m && m.fromId === otherId && m.toId === meId && !m.read).length;
 }
 // ---------- Fotos postadas (galeria do perfil e/ou status de 24h) ----------
 // Status é privado: só contato mútuo aceito vê (e o dono). Estranho não
 // vê nada. Status vencido some das listagens; se a foto também está na
 // galeria, ela continua lá, só perde o selo de status.
 function photoStatusActive(p, at = Date.now()) {
-  return !!p.isStatus && !!p.expiresAt && new Date(p.expiresAt).getTime() > at;
+  return !!p && !!p.isStatus && !!p.expiresAt && new Date(p.expiresAt).getTime() > at;
 }
 function photoVisible(p, at = Date.now()) {
-  return !!p.inGallery || photoStatusActive(p, at);
+  return !!p && (!!p.inGallery || photoStatusActive(p, at));
 }
 function publicPhoto(p) {
   return {
@@ -136,7 +144,7 @@ function publicPhoto(p) {
 }
 function visiblePhotosOf(ownerId) {
   return db.photos
-    .filter((p) => p.ownerId === ownerId && photoVisible(p))
+    .filter((p) => p && p.ownerId === ownerId && photoVisible(p))
     .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
 }
 function canViewPhotos(meId, owner) {
@@ -222,8 +230,17 @@ function ensureDaily(u) {
   ensureOwnerLevel(u);
   if (!Array.isArray(u.pendingToasts)) u.pendingToasts = [];
   const today = todayKey();
-  if (!u.missions || u.missions.date !== today) u.missions = freshDaily(today);
-  return u.missions;
+  if (!u.missions || typeof u.missions !== 'object' || u.missions.date !== today) {
+    u.missions = freshDaily(today);
+  }
+  // Formato antigo/parcial das missões: completa o que faltar em vez de quebrar.
+  const d = u.missions;
+  for (const k of ['photos', 'status', 'friends', 'call', 'pointsToday']) {
+    if (typeof d[k] !== 'number' || !(d[k] >= 0)) d[k] = 0;
+  }
+  if (!Array.isArray(d.chatContacts)) d.chatContacts = [];
+  if (!d.completed || typeof d.completed !== 'object') d.completed = {};
+  return d;
 }
 function missionProgress(u, m) {
   const d = ensureDaily(u);
@@ -291,16 +308,17 @@ function publicProfile(u, includeNowPlaying = false) {
   ensureOwnerLevel(u);
   return {
     id: u.id,
-    nickname: u.nickname,
+    nickname: typeof u.nickname === 'string' ? u.nickname : '',
     nameColor: NAME_COLORS.includes(u.nameColor) ? u.nameColor : '',
-    phrase: u.phrase || '',
-    avatar: u.avatar || '',
+    phrase: typeof u.phrase === 'string' ? u.phrase : '',
+    avatar: typeof u.avatar === 'string' ? u.avatar : '',
     status: online.has(u.id) ? (u.status || 'online') : 'offline',
     online: online.has(u.id),
     points: typeof u.points === 'number' ? u.points : 0,
     level: levelForPoints(u.points).level,
     levelName: levelForPoints(u.points).name,
-    nowPlaying: includeNowPlaying && u.showNowPlaying && u.nowPlaying ? u.nowPlaying : '',
+    nowPlaying: includeNowPlaying && u.showNowPlaying && typeof u.nowPlaying === 'string'
+      ? u.nowPlaying : '',
   };
 }
 function ownProfile(u) {
@@ -347,7 +365,7 @@ function sendTo(userId, obj) {
 function contactIdsOf(uid) {
   const ids = new Set();
   for (const f of db.friendships) {
-    if (f.status !== 'accepted') continue;
+    if (!f || f.status !== 'accepted') continue;
     if (f.fromId === uid) ids.add(f.toId);
     if (f.toId === uid) ids.add(f.fromId);
   }
@@ -564,21 +582,27 @@ app.get('/api/contacts', auth, (req, res) => {
   const incoming = [];
   const outgoing = [];
   for (const f of db.friendships) {
-    if (f.fromId !== me.id && f.toId !== me.id) continue;
-    const otherId = f.fromId === me.id ? f.toId : f.fromId;
-    const other = userById(otherId);
-    if (!other) continue;
-    const entry = { friendshipId: f.id, ...publicProfile(other, f.status === 'accepted'), email: other.email };
-    if (f.status === 'accepted') {
-      entry.unreadCount = unreadFrom(me.id, other.id);
-      const fotos = visiblePhotosOf(other.id);
-      entry.photoCount = fotos.length;
-      entry.statusCount = fotos.filter((p) => photoStatusActive(p)).length;
-      entry.hasStatus = entry.statusCount > 0;
+    // Um registro antigo/malformado não pode esvaziar a lista inteira:
+    // pula o que estiver quebrado e entrega o resto dos contatos.
+    try {
+      if (!f || (f.fromId !== me.id && f.toId !== me.id)) continue;
+      const otherId = f.fromId === me.id ? f.toId : f.fromId;
+      const other = userById(otherId);
+      if (!other) continue;
+      const entry = { friendshipId: f.id, ...publicProfile(other, f.status === 'accepted'), email: other.email };
+      if (f.status === 'accepted') {
+        entry.unreadCount = unreadFrom(me.id, other.id);
+        const fotos = visiblePhotosOf(other.id);
+        entry.photoCount = fotos.length;
+        entry.statusCount = fotos.filter((p) => photoStatusActive(p)).length;
+        entry.hasStatus = entry.statusCount > 0;
+      }
+      if (f.status === 'accepted') contacts.push(entry);
+      else if (f.toId === me.id) incoming.push(entry);
+      else outgoing.push(entry);
+    } catch (err) {
+      console.error('[ChamaAí] Contato ignorado por registro inválido:', err.message);
     }
-    if (f.status === 'accepted') contacts.push(entry);
-    else if (f.toId === me.id) incoming.push(entry);
-    else outgoing.push(entry);
   }
   res.json({ contacts, incoming, outgoing });
 });
@@ -834,6 +858,15 @@ app.post('/api/report', auth, (req, res) => {
   });
   saveDb();
   res.status(201).json({ ok: true });
+});
+
+// Erro inesperado responde JSON em pt-BR (nunca a página HTML de erro
+// do Express, que no celular vira só "Algo deu errado" sem explicação).
+// eslint-disable-next-line no-unused-vars
+app.use((err, req, res, next) => {
+  console.error('[ChamaAí] Erro na rota', req.method, req.path, '-', err && err.stack || err);
+  if (res.headersSent) return;
+  res.status(500).json({ error: 'Algo deu errado aqui no servidor. Tente de novo em instantes.' });
 });
 
 // ---------- WebSocket: presença, sinalização, chat ----------
