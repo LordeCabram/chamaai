@@ -173,6 +173,31 @@ const MISSIONS = [
   { id: 'call', icon: '🎥', title: 'Fazer 1 chamada de vídeo', points: 5, goal: 1 },
 ];
 const MAX_POINTS_PER_DAY = MISSIONS.reduce((sum, m) => sum + m.points, 0); // 60
+// Prêmio de entrada: conta nova nasce com 25 pontos de boas-vindas
+// (metade do caminho para o Bronze), uma única vez, só no cadastro.
+const WELCOME_POINTS = 25;
+// Conta do dono: nível máximo (Lenda) permanente, borda liberada.
+// Identificada só pelo hash SHA-256 do e-mail (minúsculas, sem espaços);
+// o e-mail em texto puro não entra no código (repositório público).
+const OWNER_EMAIL_SHA256 = 'aa7d6716b9b56ef9c57b0f2510642c2c47928d1b169b01cd5e9ed61dc3ed4065';
+const OWNER_MIN_POINTS = LEVELS[LEVELS.length - 1].points; // 2500 = Lenda
+function isOwnerAccount(u) {
+  if (!u || typeof u.email !== 'string') return false;
+  const hash = crypto.createHash('sha256').update(u.email.trim().toLowerCase()).digest('hex');
+  return hash === OWNER_EMAIL_SHA256;
+}
+// Garante o dono no nível máximo de forma persistente e idempotente.
+// Missões continuam valendo normalmente para ele (pontos só sobem).
+function ensureOwnerLevel(u) {
+  if (!u) return false;
+  if (typeof u.points !== 'number' || u.points < 0) u.points = 0;
+  if (isOwnerAccount(u) && u.points < OWNER_MIN_POINTS) {
+    u.points = OWNER_MIN_POINTS;
+    saveDb();
+    return true;
+  }
+  return false;
+}
 function levelForPoints(points) {
   let current = LEVELS[0];
   for (const l of LEVELS) if ((points || 0) >= l.points) current = l;
@@ -194,7 +219,7 @@ function freshDaily(date) {
   };
 }
 function ensureDaily(u) {
-  if (typeof u.points !== 'number' || u.points < 0) u.points = 0;
+  ensureOwnerLevel(u);
   if (!Array.isArray(u.pendingToasts)) u.pendingToasts = [];
   const today = todayKey();
   if (!u.missions || u.missions.date !== today) u.missions = freshDaily(today);
@@ -263,6 +288,7 @@ function touchLogin(u) {
 // no radar ou para pedido pendente, senão o áudio interfere na conversa.
 function publicProfile(u, includeNowPlaying = false) {
   if (!u) return null;
+  ensureOwnerLevel(u);
   return {
     id: u.id,
     nickname: u.nickname,
@@ -429,7 +455,8 @@ app.post('/api/register', async (req, res) => {
     nickname, nameColor: '', phrase: '', avatar: '', status: 'online',
     nowPlaying: '', showNowPlaying: true,
     radarOptIn: false, lat: null, lng: null, createdAt: now(),
-    points: 0, missions: null, pendingToasts: [],
+    points: WELCOME_POINTS, welcomeBonus: true, missions: null,
+    pendingToasts: [{ welcomeBonus: { points: WELCOME_POINTS } }],
   };
   db.users.push(user);
   touchLogin(user); // criar conta já é entrar hoje

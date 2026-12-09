@@ -333,14 +333,33 @@ function resizeImage(file, maxSide) {
 
 
 // ---------- Missões diárias e nível ----------
+// Fila de avisos: um toast de cada vez, sem um apagar o outro
+// (ex.: boas-vindas + missão de entrar hoje logo no cadastro).
+const toastQueue = [];
+let toastQueueRunning = false;
+function queueToast(text) {
+  toastQueue.push(text);
+  if (toastQueueRunning) return;
+  toastQueueRunning = true;
+  const next = () => {
+    const t = toastQueue.shift();
+    if (t === undefined) { toastQueueRunning = false; return; }
+    toast(t);
+    setTimeout(next, 3400);
+  };
+  next();
+}
 function missionNoticeToasts(notice) {
   if (!notice) return;
+  if (notice.welcomeBonus) {
+    queueToast(`🎁 Você ganhou ${notice.welcomeBonus.points} pontos de boas-vindas!`);
+  }
   if (notice.completedMission) {
     const m = notice.completedMission;
-    toast(`🎯 Missão completa: ${m.icon} ${m.title} (+${m.points} pontos)`);
+    queueToast(`🎯 Missão completa: ${m.icon} ${m.title} (+${m.points} pontos)`);
   }
   if (notice.leveledUp) {
-    setTimeout(() => toast(`🎉 Você subiu para o nível ${notice.leveledUp.name}!`), notice.completedMission ? 3400 : 0);
+    queueToast(`🎉 Você subiu para o nível ${notice.leveledUp.name}!`);
     sounds.wink();
   }
 }
