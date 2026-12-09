@@ -117,11 +117,38 @@ function cleanMessageText(v) {
   return v.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').trim().slice(0, MAX_MESSAGE_CHARS);
 }
 function publicMessage(m) {
+  const sticker = m && m.type === 'sticker' ? stickerById(m.sticker) : null;
   return {
-    id: m.id, fromId: m.fromId, toId: m.toId, text: m.text,
+    id: m.id, fromId: m.fromId, toId: m.toId,
+    type: sticker ? 'sticker' : 'text',
+    text: sticker ? '' : (typeof m.text === 'string' ? m.text : ''),
+    sticker: sticker ? sticker.id : null,
+    preview: sticker ? 'Figurinha 📣' : (typeof m.text === 'string' ? m.text.slice(0, 80) : ''),
     createdAt: m.createdAt, read: !!m.read,
   };
 }
+// ---------- Figurinhas da conversa ----------
+// Kit de boas-vindas do ChamaNego, liberado para todo mundo. A estrutura
+// já prevê kits futuros por nível/pagos: cada figurinha tem kit e nível
+// mínimo; a conta do dono sempre tem tudo liberado (regra do dono).
+const STICKERS = [
+  { id: 'oi', label: 'Oi!', file: 'sticker-oi.webp', kit: 'boas-vindas', minLevel: 1 },
+  { id: 'ououou', label: 'OU OU OU!', file: 'sticker-ououou.webp', kit: 'boas-vindas', minLevel: 1 },
+  { id: 'chama-ai', label: 'Chama aí!', file: 'sticker-chama-ai.webp', kit: 'boas-vindas', minLevel: 1 },
+  { id: 'to-online', label: 'Tô online', file: 'sticker-to-online.webp', kit: 'boas-vindas', minLevel: 1 },
+  { id: 'saudades', label: 'Saudades', file: 'sticker-saudades.webp', kit: 'boas-vindas', minLevel: 1 },
+  { id: 'kkkk', label: 'Kkkk', file: 'sticker-kkkk.webp', kit: 'boas-vindas', minLevel: 1 },
+  { id: 'boa-noite', label: 'Boa noite', file: 'sticker-boa-noite.webp', kit: 'boas-vindas', minLevel: 1 },
+  { id: 'te-amo', label: 'Te amo', file: 'sticker-te-amo.webp', kit: 'boas-vindas', minLevel: 1 },
+];
+function stickerById(id) { return STICKERS.find((s) => s.id === id) || null; }
+function canUseSticker(user, sticker) {
+  if (!user || !sticker) return false;
+  if (isOwnerAccount(user)) return true; // dono: tudo liberado
+  ensureOwnerLevel(user);
+  return levelForPoints(user.points || 0).level >= (sticker.minLevel || 1);
+}
+
 function unreadFrom(meId, otherId) {
   return db.messages.filter((m) => m && m.fromId === otherId && m.toId === meId && !m.read).length;
 }
@@ -386,7 +413,7 @@ function notifyContactsChanged(a, b) {
 // ---------- Express ----------
 const app = express();
 app.use(express.json({ limit: '2mb' }));
-// Pacote plano (sem subpasta public/): servir SOMENTE os 4 arquivos do
+// Pacote plano (sem subpasta public/): servir SOMENTE os arquivos do
 // frontend da mesma pasta. Nunca usar express.static(__dirname), que
 // exporia server.js, package.json e data/db.json.
 // Sem cache para o frontend: o celular sempre pega a versão nova
@@ -402,7 +429,7 @@ function sendNoCache(res, file) {
 // recarrega uma vez para pegar a versão nova (só precisa de internet).
 function frontendVersion() {
   const hash = crypto.createHash('sha256');
-  for (const file of ['index.html', 'app.js', 'style.css', 'splash.webp']) {
+  for (const file of ['index.html', 'app.js', 'style.css', 'splash.webp', ...STICKERS.map((s) => s.file)]) {
     try { hash.update(fs.readFileSync(path.join(__dirname, file))); } catch { /* arquivo ausente */ }
   }
   return hash.digest('hex').slice(0, 12);
@@ -422,6 +449,9 @@ app.get('/index.html', sendIndex);
 app.get('/style.css', (req, res) => sendNoCache(res, 'style.css'));
 app.get('/app.js', (req, res) => sendNoCache(res, 'app.js'));
 app.get('/splash.webp', (req, res) => sendNoCache(res, 'splash.webp'));
+for (const sticker of STICKERS) {
+  app.get('/' + sticker.file, (req, res) => sendNoCache(res, sticker.file));
+}
 app.get('/api/version', (req, res) => {
   res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
   res.json({ ok: true, app: 'ChamaAí', version: frontendVersion() });
@@ -692,10 +722,22 @@ app.post('/api/messages', auth, (req, res) => {
   if (!canMessage(me.id, other)) {
     return res.status(403).json({ error: 'Só dá para mandar mensagem para contatos aceitos.' });
   }
-  const text = cleanMessageText(req.body && req.body.text);
-  if (!text) return res.status(400).json({ error: 'Escreva uma mensagem.' });
+  const wantsSticker = !!(req.body && (req.body.type === 'sticker' || req.body.sticker));
+  let text = '';
+  let sticker = null;
+  if (wantsSticker) {
+    sticker = stickerById(clean(req.body.sticker, 40));
+    if (!sticker) return res.status(400).json({ error: 'Figurinha inválida.' });
+    if (!canUseSticker(me, sticker)) {
+      return res.status(403).json({ error: 'Essa figurinha ainda está bloqueada para o seu nível.' });
+    }
+  } else {
+    text = cleanMessageText(req.body && req.body.text);
+    if (!text) return res.status(400).json({ error: 'Escreva uma mensagem.' });
+  }
   const message = {
-    id: id(), fromId: me.id, toId: other.id, text,
+    id: id(), fromId: me.id, toId: other.id,
+    type: sticker ? 'sticker' : 'text', text, sticker: sticker ? sticker.id : null,
     createdAt: now(), read: false,
   };
   db.messages.push(message);

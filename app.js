@@ -36,6 +36,21 @@ const state = {
 const EMOTICONS = ['😀','😂','😍','😎','😉','😜','😴','😱','🥳','😡','👍','👏','🙏','❤️','💔','🎵','📣','🔥','⭐','🌙','☀️','🍕','⚽','🎮'];
 const AVATAR_EMOJIS = ['📣','😎','🦁','🐼','🦊','🐸','🚀','🎧','⚽','🌟'];
 const WINKS = ['❤️','😘','🥳','🔥','⭐','💃'];
+// Emojis da conversa (toca e entra no campo de texto)
+const DM_EMOJIS = ['😀','😂','🤣','😍','🥰','😘','😎','😉','😜','🤔','😴','😱','🥳','😡','😢','🙏','👍','👏','💪','❤️','💔','🔥','⭐','🎵','📣','⚽','🎮','🍕','☀️','🌙','✅','👀'];
+// Kit de boas-vindas do ChamaNego: liberado para todo mundo. Kits futuros
+// por nível/pagos entram aqui com minLevel maior (dono sempre liberado).
+const STICKERS = [
+  { id: 'oi', label: 'Oi!', file: 'sticker-oi.webp', kit: 'boas-vindas', minLevel: 1 },
+  { id: 'ououou', label: 'OU OU OU!', file: 'sticker-ououou.webp', kit: 'boas-vindas', minLevel: 1 },
+  { id: 'chama-ai', label: 'Chama aí!', file: 'sticker-chama-ai.webp', kit: 'boas-vindas', minLevel: 1 },
+  { id: 'to-online', label: 'Tô online', file: 'sticker-to-online.webp', kit: 'boas-vindas', minLevel: 1 },
+  { id: 'saudades', label: 'Saudades', file: 'sticker-saudades.webp', kit: 'boas-vindas', minLevel: 1 },
+  { id: 'kkkk', label: 'Kkkk', file: 'sticker-kkkk.webp', kit: 'boas-vindas', minLevel: 1 },
+  { id: 'boa-noite', label: 'Boa noite', file: 'sticker-boa-noite.webp', kit: 'boas-vindas', minLevel: 1 },
+  { id: 'te-amo', label: 'Te amo', file: 'sticker-te-amo.webp', kit: 'boas-vindas', minLevel: 1 },
+];
+function stickerById(id) { return STICKERS.find((s) => s.id === id) || null; }
 // Enfeites de apelido estilo MSN (caracteres especiais no nome)
 const NAME_DECOR = ['★','♥','♫','✿','☀','☾','⚡','✚','ღ','ツ','♛','✩','~*','*~','•°','°•'];
 function nameHtml(user) {
@@ -535,7 +550,14 @@ function addDmMsg(m) {
   div.dataset.msgId = m.id;
   const status = mine
     ? ` <span class="read-status">${m.read ? '✓✓ lida' : '✓ enviada'}</span>` : '';
-  div.innerHTML = `${esc(m.text)}<span class="time">${esc(dmTime(m.createdAt))}${status}</span>`;
+  const sticker = m.type === 'sticker' ? stickerById(m.sticker) : null;
+  if (sticker) {
+    div.classList.add('sticker-msg');
+    div.innerHTML = `<img class="sticker-img" src="${sticker.file}" alt="Figurinha ${esc(sticker.label)}">` +
+      `<span class="time">${esc(dmTime(m.createdAt))}${status}</span>`;
+  } else {
+    div.innerHTML = `${esc(m.text)}<span class="time">${esc(dmTime(m.createdAt))}${status}</span>`;
+  }
   $('dm-box').appendChild(div);
   $('dm-box').scrollTop = $('dm-box').scrollHeight;
 }
@@ -597,6 +619,57 @@ $('dm-form').addEventListener('submit', async (e) => {
     $('dm-input').value = text; // não perde o que a pessoa escreveu
     toast(ex.message);
   }
+});
+
+// Painel 😀 da conversa: emojis entram no campo; figurinha envia na hora.
+$('dm-emojis').innerHTML = DM_EMOJIS.map((e) =>
+  `<button type="button" data-dm-emoji="${e}" aria-label="Emoji ${e}">${e}</button>`).join('');
+function renderDmStickers() {
+  $('dm-stickers').innerHTML = STICKERS.map((s) => {
+  const locked = levelOf(state.me) < (s.minLevel || 1);
+  return `<button type="button" data-dm-sticker="${s.id}" ${locked ? 'disabled' : ''} ` +
+    `aria-label="Figurinha ${esc(s.label)}${locked ? ' (bloqueada)' : ''}">` +
+    `<img src="${s.file}" alt="">${locked ? '<span class="sticker-lock">🔒</span>' : ''}</button>`;
+  }).join('');
+}
+renderDmStickers();
+function setDmPickerTab(tab) {
+  document.querySelectorAll('[data-picker-tab]').forEach((b) =>
+    b.classList.toggle('primary', b.dataset.pickerTab === tab));
+  $('dm-emojis').classList.toggle('hidden', tab !== 'emojis');
+  $('dm-stickers').classList.toggle('hidden', tab !== 'stickers');
+}
+$('dm-emoji-btn').addEventListener('click', () => {
+  const picker = $('dm-picker');
+  const opening = picker.classList.contains('hidden');
+  picker.classList.toggle('hidden', !opening);
+  $('dm-emoji-btn').setAttribute('aria-expanded', opening ? 'true' : 'false');
+  if (opening) { renderDmStickers(); $('dm-box').scrollTop = $('dm-box').scrollHeight; }
+});
+document.querySelectorAll('[data-picker-tab]').forEach((b) =>
+  b.addEventListener('click', () => setDmPickerTab(b.dataset.pickerTab)));
+$('dm-emojis').addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-dm-emoji]');
+  if (!btn) return;
+  const input = $('dm-input');
+  input.value = (input.value + btn.dataset.dmEmoji).slice(0, 2000);
+  input.focus();
+});
+$('dm-stickers').addEventListener('click', async (e) => {
+  const btn = e.target.closest('[data-dm-sticker]');
+  const conv = state.openConversation;
+  if (!btn || btn.disabled || !conv) return;
+  btn.disabled = true;
+  try {
+    const data = await api('/api/messages', {
+      method: 'POST', body: { toUserId: conv.id, type: 'sticker', sticker: btn.dataset.dmSticker },
+    });
+    const empty = $('dm-box').querySelector('.msg.system');
+    if (empty) empty.remove();
+    addDmMsg(data.message);
+    loadMissions(); // figurinha conta na missão de conversar
+  } catch (ex) { toast(ex.message); }
+  btn.disabled = false;
 });
 
 // ---------- Fotos: galeria do perfil e status de 24h ----------
@@ -883,7 +956,9 @@ function handleWs(msg) {
         addDmMsg(msg.message);
         markConversationRead(fromId);
       } else {
-        toast(`💬 Nova mensagem de ${msg.from ? msg.from.nickname : 'um contato'}`);
+        toast(msg.message && msg.message.type === 'sticker'
+          ? `📣 Figurinha de ${msg.from ? msg.from.nickname : 'um contato'}`
+          : `💬 Nova mensagem de ${msg.from ? msg.from.nickname : 'um contato'}`);
         loadContacts();
       }
       sounds.message();

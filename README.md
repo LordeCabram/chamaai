@@ -7,7 +7,7 @@ Nenhum asset, logo ou som da Microsoft/MSN é usado.
 
 Interface em pt-BR, pensada para celular.
 
-Este é o **pacote plano**: só 9 arquivos soltos, sem nenhuma subpasta,
+Este é o **pacote plano**: só 17 arquivos soltos, sem nenhuma subpasta,
 para subir pelo navegador do celular (o upload móvel do GitHub não
 preserva pastas).
 
@@ -20,6 +20,14 @@ preserva pastas).
 | `style.css` | Visual retrô + mascote megafone (SVG) |
 | `app.js` | WebRTC, chat, acessórios, sons WebAudio |
 | `splash.webp` | Imagem da tela de entrada (ChamaNego) |
+| `sticker-oi.webp` | Figurinha do ChamaNego: Oi! |
+| `sticker-ououou.webp` | Figurinha do ChamaNego: OU OU OU! |
+| `sticker-chama-ai.webp` | Figurinha do ChamaNego: Chama aí! |
+| `sticker-to-online.webp` | Figurinha do ChamaNego: Tô online |
+| `sticker-saudades.webp` | Figurinha do ChamaNego: Saudades |
+| `sticker-kkkk.webp` | Figurinha do ChamaNego: Kkkk |
+| `sticker-boa-noite.webp` | Figurinha do ChamaNego: Boa noite |
+| `sticker-te-amo.webp` | Figurinha do ChamaNego: Te amo |
 | `package.json` | Dependências e comandos (`npm start`) |
 | `package-lock.json` | Versões exatas das dependências |
 | `render.yaml` | Configura o Render sozinho (Blueprint) |
@@ -48,7 +56,7 @@ as contas em `data/db.json`. Não precisa subir pasta nenhuma.
   **bloquear** (impede contato, chamada, radar e roleta).
 - **Segurança básica**: senha com hash, token com expiração, validação de
   entrada, limites de tamanho e tela de aviso **18+** com regras de uso.
-  O servidor serve só `index.html`, `style.css`, `app.js` e `splash.webp` — o código do
+  O servidor serve só `index.html`, `style.css`, `app.js`, `splash.webp` e as figurinhas `sticker-*.webp` — o código do
   servidor e o banco nunca ficam expostos na web.
 
 ## Publicar: GitHub + Render (passo a passo)
@@ -57,7 +65,7 @@ as contas em `data/db.json`. Não precisa subir pasta nenhuma.
 
 1. Crie um repositório público chamado `chamaai` em <https://github.com/new>.
 2. Dentro dele, toque em **Add file → Upload files**.
-3. Selecione os **9 arquivos** deste pacote de uma vez (os arquivos soltos,
+3. Selecione os **17 arquivos** deste pacote de uma vez (os arquivos soltos,
    não um `.zip` fechado) e toque em **Commit changes**.
 
 ### 2. Hospedar no Render

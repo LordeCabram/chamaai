@@ -113,7 +113,16 @@
     </div>
     <div id="dm-box"></div>
     <p class="muted">Mensagem normal, sem videochamada: se a pessoa estiver offline, ela vê quando entrar. 💬</p>
+    <div id="dm-picker" class="hidden">
+      <div class="dm-picker-tabs">
+        <button type="button" class="btn small primary" data-picker-tab="emojis">😀 Emojis</button>
+        <button type="button" class="btn small" data-picker-tab="stickers">📣 Figurinhas</button>
+      </div>
+      <div id="dm-emojis"></div>
+      <div id="dm-stickers" class="hidden"></div>
+    </div>
     <form id="dm-form" class="row">
+      <button id="dm-emoji-btn" class="btn dm-emoji-btn" type="button" aria-label="Emojis e figurinhas" aria-expanded="false">😀</button>
       <input id="dm-input" type="text" maxlength="2000" placeholder="Digite sua mensagem…" autocomplete="off" enterkeyhint="send">
       <button class="btn primary" type="submit">Enviar</button>
     </form>
