@@ -10,12 +10,20 @@ const state = {
   ws: null,
   iceServers: [{ urls: 'stun:stun.l.google.com:19302' }],
   localStream: null,
+  localStreamPromise: null,
   pc: null,
   partner: null,
   inCall: false,
   searching: false,
   callStartedAt: null,
   timerInt: null,
+  ringTimer: null,
+  connectTimer: null,
+  disconnectTimer: null,
+  callSeq: 0, // invalida fluxos assíncronos de chamadas já encerradas
+  pendingSignals: [], // oferta/ICE que chegam antes do RTCPeerConnection existir
+  pendingIce: [],
+  remoteConnected: false,
   incomingCallId: null,
   pendingAvatar: null,
 };
@@ -124,7 +132,7 @@ $('auth-form').addEventListener('submit', async (e) => {
   }
 });
 $('btn-logout').addEventListener('click', () => {
-  endCall(true);
+  endCall(true, false); // libera câmera/microfone antes de sair
   if (state.ws) state.ws.close();
   state.token = ''; state.me = null;
   localStorage.removeItem('chamaai_token');
@@ -419,21 +427,39 @@ function handleWs(msg) {
       break;
     case 'call:cancelled':
       $('incoming-call').classList.add('hidden');
+      state.incomingCallId = null;
+      if (!state.inCall) stopLocalStream(); // quem chamou desistiu: solta câmera/mic
       break;
     case 'call:declined':
       toast('A pessoa recusou a chamada.');
-      resetCallUi();
+      clearRingTimer();
+      teardownPeer(); // para as tracks locais e fecha a conexão
+      state.searching = false;
+      resetCallUi(true);
       break;
     case 'call:matched':
+      clearRingTimer();
       startPeer(msg.partner, msg.initiator);
       break;
-    case 'call:ended':
+    case 'call:ended': {
+      const wasSearchingNext = state.searching && msg.reason === 'next';
       if (state.inCall || state.searching) {
-        addSystemMsg(msg.reason === 'next' ? 'Você pulou para a próxima pessoa.' : 'A chamada terminou.');
+        addSystemMsg(msg.reason === 'next' && !wasSearchingNext
+          ? 'A pessoa pulou para a próxima.'
+          : 'A chamada terminou.');
       }
-      teardownPeer();
-      if (!state.searching) resetCallUi();
+      teardownPeer(); // parceiro saiu/desligou: para tracks e fecha a conexão
+      if (wasSearchingNext) {
+        // Fui eu que apertei "Próximo": continuo procurando, sem mídia aberta.
+        state.searching = true;
+        setStageText('Procurando a próxima pessoa… 📡');
+        setCallButtons();
+      } else {
+        state.searching = false;
+        resetCallUi(true);
+      }
       break;
+    }
     case 'signal':
       handleSignal(msg.data);
       break;
@@ -466,20 +492,105 @@ function handleWs(msg) {
       break;
     case 'error':
       toast(msg.message);
+      if (state.searching && !state.inCall) {
+        // Ex.: pessoa offline/ocupada ao chamar: não ficar segurando o microfone.
+        clearRingTimer();
+        teardownPeer();
+        state.searching = false;
+        resetCallUi(true);
+      }
       break;
   }
 }
 
 // ---------- Vídeo WebRTC ----------
+// Regra de ouro: câmera/microfone SÓ ficam abertos durante a chamada
+// (ou na prévia enquanto toca para um contato). Ao encerrar por qualquer
+// motivo, TODAS as tracks locais são paradas com track.stop(), para o
+// aparelho liberar o microfone para outros apps (ex.: WhatsApp).
+function mediaErrorMessage(ex) {
+  const name = ex && ex.name;
+  if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+    return 'Câmera/microfone bloqueados. Toque no cadeado do navegador, permita câmera e microfone para este site e tente de novo.';
+  }
+  if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+    return 'Não encontrei câmera ou microfone neste aparelho.';
+  }
+  if (name === 'NotReadableError' || name === 'TrackStartError') {
+    return 'A câmera ou o microfone já está em uso por outro aplicativo. Feche o outro app e tente de novo.';
+  }
+  if (name === 'OverconstrainedError' || name === 'ConstraintNotSatisfiedError') {
+    return 'A câmera deste aparelho não aceitou a configuração pedida. Tente de novo.';
+  }
+  if (name === 'SecurityError' || !window.isSecureContext) {
+    return 'Câmera/microfone só funcionam em conexão segura (HTTPS). Abra o ChamaAí pelo link oficial.';
+  }
+  return 'Não consegui abrir câmera/microfone. Verifique a permissão do navegador e tente de novo.';
+}
+function stopLocalStream() {
+  if (state.localStream) {
+    for (const track of state.localStream.getTracks()) {
+      try { track.onended = null; track.stop(); } catch { /* já parada */ }
+    }
+    state.localStream = null;
+  }
+  state.localStreamPromise = null;
+  const local = $('local-video');
+  if (local) { local.srcObject = null; local.classList.add('hidden'); }
+  updateToggleButtons();
+}
 async function ensureLocalStream() {
-  if (state.localStream) return state.localStream;
-  state.localStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
-  $('local-video').srcObject = state.localStream;
-  return state.localStream;
+  if (state.localStream && state.localStream.getTracks().some((t) => t.readyState === 'live')) {
+    return state.localStream;
+  }
+  if (state.localStreamPromise) return state.localStreamPromise;
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    throw new Error(mediaErrorMessage({ name: 'SecurityError' }));
+  }
+  state.localStreamPromise = (async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'user' },
+        audio: { echoCancellation: true, noiseSuppression: true },
+      });
+      state.localStream = stream;
+      const local = $('local-video');
+      local.srcObject = stream;
+      local.classList.remove('hidden');
+      if (local.play) local.play().catch(() => {});
+      updateToggleButtons();
+      return stream;
+    } catch (ex) {
+      state.localStream = null;
+      throw new Error(mediaErrorMessage(ex));
+    } finally {
+      state.localStreamPromise = null;
+    }
+  })();
+  return state.localStreamPromise;
 }
 function setStageText(text) {
   $('stage-text').textContent = text;
   $('stage-placeholder').classList.remove('hidden');
+}
+function hideStageText() {
+  $('stage-placeholder').classList.add('hidden');
+}
+function updateToggleButtons() {
+  const audio = state.localStream && state.localStream.getAudioTracks()[0];
+  const video = state.localStream && state.localStream.getVideoTracks()[0];
+  const muteBtn = $('btn-mute');
+  const camBtn = $('btn-camera');
+  if (muteBtn) {
+    const muted = !audio || !audio.enabled;
+    muteBtn.textContent = muted ? '🔊 Ativar som' : '🔇 Silenciar';
+    muteBtn.setAttribute('aria-pressed', muted ? 'true' : 'false');
+  }
+  if (camBtn) {
+    const off = !video || !video.enabled;
+    camBtn.textContent = off ? '📷 Ligar câmera' : '📷 Desligar câmera';
+    camBtn.setAttribute('aria-pressed', off ? 'true' : 'false');
+  }
 }
 function setCallButtons() {
   $('btn-random').classList.toggle('hidden', state.inCall || state.searching);
@@ -488,82 +599,180 @@ function setCallButtons() {
   $('btn-mute').classList.toggle('hidden', !state.inCall);
   $('btn-camera').classList.toggle('hidden', !state.inCall);
   for (const id of ['btn-nudge', 'btn-wink', 'btn-report', 'btn-block']) $(id).disabled = !state.inCall;
+  updateToggleButtons();
 }
-function resetCallUi() {
+function clearRingTimer() {
+  if (state.ringTimer) clearTimeout(state.ringTimer);
+  state.ringTimer = null;
+}
+function clearConnectTimers() {
+  if (state.connectTimer) clearTimeout(state.connectTimer);
+  if (state.disconnectTimer) clearTimeout(state.disconnectTimer);
+  state.connectTimer = null;
+  state.disconnectTimer = null;
+}
+function resetCallUi(goToContacts) {
   state.inCall = false;
   state.searching = false;
   state.partner = null;
+  state.remoteConnected = false;
   $('partner-bar').classList.add('hidden');
-  $('remote-video').srcObject = null;
+  const remote = $('remote-video');
+  remote.srcObject = null;
+  stopLocalStream(); // garantia extra: nada de mídia aberta fora da chamada
   setStageText('Toque em Chamar alguém para entrar na roleta, ou chame um contato / pessoa do radar.');
   setCallButtons();
-}
-async function startPeer(partner, initiator) {
-  state.partner = partner;
-  state.inCall = true;
-  state.searching = false;
-  switchTab('video');
-  $('stage-placeholder').classList.add('hidden');
-  $('partner-bar').classList.remove('hidden');
-  $('partner-name').textContent = '🎥 ' + partner.nickname;
-  addSystemMsg(`Conectado com ${partner.nickname}. Diga oi! 📣`);
-  startTimer();
-  setCallButtons();
-  try {
-    const stream = await ensureLocalStream();
-    const pc = new RTCPeerConnection({ iceServers: state.iceServers });
-    state.pc = pc;
-    stream.getTracks().forEach((t) => pc.addTrack(t, stream));
-    pc.ontrack = (ev) => { $('remote-video').srcObject = ev.streams[0]; };
-    pc.onicecandidate = (ev) => {
-      if (ev.candidate) sendWs({ type: 'signal', data: { kind: 'ice', candidate: ev.candidate } });
-    };
-    pc.onconnectionstatechange = () => {
-      if (['failed', 'disconnected', 'closed'].includes(pc.connectionState) && state.pc === pc) {
-        addSystemMsg('A conexão de vídeo caiu.');
-      }
-    };
-    if (initiator) {
-      const offer = await pc.createOffer();
-      await pc.setLocalDescription(offer);
-      sendWs({ type: 'signal', data: { kind: 'offer', sdp: pc.localDescription } });
-    }
-  } catch (ex) {
-    toast('Não consegui abrir câmera/microfone. Verifique a permissão do navegador.');
-    endCall();
-  }
-}
-async function handleSignal(data) {
-  const pc = state.pc;
-  if (!pc || !data) return;
-  try {
-    if (data.kind === 'offer') {
-      await pc.setRemoteDescription(data.sdp);
-      const answer = await pc.createAnswer();
-      await pc.setLocalDescription(answer);
-      sendWs({ type: 'signal', data: { kind: 'answer', sdp: pc.localDescription } });
-    } else if (data.kind === 'answer') {
-      await pc.setRemoteDescription(data.sdp);
-    } else if (data.kind === 'ice' && data.candidate) {
-      await pc.addIceCandidate(data.candidate).catch(() => {});
-    }
-  } catch { /* sinalização fora de ordem; ignora */ }
+  if (goToContacts && state.me) switchTab('contacts');
 }
 function teardownPeer() {
-  if (state.pc) { state.pc.close(); state.pc = null; }
+  state.callSeq += 1; // invalida startPeer/ensureLocalStream ainda em andamento
+  clearConnectTimers();
+  if (state.pc) {
+    const pc = state.pc;
+    state.pc = null;
+    pc.ontrack = null;
+    pc.onicecandidate = null;
+    pc.onconnectionstatechange = null;
+    pc.oniceconnectionstatechange = null;
+    try { pc.close(); } catch { /* já fechada */ }
+  }
+  state.pendingSignals = [];
+  state.pendingIce = [];
+  state.remoteConnected = false;
   stopTimer();
   state.inCall = false;
   state.partner = null;
   $('partner-bar').classList.add('hidden');
   $('remote-video').srcObject = null;
+  stopLocalStream(); // <-- libera câmera e microfone do aparelho
   setCallButtons();
 }
-function endCall(silent) {
+function endCall(silent, goToContacts = true) {
+  clearRingTimer();
   sendWs({ type: 'call:end' });
   sendWs({ type: 'call:cancel' });
+  sendWs({ type: 'random:leave' });
   teardownPeer();
   state.searching = false;
-  if (!silent) resetCallUi();
+  if (!silent) resetCallUi(goToContacts);
+}
+async function startPeer(partner, initiator) {
+  const mySeq = state.callSeq;
+  state.partner = partner;
+  state.inCall = true;
+  state.searching = false;
+  state.remoteConnected = false;
+  switchTab('video');
+  $('partner-bar').classList.remove('hidden');
+  $('partner-name').textContent = '🎥 ' + partner.nickname;
+  setStageText(`Conectando vídeo com ${partner.nickname}… 📡`);
+  setCallButtons();
+  try {
+    const stream = await ensureLocalStream();
+    if (mySeq !== state.callSeq || !state.inCall) {
+      // A chamada acabou enquanto a câmera abria: não segurar a mídia.
+      stopLocalStream();
+      return;
+    }
+    const pc = new RTCPeerConnection({ iceServers: state.iceServers });
+    state.pc = pc;
+    stream.getTracks().forEach((t) => pc.addTrack(t, stream));
+    pc.ontrack = (ev) => {
+      if (state.pc !== pc) return;
+      const remote = $('remote-video');
+      remote.srcObject = ev.streams[0];
+      if (remote.play) remote.play().catch(() => {});
+      state.remoteConnected = true;
+      hideStageText();
+    };
+    pc.onicecandidate = (ev) => {
+      if (ev.candidate) sendWs({ type: 'signal', data: { kind: 'ice', candidate: ev.candidate } });
+    };
+    const failConnection = (message) => {
+      if (state.pc !== pc || mySeq !== state.callSeq) return;
+      addSystemMsg(message);
+      toast(message);
+      endCall(); // libera câmera/microfone e avisa o outro lado
+    };
+    pc.onconnectionstatechange = () => {
+      if (state.pc !== pc) return;
+      if (pc.connectionState === 'connected') {
+        clearConnectTimers();
+        state.remoteConnected = true;
+        hideStageText();
+        addSystemMsg(`Conectado com ${partner.nickname}. Diga oi! 📣`);
+        startTimer();
+      } else if (pc.connectionState === 'disconnected') {
+        setStageText('Conexão instável, tentando reconectar… 📡');
+        clearTimeout(state.disconnectTimer);
+        state.disconnectTimer = setTimeout(() => {
+          failConnection('A conexão de vídeo caiu. Tente chamar de novo.');
+        }, 8000);
+      } else if (pc.connectionState === 'failed') {
+        failConnection('Não consegui conectar o vídeo. Verifique a internet dos dois aparelhos e tente de novo.');
+      }
+    };
+    pc.oniceconnectionstatechange = () => {
+      if (state.pc !== pc) return;
+      if (pc.iceConnectionState === 'failed') {
+        failConnection('Não consegui conectar o vídeo. Verifique a internet dos dois aparelhos e tente de novo.');
+      }
+    };
+    // Se o vídeo não conectar, avisar em vez de deixar tela muda/preta.
+    clearTimeout(state.connectTimer);
+    state.connectTimer = setTimeout(() => {
+      if (!state.remoteConnected) {
+        failConnection('O vídeo demorou demais para conectar. Verifique câmera, microfone e internet dos dois lados e tente de novo.');
+      }
+    }, 25000);
+    // Sinais que chegaram antes do PC existir (oferta/ICE) não se perdem.
+    const queued = state.pendingSignals;
+    state.pendingSignals = [];
+    for (const data of queued) await handleSignal(data);
+    if (mySeq !== state.callSeq || state.pc !== pc) return;
+    if (initiator) {
+      const offer = await pc.createOffer();
+      if (mySeq !== state.callSeq || state.pc !== pc) return;
+      await pc.setLocalDescription(offer);
+      sendWs({ type: 'signal', data: { kind: 'offer', sdp: pc.localDescription } });
+    }
+  } catch (ex) {
+    if (mySeq !== state.callSeq) { stopLocalStream(); return; }
+    toast(ex.message || mediaErrorMessage(ex));
+    addSystemMsg(ex.message || mediaErrorMessage(ex));
+    endCall();
+  }
+}
+async function handleSignal(data) {
+  if (!data) return;
+  const pc = state.pc;
+  if (!pc) {
+    // Oferta/ICE cedo demais: guardar para quando o PC for criado.
+    if (state.pendingSignals.length < 60) state.pendingSignals.push(data);
+    return;
+  }
+  try {
+    if (data.kind === 'offer') {
+      await pc.setRemoteDescription(data.sdp);
+      const queuedIce = state.pendingIce;
+      state.pendingIce = [];
+      for (const c of queuedIce) await pc.addIceCandidate(c).catch(() => {});
+      const answer = await pc.createAnswer();
+      await pc.setLocalDescription(answer);
+      sendWs({ type: 'signal', data: { kind: 'answer', sdp: pc.localDescription } });
+    } else if (data.kind === 'answer') {
+      await pc.setRemoteDescription(data.sdp);
+      const queuedIce = state.pendingIce;
+      state.pendingIce = [];
+      for (const c of queuedIce) await pc.addIceCandidate(c).catch(() => {});
+    } else if (data.kind === 'ice' && data.candidate) {
+      if (!pc.remoteDescription) {
+        if (state.pendingIce.length < 60) state.pendingIce.push(data.candidate);
+      } else {
+        await pc.addIceCandidate(data.candidate).catch(() => {});
+      }
+    }
+  } catch { /* sinalização fora de ordem; ignora */ }
 }
 function startTimer() {
   state.callStartedAt = Date.now();
@@ -576,50 +785,97 @@ function startTimer() {
 function stopTimer() { if (state.timerInt) clearInterval(state.timerInt); state.timerInt = null; }
 
 async function inviteCall(userId, mode) {
+  const mySeq = state.callSeq;
   try {
-    await ensureLocalStream();
-  } catch { toast('Permita câmera e microfone para chamar.'); return; }
+    await ensureLocalStream(); // prévia enquanto toca; liberada se recusar/cancelar
+  } catch (ex) { toast(ex.message); return; }
+  if (mySeq !== state.callSeq) { stopLocalStream(); return; }
   switchTab('video');
   state.searching = true;
   setStageText('Chamando… 📣');
   setCallButtons();
   sendWs({ type: 'call:invite', toUserId: userId, mode });
+  clearRingTimer();
+  state.ringTimer = setTimeout(() => {
+    if (state.searching && !state.inCall) {
+      toast('A pessoa não atendeu.');
+      endCall(); // solta câmera/microfone e volta para os contatos
+    }
+  }, 45000);
 }
-$('btn-random').addEventListener('click', async () => {
-  try { await ensureLocalStream(); } catch { toast('Permita câmera e microfone para entrar na roleta.'); return; }
+$('btn-random').addEventListener('click', () => {
+  // Sem abrir câmera/microfone enquanto procura: só abre ao conectar.
   state.searching = true;
+  switchTab('video');
   setStageText('Procurando alguém… 📡');
   setCallButtons();
   sendWs({ type: 'random:join' });
 });
 $('btn-next').addEventListener('click', () => {
-  teardownPeer();
+  teardownPeer(); // encerra e libera a mídia da chamada atual
   state.searching = true;
   setStageText('Procurando a próxima pessoa… 📡');
   setCallButtons();
   sendWs({ type: 'random:next' });
 });
-$('btn-end').addEventListener('click', () => endCall());
+$('btn-end').addEventListener('click', () => {
+  addSystemMsg('Você encerrou a chamada.');
+  endCall();
+});
 $('btn-mute').addEventListener('click', () => {
   const track = state.localStream && state.localStream.getAudioTracks()[0];
   if (!track) return;
   track.enabled = !track.enabled;
-  $('btn-mute').textContent = track.enabled ? '🔇 Mudo' : '🔊 Som';
+  updateToggleButtons();
+  toast(track.enabled ? 'Microfone ligado.' : 'Microfone silenciado.');
 });
 $('btn-camera').addEventListener('click', () => {
   const track = state.localStream && state.localStream.getVideoTracks()[0];
   if (!track) return;
   track.enabled = !track.enabled;
-  $('btn-camera').textContent = track.enabled ? '📷 Câmera' : '🚫 Câmera';
+  updateToggleButtons();
+  toast(track.enabled ? 'Câmera ligada.' : 'Câmera desligada.');
 });
 $('btn-accept').addEventListener('click', async () => {
   $('incoming-call').classList.add('hidden');
-  try { await ensureLocalStream(); } catch { toast('Permita câmera e microfone para atender.'); }
-  sendWs({ type: 'call:accept', callId: state.incomingCallId });
+  const callId = state.incomingCallId;
+  state.incomingCallId = null;
+  try {
+    await ensureLocalStream();
+  } catch (ex) {
+    toast(ex.message);
+    sendWs({ type: 'call:decline', callId }); // sem câmera/mic, não aceita
+    stopLocalStream();
+    return;
+  }
+  sendWs({ type: 'call:accept', callId });
 });
 $('btn-decline').addEventListener('click', () => {
   $('incoming-call').classList.add('hidden');
   sendWs({ type: 'call:decline', callId: state.incomingCallId });
+  state.incomingCallId = null;
+  if (!state.inCall) stopLocalStream();
+});
+// Sair da página ou esconder a aba: encerrar e liberar câmera/microfone,
+// para nunca ficar segurando o microfone de outros apps (ex.: WhatsApp).
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && (state.inCall || state.searching)) {
+    endCall();
+    toast('Chamada encerrada e câmera/microfone liberados.');
+  }
+});
+window.addEventListener('pagehide', () => {
+  if (state.inCall || state.searching) {
+    sendWs({ type: 'call:end' });
+    sendWs({ type: 'call:cancel' });
+  }
+  teardownPeer();
+  state.searching = false;
+  if (state.ws) { try { state.ws.close(); } catch { /* ok */ } }
+});
+window.addEventListener('beforeunload', () => {
+  teardownPeer();
+  state.searching = false;
 });
 
 // ---------- Acessórios da chamada ----------

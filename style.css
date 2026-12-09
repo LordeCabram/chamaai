@@ -140,6 +140,15 @@ input[type="text"], input[type="email"], input[type="password"], select {
   position: absolute; inset: 0; display: flex; flex-direction: column;
   align-items: center; justify-content: center; text-align: center;
   color: #d9f2ff; padding: 20px; z-index: 2;
+  background: rgba(6, 34, 46, .55); /* estado "conectando" legível sobre o vídeo */
+}
+#stage-text { font-size: 17px; font-weight: 700; text-shadow: 0 1px 4px rgba(0,0,0,.7); }
+/* Botão de encerrar: grande e impossível de não ver durante a chamada */
+.btn.end-call {
+  flex: 1 1 170px; padding: 15px 18px; font-size: 17px;
+  background: linear-gradient(180deg, #ff6b6b, #d92b2b);
+  border: 2px solid #8f1414; color: #fff;
+  box-shadow: 0 4px 14px rgba(217, 43, 43, .45);
 }
 #partner-bar {
   position: absolute; top: 0; left: 0; right: 0; z-index: 4;

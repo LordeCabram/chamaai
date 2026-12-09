@@ -104,7 +104,7 @@
         <div class="mascot" aria-hidden="true"></div>
         <p id="stage-text">Toque em <strong>Chamar alguém</strong> para entrar na roleta, ou chame um contato / pessoa do radar.</p>
       </div>
-      <video id="local-video" autoplay playsinline muted></video>
+      <video id="local-video" class="hidden" autoplay playsinline muted></video>
       <div id="partner-bar" class="hidden">
         <span id="partner-name"></span>
         <span id="call-timer"></span>
@@ -116,9 +116,9 @@
     <div class="row wrap">
       <button id="btn-random" class="btn primary">🎲 Chamar alguém</button>
       <button id="btn-next" class="btn hidden">⏭️ Próximo</button>
-      <button id="btn-end" class="btn danger hidden">📴 Encerrar</button>
-      <button id="btn-mute" class="btn hidden">🔇 Mudo</button>
-      <button id="btn-camera" class="btn hidden">📷 Câmera</button>
+      <button id="btn-end" class="btn danger end-call hidden">📴 Encerrar chamada</button>
+      <button id="btn-mute" class="btn hidden" aria-pressed="false">🔇 Silenciar</button>
+      <button id="btn-camera" class="btn hidden" aria-pressed="false">📷 Desligar câmera</button>
     </div>
     <div class="row wrap" id="call-tools">
       <button id="btn-nudge" class="btn" disabled>📣 Chamar atenção</button>
