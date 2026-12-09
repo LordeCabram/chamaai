@@ -71,6 +71,7 @@
     <div class="me-info">
       <div class="me-name"><span id="me-dot" class="dot online"></span><strong id="me-nickname"></strong></div>
       <div id="me-phrase" class="muted"></div>
+      <div id="me-level" class="me-level"></div>
       <div id="me-nowplaying" class="nowplaying hidden"></div>
     </div>
     <button id="btn-profile" class="btn small">Perfil</button>
@@ -82,6 +83,7 @@
     <button data-tab="radar" class="tab">📡 Radar</button>
     <button data-tab="video" class="tab">🎥 Vídeo</button>
     <button data-tab="photos" class="tab">📷 Fotos</button>
+    <button data-tab="missions" class="tab">🎯 Missões</button>
   </nav>
 
   <!-- Contatos -->
@@ -144,6 +146,31 @@
 
     <h3>Minhas fotos</h3>
     <div id="my-photos" class="photo-grid"></div>
+  </div>
+
+  <!-- Missões diárias, nível e bordas -->
+  <div id="tab-missions" class="tab-page hidden">
+    <div id="level-card">
+      <div id="level-avatar" class="avatar big"></div>
+      <div class="level-info">
+        <div id="level-title">🎯 Seu nível</div>
+        <div id="level-points" class="muted"></div>
+        <div class="level-bar"><div id="level-bar-fill"></div></div>
+        <div id="level-next" class="muted"></div>
+      </div>
+    </div>
+    <h3>🎯 Missões de hoje</h3>
+    <p class="muted">Missões iguais para todo mundo, renovam todo dia. Máximo de 60 pontos por dia. Subindo de nível, a borda da sua foto muda sozinha. 📣</p>
+    <ul id="missions-list" class="missions"></ul>
+    <p id="missions-total" class="missions-total"></p>
+    <div class="level-legend">
+      <span class="level-chip lvl-1">Nv 1 Iniciante</span>
+      <span class="level-chip lvl-2">Nv 2 Bronze · 50</span>
+      <span class="level-chip lvl-3">Nv 3 Prata · 150</span>
+      <span class="level-chip lvl-4">Nv 4 Ouro · 400</span>
+      <span class="level-chip lvl-5">Nv 5 Diamante · 1.000</span>
+      <span class="level-chip lvl-6">👑 Nv 6 Lenda · 2.500</span>
+    </div>
   </div>
 
   <!-- Radar -->

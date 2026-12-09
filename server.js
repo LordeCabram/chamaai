@@ -38,7 +38,7 @@ const STATUSES = ['online', 'ausente', 'ocupado'];
 const NAME_COLORS = ['', 'verde', 'amarelo', 'azul', 'vermelho', 'roxo', 'rosa', 'laranja'];
 
 // ---------- Banco em arquivo JSON (escrita atômica) ----------
-let db = { users: [], friendships: [], blocks: [], reports: [], messages: [], photos: [] };
+let db = { users: [], friendships: [], blocks: [], reports: [], messages: [], photos: [], scoredFriendPairs: [] };
 function loadDb() {
   try {
     fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -51,6 +51,7 @@ function loadDb() {
         reports: parsed.reports || [],
         messages: parsed.messages || [],
         photos: parsed.photos || [],
+        scoredFriendPairs: parsed.scoredFriendPairs || [],
       };
     }
   } catch (err) {
@@ -149,6 +150,113 @@ function notifyPhotosChanged(ownerId) {
     if (!isBlocked(ownerId, cid)) sendTo(cid, { type: 'photos:changed', userId: ownerId });
   }
 }
+
+// ---------- Níveis, bordas e missões diárias ----------
+// Missões iguais para todo mundo, geradas pelo app, renovam todo dia
+// (fuso America/Sao_Paulo). Máximo de 60 pontos/dia. Nada de ponto por
+// foto/mensagem individual: só completa a missão ao atingir a meta, e
+// repetir a ação não repontua (anti-farm).
+const LEVELS = [
+  { level: 1, name: 'Iniciante', points: 0 },
+  { level: 2, name: 'Bronze', points: 50 },
+  { level: 3, name: 'Prata', points: 150 },
+  { level: 4, name: 'Ouro', points: 400 },
+  { level: 5, name: 'Diamante', points: 1000 },
+  { level: 6, name: 'Lenda', points: 2500 },
+];
+const MISSIONS = [
+  { id: 'login', icon: '📅', title: 'Entrar no ChamaAí hoje', points: 5, goal: 1 },
+  { id: 'photos', icon: '📷', title: 'Postar 3 fotos', points: 15, goal: 3 },
+  { id: 'status', icon: '⏳', title: 'Colocar 1 status', points: 10, goal: 1 },
+  { id: 'friends', icon: '👥', title: 'Adicionar 2 amigos novos', points: 20, goal: 2 },
+  { id: 'chat', icon: '💬', title: 'Conversar com 3 pessoas diferentes', points: 5, goal: 3 },
+  { id: 'call', icon: '🎥', title: 'Fazer 1 chamada de vídeo', points: 5, goal: 1 },
+];
+const MAX_POINTS_PER_DAY = MISSIONS.reduce((sum, m) => sum + m.points, 0); // 60
+function levelForPoints(points) {
+  let current = LEVELS[0];
+  for (const l of LEVELS) if ((points || 0) >= l.points) current = l;
+  const next = LEVELS.find((l) => l.level === current.level + 1) || null;
+  return { ...current, next, pointsToNext: next ? next.points - (points || 0) : 0 };
+}
+function todayKey(at = new Date()) {
+  // Data do dia em America/Sao_Paulo (YYYY-MM-DD), para a virada das missões.
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).formatToParts(at);
+  const get = (t) => parts.find((p) => p.type === t).value;
+  return `${get('year')}-${get('month')}-${get('day')}`;
+}
+function freshDaily(date) {
+  return {
+    date, photos: 0, status: 0, friends: 0, chatContacts: [], call: 0,
+    completed: {}, pointsToday: 0,
+  };
+}
+function ensureDaily(u) {
+  if (typeof u.points !== 'number' || u.points < 0) u.points = 0;
+  if (!Array.isArray(u.pendingToasts)) u.pendingToasts = [];
+  const today = todayKey();
+  if (!u.missions || u.missions.date !== today) u.missions = freshDaily(today);
+  return u.missions;
+}
+function missionProgress(u, m) {
+  const d = ensureDaily(u);
+  if (m.id === 'login') return d.completed.login ? 1 : 0;
+  if (m.id === 'chat') return Math.min(d.chatContacts.length, m.goal);
+  return Math.min(d[m.id] || 0, m.goal);
+}
+function missionsPayload(u) {
+  const d = ensureDaily(u);
+  const lvl = levelForPoints(u.points);
+  return {
+    date: d.date,
+    points: u.points,
+    level: lvl.level,
+    levelName: lvl.name,
+    nextLevel: lvl.next ? { level: lvl.next.level, name: lvl.next.name, points: lvl.next.points } : null,
+    pointsToNext: lvl.pointsToNext,
+    pointsToday: d.pointsToday,
+    maxPointsToday: MAX_POINTS_PER_DAY,
+    missions: MISSIONS.map((m) => ({
+      id: m.id, icon: m.icon, title: m.title, points: m.points, goal: m.goal,
+      progress: missionProgress(u, m), done: !!d.completed[m.id],
+    })),
+  };
+}
+// Concede a missão uma única vez por dia. Avisa na hora via WebSocket se
+// a pessoa estiver online; se estiver offline, guarda o aviso para o
+// próximo GET /api/missions (toast ao completar / ao subir de nível).
+function completeMission(u, missionId) {
+  if (!u) return false;
+  const d = ensureDaily(u);
+  const mission = MISSIONS.find((m) => m.id === missionId);
+  if (!mission || d.completed[missionId]) return false;
+  const before = levelForPoints(u.points).level;
+  d.completed[missionId] = true;
+  d.pointsToday += mission.points;
+  u.points += mission.points;
+  const lvl = levelForPoints(u.points);
+  const leveledUp = lvl.level > before ? { level: lvl.level, name: lvl.name } : null;
+  saveDb();
+  const notice = {
+    completedMission: { id: mission.id, icon: mission.icon, title: mission.title, points: mission.points },
+    leveledUp,
+  };
+  if (online.has(u.id)) {
+    sendTo(u.id, { type: 'missions:update', ...notice, missions: missionsPayload(u) });
+  } else {
+    u.pendingToasts.push(notice);
+    saveDb();
+  }
+  if (leveledUp) broadcastPresence(u.id); // contatos veem a borda nova
+  return true;
+}
+// Entrar no app hoje (login, cadastro, sessão restaurada ou buscar missões).
+function touchLogin(u) {
+  ensureDaily(u);
+  completeMission(u, 'login');
+}
 // Perfil público: NUNCA inclui e-mail nem coordenadas.
 // "Ouvindo agora" só vai para contato mútuo aceito (includeNowPlaying),
 // para aparecer na lista de contatos/perfil — nunca na videochamada,
@@ -163,6 +271,9 @@ function publicProfile(u, includeNowPlaying = false) {
     avatar: u.avatar || '',
     status: online.has(u.id) ? (u.status || 'online') : 'offline',
     online: online.has(u.id),
+    points: typeof u.points === 'number' ? u.points : 0,
+    level: levelForPoints(u.points).level,
+    levelName: levelForPoints(u.points).name,
     nowPlaying: includeNowPlaying && u.showNowPlaying && u.nowPlaying ? u.nowPlaying : '',
   };
 }
@@ -318,8 +429,10 @@ app.post('/api/register', async (req, res) => {
     nickname, nameColor: '', phrase: '', avatar: '', status: 'online',
     nowPlaying: '', showNowPlaying: true,
     radarOptIn: false, lat: null, lng: null, createdAt: now(),
+    points: 0, missions: null, pendingToasts: [],
   };
   db.users.push(user);
+  touchLogin(user); // criar conta já é entrar hoje
   saveDb();
   res.status(201).json({ token: issueToken(user), user: ownProfile(user) });
 });
@@ -331,10 +444,24 @@ app.post('/api/login', async (req, res) => {
   if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
     return res.status(401).json({ error: 'E-mail ou senha incorretos.' });
   }
+  touchLogin(user);
   res.json({ token: issueToken(user), user: ownProfile(user) });
 });
 
-app.get('/api/me', auth, (req, res) => res.json({ user: ownProfile(req.user) }));
+app.get('/api/me', auth, (req, res) => {
+  touchLogin(req.user); // sessão restaurada também é entrar hoje
+  res.json({ user: ownProfile(req.user) });
+});
+
+// Missões de hoje, nível e pontos. Entrega (e limpa) os avisos guardados
+// de missão completada / subida de nível enquanto a pessoa estava offline.
+app.get('/api/missions', auth, (req, res) => {
+  touchLogin(req.user);
+  const pendingToasts = Array.isArray(req.user.pendingToasts) ? req.user.pendingToasts : [];
+  req.user.pendingToasts = [];
+  if (pendingToasts.length) saveDb();
+  res.json({ ...missionsPayload(req.user), pendingToasts });
+});
 
 app.patch('/api/me', auth, (req, res) => {
   const u = req.user;
@@ -457,6 +584,19 @@ app.post('/api/contacts/:friendshipId/respond', auth, (req, res) => {
   }
   if (req.body.accept) {
     f.status = 'accepted';
+    // Missão de amigos: conta para os dois lados, mas o mesmo par nunca
+    // pontua de novo (remover e readicionar não farma ponto).
+    const pairKey = [me.id, f.fromId].sort().join(':');
+    if (!db.scoredFriendPairs.includes(pairKey)) {
+      db.scoredFriendPairs.push(pairKey);
+      for (const uid of [me.id, f.fromId]) {
+        const u = userById(uid);
+        if (!u) continue;
+        const d = ensureDaily(u);
+        d.friends += 1;
+        if (d.friends >= 2) completeMission(u, 'friends');
+      }
+    }
   } else {
     db.friendships = db.friendships.filter((x) => x.id !== f.id);
   }
@@ -508,6 +648,12 @@ app.post('/api/messages', auth, (req, res) => {
     createdAt: now(), read: false,
   };
   db.messages.push(message);
+  // Missão de conversa: 1 contato conta uma vez por dia, não por mensagem.
+  const daily = ensureDaily(me);
+  if (!daily.chatContacts.includes(other.id)) {
+    daily.chatContacts.push(other.id);
+    if (daily.chatContacts.length >= 3) completeMission(me, 'chat');
+  }
   saveDb();
   sendTo(other.id, { type: 'message:new', message: publicMessage(message), from: publicProfile(me, true) });
   res.status(201).json({ message: publicMessage(message) });
@@ -580,6 +726,13 @@ app.post('/api/photos', auth, (req, res) => {
     expiresAt: isStatus ? new Date(created.getTime() + STATUS_TTL_MS).toISOString() : null,
   };
   db.photos.push(photo);
+  const daily = ensureDaily(me);
+  daily.photos += 1;
+  if (daily.photos >= 3) completeMission(me, 'photos');
+  if (isStatus) {
+    daily.status += 1;
+    completeMission(me, 'status');
+  }
   saveDb();
   notifyPhotosChanged(me.id);
   res.status(201).json({ photo: publicPhoto(photo) });
@@ -675,6 +828,14 @@ function endPair(uid, reason) {
 function pairUp(a, b, mode) {
   partnerOf.set(a, b);
   partnerOf.set(b, a);
+  // Chamada direta aceita ou roleta que conectou: missão de chamada
+  // para os dois (uma vez por dia; completeMission trava a repetição).
+  for (const uid of [a, b]) {
+    const u = userById(uid);
+    if (!u) continue;
+    ensureDaily(u).call += 1;
+    completeMission(u, 'call');
+  }
   sendTo(a, { type: 'call:matched', mode, initiator: true, partner: publicProfile(userById(b)) });
   sendTo(b, { type: 'call:matched', mode, initiator: false, partner: publicProfile(userById(a)) });
 }
@@ -706,6 +867,7 @@ wss.on('connection', (ws, req) => {
   if (previous && previous !== ws) previous.close(4002, 'replaced');
   online.set(me.id, ws);
   ws.userId = me.id;
+  touchLogin(me);
   send(ws, { type: 'hello', user: ownProfile(me) });
   broadcastPresence(me.id);
 

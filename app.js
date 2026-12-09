@@ -31,6 +31,7 @@ const state = {
   pendingPhoto: null,     // dataURL da foto escolhida, aguardando publicar
   photoFilter: 'normal',  // filtro escolhido na prévia
   photosViewer: null,     // { userId, nickname, photos, index } aberto
+  missions: null,         // missões de hoje / nível (GET /api/missions)
 };
 const EMOTICONS = ['😀','😂','😍','😎','😉','😜','😴','😱','🥳','😡','👍','👏','🙏','❤️','💔','🎵','📣','🔥','⭐','🌙','☀️','🍕','⚽','🎮'];
 const AVATAR_EMOJIS = ['📣','😎','🦁','🐼','🦊','🐸','🚀','🎧','⚽','🌟'];
@@ -89,11 +90,36 @@ async function api(path, opts = {}) {
   if (!res.ok) throw new Error(data.error || 'Algo deu errado. Tente de novo.');
   return data;
 }
+// ---------- Níveis e bordas (grátis, só CSS) ----------
+const LEVEL_NAMES = { 1: 'Iniciante', 2: 'Bronze', 3: 'Prata', 4: 'Ouro', 5: 'Diamante', 6: 'Lenda' };
+const LEVEL_POINTS = [0, 50, 150, 400, 1000, 2500];
+function levelOf(user) {
+  if (!user) return 1;
+  if (user.level >= 1 && user.level <= 6) return user.level;
+  let lvl = 1;
+  LEVEL_POINTS.forEach((p, i) => { if ((user.points || 0) >= p) lvl = i + 1; });
+  return lvl;
+}
+function levelNameOf(user) {
+  return (user && user.levelName) || LEVEL_NAMES[levelOf(user)];
+}
+function levelClass(user) { return 'lvl-' + levelOf(user); }
+function levelChipHtml(user) {
+  const lvl = levelOf(user);
+  return `<span class="level-chip lvl-${lvl}" title="Nível ${lvl} ${esc(levelNameOf(user))}">${lvl === 6 ? '👑 ' : ''}Nv ${lvl} ${esc(levelNameOf(user))}</span>`;
+}
 function avatarHtml(user) {
-  const a = user.avatar || '';
-  if (a.startsWith('data:image/')) return `<img src="${a}" alt="">`;
-  if (a.startsWith('emoji:')) return esc(a.slice(6));
-  return '📣';
+  const a = (user && user.avatar) || '';
+  const inner = a.startsWith('data:image/') ? `<img src="${a}" alt="">`
+    : a.startsWith('emoji:') ? esc(a.slice(6)) : '📣';
+  // Lenda (nível 6) ganha a coroa sobre a foto.
+  return inner + (levelOf(user) === 6 ? '<span class="crown" aria-hidden="true">👑</span>' : '');
+}
+// Aplica a borda do nível num elemento .avatar já existente na tela.
+function paintAvatar(el, user) {
+  if (!el) return;
+  el.className = el.className.replace(/\blvl-\d\b/g, '').trim() + ' ' + levelClass(user);
+  el.innerHTML = avatarHtml(user);
 }
 function statusLabel(s) {
   return { online: 'Online', ausente: 'Ausente', ocupado: 'Ocupado', offline: 'Offline' }[s] || s;
@@ -160,7 +186,7 @@ $('btn-logout').addEventListener('click', () => {
   endCall(true, false); // libera câmera/microfone antes de sair
   if (state.ws) state.ws.close();
   state.token = ''; state.me = null;
-  state.contacts = []; state.openConversation = null;
+  state.contacts = []; state.openConversation = null; state.missions = null;
   localStorage.removeItem('chamaai_token');
   $('app').classList.add('hidden');
   $('auth').classList.remove('hidden');
@@ -188,6 +214,7 @@ async function enterApp() {
   renderMe();
   connectWs();
   loadContacts();
+  loadMissions();
   $('radar-toggle').checked = !!state.me.radarOptIn;
   if (state.me.radarOptIn) refreshRadar();
 }
@@ -196,10 +223,12 @@ async function enterApp() {
 function renderMe() {
   const me = state.me;
   if (!me) return;
-  $('me-avatar').innerHTML = avatarHtml(me);
+  paintAvatar($('me-avatar'), me);
   $('me-nickname').innerHTML = nameHtml(me);
   $('me-dot').className = 'dot ' + (me.status || 'online');
   $('me-phrase').textContent = me.phrase || statusLabel(me.status);
+  $('me-level').innerHTML = levelChipHtml(me) +
+    ` <span class="muted">${me.points || 0} pontos</span>`;
   const np = $('me-nowplaying');
   if (me.showNowPlaying && me.nowPlaying) {
     np.textContent = '🎵 ouvindo: ' + me.nowPlaying;
@@ -209,7 +238,7 @@ function renderMe() {
 $('btn-profile').addEventListener('click', () => {
   const me = state.me;
   state.pendingAvatar = me.avatar || '';
-  $('profile-avatar-preview').innerHTML = avatarHtml(me);
+  paintAvatar($('profile-avatar-preview'), me);
   $('profile-nickname').value = me.nickname;
   $('profile-namecolor').value = me.nameColor || '';
   updateNamePreview();
@@ -302,19 +331,74 @@ function resizeImage(file, maxSide) {
   });
 }
 
+
+// ---------- Missões diárias e nível ----------
+function missionNoticeToasts(notice) {
+  if (!notice) return;
+  if (notice.completedMission) {
+    const m = notice.completedMission;
+    toast(`🎯 Missão completa: ${m.icon} ${m.title} (+${m.points} pontos)`);
+  }
+  if (notice.leveledUp) {
+    setTimeout(() => toast(`🎉 Você subiu para o nível ${notice.leveledUp.name}!`), notice.completedMission ? 3400 : 0);
+    sounds.wink();
+  }
+}
+async function loadMissions() {
+  if (!state.me) return;
+  try {
+    const data = await api('/api/missions');
+    state.missions = data;
+    // Mantém meu nível/pontos (e a borda) em dia em toda a tela.
+    state.me.points = data.points;
+    state.me.level = data.level;
+    state.me.levelName = data.levelName;
+    renderMe();
+    paintAvatar($('level-avatar'), state.me);
+    $('level-title').innerHTML = `🎯 Nível ${data.level} — ${esc(data.levelName)}`;
+    $('level-points').textContent = `${data.points} pontos no total`;
+    if (data.nextLevel) {
+      const prevPoints = LEVEL_POINTS[data.level - 1] || 0;
+      const span = data.nextLevel.points - prevPoints;
+      const pct = span > 0 ? Math.min(100, Math.round(((data.points - prevPoints) / span) * 100)) : 100;
+      $('level-bar-fill').style.width = pct + '%';
+      $('level-next').textContent =
+        `Faltam ${data.pointsToNext} pontos para o nível ${data.nextLevel.level} ${data.nextLevel.name}.`;
+    } else {
+      $('level-bar-fill').style.width = '100%';
+      $('level-next').textContent = '👑 Nível máximo! Você é Lenda do ChamaAí.';
+    }
+    $('missions-list').innerHTML = data.missions.map((m) => `
+      <li class="mission${m.done ? ' done' : ''}">
+        <span class="mission-icon">${m.done ? '✅' : m.icon}</span>
+        <span class="mission-info">
+          <span class="mission-title">${esc(m.title)}</span>
+          <span class="mission-progress">${m.done ? 'Concluída!' : `${m.progress}/${m.goal}`}</span>
+        </span>
+        <span class="mission-points">+${m.points} pts</span>
+      </li>`).join('');
+    $('missions-total').textContent =
+      `Hoje: ${data.pointsToday} de ${data.maxPointsToday} pontos. As missões renovam todo dia. 🎯`;
+    // Avisos guardados enquanto estava offline (missão/nível).
+    for (const notice of data.pendingToasts || []) missionNoticeToasts(notice);
+    if ((data.pendingToasts || []).length) loadContacts();
+  } catch { /* missões são bônus: se falhar, o app segue normal */ }
+}
+
 // ---------- Abas ----------
 document.querySelectorAll('#main-tabs .tab').forEach((tab) => {
   tab.addEventListener('click', () => switchTab(tab.dataset.tab));
 });
 function switchTab(name) {
   document.querySelectorAll('#main-tabs .tab').forEach((t) => t.classList.toggle('active', t.dataset.tab === name));
-  for (const page of ['contacts', 'radar', 'video', 'conversation', 'photos']) {
+  for (const page of ['contacts', 'radar', 'video', 'conversation', 'photos', 'missions']) {
     $('tab-' + page).classList.toggle('hidden', page !== name);
   }
   // Saiu da conversa de texto: mensagem nova volta a contar como não lida.
   if (name !== 'conversation') state.openConversation = null;
   if (name === 'radar' && state.me && state.me.radarOptIn) refreshRadar();
   if (name === 'photos' && state.me) loadMyPhotos();
+  if (name === 'missions' && state.me) loadMissions();
 }
 
 // ---------- Contatos ----------
@@ -328,9 +412,9 @@ function personHtml(p, actionsHtml, subExtra = '', showNowPlaying = false, compa
   const photoLine = showPhotos && (p.hasStatus || p.photoCount)
     ? `<div class="sub photo-line">${p.hasStatus ? '📷 Status novo — toque para ver' : '📷 Toque para ver as fotos'}</div>` : '';
   return `<li class="person">
-    <div class="avatar${showPhotos && p.hasStatus ? ' has-status' : ''}${showPhotos ? ' clickable' : ''}"${photoAttr}>${avatarHtml(p)}</div>
+    <div class="avatar ${levelClass(p)}${showPhotos && p.hasStatus ? ' has-status' : ''}${showPhotos ? ' clickable' : ''}"${photoAttr}>${avatarHtml(p)}</div>
     <div class="info${showPhotos ? ' clickable' : ''}"${photoAttr}>
-      <div class="name"><span class="dot ${esc(p.status)}"></span>${nameHtml(p)}</div>
+      <div class="name"><span class="dot ${esc(p.status)}"></span>${nameHtml(p)}${levelChipHtml(p)}</div>
       <div class="sub">${esc(p.phrase || statusLabel(p.status))}${subExtra}</div>${np}${photoLine}
     </div>
     <div class="actions${compactActions ? ' compact' : ''}">${actionsHtml}</div>
@@ -375,7 +459,7 @@ document.addEventListener('click', async (e) => {
   const photos = e.target.closest('[data-photos]');
   const delPhoto = e.target.closest('[data-delete-photo]');
   try {
-    if (accept) { await api(`/api/contacts/${accept.dataset.accept}/respond`, { method: 'POST', body: { accept: true } }); loadContacts(); }
+    if (accept) { await api(`/api/contacts/${accept.dataset.accept}/respond`, { method: 'POST', body: { accept: true } }); loadContacts(); loadMissions(); }
     if (decline) { await api(`/api/contacts/${decline.dataset.decline}/respond`, { method: 'POST', body: { accept: false } }); loadContacts(); }
     if (remove) { await api(`/api/contacts/${remove.dataset.remove}`, { method: 'DELETE' }); loadContacts(); }
     if (call) inviteCall(call.dataset.call, 'direct');
@@ -418,7 +502,7 @@ async function markConversationRead(userId) {
 async function openConversation(userId) {
   const contact = state.contacts.find((c) => c.id === userId) || { id: userId, nickname: 'Contato', status: 'offline' };
   state.openConversation = contact;
-  $('dm-avatar').innerHTML = avatarHtml(contact);
+  paintAvatar($('dm-avatar'), contact);
   $('dm-name').innerHTML = nameHtml(contact);
   $('dm-dot').className = 'dot ' + (contact.status || 'offline');
   $('dm-status').textContent = contact.online
@@ -431,7 +515,7 @@ async function openConversation(userId) {
     const data = await api(`/api/messages/${userId}`);
     if (!state.openConversation || state.openConversation.id !== userId) return;
     state.openConversation = data.contact;
-    $('dm-avatar').innerHTML = avatarHtml(data.contact);
+    paintAvatar($('dm-avatar'), data.contact);
     $('dm-name').innerHTML = nameHtml(data.contact);
     $('dm-dot').className = 'dot ' + (data.contact.status || 'offline');
     $('dm-status').textContent = data.contact.online
@@ -464,6 +548,7 @@ $('dm-form').addEventListener('submit', async (e) => {
     const empty = $('dm-box').querySelector('.msg.system');
     if (empty) empty.remove();
     addDmMsg(data.message);
+    loadMissions(); // missão de conversar com 3 pessoas
     $('dm-input').focus();
   } catch (ex) {
     $('dm-input').value = text; // não perde o que a pessoa escreveu
@@ -574,6 +659,7 @@ $('btn-photo-publish').addEventListener('click', async () => {
     toast('Foto publicada! 📷📣');
     loadMyPhotos();
     loadContacts();
+    loadMissions(); // missões de fotos/status
   } catch (ex) {
     err.textContent = ex.message;
     err.classList.remove('hidden');
@@ -677,6 +763,11 @@ function handleWs(msg) {
     case 'contacts:changed':
       loadContacts();
       if (state.me.radarOptIn) refreshRadar();
+      break;
+    case 'missions:update':
+      missionNoticeToasts(msg);
+      loadMissions();
+      loadContacts(); // minha borda/nível em dia
       break;
     case 'photos:changed':
       loadContacts(); // indicador de status na lista

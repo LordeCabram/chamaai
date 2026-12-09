@@ -301,7 +301,6 @@ body.nudge { animation: nudge .45s ease-in-out 3; }
 }
 
 /* Fotos: galeria do perfil e status de 24h */
-.avatar.has-status { box-shadow: 0 0 0 3px #57c84b, 0 0 0 5px #ffd500; }
 .clickable { cursor: pointer; }
 .person .sub.photo-line { color: #2e7d32; font-weight: 700; }
 #photo-editor {
@@ -334,3 +333,78 @@ body.nudge { animation: nudge .45s ease-in-out 3; }
 #photos-viewer-caption { font-weight: 600; word-break: break-word; }
 #photos-close { width: 100%; margin-top: 10px; padding: 12px; }
 #photos-counter { flex: 1; text-align: center; }
+
+/* Níveis e bordas por categoria (grátis, só CSS — sem custo pra ninguém).
+   O anel de status novo usa outline, para não brigar com a borda do nível. */
+.avatar { position: relative; overflow: visible; }
+.avatar img { border-radius: 11px; }
+.avatar .crown {
+  position: absolute; top: -16px; right: -9px; font-size: 21px; z-index: 2;
+  transform: rotate(14deg); filter: drop-shadow(0 2px 3px rgba(0,0,0,.45));
+  pointer-events: none;
+}
+.avatar.big .crown { top: -20px; right: -11px; font-size: 28px; }
+.avatar.lvl-1 { border: 3px solid #9aa7ad; box-shadow: 0 0 0 1px #6e7c83; }
+.avatar.lvl-2 { border: 3px solid #b87333; box-shadow: 0 0 0 1px #7a4a1f, 0 0 7px rgba(184,115,51,.65); }
+.avatar.lvl-3 { border: 3px solid #d7dee3; box-shadow: 0 0 0 1px #8fa3ad, 0 0 9px rgba(192,208,218,.9); }
+.avatar.lvl-4 { border: 3px solid #f5c542; box-shadow: 0 0 0 1px #b8860b, 0 0 12px rgba(245,197,66,.85); animation: lvl-glow 2.2s ease-in-out infinite; }
+.avatar.lvl-5 { border: 3px solid #35b6ff; box-shadow: 0 0 0 1px #1478d4, 0 0 15px rgba(53,182,255,.95); animation: lvl-glow 1.6s ease-in-out infinite; }
+.avatar.lvl-6 { border: 4px solid #ffd500; box-shadow: 0 0 0 3px #1a9e4b, 0 0 18px rgba(255,213,0,.95); animation: lvl-glow 1.3s ease-in-out infinite; }
+@keyframes lvl-glow {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.18); }
+}
+.avatar.has-status { outline: 3px dashed #57c84b; outline-offset: 3px; }
+.level-chip {
+  display: inline-flex; align-items: center; gap: 2px; flex: none;
+  font-size: 11px; font-weight: 800; line-height: 1.5;
+  padding: 1px 8px; border-radius: 999px; border: 1.5px solid;
+  background: #fff; white-space: nowrap;
+}
+.level-chip.lvl-1 { color: #5b6b72; border-color: #9aa7ad; background: #eef2f4; }
+.level-chip.lvl-2 { color: #7a4a1f; border-color: #b87333; background: #f7e8da; }
+.level-chip.lvl-3 { color: #54666f; border-color: #aebec6; background: #f2f6f8; }
+.level-chip.lvl-4 { color: #8a6408; border-color: #f5c542; background: #fff6d9; }
+.level-chip.lvl-5 { color: #0b5fa5; border-color: #35b6ff; background: #e3f4ff; }
+.level-chip.lvl-6 { color: #0b5a1e; border-color: #1a9e4b; background: linear-gradient(90deg, #e4ffd9, #fff3b0); }
+.me-level { display: flex; align-items: center; gap: 6px; margin-top: 3px; font-size: 13px; }
+#main-tabs .tab { font-size: 13px; padding: 10px 2px; }
+
+/* Missões diárias */
+#level-card {
+  display: flex; gap: 14px; align-items: center;
+  background: #fff; border: 1px solid #d4e9f4; border-radius: 14px;
+  padding: 14px; margin-bottom: 6px;
+}
+#level-card .avatar.big { margin: 0; }
+.level-info { flex: 1; min-width: 0; }
+#level-title { font-size: 18px; font-weight: 800; color: var(--bg1); }
+.level-bar {
+  height: 12px; border-radius: 999px; background: #e2f2fa;
+  border: 1px solid #bfe0ef; overflow: hidden; margin: 7px 0 5px;
+}
+#level-bar-fill {
+  height: 100%; width: 0; border-radius: 999px;
+  background: linear-gradient(90deg, #57c84b, #ffd500);
+  transition: width .5s ease;
+}
+.missions { list-style: none; margin: 0; padding: 0; }
+.mission {
+  display: flex; gap: 10px; align-items: center;
+  background: #fff; border: 1px solid #d4e9f4; border-radius: 14px;
+  padding: 11px 12px; margin-bottom: 8px;
+}
+.mission.done { background: #eef9e6; border-color: #b5df9c; }
+.mission-icon { font-size: 24px; flex: none; }
+.mission-info { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.mission-title { font-weight: 700; }
+.mission.done .mission-title { color: #2e7d32; }
+.mission-progress { color: var(--muted); font-size: 13px; font-weight: 600; }
+.mission.done .mission-progress { color: #2e7d32; }
+.mission-points {
+  flex: none; font-weight: 800; color: #8a6408;
+  background: #fff6d9; border: 1.5px solid #f5c542;
+  border-radius: 999px; padding: 3px 10px; font-size: 13px;
+}
+.missions-total { font-weight: 800; color: var(--bg1); text-align: center; }
+.level-legend { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 10px; }
