@@ -197,10 +197,16 @@ app.use(express.json({ limit: '1mb' }));
 // Pacote plano (sem subpasta public/): servir SOMENTE os 3 arquivos do
 // frontend da mesma pasta. Nunca usar express.static(__dirname), que
 // exporia server.js, package.json e data/db.json.
-app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'index.html')));
-app.get('/index.html', (req, res) => res.sendFile(path.join(__dirname, 'index.html')));
-app.get('/style.css', (req, res) => res.sendFile(path.join(__dirname, 'style.css')));
-app.get('/app.js', (req, res) => res.sendFile(path.join(__dirname, 'app.js')));
+// Sem cache para o frontend: o celular sempre pega a versão nova
+// (evita ficar preso numa versão antiga do app.js/index.html).
+function sendNoCache(res, file) {
+  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+  res.sendFile(path.join(__dirname, file));
+}
+app.get('/', (req, res) => sendNoCache(res, 'index.html'));
+app.get('/index.html', (req, res) => sendNoCache(res, 'index.html'));
+app.get('/style.css', (req, res) => sendNoCache(res, 'style.css'));
+app.get('/app.js', (req, res) => sendNoCache(res, 'app.js'));
 
 function auth(req, res, next) {
   const header = req.headers.authorization || '';
