@@ -274,14 +274,6 @@ function resizeImage(file, maxSide) {
     img.src = URL.createObjectURL(file);
   });
 }
-function fileToDataUrl(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result);
-    reader.onerror = reject;
-    reader.readAsDataURL(file);
-  });
-}
 
 // ---------- Abas ----------
 document.querySelectorAll('#main-tabs .tab').forEach((tab) => {
@@ -296,8 +288,10 @@ function switchTab(name) {
 }
 
 // ---------- Contatos ----------
-function personHtml(p, actionsHtml, subExtra = '') {
-  const np = p.nowPlaying ? `<div class="sub">🎵 ouvindo: ${esc(p.nowPlaying)}</div>` : '';
+// "Ouvindo agora" só aparece na lista de contatos aceitos (showNowPlaying),
+// nunca no radar, em pedidos pendentes ou na tela da chamada.
+function personHtml(p, actionsHtml, subExtra = '', showNowPlaying = false) {
+  const np = showNowPlaying && p.nowPlaying ? `<div class="sub">🎵 ouvindo: ${esc(p.nowPlaying)}</div>` : '';
   return `<li class="person">
     <div class="avatar">${avatarHtml(p)}</div>
     <div class="info">
@@ -318,7 +312,7 @@ async function loadContacts() {
       ` · ${esc(p.email)}`)).join('');
     $('contacts-list').innerHTML = data.contacts.length ? data.contacts.map((p) => personHtml(p,
       `<button class="btn small primary" data-call="${p.id}" ${p.online ? '' : 'disabled'}>🎥 Chamar</button>
-       <button class="btn small" data-remove="${p.friendshipId}">Remover</button>`)).join('')
+       <button class="btn small" data-remove="${p.friendshipId}">Remover</button>`, '', true)).join('')
       : '<li class="muted">Nenhum contato ainda. Adicione alguém pelo e-mail aqui em cima. 👆</li>';
     $('outgoing-list').innerHTML = data.outgoing.map((p) => personHtml(p,
       `<button class="btn small" data-remove="${p.friendshipId}">Cancelar</button>`, ' · aguardando')).join('');
@@ -486,9 +480,8 @@ function handleWs(msg) {
       sounds.message();
       break;
     case 'music':
-      addMediaMsg(msg.from.nickname,
-        `🎵 ${esc(msg.name)}<br><audio controls src="${msg.dataUrl}" data-music-name="${esc(msg.name)}"></audio>`, false);
-      sounds.message();
+      // Música do outro nunca aparece nem toca na chamada (interferiria
+      // na conversa). "Ouvindo agora" fica na lista de contatos/perfil.
       break;
     case 'error':
       toast(msg.message);
@@ -908,31 +901,8 @@ $('input-photo').addEventListener('change', async (e) => {
     addMediaMsg('Você', `<img src="${dataUrl}" alt="foto compartilhada">`, true);
   } catch { toast('Não consegui ler essa foto.'); }
 });
-$('input-music').addEventListener('change', async (e) => {
-  const file = e.target.files[0];
-  e.target.value = '';
-  if (!file) return;
-  if (!state.inCall) return toast('Entre numa chamada para compartilhar música.');
-  if (file.size > 5 * 1024 * 1024) return toast('Música muito grande (máx. ~5 MB).');
-  try {
-    const dataUrl = await fileToDataUrl(file);
-    sendWs({ type: 'music', dataUrl, name: file.name });
-    addMediaMsg('Você', `🎵 ${esc(file.name)}<br><audio controls src="${dataUrl}" data-music-name="${esc(file.name)}"></audio>`, true);
-    setNowPlaying(file.name);
-  } catch { toast('Não consegui ler essa música.'); }
-});
-async function setNowPlaying(name) {
-  if (!state.me) return;
-  state.me.nowPlaying = name;
-  renderMe();
-  sendWs({ type: 'presence', nowPlaying: name, showNowPlaying: state.me.showNowPlaying !== false });
-  try { await api('/api/me', { method: 'PATCH', body: { nowPlaying: name } }); } catch { /* ok */ }
-}
-// Ao dar play numa música da conversa, vira o "o que estou ouvindo"
-document.addEventListener('play', (e) => {
-  const name = e.target && e.target.dataset && e.target.dataset.musicName;
-  if (name) setNowPlaying(name);
-}, true);
+// Sem compartilhamento/player de música na chamada: o "ouvindo agora"
+// é definido no perfil e aparece só na lista de contatos aceitos.
 $('btn-report').addEventListener('click', async () => {
   if (!state.partner) return;
   const reason = prompt('Motivo da denúncia (a equipe do ChamaAí vai registrar):');

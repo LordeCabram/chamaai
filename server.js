@@ -29,7 +29,6 @@ const DATA_DIR = path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const MAX_AVATAR_CHARS = 400 * 1024;      // foto de exibição (base64)
 const MAX_PHOTO_CHARS = 2.5 * 1024 * 1024; // foto compartilhada (base64)
-const MAX_MUSIC_CHARS = 7 * 1024 * 1024;   // música compartilhada (base64, ~5 MB)
 const STATUSES = ['online', 'ausente', 'ocupado'];
 // Cores do apelido (estilo MSN Plus, identidade própria): lista fechada.
 const NAME_COLORS = ['', 'verde', 'amarelo', 'azul', 'vermelho', 'roxo', 'rosa', 'laranja'];
@@ -89,7 +88,10 @@ function friendshipBetween(a, b) {
   );
 }
 // Perfil público: NUNCA inclui e-mail nem coordenadas.
-function publicProfile(u) {
+// "Ouvindo agora" só vai para contato mútuo aceito (includeNowPlaying),
+// para aparecer na lista de contatos/perfil — nunca na videochamada,
+// no radar ou para pedido pendente, senão o áudio interfere na conversa.
+function publicProfile(u, includeNowPlaying = false) {
   if (!u) return null;
   return {
     id: u.id,
@@ -99,7 +101,7 @@ function publicProfile(u) {
     avatar: u.avatar || '',
     status: online.has(u.id) ? (u.status || 'online') : 'offline',
     online: online.has(u.id),
-    nowPlaying: u.showNowPlaying && u.nowPlaying ? u.nowPlaying : '',
+    nowPlaying: includeNowPlaying && u.showNowPlaying && u.nowPlaying ? u.nowPlaying : '',
   };
 }
 function ownProfile(u) {
@@ -155,7 +157,8 @@ function contactIdsOf(uid) {
 function broadcastPresence(uid) {
   const u = userById(uid);
   if (!u) return;
-  const payload = { type: 'presence:update', user: publicProfile(u) };
+  // broadcastPresence só envia para contatos aceitos: pode incluir a música.
+  const payload = { type: 'presence:update', user: publicProfile(u, true) };
   for (const cid of contactIdsOf(uid)) sendTo(cid, payload);
 }
 function notifyContactsChanged(a, b) {
@@ -316,7 +319,7 @@ app.get('/api/contacts', auth, (req, res) => {
     const otherId = f.fromId === me.id ? f.toId : f.fromId;
     const other = userById(otherId);
     if (!other) continue;
-    const entry = { friendshipId: f.id, ...publicProfile(other), email: other.email };
+    const entry = { friendshipId: f.id, ...publicProfile(other, f.status === 'accepted'), email: other.email };
     if (f.status === 'accepted') contacts.push(entry);
     else if (f.toId === me.id) incoming.push(entry);
     else outgoing.push(entry);
@@ -549,15 +552,9 @@ wss.on('connection', (ws, req) => {
         send(ws, { type: 'error', message: 'Foto muito grande (máx. ~1,8 MB).' });
       }
     } else if (type === 'music') {
-      if (typeof msg.dataUrl === 'string' && msg.dataUrl.startsWith('data:audio/') &&
-          msg.dataUrl.length <= MAX_MUSIC_CHARS) {
-        sendTo(partnerId, {
-          type: 'music', dataUrl: msg.dataUrl,
-          name: clean(msg.name, 120) || 'música', from: publicProfile(me),
-        });
-      } else {
-        send(ws, { type: 'error', message: 'Música muito grande (máx. ~5 MB).' });
-      }
+      // Música NÃO toca nem aparece na videochamada (interferiria na
+      // conversa). O "ouvindo agora" fica no perfil/lista de contatos.
+      send(ws, { type: 'error', message: 'Na chamada a música não toca, para não interferir na conversa. O que você está ouvindo aparece no seu perfil para seus contatos. 🎵' });
     }
   });
 
