@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ChamaAí 📣 — vídeo chat</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- Tela de aviso 18+ e regras -->
+<section id="gate" class="screen">
+  <div class="card gate-card">
+    <div class="mascot" aria-hidden="true"></div>
+    <h1>ChamaAí</h1>
+    <p class="tagline">Vídeo chat com cara de mensageiro clássico, identidade própria.</p>
+    <div class="rules">
+      <p><strong>🔞 Somente para maiores de 18 anos.</strong></p>
+      <ul>
+        <li>Respeite as pessoas. Nada de assédio, nudez ou conteúdo ilegal.</li>
+        <li>Não compartilhe endereço, documentos ou senhas.</li>
+        <li>O radar mostra só distância aproximada, nunca sua localização exata.</li>
+        <li>Use <strong>Denunciar</strong> e <strong>Bloquear</strong> quando precisar.</li>
+      </ul>
+    </div>
+    <label class="check"><input type="checkbox" id="gate-check"> Tenho 18 anos ou mais e aceito as regras.</label>
+    <button id="gate-btn" class="btn primary" disabled>Entrar</button>
+  </div>
+</section>
+
+<!-- Login / cadastro -->
+<section id="auth" class="screen hidden">
+  <div class="card">
+    <div class="mascot small" aria-hidden="true"></div>
+    <h1>ChamaAí</h1>
+    <div class="tabs">
+      <button id="tab-login" class="tab active">Entrar</button>
+      <button id="tab-register" class="tab">Criar conta</button>
+    </div>
+    <form id="auth-form">
+      <label id="field-nickname" class="hidden">Apelido
+        <input id="auth-nickname" type="text" maxlength="40" autocomplete="nickname" placeholder="Ex.: Wilton 📣">
+      </label>
+      <label>E-mail
+        <input id="auth-email" type="email" required autocomplete="email" placeholder="voce@email.com">
+      </label>
+      <label>Senha
+        <input id="auth-password" type="password" required minlength="6" autocomplete="current-password" placeholder="mínimo 6 caracteres">
+      </label>
+      <p id="auth-error" class="error hidden"></p>
+      <button class="btn primary" type="submit" id="auth-submit">Entrar</button>
+    </form>
+  </div>
+</section>
+
+<!-- App -->
+<section id="app" class="screen hidden">
+  <header id="me-bar">
+    <div id="me-avatar" class="avatar"></div>
+    <div class="me-info">
+      <div class="me-name"><span id="me-dot" class="dot online"></span><strong id="me-nickname"></strong></div>
+      <div id="me-phrase" class="muted"></div>
+      <div id="me-nowplaying" class="nowplaying hidden"></div>
+    </div>
+    <button id="btn-profile" class="btn small">Perfil</button>
+    <button id="btn-logout" class="btn small danger">Sair</button>
+  </header>
+
+  <nav id="main-tabs">
+    <button data-tab="contacts" class="tab active">👥 Contatos</button>
+    <button data-tab="radar" class="tab">📡 Radar</button>
+    <button data-tab="video" class="tab">🎥 Vídeo</button>
+  </nav>
+
+  <!-- Contatos -->
+  <div id="tab-contacts" class="tab-page">
+    <form id="add-contact-form" class="row">
+      <input id="add-contact-email" type="email" placeholder="Adicionar por e-mail" required>
+      <button class="btn primary" type="submit">Adicionar</button>
+    </form>
+    <p id="contacts-msg" class="muted"></p>
+    <h3 id="incoming-title" class="hidden">Pedidos recebidos</h3>
+    <ul id="incoming-list" class="people"></ul>
+    <h3>Meus contatos</h3>
+    <ul id="contacts-list" class="people"></ul>
+    <h3 id="outgoing-title" class="hidden">Pedidos enviados</h3>
+    <ul id="outgoing-list" class="people"></ul>
+  </div>
+
+  <!-- Radar -->
+  <div id="tab-radar" class="tab-page hidden">
+    <label class="check"><input type="checkbox" id="radar-toggle"> Aparecer no radar (distância aproximada)</label>
+    <p class="muted">Quem estiver online e com o radar ligado aparece aqui com distância em faixas (ex.: 1–5 km). Ninguém vê seu endereço ou coordenada exata.</p>
+    <button id="radar-refresh" class="btn">🔄 Atualizar radar</button>
+    <p id="radar-msg" class="muted"></p>
+    <ul id="radar-list" class="people"></ul>
+  </div>
+
+  <!-- Vídeo -->
+  <div id="tab-video" class="tab-page hidden">
+    <div id="stage">
+      <video id="remote-video" autoplay playsinline></video>
+      <div id="stage-placeholder">
+        <div class="mascot" aria-hidden="true"></div>
+        <p id="stage-text">Toque em <strong>Chamar alguém</strong> para entrar na roleta, ou chame um contato / pessoa do radar.</p>
+      </div>
+      <video id="local-video" autoplay playsinline muted></video>
+      <div id="partner-bar" class="hidden">
+        <span id="partner-name"></span>
+        <span id="call-timer"></span>
+      </div>
+      <div id="wink-overlay" class="hidden"></div>
+      <div id="nudge-overlay" class="hidden"></div>
+    </div>
+
+    <div class="row wrap">
+      <button id="btn-random" class="btn primary">🎲 Chamar alguém</button>
+      <button id="btn-next" class="btn hidden">⏭️ Próximo</button>
+      <button id="btn-end" class="btn danger hidden">📴 Encerrar</button>
+      <button id="btn-mute" class="btn hidden">🔇 Mudo</button>
+      <button id="btn-camera" class="btn hidden">📷 Câmera</button>
+    </div>
+    <div class="row wrap" id="call-tools">
+      <button id="btn-nudge" class="btn" disabled>📣 Chamar atenção</button>
+      <button id="btn-wink" class="btn" disabled>😉 Wink</button>
+      <label class="btn file-btn">🖼️ Foto<input id="input-photo" type="file" accept="image/*" hidden></label>
+      <label class="btn file-btn">🎵 Música<input id="input-music" type="file" accept="audio/*" hidden></label>
+      <button id="btn-report" class="btn" disabled>🚩 Denunciar</button>
+      <button id="btn-block" class="btn danger" disabled>⛔ Bloquear</button>
+    </div>
+
+    <div id="chat-box"></div>
+    <div id="emoticons" class="hidden"></div>
+    <form id="chat-form" class="row">
+      <button type="button" id="btn-emoticons" class="btn">😀</button>
+      <input id="chat-input" type="text" maxlength="1000" placeholder="Digite uma mensagem…" autocomplete="off">
+      <button class="btn primary" type="submit">Enviar</button>
+    </form>
+  </div>
+</section>
+
+<!-- Modal: chamada recebida -->
+<div id="incoming-call" class="modal hidden">
+  <div class="card">
+    <div class="mascot small ring" aria-hidden="true"></div>
+    <h2 id="incoming-call-title">Chamada recebida</h2>
+    <p id="incoming-call-from" class="muted"></p>
+    <div class="row">
+      <button id="btn-accept" class="btn primary">✅ Aceitar</button>
+      <button id="btn-decline" class="btn danger">❌ Recusar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: perfil -->
+<div id="profile-modal" class="modal hidden">
+  <div class="card">
+    <h2>Meu perfil</h2>
+    <div id="profile-avatar-preview" class="avatar big"></div>
+    <div class="row wrap" id="avatar-choices"></div>
+    <label class="btn file-btn">Trocar foto de exibição<input id="input-avatar" type="file" accept="image/*" hidden></label>
+    <label>Apelido<input id="profile-nickname" type="text" maxlength="40"></label>
+    <div class="muted">Enfeitar o apelido (toca pra colocar no nome):</div>
+    <div class="row wrap" id="name-decor"></div>
+    <label>Cor do apelido
+      <select id="profile-namecolor">
+        <option value="">Padrão</option>
+        <option value="verde">🟢 Verde</option>
+        <option value="amarelo">🟡 Amarelo</option>
+        <option value="azul">🔵 Azul</option>
+        <option value="vermelho">🔴 Vermelho</option>
+        <option value="roxo">🟣 Roxo</option>
+        <option value="rosa">🌸 Rosa</option>
+        <option value="laranja">🟠 Laranja</option>
+      </select>
+    </label>
+    <div class="muted">Prévia: <strong id="name-preview"></strong></div>
+    <label>Frase de status<input id="profile-phrase" type="text" maxlength="120" placeholder="Ex.: chamando geral 📣"></label>
+    <label>Status
+      <select id="profile-status">
+        <option value="online">🟢 Online</option>
+        <option value="ausente">🟡 Ausente</option>
+        <option value="ocupado">🔴 Ocupado</option>
+      </select>
+    </label>
+    <label>O que estou ouvindo<input id="profile-nowplaying" type="text" maxlength="120" placeholder="Nome da música"></label>
+    <label class="check"><input type="checkbox" id="profile-show-nowplaying"> Mostrar no meu status</label>
+    <p id="profile-error" class="error hidden"></p>
+    <div class="row">
+      <button id="btn-profile-save" class="btn primary">Salvar</button>
+      <button id="btn-profile-close" class="btn">Fechar</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="hidden"></div>
+
+<script src="app.js"></script>
+</body>
+</html>

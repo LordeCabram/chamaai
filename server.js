@@ -1,0 +1,587 @@
+'use strict';
+/*
+ * ChamaAí — servidor real
+ * Vídeo chat com contas, contatos por e-mail, radar de proximidade e
+ * chamada aleatória tipo roleta. Identidade 100% original.
+ *
+ * Stack: Node + Express (API/estático) + ws (presença/sinalização/chat)
+ *        bcryptjs (senha) + jsonwebtoken (sessão)
+ * Persistência: arquivo JSON com escrita atômica em data/db.json
+ * (caminho de upgrade para banco de verdade está no README).
+ */
+const fs = require('fs');
+const path = require('path');
+const http = require('http');
+const crypto = require('crypto');
+const express = require('express');
+const bcrypt = require('bcryptjs');
+const jwt = require('jsonwebtoken');
+const { WebSocketServer } = require('ws');
+
+// ---------- Config ----------
+const PORT = Number(process.env.PORT || 3000);
+const JWT_SECRET = process.env.JWT_SECRET || 'dev-secret-troque-em-producao';
+const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '7d';
+if (!process.env.JWT_SECRET) {
+  console.warn('[ChamaAí] AVISO: JWT_SECRET não definido; usando segredo de desenvolvimento. Defina em produção!');
+}
+const DATA_DIR = path.join(__dirname, 'data');
+const DB_FILE = path.join(DATA_DIR, 'db.json');
+const MAX_AVATAR_CHARS = 400 * 1024;      // foto de exibição (base64)
+const MAX_PHOTO_CHARS = 2.5 * 1024 * 1024; // foto compartilhada (base64)
+const MAX_MUSIC_CHARS = 7 * 1024 * 1024;   // música compartilhada (base64, ~5 MB)
+const STATUSES = ['online', 'ausente', 'ocupado'];
+// Cores do apelido (estilo MSN Plus, identidade própria): lista fechada.
+const NAME_COLORS = ['', 'verde', 'amarelo', 'azul', 'vermelho', 'roxo', 'rosa', 'laranja'];
+
+// ---------- Banco em arquivo JSON (escrita atômica) ----------
+let db = { users: [], friendships: [], blocks: [], reports: [] };
+function loadDb() {
+  try {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+    if (fs.existsSync(DB_FILE)) {
+      const parsed = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
+      db = {
+        users: parsed.users || [],
+        friendships: parsed.friendships || [],
+        blocks: parsed.blocks || [],
+        reports: parsed.reports || [],
+      };
+    }
+  } catch (err) {
+    console.error('[ChamaAí] Erro ao ler o banco, começando vazio:', err.message);
+  }
+}
+let saveTimer = null;
+function saveDb() {
+  // Debounce + escrita atômica (tmp + rename) para não corromper o arquivo.
+  if (saveTimer) return;
+  saveTimer = setTimeout(() => {
+    saveTimer = null;
+    try {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+      const tmp = DB_FILE + '.tmp';
+      fs.writeFileSync(tmp, JSON.stringify(db, null, 2));
+      fs.renameSync(tmp, DB_FILE);
+    } catch (err) {
+      console.error('[ChamaAí] Erro ao salvar o banco:', err.message);
+    }
+  }, 150);
+}
+loadDb();
+
+// ---------- Utilidades ----------
+const id = () => crypto.randomUUID();
+const now = () => new Date().toISOString();
+const userById = (uid) => db.users.find((u) => u.id === uid);
+const userByEmail = (email) => db.users.find((u) => u.email === email);
+const clean = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function isBlocked(a, b) {
+  return db.blocks.some(
+    (x) => (x.blockerId === a && x.blockedId === b) || (x.blockerId === b && x.blockedId === a)
+  );
+}
+function friendshipBetween(a, b) {
+  return db.friendships.find(
+    (f) => (f.fromId === a && f.toId === b) || (f.fromId === b && f.toId === a)
+  );
+}
+// Perfil público: NUNCA inclui e-mail nem coordenadas.
+function publicProfile(u) {
+  if (!u) return null;
+  return {
+    id: u.id,
+    nickname: u.nickname,
+    nameColor: NAME_COLORS.includes(u.nameColor) ? u.nameColor : '',
+    phrase: u.phrase || '',
+    avatar: u.avatar || '',
+    status: online.has(u.id) ? (u.status || 'online') : 'offline',
+    online: online.has(u.id),
+    nowPlaying: u.showNowPlaying && u.nowPlaying ? u.nowPlaying : '',
+  };
+}
+function ownProfile(u) {
+  return {
+    ...publicProfile(u),
+    email: u.email,
+    status: u.status || 'online',
+    nowPlaying: u.nowPlaying || '',
+    showNowPlaying: u.showNowPlaying !== false,
+    radarOptIn: !!u.radarOptIn,
+  };
+}
+// Arredonda para ~1 km: guardamos só o suficiente para faixas de distância.
+const roundCoord = (v) => Math.round(v * 100) / 100;
+function distanceKm(aLat, aLng, bLat, bLng) {
+  const R = 6371;
+  const dLat = ((bLat - aLat) * Math.PI) / 180;
+  const dLng = ((bLng - aLng) * Math.PI) / 180;
+  const s =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos((aLat * Math.PI) / 180) * Math.cos((bLat * Math.PI) / 180) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(s));
+}
+function distanceBand(km) {
+  if (km < 1) return 'menos de 1 km';
+  if (km < 5) return '1–5 km';
+  if (km < 20) return '5–20 km';
+  if (km < 50) return '20–50 km';
+  return 'mais de 50 km';
+}
+
+// ---------- Presença / chamadas (memória) ----------
+const online = new Map();       // userId -> ws
+const waitingRandom = [];       // fila da roleta
+const partnerOf = new Map();    // userId -> userId (em chamada/conectado)
+const pendingCalls = new Map(); // callId -> { fromId, toId, mode }
+
+function send(ws, obj) {
+  if (ws && ws.readyState === ws.OPEN) ws.send(JSON.stringify(obj));
+}
+function sendTo(userId, obj) {
+  send(online.get(userId), obj);
+}
+function contactIdsOf(uid) {
+  const ids = new Set();
+  for (const f of db.friendships) {
+    if (f.status !== 'accepted') continue;
+    if (f.fromId === uid) ids.add(f.toId);
+    if (f.toId === uid) ids.add(f.fromId);
+  }
+  return [...ids];
+}
+function broadcastPresence(uid) {
+  const u = userById(uid);
+  if (!u) return;
+  const payload = { type: 'presence:update', user: publicProfile(u) };
+  for (const cid of contactIdsOf(uid)) sendTo(cid, payload);
+}
+function notifyContactsChanged(a, b) {
+  sendTo(a, { type: 'contacts:changed' });
+  if (b) sendTo(b, { type: 'contacts:changed' });
+}
+
+// ---------- Express ----------
+const app = express();
+app.use(express.json({ limit: '1mb' }));
+// Pacote plano (sem subpasta public/): servir SOMENTE os 3 arquivos do
+// frontend da mesma pasta. Nunca usar express.static(__dirname), que
+// exporia server.js, package.json e data/db.json.
+app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'index.html')));
+app.get('/index.html', (req, res) => res.sendFile(path.join(__dirname, 'index.html')));
+app.get('/style.css', (req, res) => res.sendFile(path.join(__dirname, 'style.css')));
+app.get('/app.js', (req, res) => res.sendFile(path.join(__dirname, 'app.js')));
+
+function auth(req, res, next) {
+  const header = req.headers.authorization || '';
+  const token = header.startsWith('Bearer ') ? header.slice(7) : '';
+  try {
+    const payload = jwt.verify(token, JWT_SECRET);
+    req.user = userById(payload.sub);
+    if (!req.user) return res.status(401).json({ error: 'Sessão inválida.' });
+    next();
+  } catch {
+    return res.status(401).json({ error: 'Sessão expirada. Entre de novo.' });
+  }
+}
+function issueToken(u) {
+  return jwt.sign({ sub: u.id }, JWT_SECRET, { expiresIn: JWT_EXPIRES_IN });
+}
+
+app.get('/api/health', (req, res) => {
+  res.json({ ok: true, app: 'ChamaAí', users: db.users.length, online: online.size, time: now() });
+});
+
+// ICE servers para o WebRTC (STUN público + TURN opcional via ambiente)
+app.get('/api/config', (req, res) => {
+  const iceServers = [{ urls: 'stun:stun.l.google.com:19302' }];
+  if (process.env.TURN_URL) {
+    iceServers.push({
+      urls: process.env.TURN_URL,
+      username: process.env.TURN_USERNAME || '',
+      credential: process.env.TURN_CREDENTIAL || '',
+    });
+  }
+  res.json({ iceServers });
+});
+
+app.post('/api/register', async (req, res) => {
+  const email = clean(req.body.email, 120).toLowerCase();
+  const password = typeof req.body.password === 'string' ? req.body.password : '';
+  const nickname = clean(req.body.nickname, 40);
+  if (!EMAIL_RE.test(email)) return res.status(400).json({ error: 'E-mail inválido.' });
+  if (password.length < 6) return res.status(400).json({ error: 'A senha precisa de pelo menos 6 caracteres.' });
+  if (!nickname) return res.status(400).json({ error: 'Escolha um apelido.' });
+  if (userByEmail(email)) return res.status(409).json({ error: 'Já existe conta com esse e-mail.' });
+  const user = {
+    id: id(), email, passwordHash: await bcrypt.hash(password, 10),
+    nickname, nameColor: '', phrase: '', avatar: '', status: 'online',
+    nowPlaying: '', showNowPlaying: true,
+    radarOptIn: false, lat: null, lng: null, createdAt: now(),
+  };
+  db.users.push(user);
+  saveDb();
+  res.status(201).json({ token: issueToken(user), user: ownProfile(user) });
+});
+
+app.post('/api/login', async (req, res) => {
+  const email = clean(req.body.email, 120).toLowerCase();
+  const password = typeof req.body.password === 'string' ? req.body.password : '';
+  const user = userByEmail(email);
+  if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
+    return res.status(401).json({ error: 'E-mail ou senha incorretos.' });
+  }
+  res.json({ token: issueToken(user), user: ownProfile(user) });
+});
+
+app.get('/api/me', auth, (req, res) => res.json({ user: ownProfile(req.user) }));
+
+app.patch('/api/me', auth, (req, res) => {
+  const u = req.user;
+  const b = req.body || {};
+  if (b.nickname !== undefined) {
+    const v = clean(b.nickname, 40);
+    if (!v) return res.status(400).json({ error: 'Apelido não pode ficar vazio.' });
+    u.nickname = v;
+  }
+  if (b.nameColor !== undefined) {
+    if (!NAME_COLORS.includes(b.nameColor)) return res.status(400).json({ error: 'Cor do apelido inválida.' });
+    u.nameColor = b.nameColor;
+  }
+  if (b.phrase !== undefined) u.phrase = clean(b.phrase, 120);
+  if (b.status !== undefined) {
+    if (!STATUSES.includes(b.status)) return res.status(400).json({ error: 'Status inválido.' });
+    u.status = b.status;
+  }
+  if (b.avatar !== undefined) {
+    if (typeof b.avatar !== 'string' || b.avatar.length > MAX_AVATAR_CHARS) {
+      return res.status(400).json({ error: 'Foto de exibição muito grande (máx. ~300 KB).' });
+    }
+    if (b.avatar && !b.avatar.startsWith('data:image/') && !b.avatar.startsWith('emoji:')) {
+      return res.status(400).json({ error: 'Foto de exibição inválida.' });
+    }
+    u.avatar = b.avatar;
+  }
+  if (b.nowPlaying !== undefined) u.nowPlaying = clean(b.nowPlaying, 120);
+  if (b.showNowPlaying !== undefined) u.showNowPlaying = !!b.showNowPlaying;
+  if (b.radarOptIn !== undefined) {
+    u.radarOptIn = !!b.radarOptIn;
+    if (!u.radarOptIn) { u.lat = null; u.lng = null; }
+  }
+  saveDb();
+  broadcastPresence(u.id);
+  res.json({ user: ownProfile(u) });
+});
+
+// Localização aproximada para o radar (arredondada no servidor)
+app.post('/api/location', auth, (req, res) => {
+  const { lat, lng } = req.body || {};
+  if (typeof lat !== 'number' || typeof lng !== 'number' ||
+      lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+    return res.status(400).json({ error: 'Localização inválida.' });
+  }
+  req.user.lat = roundCoord(lat);
+  req.user.lng = roundCoord(lng);
+  saveDb();
+  res.json({ ok: true });
+});
+
+app.get('/api/radar', auth, (req, res) => {
+  const me = req.user;
+  if (!me.radarOptIn) return res.json({ people: [], radarOff: true });
+  if (me.lat === null || me.lng === null) return res.json({ people: [], needsLocation: true });
+  const people = [];
+  for (const u of db.users) {
+    if (u.id === me.id || !u.radarOptIn || !online.has(u.id)) continue;
+    if (u.lat === null || u.lng === null) continue;
+    if (isBlocked(me.id, u.id)) continue;
+    const km = distanceKm(me.lat, me.lng, u.lat, u.lng);
+    people.push({ ...publicProfile(u), distanceBand: distanceBand(km), _km: km });
+  }
+  people.sort((a, b) => a._km - b._km);
+  for (const p of people) delete p._km; // nunca expor distância/coordenada exata
+  res.json({ people: people.slice(0, 50) });
+});
+
+// ---------- Contatos ----------
+app.get('/api/contacts', auth, (req, res) => {
+  const me = req.user;
+  const contacts = [];
+  const incoming = [];
+  const outgoing = [];
+  for (const f of db.friendships) {
+    if (f.fromId !== me.id && f.toId !== me.id) continue;
+    const otherId = f.fromId === me.id ? f.toId : f.fromId;
+    const other = userById(otherId);
+    if (!other) continue;
+    const entry = { friendshipId: f.id, ...publicProfile(other), email: other.email };
+    if (f.status === 'accepted') contacts.push(entry);
+    else if (f.toId === me.id) incoming.push(entry);
+    else outgoing.push(entry);
+  }
+  res.json({ contacts, incoming, outgoing });
+});
+
+app.post('/api/contacts/request', auth, (req, res) => {
+  const me = req.user;
+  const email = clean(req.body.email, 120).toLowerCase();
+  if (!EMAIL_RE.test(email)) return res.status(400).json({ error: 'E-mail inválido.' });
+  const other = userByEmail(email);
+  if (!other) return res.status(404).json({ error: 'Nenhuma conta com esse e-mail no ChamaAí.' });
+  if (other.id === me.id) return res.status(400).json({ error: 'Você não pode adicionar você mesmo.' });
+  if (isBlocked(me.id, other.id)) return res.status(403).json({ error: 'Não foi possível adicionar.' });
+  const existing = friendshipBetween(me.id, other.id);
+  if (existing) {
+    if (existing.status === 'accepted') return res.status(409).json({ error: 'Vocês já são contatos.' });
+    return res.status(409).json({ error: 'Já existe um pedido pendente entre vocês.' });
+  }
+  const f = { id: id(), fromId: me.id, toId: other.id, status: 'pending', createdAt: now() };
+  db.friendships.push(f);
+  saveDb();
+  notifyContactsChanged(me.id, other.id);
+  res.status(201).json({ ok: true, friendshipId: f.id });
+});
+
+app.post('/api/contacts/:friendshipId/respond', auth, (req, res) => {
+  const me = req.user;
+  const f = db.friendships.find((x) => x.id === req.params.friendshipId);
+  if (!f || f.toId !== me.id || f.status !== 'pending') {
+    return res.status(404).json({ error: 'Pedido não encontrado.' });
+  }
+  if (req.body.accept) {
+    f.status = 'accepted';
+  } else {
+    db.friendships = db.friendships.filter((x) => x.id !== f.id);
+  }
+  saveDb();
+  notifyContactsChanged(me.id, f.fromId);
+  res.json({ ok: true });
+});
+
+app.delete('/api/contacts/:friendshipId', auth, (req, res) => {
+  const me = req.user;
+  const f = db.friendships.find((x) => x.id === req.params.friendshipId);
+  if (!f || (f.fromId !== me.id && f.toId !== me.id)) {
+    return res.status(404).json({ error: 'Contato não encontrado.' });
+  }
+  db.friendships = db.friendships.filter((x) => x.id !== f.id);
+  saveDb();
+  notifyContactsChanged(me.id, f.fromId === me.id ? f.toId : f.fromId);
+  res.json({ ok: true });
+});
+
+// ---------- Bloquear / denunciar ----------
+app.post('/api/block', auth, (req, res) => {
+  const me = req.user;
+  const other = userById(clean(req.body.userId, 60));
+  if (!other || other.id === me.id) return res.status(400).json({ error: 'Usuário inválido.' });
+  if (!db.blocks.some((x) => x.blockerId === me.id && x.blockedId === other.id)) {
+    db.blocks.push({ blockerId: me.id, blockedId: other.id, createdAt: now() });
+  }
+  // Bloquear desfaz a amizade e encerra qualquer chamada entre os dois.
+  db.friendships = db.friendships.filter(
+    (f) => !((f.fromId === me.id && f.toId === other.id) || (f.fromId === other.id && f.toId === me.id))
+  );
+  saveDb();
+  endPair(me.id, 'blocked');
+  notifyContactsChanged(me.id, other.id);
+  res.json({ ok: true });
+});
+
+app.post('/api/report', auth, (req, res) => {
+  const me = req.user;
+  const other = userById(clean(req.body.userId, 60));
+  if (!other || other.id === me.id) return res.status(400).json({ error: 'Usuário inválido.' });
+  db.reports.push({
+    id: id(), reporterId: me.id, reportedId: other.id,
+    reason: clean(req.body.reason, 300) || 'sem motivo informado',
+    context: clean(req.body.context, 60), createdAt: now(),
+  });
+  saveDb();
+  res.status(201).json({ ok: true });
+});
+
+// ---------- WebSocket: presença, sinalização, chat ----------
+const server = http.createServer(app);
+const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 12 * 1024 * 1024 });
+
+function removeFromRandomQueue(uid) {
+  const i = waitingRandom.indexOf(uid);
+  if (i >= 0) waitingRandom.splice(i, 1);
+}
+function endPair(uid, reason) {
+  const partnerId = partnerOf.get(uid);
+  if (!partnerId) return;
+  partnerOf.delete(uid);
+  partnerOf.delete(partnerId);
+  sendTo(partnerId, { type: 'call:ended', reason: reason || 'ended' });
+  sendTo(uid, { type: 'call:ended', reason: reason || 'ended' });
+}
+function pairUp(a, b, mode) {
+  partnerOf.set(a, b);
+  partnerOf.set(b, a);
+  sendTo(a, { type: 'call:matched', mode, initiator: true, partner: publicProfile(userById(b)) });
+  sendTo(b, { type: 'call:matched', mode, initiator: false, partner: publicProfile(userById(a)) });
+}
+function tryRandomMatch(uid) {
+  removeFromRandomQueue(uid);
+  for (let i = 0; i < waitingRandom.length; i++) {
+    const candidate = waitingRandom[i];
+    if (candidate === uid || !online.has(candidate) || partnerOf.has(candidate)) continue;
+    if (isBlocked(uid, candidate)) continue;
+    waitingRandom.splice(i, 1);
+    pairUp(candidate, uid, 'random');
+    return true;
+  }
+  waitingRandom.push(uid);
+  sendTo(uid, { type: 'random:waiting' });
+  return false;
+}
+
+wss.on('connection', (ws, req) => {
+  let me = null;
+  try {
+    const url = new URL(req.url, 'http://localhost');
+    const payload = jwt.verify(url.searchParams.get('token') || '', JWT_SECRET);
+    me = userById(payload.sub);
+  } catch { /* cai no fechamento abaixo */ }
+  if (!me) { ws.close(4001, 'unauthorized'); return; }
+
+  const previous = online.get(me.id);
+  if (previous && previous !== ws) previous.close(4002, 'replaced');
+  online.set(me.id, ws);
+  ws.userId = me.id;
+  send(ws, { type: 'hello', user: ownProfile(me) });
+  broadcastPresence(me.id);
+
+  ws.on('message', (raw) => {
+    let msg;
+    try { msg = JSON.parse(raw.toString()); } catch { return; }
+    const type = msg.type;
+
+    // Presença / status / "o que estou ouvindo"
+    if (type === 'presence') {
+      if (STATUSES.includes(msg.status)) me.status = msg.status;
+      if (typeof msg.nowPlaying === 'string') me.nowPlaying = msg.nowPlaying.slice(0, 120);
+      if (typeof msg.showNowPlaying === 'boolean') me.showNowPlaying = msg.showNowPlaying;
+      saveDb();
+      broadcastPresence(me.id);
+      return;
+    }
+
+    // Roleta aleatória
+    if (type === 'random:join') {
+      endPair(me.id, 'next');
+      tryRandomMatch(me.id);
+      return;
+    }
+    if (type === 'random:next') {
+      endPair(me.id, 'next');
+      tryRandomMatch(me.id);
+      return;
+    }
+    if (type === 'random:leave') {
+      removeFromRandomQueue(me.id);
+      endPair(me.id, 'ended');
+      return;
+    }
+
+    // Chamada direta (contato ou radar)
+    if (type === 'call:invite') {
+      const other = userById(clean(msg.toUserId, 60));
+      if (!other || other.id === me.id) return send(ws, { type: 'error', message: 'Usuário inválido.' });
+      if (isBlocked(me.id, other.id)) return send(ws, { type: 'error', message: 'Não foi possível chamar.' });
+      if (!online.has(other.id)) return send(ws, { type: 'error', message: 'A pessoa está offline.' });
+      if (partnerOf.has(other.id)) return send(ws, { type: 'error', message: 'A pessoa está em outra chamada.' });
+      const callId = id();
+      pendingCalls.set(callId, { fromId: me.id, toId: other.id, mode: clean(msg.mode, 20) || 'direct' });
+      sendTo(other.id, { type: 'call:incoming', callId, from: publicProfile(me), mode: msg.mode || 'direct' });
+      send(ws, { type: 'call:ringing', callId });
+      return;
+    }
+    if (type === 'call:accept' || type === 'call:decline') {
+      const call = pendingCalls.get(msg.callId);
+      if (!call || call.toId !== me.id) return;
+      pendingCalls.delete(msg.callId);
+      if (type === 'call:decline') {
+        sendTo(call.fromId, { type: 'call:declined' });
+      } else {
+        endPair(call.fromId, 'ended');
+        endPair(me.id, 'ended');
+        pairUp(call.fromId, me.id, call.mode);
+      }
+      return;
+    }
+    if (type === 'call:cancel') {
+      for (const [callId, call] of pendingCalls) {
+        if (call.fromId === me.id) {
+          pendingCalls.delete(callId);
+          sendTo(call.toId, { type: 'call:cancelled' });
+        }
+      }
+      return;
+    }
+    if (type === 'call:end') {
+      removeFromRandomQueue(me.id);
+      endPair(me.id, 'ended');
+      return;
+    }
+
+    // Sinalização WebRTC e mídia da conversa: só para o parceiro atual.
+    const partnerId = partnerOf.get(me.id);
+    if (!partnerId) return;
+    if (type === 'signal') {
+      sendTo(partnerId, { type: 'signal', data: msg.data });
+    } else if (type === 'chat') {
+      const text = clean(msg.text, 1000);
+      if (text) sendTo(partnerId, { type: 'chat', text, from: publicProfile(me) });
+    } else if (type === 'nudge') {
+      sendTo(partnerId, { type: 'nudge', from: publicProfile(me) });
+    } else if (type === 'wink') {
+      sendTo(partnerId, { type: 'wink', kind: clean(msg.kind, 30) || 'coracao', from: publicProfile(me) });
+    } else if (type === 'photo') {
+      if (typeof msg.dataUrl === 'string' && msg.dataUrl.startsWith('data:image/') &&
+          msg.dataUrl.length <= MAX_PHOTO_CHARS) {
+        sendTo(partnerId, { type: 'photo', dataUrl: msg.dataUrl, from: publicProfile(me) });
+      } else {
+        send(ws, { type: 'error', message: 'Foto muito grande (máx. ~1,8 MB).' });
+      }
+    } else if (type === 'music') {
+      if (typeof msg.dataUrl === 'string' && msg.dataUrl.startsWith('data:audio/') &&
+          msg.dataUrl.length <= MAX_MUSIC_CHARS) {
+        sendTo(partnerId, {
+          type: 'music', dataUrl: msg.dataUrl,
+          name: clean(msg.name, 120) || 'música', from: publicProfile(me),
+        });
+      } else {
+        send(ws, { type: 'error', message: 'Música muito grande (máx. ~5 MB).' });
+      }
+    }
+  });
+
+  ws.on('close', () => {
+    if (online.get(me.id) === ws) online.delete(me.id);
+    removeFromRandomQueue(me.id);
+    endPair(me.id, 'disconnected');
+    for (const [callId, call] of pendingCalls) {
+      if (call.fromId === me.id || call.toId === me.id) pendingCalls.delete(callId);
+    }
+    broadcastPresence(me.id);
+  });
+});
+
+// Heartbeat para derrubar conexões mortas
+setInterval(() => {
+  for (const ws of wss.clients) {
+    if (ws.isAlive === false) { ws.terminate(); continue; }
+    ws.isAlive = false;
+    ws.ping();
+  }
+}, 30000);
+wss.on('connection', (ws) => { ws.isAlive = true; ws.on('pong', () => { ws.isAlive = true; }); });
+
+server.listen(PORT, () => {
+  console.log(`[ChamaAí] Servidor no ar em http://localhost:${PORT}`);
+});

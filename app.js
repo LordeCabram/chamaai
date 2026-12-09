@@ -1,0 +1,741 @@
+'use strict';
+/* ChamaAí — frontend (pt-BR, pensado para celular)
+   Contas, contatos por e-mail, radar aproximado e vídeo WebRTC real.
+   Identidade própria: megafone sorrindo + sons originais via WebAudio. */
+
+const $ = (id) => document.getElementById(id);
+const state = {
+  token: localStorage.getItem('chamaai_token') || '',
+  me: null,
+  ws: null,
+  iceServers: [{ urls: 'stun:stun.l.google.com:19302' }],
+  localStream: null,
+  pc: null,
+  partner: null,
+  inCall: false,
+  searching: false,
+  callStartedAt: null,
+  timerInt: null,
+  incomingCallId: null,
+  pendingAvatar: null,
+};
+const EMOTICONS = ['😀','😂','😍','😎','😉','😜','😴','😱','🥳','😡','👍','👏','🙏','❤️','💔','🎵','📣','🔥','⭐','🌙','☀️','🍕','⚽','🎮'];
+const AVATAR_EMOJIS = ['📣','😎','🦁','🐼','🦊','🐸','🚀','🎧','⚽','🌟'];
+const WINKS = ['❤️','😘','🥳','🔥','⭐','💃'];
+// Enfeites de apelido estilo MSN (caracteres especiais no nome)
+const NAME_DECOR = ['★','♥','♫','✿','☀','☾','⚡','✚','ღ','ツ','♛','✩','~*','*~','•°','°•'];
+function nameHtml(user) {
+  const cls = user && user.nameColor ? ' name-' + esc(user.nameColor) : '';
+  return `<span class="nick${cls}">${esc(user ? user.nickname : '')}</span>`;
+}
+
+// ---------- Sons originais (WebAudio) ----------
+let audioCtx = null;
+function tone(freq, start, dur, type = 'sine', gain = 0.12) {
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const t = audioCtx.currentTime + start;
+    const osc = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    osc.type = type; osc.frequency.value = freq;
+    g.gain.setValueAtTime(gain, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    osc.connect(g).connect(audioCtx.destination);
+    osc.start(t); osc.stop(t + dur);
+  } catch { /* sem som, sem problema */ }
+}
+const sounds = {
+  login: () => { tone(659, 0, .18); tone(880, .14, .22); tone(1175, .3, .3); },
+  message: () => { tone(988, 0, .12, 'triangle'); tone(1319, .09, .16, 'triangle'); },
+  nudge: () => { for (let i = 0; i < 4; i++) tone(180, i * .16, .13, 'square', .08); },
+  ring: () => { tone(784, 0, .25, 'triangle'); tone(988, .3, .25, 'triangle'); },
+  wink: () => { tone(1568, 0, .15); tone(2093, .12, .25); },
+};
+
+// ---------- Utilidades ----------
+function toast(text) {
+  const el = $('toast');
+  el.textContent = text;
+  el.classList.remove('hidden');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => el.classList.add('hidden'), 3200);
+}
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+async function api(path, opts = {}) {
+  const res = await fetch(path, {
+    method: opts.method || 'GET',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(state.token ? { Authorization: 'Bearer ' + state.token } : {}),
+    },
+    body: opts.body ? JSON.stringify(opts.body) : undefined,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Algo deu errado. Tente de novo.');
+  return data;
+}
+function avatarHtml(user) {
+  const a = user.avatar || '';
+  if (a.startsWith('data:image/')) return `<img src="${a}" alt="">`;
+  if (a.startsWith('emoji:')) return esc(a.slice(6));
+  return '📣';
+}
+function statusLabel(s) {
+  return { online: 'Online', ausente: 'Ausente', ocupado: 'Ocupado', offline: 'Offline' }[s] || s;
+}
+
+// ---------- Tela 18+ ----------
+$('gate-check').addEventListener('change', (e) => { $('gate-btn').disabled = !e.target.checked; });
+$('gate-btn').addEventListener('click', () => {
+  localStorage.setItem('chamaai_18', '1');
+  showAuthOrApp();
+});
+
+// ---------- Login / cadastro ----------
+let authMode = 'login';
+function setAuthMode(mode) {
+  authMode = mode;
+  $('tab-login').classList.toggle('active', mode === 'login');
+  $('tab-register').classList.toggle('active', mode === 'register');
+  $('field-nickname').classList.toggle('hidden', mode === 'login');
+  $('auth-submit').textContent = mode === 'login' ? 'Entrar' : 'Criar conta';
+  $('auth-password').autocomplete = mode === 'login' ? 'current-password' : 'new-password';
+}
+$('tab-login').addEventListener('click', () => setAuthMode('login'));
+$('tab-register').addEventListener('click', () => setAuthMode('register'));
+$('auth-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const err = $('auth-error');
+  err.classList.add('hidden');
+  try {
+    const body = { email: $('auth-email').value, password: $('auth-password').value };
+    if (authMode === 'register') body.nickname = $('auth-nickname').value;
+    const data = await api(authMode === 'login' ? '/api/login' : '/api/register', { method: 'POST', body });
+    state.token = data.token;
+    localStorage.setItem('chamaai_token', data.token);
+    state.me = data.user;
+    enterApp();
+    sounds.login();
+  } catch (ex) {
+    err.textContent = ex.message;
+    err.classList.remove('hidden');
+  }
+});
+$('btn-logout').addEventListener('click', () => {
+  endCall(true);
+  if (state.ws) state.ws.close();
+  state.token = ''; state.me = null;
+  localStorage.removeItem('chamaai_token');
+  $('app').classList.add('hidden');
+  $('auth').classList.remove('hidden');
+});
+
+async function showAuthOrApp() {
+  $('gate').classList.add('hidden');
+  if (!state.token) { $('auth').classList.remove('hidden'); return; }
+  try {
+    const data = await api('/api/me');
+    state.me = data.user;
+    enterApp();
+  } catch {
+    state.token = '';
+    localStorage.removeItem('chamaai_token');
+    $('auth').classList.remove('hidden');
+  }
+}
+
+async function enterApp() {
+  $('auth').classList.add('hidden');
+  $('app').classList.remove('hidden');
+  try { state.iceServers = (await api('/api/config')).iceServers; } catch { /* mantém STUN */ }
+  renderMe();
+  connectWs();
+  loadContacts();
+  $('radar-toggle').checked = !!state.me.radarOptIn;
+  if (state.me.radarOptIn) refreshRadar();
+}
+
+// ---------- Meu perfil ----------
+function renderMe() {
+  const me = state.me;
+  if (!me) return;
+  $('me-avatar').innerHTML = avatarHtml(me);
+  $('me-nickname').innerHTML = nameHtml(me);
+  $('me-dot').className = 'dot ' + (me.status || 'online');
+  $('me-phrase').textContent = me.phrase || statusLabel(me.status);
+  const np = $('me-nowplaying');
+  if (me.showNowPlaying && me.nowPlaying) {
+    np.textContent = '🎵 ouvindo: ' + me.nowPlaying;
+    np.classList.remove('hidden');
+  } else np.classList.add('hidden');
+}
+$('btn-profile').addEventListener('click', () => {
+  const me = state.me;
+  state.pendingAvatar = me.avatar || '';
+  $('profile-avatar-preview').innerHTML = avatarHtml(me);
+  $('profile-nickname').value = me.nickname;
+  $('profile-namecolor').value = me.nameColor || '';
+  updateNamePreview();
+  $('profile-phrase').value = me.phrase || '';
+  $('profile-status').value = me.status || 'online';
+  $('profile-nowplaying').value = me.nowPlaying || '';
+  $('profile-show-nowplaying').checked = me.showNowPlaying !== false;
+  $('profile-error').classList.add('hidden');
+  $('profile-modal').classList.remove('hidden');
+});
+$('btn-profile-close').addEventListener('click', () => $('profile-modal').classList.add('hidden'));
+$('avatar-choices').innerHTML = AVATAR_EMOJIS.map((e) =>
+  `<button type="button" class="btn avatar-choice" data-emoji="${e}">${e}</button>`).join('');
+$('avatar-choices').addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-emoji]');
+  if (!btn) return;
+  state.pendingAvatar = 'emoji:' + btn.dataset.emoji;
+  $('profile-avatar-preview').textContent = btn.dataset.emoji;
+});
+$('input-avatar').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  try {
+    const dataUrl = await resizeImage(file, 256);
+    state.pendingAvatar = dataUrl;
+    $('profile-avatar-preview').innerHTML = `<img src="${dataUrl}" alt="">`;
+  } catch { toast('Não consegui ler essa foto.'); }
+});
+$('btn-profile-save').addEventListener('click', async () => {
+  try {
+    const data = await api('/api/me', {
+      method: 'PATCH',
+      body: {
+        nickname: $('profile-nickname').value,
+        nameColor: $('profile-namecolor').value,
+        phrase: $('profile-phrase').value,
+        status: $('profile-status').value,
+        avatar: state.pendingAvatar ?? state.me.avatar,
+        nowPlaying: $('profile-nowplaying').value,
+        showNowPlaying: $('profile-show-nowplaying').checked,
+      },
+    });
+    state.me = data.user;
+    renderMe();
+    sendWs({ type: 'presence', status: state.me.status, nowPlaying: state.me.nowPlaying, showNowPlaying: state.me.showNowPlaying });
+    $('profile-modal').classList.add('hidden');
+    toast('Perfil salvo! 📣');
+  } catch (ex) {
+    const err = $('profile-error');
+    err.textContent = ex.message;
+    err.classList.remove('hidden');
+  }
+});
+function updateNamePreview() {
+  $('name-preview').innerHTML = nameHtml({ nickname: $('profile-nickname').value || 'seu apelido', nameColor: $('profile-namecolor').value });
+}
+$('name-decor').innerHTML = NAME_DECOR.map((d) =>
+  `<button type="button" class="btn small" data-decor="${esc(d)}">${esc(d)}</button>`).join('');
+$('name-decor').addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-decor]');
+  if (!btn) return;
+  const input = $('profile-nickname');
+  input.value = (input.value + btn.dataset.decor).slice(0, 40);
+  updateNamePreview();
+  input.focus();
+});
+$('profile-nickname').addEventListener('input', updateNamePreview);
+$('profile-namecolor').addEventListener('change', updateNamePreview);
+function showNudgeOverlay(nickname) {
+  const overlay = $('nudge-overlay');
+  overlay.innerHTML = `<div class="nudge-mascot">📣</div><div class="nudge-shout">OU, OU, OU!</div><div>${esc(nickname)} chamou você!</div>`;
+  overlay.classList.remove('hidden');
+  clearTimeout(showNudgeOverlay._t);
+  showNudgeOverlay._t = setTimeout(() => overlay.classList.add('hidden'), 2600);
+}
+function resizeImage(file, maxSide) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(img.width * scale);
+      canvas.height = Math.round(img.height * scale);
+      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+      URL.revokeObjectURL(img.src);
+      resolve(canvas.toDataURL('image/jpeg', 0.82));
+    };
+    img.onerror = reject;
+    img.src = URL.createObjectURL(file);
+  });
+}
+function fileToDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+// ---------- Abas ----------
+document.querySelectorAll('#main-tabs .tab').forEach((tab) => {
+  tab.addEventListener('click', () => switchTab(tab.dataset.tab));
+});
+function switchTab(name) {
+  document.querySelectorAll('#main-tabs .tab').forEach((t) => t.classList.toggle('active', t.dataset.tab === name));
+  for (const page of ['contacts', 'radar', 'video']) {
+    $('tab-' + page).classList.toggle('hidden', page !== name);
+  }
+  if (name === 'radar' && state.me && state.me.radarOptIn) refreshRadar();
+}
+
+// ---------- Contatos ----------
+function personHtml(p, actionsHtml, subExtra = '') {
+  const np = p.nowPlaying ? `<div class="sub">🎵 ouvindo: ${esc(p.nowPlaying)}</div>` : '';
+  return `<li class="person">
+    <div class="avatar">${avatarHtml(p)}</div>
+    <div class="info">
+      <div class="name"><span class="dot ${esc(p.status)}"></span>${nameHtml(p)}</div>
+      <div class="sub">${esc(p.phrase || statusLabel(p.status))}${subExtra}</div>${np}
+    </div>
+    <div class="actions">${actionsHtml}</div>
+  </li>`;
+}
+async function loadContacts() {
+  try {
+    const data = await api('/api/contacts');
+    $('incoming-title').classList.toggle('hidden', !data.incoming.length);
+    $('outgoing-title').classList.toggle('hidden', !data.outgoing.length);
+    $('incoming-list').innerHTML = data.incoming.map((p) => personHtml(p,
+      `<button class="btn small primary" data-accept="${p.friendshipId}">Aceitar</button>
+       <button class="btn small" data-decline="${p.friendshipId}">Recusar</button>`,
+      ` · ${esc(p.email)}`)).join('');
+    $('contacts-list').innerHTML = data.contacts.length ? data.contacts.map((p) => personHtml(p,
+      `<button class="btn small primary" data-call="${p.id}" ${p.online ? '' : 'disabled'}>🎥 Chamar</button>
+       <button class="btn small" data-remove="${p.friendshipId}">Remover</button>`)).join('')
+      : '<li class="muted">Nenhum contato ainda. Adicione alguém pelo e-mail aqui em cima. 👆</li>';
+    $('outgoing-list').innerHTML = data.outgoing.map((p) => personHtml(p,
+      `<button class="btn small" data-remove="${p.friendshipId}">Cancelar</button>`, ' · aguardando')).join('');
+  } catch (ex) { toast(ex.message); }
+}
+$('add-contact-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  try {
+    await api('/api/contacts/request', { method: 'POST', body: { email: $('add-contact-email').value } });
+    $('add-contact-email').value = '';
+    $('contacts-msg').textContent = 'Pedido enviado! A pessoa precisa aceitar. 📣';
+    loadContacts();
+  } catch (ex) { $('contacts-msg').textContent = ex.message; }
+});
+document.addEventListener('click', async (e) => {
+  const accept = e.target.closest('[data-accept]');
+  const decline = e.target.closest('[data-decline]');
+  const remove = e.target.closest('[data-remove]');
+  const call = e.target.closest('[data-call]');
+  try {
+    if (accept) { await api(`/api/contacts/${accept.dataset.accept}/respond`, { method: 'POST', body: { accept: true } }); loadContacts(); }
+    if (decline) { await api(`/api/contacts/${decline.dataset.decline}/respond`, { method: 'POST', body: { accept: false } }); loadContacts(); }
+    if (remove) { await api(`/api/contacts/${remove.dataset.remove}`, { method: 'DELETE' }); loadContacts(); }
+    if (call) inviteCall(call.dataset.call, 'direct');
+  } catch (ex) { toast(ex.message); }
+});
+
+// ---------- Radar ----------
+$('radar-toggle').addEventListener('change', async (e) => {
+  const on = e.target.checked;
+  try {
+    const data = await api('/api/me', { method: 'PATCH', body: { radarOptIn: on } });
+    state.me = data.user;
+    if (on) await updateLocation();
+    refreshRadar();
+  } catch (ex) { toast(ex.message); e.target.checked = !on; }
+});
+$('radar-refresh').addEventListener('click', async () => {
+  if (state.me.radarOptIn) await updateLocation();
+  refreshRadar();
+});
+function updateLocation() {
+  return new Promise((resolve) => {
+    if (!navigator.geolocation) { $('radar-msg').textContent = 'Seu aparelho não liberou localização.'; return resolve(); }
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        try {
+          await api('/api/location', { method: 'POST', body: { lat: pos.coords.latitude, lng: pos.coords.longitude } });
+        } catch { /* segue */ }
+        resolve();
+      },
+      () => { $('radar-msg').textContent = 'Permita a localização para usar o radar (só distância aproximada é mostrada).'; resolve(); },
+      { timeout: 8000 }
+    );
+  });
+}
+async function refreshRadar() {
+  try {
+    const data = await api('/api/radar');
+    if (data.radarOff) { $('radar-msg').textContent = 'Radar desligado. Ligue aqui em cima para aparecer e ver quem está por perto.'; $('radar-list').innerHTML = ''; return; }
+    if (data.needsLocation) { $('radar-msg').textContent = 'Preciso da sua localização aproximada para montar o radar.'; return; }
+    $('radar-msg').textContent = data.people.length ? `${data.people.length} pessoa(s) por perto agora:` : 'Ninguém por perto no radar agora. Chame a galera! 📣';
+    $('radar-list').innerHTML = data.people.map((p) => personHtml(p,
+      `<button class="btn small primary" data-call="${p.id}">🎥 Chamar</button>`,
+      ` · 📍 ${esc(p.distanceBand)}`)).join('');
+  } catch (ex) { toast(ex.message); }
+}
+
+// ---------- WebSocket ----------
+function connectWs() {
+  if (state.ws) state.ws.close();
+  const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  const ws = new WebSocket(`${proto}//${location.host}/ws?token=${encodeURIComponent(state.token)}`);
+  state.ws = ws;
+  ws.onmessage = (ev) => {
+    let msg;
+    try { msg = JSON.parse(ev.data); } catch { return; }
+    handleWs(msg);
+  };
+  ws.onclose = (ev) => {
+    if (ev.code === 4001 || !state.token) return;
+    setTimeout(() => { if (state.token) connectWs(); }, 2500); // reconecta sozinho
+  };
+}
+function sendWs(obj) {
+  if (state.ws && state.ws.readyState === WebSocket.OPEN) state.ws.send(JSON.stringify(obj));
+}
+function handleWs(msg) {
+  switch (msg.type) {
+    case 'presence:update':
+    case 'contacts:changed':
+      loadContacts();
+      if (state.me.radarOptIn) refreshRadar();
+      break;
+    case 'random:waiting':
+      setStageText('Procurando alguém… 📡');
+      break;
+    case 'call:ringing':
+      setStageText('Chamando… tocando do outro lado 📣');
+      break;
+    case 'call:incoming':
+      state.incomingCallId = msg.callId;
+      $('incoming-call-from').textContent = `${msg.from.nickname} quer falar com você por vídeo.`;
+      $('incoming-call').classList.remove('hidden');
+      sounds.ring();
+      break;
+    case 'call:cancelled':
+      $('incoming-call').classList.add('hidden');
+      break;
+    case 'call:declined':
+      toast('A pessoa recusou a chamada.');
+      resetCallUi();
+      break;
+    case 'call:matched':
+      startPeer(msg.partner, msg.initiator);
+      break;
+    case 'call:ended':
+      if (state.inCall || state.searching) {
+        addSystemMsg(msg.reason === 'next' ? 'Você pulou para a próxima pessoa.' : 'A chamada terminou.');
+      }
+      teardownPeer();
+      if (!state.searching) resetCallUi();
+      break;
+    case 'signal':
+      handleSignal(msg.data);
+      break;
+    case 'chat':
+      addChatMsg(msg.from.nickname, msg.text, false);
+      sounds.message();
+      break;
+    case 'nudge':
+      document.body.classList.remove('nudge');
+      void document.body.offsetWidth;
+      document.body.classList.add('nudge');
+      addSystemMsg(`📣 ${msg.from.nickname} chamou sua atenção!`);
+      showNudgeOverlay(msg.from.nickname);
+      sounds.nudge();
+      if (navigator.vibrate) navigator.vibrate([120, 60, 120]);
+      break;
+    case 'wink':
+      showWink(msg.kind);
+      addSystemMsg(`😉 ${msg.from.nickname} mandou um wink!`);
+      sounds.wink();
+      break;
+    case 'photo':
+      addMediaMsg(msg.from.nickname, `<img src="${msg.dataUrl}" alt="foto compartilhada">`, false);
+      sounds.message();
+      break;
+    case 'music':
+      addMediaMsg(msg.from.nickname,
+        `🎵 ${esc(msg.name)}<br><audio controls src="${msg.dataUrl}" data-music-name="${esc(msg.name)}"></audio>`, false);
+      sounds.message();
+      break;
+    case 'error':
+      toast(msg.message);
+      break;
+  }
+}
+
+// ---------- Vídeo WebRTC ----------
+async function ensureLocalStream() {
+  if (state.localStream) return state.localStream;
+  state.localStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+  $('local-video').srcObject = state.localStream;
+  return state.localStream;
+}
+function setStageText(text) {
+  $('stage-text').textContent = text;
+  $('stage-placeholder').classList.remove('hidden');
+}
+function setCallButtons() {
+  $('btn-random').classList.toggle('hidden', state.inCall || state.searching);
+  $('btn-next').classList.toggle('hidden', !state.inCall);
+  $('btn-end').classList.toggle('hidden', !(state.inCall || state.searching));
+  $('btn-mute').classList.toggle('hidden', !state.inCall);
+  $('btn-camera').classList.toggle('hidden', !state.inCall);
+  for (const id of ['btn-nudge', 'btn-wink', 'btn-report', 'btn-block']) $(id).disabled = !state.inCall;
+}
+function resetCallUi() {
+  state.inCall = false;
+  state.searching = false;
+  state.partner = null;
+  $('partner-bar').classList.add('hidden');
+  $('remote-video').srcObject = null;
+  setStageText('Toque em Chamar alguém para entrar na roleta, ou chame um contato / pessoa do radar.');
+  setCallButtons();
+}
+async function startPeer(partner, initiator) {
+  state.partner = partner;
+  state.inCall = true;
+  state.searching = false;
+  switchTab('video');
+  $('stage-placeholder').classList.add('hidden');
+  $('partner-bar').classList.remove('hidden');
+  $('partner-name').textContent = '🎥 ' + partner.nickname;
+  addSystemMsg(`Conectado com ${partner.nickname}. Diga oi! 📣`);
+  startTimer();
+  setCallButtons();
+  try {
+    const stream = await ensureLocalStream();
+    const pc = new RTCPeerConnection({ iceServers: state.iceServers });
+    state.pc = pc;
+    stream.getTracks().forEach((t) => pc.addTrack(t, stream));
+    pc.ontrack = (ev) => { $('remote-video').srcObject = ev.streams[0]; };
+    pc.onicecandidate = (ev) => {
+      if (ev.candidate) sendWs({ type: 'signal', data: { kind: 'ice', candidate: ev.candidate } });
+    };
+    pc.onconnectionstatechange = () => {
+      if (['failed', 'disconnected', 'closed'].includes(pc.connectionState) && state.pc === pc) {
+        addSystemMsg('A conexão de vídeo caiu.');
+      }
+    };
+    if (initiator) {
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+      sendWs({ type: 'signal', data: { kind: 'offer', sdp: pc.localDescription } });
+    }
+  } catch (ex) {
+    toast('Não consegui abrir câmera/microfone. Verifique a permissão do navegador.');
+    endCall();
+  }
+}
+async function handleSignal(data) {
+  const pc = state.pc;
+  if (!pc || !data) return;
+  try {
+    if (data.kind === 'offer') {
+      await pc.setRemoteDescription(data.sdp);
+      const answer = await pc.createAnswer();
+      await pc.setLocalDescription(answer);
+      sendWs({ type: 'signal', data: { kind: 'answer', sdp: pc.localDescription } });
+    } else if (data.kind === 'answer') {
+      await pc.setRemoteDescription(data.sdp);
+    } else if (data.kind === 'ice' && data.candidate) {
+      await pc.addIceCandidate(data.candidate).catch(() => {});
+    }
+  } catch { /* sinalização fora de ordem; ignora */ }
+}
+function teardownPeer() {
+  if (state.pc) { state.pc.close(); state.pc = null; }
+  stopTimer();
+  state.inCall = false;
+  state.partner = null;
+  $('partner-bar').classList.add('hidden');
+  $('remote-video').srcObject = null;
+  setCallButtons();
+}
+function endCall(silent) {
+  sendWs({ type: 'call:end' });
+  sendWs({ type: 'call:cancel' });
+  teardownPeer();
+  state.searching = false;
+  if (!silent) resetCallUi();
+}
+function startTimer() {
+  state.callStartedAt = Date.now();
+  stopTimer();
+  state.timerInt = setInterval(() => {
+    const s = Math.floor((Date.now() - state.callStartedAt) / 1000);
+    $('call-timer').textContent = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+  }, 500);
+}
+function stopTimer() { if (state.timerInt) clearInterval(state.timerInt); state.timerInt = null; }
+
+async function inviteCall(userId, mode) {
+  try {
+    await ensureLocalStream();
+  } catch { toast('Permita câmera e microfone para chamar.'); return; }
+  switchTab('video');
+  state.searching = true;
+  setStageText('Chamando… 📣');
+  setCallButtons();
+  sendWs({ type: 'call:invite', toUserId: userId, mode });
+}
+$('btn-random').addEventListener('click', async () => {
+  try { await ensureLocalStream(); } catch { toast('Permita câmera e microfone para entrar na roleta.'); return; }
+  state.searching = true;
+  setStageText('Procurando alguém… 📡');
+  setCallButtons();
+  sendWs({ type: 'random:join' });
+});
+$('btn-next').addEventListener('click', () => {
+  teardownPeer();
+  state.searching = true;
+  setStageText('Procurando a próxima pessoa… 📡');
+  setCallButtons();
+  sendWs({ type: 'random:next' });
+});
+$('btn-end').addEventListener('click', () => endCall());
+$('btn-mute').addEventListener('click', () => {
+  const track = state.localStream && state.localStream.getAudioTracks()[0];
+  if (!track) return;
+  track.enabled = !track.enabled;
+  $('btn-mute').textContent = track.enabled ? '🔇 Mudo' : '🔊 Som';
+});
+$('btn-camera').addEventListener('click', () => {
+  const track = state.localStream && state.localStream.getVideoTracks()[0];
+  if (!track) return;
+  track.enabled = !track.enabled;
+  $('btn-camera').textContent = track.enabled ? '📷 Câmera' : '🚫 Câmera';
+});
+$('btn-accept').addEventListener('click', async () => {
+  $('incoming-call').classList.add('hidden');
+  try { await ensureLocalStream(); } catch { toast('Permita câmera e microfone para atender.'); }
+  sendWs({ type: 'call:accept', callId: state.incomingCallId });
+});
+$('btn-decline').addEventListener('click', () => {
+  $('incoming-call').classList.add('hidden');
+  sendWs({ type: 'call:decline', callId: state.incomingCallId });
+});
+
+// ---------- Acessórios da chamada ----------
+$('btn-nudge').addEventListener('click', () => {
+  sendWs({ type: 'nudge' });
+  addSystemMsg('📣 Você chamou a atenção da pessoa!');
+  sounds.nudge();
+});
+let winkIndex = 0;
+$('btn-wink').addEventListener('click', () => {
+  const kind = WINKS[winkIndex++ % WINKS.length];
+  sendWs({ type: 'wink', kind });
+  showWink(kind);
+});
+function showWink(kind) {
+  const overlay = $('wink-overlay');
+  overlay.textContent = WINKS.includes(kind) ? kind : '😉';
+  overlay.classList.remove('hidden');
+  clearTimeout(showWink._t);
+  showWink._t = setTimeout(() => overlay.classList.add('hidden'), 1650);
+}
+$('input-photo').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  if (!state.inCall) return toast('Entre numa chamada para compartilhar foto.');
+  try {
+    const dataUrl = await resizeImage(file, 1024);
+    sendWs({ type: 'photo', dataUrl });
+    addMediaMsg('Você', `<img src="${dataUrl}" alt="foto compartilhada">`, true);
+  } catch { toast('Não consegui ler essa foto.'); }
+});
+$('input-music').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  if (!state.inCall) return toast('Entre numa chamada para compartilhar música.');
+  if (file.size > 5 * 1024 * 1024) return toast('Música muito grande (máx. ~5 MB).');
+  try {
+    const dataUrl = await fileToDataUrl(file);
+    sendWs({ type: 'music', dataUrl, name: file.name });
+    addMediaMsg('Você', `🎵 ${esc(file.name)}<br><audio controls src="${dataUrl}" data-music-name="${esc(file.name)}"></audio>`, true);
+    setNowPlaying(file.name);
+  } catch { toast('Não consegui ler essa música.'); }
+});
+async function setNowPlaying(name) {
+  if (!state.me) return;
+  state.me.nowPlaying = name;
+  renderMe();
+  sendWs({ type: 'presence', nowPlaying: name, showNowPlaying: state.me.showNowPlaying !== false });
+  try { await api('/api/me', { method: 'PATCH', body: { nowPlaying: name } }); } catch { /* ok */ }
+}
+// Ao dar play numa música da conversa, vira o "o que estou ouvindo"
+document.addEventListener('play', (e) => {
+  const name = e.target && e.target.dataset && e.target.dataset.musicName;
+  if (name) setNowPlaying(name);
+}, true);
+$('btn-report').addEventListener('click', async () => {
+  if (!state.partner) return;
+  const reason = prompt('Motivo da denúncia (a equipe do ChamaAí vai registrar):');
+  if (reason === null) return;
+  try {
+    await api('/api/report', { method: 'POST', body: { userId: state.partner.id, reason, context: 'video' } });
+    toast('Denúncia registrada. Obrigado por avisar. 🚩');
+  } catch (ex) { toast(ex.message); }
+});
+$('btn-block').addEventListener('click', async () => {
+  if (!state.partner) return;
+  if (!confirm(`Bloquear ${state.partner.nickname}? A pessoa não poderá mais te chamar nem te adicionar.`)) return;
+  try {
+    await api('/api/block', { method: 'POST', body: { userId: state.partner.id } });
+    toast('Pessoa bloqueada. ⛔');
+    endCall();
+    loadContacts();
+  } catch (ex) { toast(ex.message); }
+});
+
+// ---------- Chat de texto + emoticons ----------
+function addChatMsg(who, text, mine) {
+  const div = document.createElement('div');
+  div.className = 'msg ' + (mine ? 'me' : 'them');
+  div.innerHTML = `<span class="who">${esc(who)}</span>${esc(text)}`;
+  $('chat-box').appendChild(div);
+  $('chat-box').scrollTop = $('chat-box').scrollHeight;
+}
+function addMediaMsg(who, html, mine) {
+  const div = document.createElement('div');
+  div.className = 'msg ' + (mine ? 'me' : 'them');
+  div.innerHTML = `<span class="who">${esc(who)}</span>${html}`;
+  $('chat-box').appendChild(div);
+  $('chat-box').scrollTop = $('chat-box').scrollHeight;
+}
+function addSystemMsg(text) {
+  const div = document.createElement('div');
+  div.className = 'msg system';
+  div.textContent = text;
+  $('chat-box').appendChild(div);
+  $('chat-box').scrollTop = $('chat-box').scrollHeight;
+}
+$('chat-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const text = $('chat-input').value.trim();
+  if (!text) return;
+  if (!state.inCall) return toast('Entre numa chamada para conversar por texto.');
+  sendWs({ type: 'chat', text });
+  addChatMsg('Você', text, true);
+  $('chat-input').value = '';
+});
+$('emoticons').innerHTML = EMOTICONS.map((e) => `<button type="button">${e}</button>`).join('');
+$('btn-emoticons').addEventListener('click', () => $('emoticons').classList.toggle('hidden'));
+$('emoticons').addEventListener('click', (e) => {
+  if (e.target.tagName === 'BUTTON') {
+    $('chat-input').value += e.target.textContent;
+    $('chat-input').focus();
+  }
+});
+
+// ---------- Início ----------
+if (localStorage.getItem('chamaai_18') === '1') showAuthOrApp();

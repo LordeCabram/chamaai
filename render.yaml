@@ -1,0 +1,15 @@
+# ChamaAí — Blueprint do Render
+# Ao conectar este repositório no Render (New → Blueprint), ele cria o
+# serviço web já configurado: Node, plano gratuito, build/start prontos
+# e o JWT_SECRET gerado automaticamente.
+services:
+  - type: web
+    name: chamaai
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: JWT_SECRET
+        generateValue: true
