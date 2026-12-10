@@ -550,6 +550,8 @@ function canUseWink(user, wink) {
 // chamada, que não grava, usa este mapa em memória.
 const WINK_MIN_INTERVAL_MS = 3000;
 const lastCallWinkAt = new Map(); // userId -> timestamp
+// Chamar atenção também tem trava: vibração forte não pode virar spam.
+const lastNudgeAt = new Map(); // userId -> timestamp
 function winkTooSoon(userId) {
   const nowMs = Date.now();
   const lastCall = lastCallWinkAt.get(userId) || 0;
@@ -2383,6 +2385,10 @@ wss.on('connection', (ws, req) => {
       const text = clean(msg.text, 1000);
       if (text) sendTo(partnerId, { type: 'chat', text, from: publicProfile(me) });
     } else if (type === 'nudge') {
+      if (Date.now() - (lastNudgeAt.get(me.id) || 0) < WINK_MIN_INTERVAL_MS) {
+        return send(ws, { type: 'error', message: 'Calma aí! Espera um pouquinho entre um chamar atenção e outro. 📣' });
+      }
+      lastNudgeAt.set(me.id, Date.now());
       sendTo(partnerId, { type: 'nudge', from: publicProfile(me) });
     } else if (type === 'wink') {
       const wink = winkById(clean(msg.wink, 40) || clean(msg.kind, 30));

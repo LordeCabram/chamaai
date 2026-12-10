@@ -714,6 +714,10 @@ body.wink-shake { animation: wink-shake .55s ease-in-out; }
 .wink-replay-hint { display: block; font-size: 11px; font-weight: 400; color: var(--muted, #567); }
 #call-winks { margin-top: 6px; }
 body.nudge { animation: nudge .45s ease-in-out 3; }
+@media (prefers-reduced-motion: reduce) {
+  body.nudge, body.wink-shake { animation: none; }
+  #nudge-overlay { animation: none; }
+}
 @keyframes nudge {
   0%, 100% { transform: translate(0,0); }
   20% { transform: translate(-9px, 5px); }

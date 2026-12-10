@@ -676,11 +676,22 @@ function noiseBurst(start, dur, fromFreq, toFreq, gain = 0.08) {
 const sounds = {
   login: () => { tone(659, 0, .18); tone(880, .14, .22); tone(1175, .3, .3); },
   message: () => { tone(988, 0, .12, 'triangle'); tone(1319, .09, .16, 'triangle'); },
-  nudge: () => { for (let i = 0; i < 4; i++) tone(180, i * .16, .13, 'square', .08); },
+  // Chamar atenção (pedido do wilton, 2026-12-10): três batidas
+  // fortes na tela — tof, tof, tof — sincronizadas com a vibração do
+  // aparelho (NUDGE_VIBRATE), pra pessoa perceber com o celular na
+  // mesa sem estar vendo. Som próprio via WebAudio, sem arquivo.
+  nudge: () => {
+    [0, .28, .56].forEach((start) => {
+      tone(150, start, .16, 'square', .16);
+      tone(72, start, .24, 'sine', .22);
+      noiseBurst(start, .09, 900, 300, .14);
+    });
+  },
   ring: () => { tone(784, 0, .25, 'triangle'); tone(988, .3, .25, 'triangle'); },
   wink: () => { tone(1568, 0, .15); tone(2093, .12, .25); },
   // Som próprio curto de cada wink (WebAudio, sem arquivo).
-  winkMao: () => { tone(140, 0, .18, 'square', .16); tone(90, .05, .22, 'sine', .18); },
+  // Mão na tela: as mesmas três batidas do chamar atenção.
+  winkMao: () => sounds.nudge(),
   winkBeijo: () => { tone(880, 0, .1, 'sine', .1); tone(1320, .12, .18, 'sine', .12); },
   winkChamanego: () => { tone(523, 0, .14, 'square', .07); tone(659, .18, .14, 'square', .07); tone(784, .36, .24, 'square', .08); },
   winkCoracao: () => { tone(1047, 0, .16, 'triangle', .12); tone(1319, .16, .22, 'triangle', .12); },
@@ -688,16 +699,109 @@ const sounds = {
   winkConfete: () => { [784, 988, 1175, 1568].forEach((f, i) => tone(f, i * .09, .18, 'triangle', .1)); },
   // Apito de juiz: dois apitos curtos e agudos, com tremidinha.
   winkCartao: () => { [0, .34].forEach((start) => { for (let i = 0; i < 6; i++) tone(i % 2 ? 2637 : 2217, start + i * .035, .045, 'square', .045); }); },
-  // Som próprio curto do poder de cada herói (WebAudio, sem arquivo).
-  heroMegafone: () => { tone(523, 0, .16, 'square', .08); tone(659, .2, .16, 'square', .08); tone(784, .4, .3, 'square', .09); },
-  heroFogo: () => { noiseBurst(0, 1.6, 400, 1400, .14); toneSlide(160, 620, 0, .7, 'sawtooth', .05); [0, .25, .5, .8].forEach((s, i) => tone(900 + i * 220, s, .07, 'triangle', .05)); },
-  heroGelo: () => { [1568, 2093, 2637, 3136].forEach((f, i) => tone(f, i * .14, .35, 'sine', .07)); toneSlide(2400, 900, .1, .8, 'sine', .04); },
-  heroRaio: () => { toneSlide(1800, 160, 0, .28, 'square', .07); tone(82, .05, .5, 'sine', .16); toneSlide(1400, 220, .55, .22, 'square', .05); },
-  heroNoite: () => { [392, 494, 587].forEach((f, i) => tone(f, i * .22, .6, 'triangle', .07)); },
-  heroFlores: () => { [784, 988, 1175, 1568].forEach((f, i) => tone(f, i * .16, .4, 'sine', .06)); },
-  heroPedra: () => { [0, .3, .62].forEach((s) => { tone(74, s, .34, 'sine', .2); noiseBurst(s, .22, 220, 90, .1); }); },
-  heroVento: () => { noiseBurst(0, 1.5, 500, 1800, .11); toneSlide(320, 880, 0, .8, 'sine', .035); toneSlide(880, 380, .8, .7, 'sine', .03); },
+  // Poder de cada herói (pedido do wilton, 2026-12-10): som BEM
+  // marcante e próprio, com a vibração no ritmo do poder
+  // (HERO_EFFECTS.vibrate). Tudo WebAudio gerado na hora, sem arquivo.
+  // 📣 Megafone: OU, OU, OU! gritado, três vezes.
+  heroMegafone: () => {
+    [0, .32, .64].forEach((start, i) => {
+      toneSlide(420 + i * 60, 760 + i * 90, start, .24, 'square', .11);
+      toneSlide(840 + i * 120, 1520 + i * 180, start, .24, 'sawtooth', .045);
+      noiseBurst(start, .16, 1200, 2400, .05);
+    });
+  },
+  // 🔥 Fogo: labareda batendo — sopro grave que sobe + estalos.
+  heroFogo: () => {
+    noiseBurst(0, 1.9, 240, 1500, .2);
+    noiseBurst(.15, 1.4, 500, 2200, .12);
+    toneSlide(110, 420, 0, 1.1, 'sawtooth', .07);
+    tone(58, 0, 1.2, 'sine', .18);
+    [.1, .32, .55, .78, 1.02, 1.28].forEach((start, i) => {
+      noiseBurst(start, .07, 1800 + i * 300, 700, .11); // estalo da chama
+    });
+  },
+  // ❄️ Gelo: congelando e estalando, cristal quebrando no fim.
+  heroGelo: () => {
+    toneSlide(2800, 900, 0, .9, 'sine', .08);
+    [2093, 2637, 3136, 3520].forEach((f, i) => tone(f, i * .16, .5, 'sine', .09));
+    [.05, .22, .4, .58, .76].forEach((start, i) => {
+      noiseBurst(start, .05, 4200 - i * 350, 2600, .1); // estalo do gelo
+    });
+    noiseBurst(1.0, .45, 5200, 1800, .13); // cristal estilhaçando
+    tone(4186, 1.0, .6, 'sine', .07);
+  },
+  // ⚡ Raio: estalo do relâmpago + trovão rolando.
+  heroRaio: () => {
+    noiseBurst(0, .18, 6000, 900, .2); // estalo
+    toneSlide(2400, 140, 0, .3, 'square', .1);
+    tone(52, .08, 1.6, 'sine', .24); // trovão grave
+    noiseBurst(.1, 1.7, 320, 70, .18);
+    noiseBurst(.75, .9, 500, 90, .12); // eco do trovão
+    toneSlide(1800, 200, .85, .2, 'square', .06); // segundo clarão
+  },
+  // 🌙 Noite: sininhos de estrela + coruja ao longe.
+  heroNoite: () => {
+    [1319, 1568, 2093, 2637].forEach((f, i) => tone(f, i * .24, .7, 'sine', .07));
+    toneSlide(392, 370, .25, .3, 'sine', .09); // huuu
+    toneSlide(392, 349, .75, .45, 'sine', .09); // huuuu
+    tone(196, 0, 1.6, 'triangle', .05);
+  },
+  // 🌸 Flora: harpa subindo + passarinhos.
+  heroFlores: () => {
+    [523, 659, 784, 1047, 1319, 1568].forEach((f, i) => tone(f, i * .13, .55, 'triangle', .09));
+    [.55, .85, 1.15].forEach((start) => {
+      toneSlide(2400, 3400, start, .12, 'sine', .05); // piu
+      toneSlide(3400, 2600, start + .13, .1, 'sine', .04);
+    });
+    noiseBurst(0, 1.3, 900, 1600, .035); // brisa nas folhas
+  },
+  // 🪨 Rocha: estrondo + pedras caindo.
+  heroPedra: () => {
+    tone(46, 0, 1.1, 'sine', .28); // estrondo
+    noiseBurst(0, .8, 260, 60, .2);
+    [.35, .62, .9, 1.15].forEach((start, i) => {
+      tone(88 - i * 8, start, .3, 'sine', .18); // pedra batendo
+      noiseBurst(start, .16, 420, 120, .1);
+    });
+  },
+  // 🌬️ Ventania: rajadas soprando forte, duas ondas.
+  heroVento: () => {
+    noiseBurst(0, 1.1, 420, 2100, .17);
+    noiseBurst(.35, .9, 300, 1400, .1);
+    noiseBurst(.7, 1.2, 600, 2600, .19);
+    toneSlide(300, 950, 0, .9, 'sine', .05); // assobio do vento
+    toneSlide(950, 380, .9, .9, 'sine', .045);
+  },
 };
+
+// ---------- Chamar atenção vibrando 📣📳 ----------
+// Três toques fortes no mesmo ritmo das batidas do som (0s, 0,28s,
+// 0,56s): o celular treme na mesa junto com o tof, tof, tof.
+// iPhone não vibra por site (navigator.vibrate não existe lá) —
+// nesses aparelhos fica só o som e a tela tremendo, sem erro.
+const NUDGE_VIBRATE = [170, 110, 170, 110, 240];
+function reducedMotion() {
+  return !!(window.matchMedia
+    && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+}
+function vibratePattern(pattern) {
+  try {
+    if (navigator && typeof navigator.vibrate === 'function') {
+      navigator.vibrate(reducedMotion() ? [40] : pattern);
+    }
+  } catch { /* aparelho sem suporte: segue só com som/tela */ }
+}
+// Efeito completo do chamar atenção, igual pra quem manda e pra quem
+// recebe: tela tremendo + batidas + vibração sincronizada.
+function playNudgeFx() {
+  if (!reducedMotion()) {
+    document.body.classList.remove('nudge');
+    void document.body.offsetWidth;
+    document.body.classList.add('nudge');
+  }
+  sounds.nudge();
+  vibratePattern(NUDGE_VIBRATE);
+}
 
 // ---------- Utilidades ----------
 function toast(text) {
@@ -3657,13 +3761,9 @@ function handleWs(msg) {
       }
       break;
     case 'nudge':
-      document.body.classList.remove('nudge');
-      void document.body.offsetWidth;
-      document.body.classList.add('nudge');
       addSystemMsg(`📣 ${msg.from.nickname} chamou sua atenção!`);
       showNudgeOverlay(msg.from.nickname);
-      sounds.nudge();
-      if (navigator.vibrate) navigator.vibrate([120, 60, 120]);
+      playNudgeFx(); // tela treme + tof, tof, tof + aparelho vibrando
       break;
     case 'wink': {
       const wink = winkById(msg.wink || msg.kind);
@@ -4081,10 +4181,16 @@ window.addEventListener('beforeunload', () => {
 });
 
 // ---------- Acessórios da chamada ----------
+let lastNudgeSentAt = 0; // anti-spam igual ao do servidor (3s)
 $('btn-nudge').addEventListener('click', () => {
+  const now = Date.now();
+  if (now - lastNudgeSentAt < 3000) {
+    return toast('Calma aí! Espera um pouquinho entre um chamar atenção e outro. 📣');
+  }
+  lastNudgeSentAt = now;
   sendWs({ type: 'nudge' });
   addSystemMsg('📣 Você chamou a atenção da pessoa!');
-  sounds.nudge();
+  playNudgeFx(); // quem manda também sente as batidas no aparelho
 });
 // Seletor de winks da chamada: toca em 😉 Wink, escolhe e manda.
 function renderCallWinks() {
@@ -4115,7 +4221,8 @@ const WINK_SOUNDS = {
   'cartao-vermelho': 'winkCartao',
 };
 const WINK_VIBRATE = {
-  mao: [90, 40, 140], beijo: [60], chamanego: [70, 60, 70, 60, 120],
+  // Mão na tela vibra igual ao chamar atenção: três batidas fortes.
+  mao: NUDGE_VIBRATE, beijo: [60], chamanego: [70, 60, 70, 60, 120],
   coracao: [50, 60, 50], chama: [80], confete: [40, 40, 40, 40, 90],
   'cartao-vermelho': [130, 60, 130],
 };
@@ -4159,14 +4266,14 @@ function winkOverlayHtml(wink) {
 // e depois apaga. Cada herói tem o seu efeito (~2,5s), tudo desenho
 // nosso em CSS, sem imagem de fora. Um efeito por vez: nada empilha.
 const HERO_EFFECTS = {
-  megafone: { icon: '📣', sound: 'heroMegafone', vibrate: [70, 60, 70, 60, 140], particles: 'ring', count: 4 },
-  fogo: { icon: '🔥', sound: 'heroFogo', vibrate: [90, 50, 90, 50, 160], particles: 'flame', count: 32 },
-  gelo: { icon: '❄️', sound: 'heroGelo', vibrate: [50, 70, 50], particles: 'snow', glyphs: ['❄', '✦', '❅'], count: 34 },
-  raio: { icon: '⚡', sound: 'heroRaio', vibrate: [120, 40, 120], particles: 'bolt', glyphs: ['⚡'], count: 14 },
-  noite: { icon: '🌙', sound: 'heroNoite', vibrate: [45], particles: 'star', glyphs: ['✦', '★', '✧'], count: 44 },
-  flores: { icon: '🌸', sound: 'heroFlores', vibrate: [40, 60, 40], particles: 'petal', count: 30 },
-  pedra: { icon: '🪨', sound: 'heroPedra', vibrate: [140, 60, 140, 60, 180], particles: 'rock', count: 18, shake: true },
-  vento: { icon: '🌬️', sound: 'heroVento', vibrate: [60, 40, 90], particles: 'leaf', glyphs: ['🍃', '🍂'], count: 18 },
+  megafone: { icon: '📣', sound: 'heroMegafone', vibrate: [170, 150, 170, 150, 300], particles: 'ring', count: 4 },
+  fogo: { icon: '🔥', sound: 'heroFogo', vibrate: [210, 90, 210, 90, 340], particles: 'flame', count: 32 },
+  gelo: { icon: '❄️', sound: 'heroGelo', vibrate: [45, 55, 45, 55, 45, 55, 150], particles: 'snow', glyphs: ['❄', '✦', '❅'], count: 34 },
+  raio: { icon: '⚡', sound: 'heroRaio', vibrate: [200, 70, 420], particles: 'bolt', glyphs: ['⚡'], count: 14 },
+  noite: { icon: '🌙', sound: 'heroNoite', vibrate: [70, 180, 90], particles: 'star', glyphs: ['✦', '★', '✧'], count: 44 },
+  flores: { icon: '🌸', sound: 'heroFlores', vibrate: [35, 65, 35, 65, 35, 65, 90], particles: 'petal', count: 30 },
+  pedra: { icon: '🪨', sound: 'heroPedra', vibrate: [300, 90, 190, 90, 260], particles: 'rock', count: 18, shake: true },
+  vento: { icon: '🌬️', sound: 'heroVento', vibrate: [140, 80, 220, 80, 140], particles: 'leaf', glyphs: ['🍃', '🍂'], count: 18 },
 };
 let heroFxActive = false;
 let winkFxActive = false;
@@ -4232,7 +4339,7 @@ function showHeroEffect(stickerId) {
     setTimeout(() => document.body.classList.remove('wink-shake'), 900);
   }
   (sounds[fx.sound] || sounds.wink)();
-  if (!reduced && navigator.vibrate) navigator.vibrate(fx.vibrate || 60);
+  vibratePattern(fx.vibrate || 60); // reduced-motion: só toque leve
   clearTimeout(showHeroEffect._t);
   showHeroEffect._t = setTimeout(() => {
     overlay.classList.add('hidden');
@@ -4261,7 +4368,7 @@ function showWink(id) {
   overlay.classList.remove('play');
   void overlay.offsetWidth;
   overlay.classList.add('play');
-  if (wink.id === 'mao' || wink.id === 'cartao-vermelho') { // a batida/cartão treme a tela
+  if ((wink.id === 'mao' || wink.id === 'cartao-vermelho') && !reducedMotion()) { // a batida/cartão treme a tela
     document.body.classList.remove('wink-shake');
     void document.body.offsetWidth;
     document.body.classList.add('wink-shake');
@@ -4269,7 +4376,7 @@ function showWink(id) {
   }
   const sound = sounds[WINK_SOUNDS[wink.id]] || sounds.wink;
   sound();
-  if (navigator.vibrate) navigator.vibrate(WINK_VIBRATE[wink.id] || 60);
+  vibratePattern(WINK_VIBRATE[wink.id] || 60);
   clearTimeout(showWink._t);
   showWink._t = setTimeout(() => {
     overlay.classList.add('hidden');
