@@ -61,6 +61,10 @@
       <label id="field-nickname" class="hidden">Apelido
         <input id="auth-nickname" type="text" maxlength="40" autocomplete="nickname" placeholder="Ex.: Wilton 📣">
       </label>
+      <label id="field-birth" class="hidden">Dia/mês de nascimento (opcional) ✨
+        <input id="auth-birth" type="text" inputmode="numeric" maxlength="5" placeholder="Ex.: 15/08">
+        <span class="muted">Só dia e mês, fica privado — e você ganha a foto do seu signo de presente! 🎂</span>
+      </label>
       <label>E-mail
         <input id="auth-email" type="email" required autocomplete="email" placeholder="voce@email.com">
       </label>
@@ -271,6 +275,10 @@
     <p class="muted">Pastas pagas: comprou, a pasta entra direto na lista do 😀 da conversa.</p>
     <div id="shop-stickers" class="shop-grid"></div>
 
+    <h4 id="shop-sec-signos">✨ Signos — por unidade</h4>
+    <p class="muted">Cada signo é único: R$ 1,99 cada, o mesmo valor pra todos. Comprou um, o outro é outra compra. O signo do seu aniversário é presente 🎂 — informe sua data no Perfil.</p>
+    <div id="shop-signos" class="shop-grid"></div>
+
     <h3 id="shop-sec-backgrounds">🎨 Planos de fundo Premium</h3>
     <p class="muted">Fundos desenhados e frenéticos. Os simples de cor continuam grátis no Perfil.</p>
     <div id="shop-backgrounds" class="shop-grid"></div>
@@ -423,6 +431,11 @@
     </label>
     <label>O que estou ouvindo<input id="profile-nowplaying" type="text" maxlength="120" placeholder="Nome da música"></label>
     <label class="check"><input type="checkbox" id="profile-show-nowplaying"> Mostrar para meus contatos</label>
+    <h3>✨ Meu signo</h3>
+    <div id="zodiac-box"></div>
+    <label>Dia/mês de nascimento (opcional, privado)
+      <input id="profile-birth" type="text" inputmode="numeric" maxlength="5" placeholder="Ex.: 15/08">
+    </label>
     <h3>📲 Aplicativo no celular</h3>
     <p class="muted">Instala o ChamaAí na tela inicial, com ícone do ChamaNego e abrindo em tela cheia, igual aplicativo. 📣</p>
     <button id="btn-install" class="btn primary notify-btn" type="button">📲 Instalar aplicativo</button>
@@ -456,6 +469,19 @@
     <div class="row">
       <button id="btn-profile-save" class="btn primary">Salvar</button>
       <button id="btn-profile-close" class="btn">Fechar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: presente do signo ✨ -->
+<div id="zodiac-gift" class="modal hidden">
+  <div class="card zodiac-gift-card">
+    <h2 id="zodiac-gift-title">🎂 Seu signo!</h2>
+    <img id="zodiac-gift-img" class="zodiac-art" alt="">
+    <p id="zodiac-gift-text" class="muted"></p>
+    <div class="row">
+      <button id="zodiac-gift-use" class="btn primary">Usar como foto de perfil</button>
+      <button id="zodiac-gift-keep" class="btn">Manter minha foto</button>
     </div>
   </div>
 </div>

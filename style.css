@@ -1934,3 +1934,12 @@ body[data-background="signo-peixes"]::before, .bg-swatch.bg-signo-peixes::after 
   position: absolute; right: 4px; top: 50%; transform: translateY(-50%);
   font-size: 40px; opacity: .9; z-index: 1;
 }
+
+/* Signo-presente ✨ */
+.zodiac-art { width: 180px; max-width: 70vw; border-radius: 18px; display: block; margin: 10px auto; }
+.zodiac-art.small { width: 72px; margin: 0; border-radius: 12px; }
+.zodiac-row { display: flex; gap: 12px; align-items: center; margin-bottom: 8px; }
+.zodiac-gift-card { text-align: center; }
+.zodiac-gift-card .row { justify-content: center; flex-wrap: wrap; }
+
+.shop-signo-img { width: 84px; height: 112px; object-fit: contain; display: block; margin: 0 auto; }

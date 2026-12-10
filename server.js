@@ -401,24 +401,41 @@ const STICKERS = [
   { id: 'heroi-flora', label: 'Heroína das flores', file: 'sticker-heroi-flora.webp', kit: 'herois', minLevel: 1, paid: true, price: 'R$ 4,99', animation: 'flores' },
   { id: 'heroi-rocha', label: 'Herói de pedra', file: 'sticker-heroi-rocha.webp', kit: 'herois', minLevel: 1, paid: true, price: 'R$ 4,99', animation: 'pedra' },
   { id: 'heroi-ventania', label: 'Heroína do vento', file: 'sticker-heroi-ventania.webp', kit: 'herois', minLevel: 1, paid: true, price: 'R$ 4,99', animation: 'vento' },
-  { id: 'signos-aries', label: '♈ Áries', file: 'sticker-signo-aries.webp', kit: 'signos', minLevel: 1, paid: true, price: 'R$ 4,99' },
-  { id: 'signos-touro', label: '♉ Touro', file: 'sticker-signo-touro.webp', kit: 'signos', minLevel: 1, paid: true, price: 'R$ 4,99' },
-  { id: 'signos-gemeos', label: '♊ Gêmeos', file: 'sticker-signo-gemeos.webp', kit: 'signos', minLevel: 1, paid: true, price: 'R$ 4,99' },
-  { id: 'signos-cancer', label: '♋ Câncer', file: 'sticker-signo-cancer.webp', kit: 'signos', minLevel: 1, paid: true, price: 'R$ 4,99' },
-  { id: 'signos-leao', label: '♌ Leão', file: 'sticker-signo-leao.webp', kit: 'signos', minLevel: 1, paid: true, price: 'R$ 4,99' },
-  { id: 'signos-virgem', label: '♍ Virgem', file: 'sticker-signo-virgem.webp', kit: 'signos', minLevel: 1, paid: true, price: 'R$ 4,99' },
-  { id: 'signos-libra', label: '♎ Libra', file: 'sticker-signo-libra.webp', kit: 'signos', minLevel: 1, paid: true, price: 'R$ 4,99' },
-  { id: 'signos-escorpiao', label: '♏ Escorpião', file: 'sticker-signo-escorpiao.webp', kit: 'signos', minLevel: 1, paid: true, price: 'R$ 4,99' },
-  { id: 'signos-sagitario', label: '♐ Sagitário', file: 'sticker-signo-sagitario.webp', kit: 'signos', minLevel: 1, paid: true, price: 'R$ 4,99' },
-  { id: 'signos-capricornio', label: '♑ Capricórnio', file: 'sticker-signo-capricornio.webp', kit: 'signos', minLevel: 1, paid: true, price: 'R$ 4,99' },
-  { id: 'signos-aquario', label: '♒ Aquário', file: 'sticker-signo-aquario.webp', kit: 'signos', minLevel: 1, paid: true, price: 'R$ 4,99' },
-  { id: 'signos-peixes', label: '♓ Peixes', file: 'sticker-signo-peixes.webp', kit: 'signos', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'signos-aries', label: '♈ Áries', file: 'sticker-signo-aries.webp', kit: 'meus-signos', signo: 'aries', minLevel: 1, paid: true, price: 'R$ 1,99' },
+  { id: 'signos-touro', label: '♉ Touro', file: 'sticker-signo-touro.webp', kit: 'meus-signos', signo: 'touro', minLevel: 1, paid: true, price: 'R$ 1,99' },
+  { id: 'signos-gemeos', label: '♊ Gêmeos', file: 'sticker-signo-gemeos.webp', kit: 'meus-signos', signo: 'gemeos', minLevel: 1, paid: true, price: 'R$ 1,99' },
+  { id: 'signos-cancer', label: '♋ Câncer', file: 'sticker-signo-cancer.webp', kit: 'meus-signos', signo: 'cancer', minLevel: 1, paid: true, price: 'R$ 1,99' },
+  { id: 'signos-leao', label: '♌ Leão', file: 'sticker-signo-leao.webp', kit: 'meus-signos', signo: 'leao', minLevel: 1, paid: true, price: 'R$ 1,99' },
+  { id: 'signos-virgem', label: '♍ Virgem', file: 'sticker-signo-virgem.webp', kit: 'meus-signos', signo: 'virgem', minLevel: 1, paid: true, price: 'R$ 1,99' },
+  { id: 'signos-libra', label: '♎ Libra', file: 'sticker-signo-libra.webp', kit: 'meus-signos', signo: 'libra', minLevel: 1, paid: true, price: 'R$ 1,99' },
+  { id: 'signos-escorpiao', label: '♏ Escorpião', file: 'sticker-signo-escorpiao.webp', kit: 'meus-signos', signo: 'escorpiao', minLevel: 1, paid: true, price: 'R$ 1,99' },
+  { id: 'signos-sagitario', label: '♐ Sagitário', file: 'sticker-signo-sagitario.webp', kit: 'meus-signos', signo: 'sagitario', minLevel: 1, paid: true, price: 'R$ 1,99' },
+  { id: 'signos-capricornio', label: '♑ Capricórnio', file: 'sticker-signo-capricornio.webp', kit: 'meus-signos', signo: 'capricornio', minLevel: 1, paid: true, price: 'R$ 1,99' },
+  { id: 'signos-aquario', label: '♒ Aquário', file: 'sticker-signo-aquario.webp', kit: 'meus-signos', signo: 'aquario', minLevel: 1, paid: true, price: 'R$ 1,99' },
+  { id: 'signos-peixes', label: '♓ Peixes', file: 'sticker-signo-peixes.webp', kit: 'meus-signos', signo: 'peixes', minLevel: 1, paid: true, price: 'R$ 1,99' },
 ];
 function stickerById(id) { return STICKERS.find((s) => s.id === id) || null; }
-const PAID_STICKER_KITS = ['japao', 'tailandia', 'vietna', 'filipinas', 'coreia', 'china', 'indonesia', 'brasil', 'mexico', 'eua', 'mongolia', 'chile', 'brasil-menino', 'japao-menino', 'tailandia-menino', 'vietna-menino', 'coreia-menino', 'china-menino', 'herois', 'signos'];
+const PAID_STICKER_KITS = ['japao', 'tailandia', 'vietna', 'filipinas', 'coreia', 'china', 'indonesia', 'brasil', 'mexico', 'eua', 'mongolia', 'chile', 'brasil-menino', 'japao-menino', 'tailandia-menino', 'vietna-menino', 'coreia-menino', 'china-menino', 'herois'];
 function ownedStickerKitsOf(u) {
   if (!u || !Array.isArray(u.ownedStickerKits)) return [];
   return u.ownedStickerKits.filter((id) => PAID_STICKER_KITS.includes(id));
+}
+// Signos ✨ NÃO são pasta (correção do wilton, 2026-12-10): cada signo
+// é vendido pela UNIDADE, todos pelo mesmo valor (R$ 1,99 cada) —
+// comprou um, se interessar por outro paga de novo. ownedSignos guarda
+// os ids comprados; o signo da data de nascimento é PRESENTE (foto de
+// perfil e figurinha). Conta antiga com a pasta 'signos' comprada
+// (ownedStickerKits) mantém os 12, pra ninguém perder o que já tinha.
+const SIGNO_PRICE = 'R$ 1,99';
+const SIGNO_IDS = ['aries', 'touro', 'gemeos', 'cancer', 'leao', 'virgem',
+  'libra', 'escorpiao', 'sagitario', 'capricornio', 'aquario', 'peixes'];
+function ownedSignosOf(u) {
+  if (!u) return [];
+  if (Array.isArray(u.ownedStickerKits) && u.ownedStickerKits.includes('signos')) {
+    return [...SIGNO_IDS]; // pasta antiga comprada vira os 12
+  }
+  if (!Array.isArray(u.ownedSignos)) return [];
+  return [...new Set(u.ownedSignos.filter((id) => SIGNO_IDS.includes(id)))];
 }
 // Pastas sazonais: janela de datas (mês/dia, America/Sao_Paulo) em que
 // a pasta fica liberada de graça para todo mundo. Estrutura genérica:
@@ -455,6 +472,11 @@ function canUseSticker(user, sticker) {
   if (!user || !sticker) return false;
   if (hasFullAccess(user)) return true; // dono e Ana: tudo liberado, sempre
   if (sticker.sample) return true; // amostra grátis da pasta paga (Heróis)
+  if (sticker.signo) { // unidade: comprou aquele, ou é o presente 🎂
+    if (ownedSignosOf(user).includes(sticker.signo)) return true;
+    const mine = zodiacOf(user);
+    return !!mine && mine.id === sticker.signo;
+  }
   if (sticker.seasonal) return seasonalKitOpen(sticker.kit);
   if (sticker.paid) return ownedStickerKitsOf(user).includes(sticker.kit);
   ensureOwnerLevel(user);
@@ -877,6 +899,7 @@ function missionsPayload(u) {
     ownedPremiumEmojis: ownedPremiumEmojisOf(u),
     premiumEmojisUnlocked: hasFullAccess(u),
     ownedStickerKits: ownedStickerKitsOf(u),
+    ownedSignos: ownedSignosOf(u),
     fullAccessUnlocked: hasFullAccess(u),
     pointsToday: d.pointsToday,
     maxPointsToday: MAX_POINTS_PER_DAY,
@@ -941,7 +964,71 @@ function publicFlame(x) {
   };
 }
 
-// Perfil público: NUNCA inclui e-mail nem coordenadas.
+
+// ---------- Signo do zodíaco ✨ (presente, ideia do wilton) ----------
+// A arte realista do signo da pessoa é PRESENTE como foto de perfil:
+// informou dia/mês de nascimento (opcional, privado), ganha a foto do
+// SEU signo. Nem tudo bonito é pago — fundos de signos seguem Premium
+// e as figurinhas de signos são por unidade na Loja; a foto e a
+// figurinha do próprio signo são presente
+// signo é presente. Dono e Ana: todos liberados.
+const ZODIAC = [
+  { id: 'capricornio', name: 'Capricórnio', emoji: '♑', from: [12, 22], to: [1, 19] },
+  { id: 'aquario', name: 'Aquário', emoji: '♒', from: [1, 20], to: [2, 18] },
+  { id: 'peixes', name: 'Peixes', emoji: '♓', from: [2, 19], to: [3, 20] },
+  { id: 'aries', name: 'Áries', emoji: '♈', from: [3, 21], to: [4, 19] },
+  { id: 'touro', name: 'Touro', emoji: '♉', from: [4, 20], to: [5, 20] },
+  { id: 'gemeos', name: 'Gêmeos', emoji: '♊', from: [5, 21], to: [6, 20] },
+  { id: 'cancer', name: 'Câncer', emoji: '♋', from: [6, 21], to: [7, 22] },
+  { id: 'leao', name: 'Leão', emoji: '♌', from: [7, 23], to: [8, 22] },
+  { id: 'virgem', name: 'Virgem', emoji: '♍', from: [8, 23], to: [9, 22] },
+  { id: 'libra', name: 'Libra', emoji: '♎', from: [9, 23], to: [10, 22] },
+  { id: 'escorpiao', name: 'Escorpião', emoji: '♏', from: [10, 23], to: [11, 21] },
+  { id: 'sagitario', name: 'Sagitário', emoji: '♐', from: [11, 22], to: [12, 21] },
+];
+const DAYS_IN_MONTH = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+// Aceita {birthDay, birthMonth} ou {birthDate: 'DD/MM'}; null/'' limpa.
+// Retorna {day, month}, null (limpar) ou undefined (não veio no corpo).
+// Lança Error com mensagem pt-BR se a data for inválida.
+function parseBirth(body) {
+  if (!body || (body.birthDay === undefined && body.birthMonth === undefined && body.birthDate === undefined)) return undefined;
+  if (body.birthDate === null || body.birthDate === '') return null;
+  let day = body.birthDay, month = body.birthMonth;
+  if (typeof body.birthDate === 'string' && body.birthDate.trim()) {
+    const m = body.birthDate.trim().match(/^(\d{1,2})\/(\d{1,2})$/);
+    if (!m) throw new Error('Data de nascimento inválida. Use dia/mês, ex.: 15/08.');
+    day = Number(m[1]); month = Number(m[2]);
+  }
+  if ((day === null || day === '') && (month === null || month === '')) return null;
+  day = Number(day); month = Number(month);
+  if (!Number.isInteger(day) || !Number.isInteger(month) || month < 1 || month > 12
+      || day < 1 || day > DAYS_IN_MONTH[month - 1]) {
+    throw new Error('Data de nascimento inválida. Use dia/mês, ex.: 15/08.');
+  }
+  return { day, month };
+}
+function zodiacFor(day, month) {
+  if (!day || !month) return null;
+  const v = month * 100 + day;
+  for (const z of ZODIAC) {
+    const a = z.from[0] * 100 + z.from[1], b = z.to[0] * 100 + z.to[1];
+    if (a <= b ? (v >= a && v <= b) : (v >= a || v <= b)) return z;
+  }
+  return null;
+}
+function zodiacOf(u) {
+  const z = u ? zodiacFor(u.birthDay, u.birthMonth) : null;
+  return z ? { id: z.id, name: z.name, emoji: z.emoji, file: `sticker-signo-${z.id}.webp` } : null;
+}
+// Foto de perfil do signo: só o PRÓPRIO signo é presente.
+function canUseZodiacAvatar(u, signId) {
+  if (!ZODIAC.some((z) => z.id === signId)) return false;
+  if (hasFullAccess(u)) return true;
+  const mine = zodiacOf(u);
+  return !!mine && mine.id === signId;
+}
+
+// Perfil público: NUNCA inclui e-mail, coordenadas nem data de nascimento.
 // "Ouvindo agora" só vai para contato mútuo aceito (includeNowPlaying),
 // para aparecer na lista de contatos/perfil — nunca na videochamada,
 // no radar ou para pedido pendente, senão o áudio interfere na conversa.
@@ -987,8 +1074,13 @@ function ownProfile(u) {
     ownedPremiumEmojis: ownedPremiumEmojisOf(u),
     premiumEmojisUnlocked: hasFullAccess(u),
     ownedStickerKits: ownedStickerKitsOf(u),
+    ownedSignos: ownedSignosOf(u),
     // Cliente usa para não mostrar cadeado nenhum (dono e Ana).
     fullAccessUnlocked: hasFullAccess(u),
+    // Data de nascimento é PRIVADA: só no próprio perfil, nunca no público.
+    birthDay: u.birthDay || null,
+    birthMonth: u.birthMonth || null,
+    zodiac: zodiacOf(u),
   };
 }
 // Arredonda para ~1 km: guardamos só o suficiente para faixas de distância.
@@ -1146,13 +1238,16 @@ app.post('/api/register', async (req, res) => {
   if (password.length < 6) return res.status(400).json({ error: 'A senha precisa de pelo menos 6 caracteres.' });
   if (!nickname) return res.status(400).json({ error: 'Escolha um apelido.' });
   if (userByEmail(email)) return res.status(409).json({ error: 'Já existe conta com esse e-mail.' });
+  let birth;
+  try { birth = parseBirth(req.body); } catch (e) { return res.status(400).json({ error: e.message }); }
   const user = {
     id: id(), email, passwordHash: await bcrypt.hash(password, 10),
     nickname, nameColor: '', phrase: '', avatar: '', status: 'online',
     nowPlaying: '', showNowPlaying: true,
     radarOptIn: false, lat: null, lng: null, createdAt: now(),
     points: WELCOME_POINTS, welcomeBonus: true, missions: null, chosenBorder: null,
-    background: DEFAULT_BACKGROUND, ownedBackgrounds: [], ownedPremiumEmojis: [], ownedStickerKits: [],
+    background: DEFAULT_BACKGROUND, ownedBackgrounds: [], ownedPremiumEmojis: [], ownedStickerKits: [], ownedSignos: [],
+    birthDay: birth ? birth.day : null, birthMonth: birth ? birth.month : null,
     pendingToasts: [{ welcomeBonus: { points: WELCOME_POINTS } }],
   };
   db.users.push(user);
@@ -1236,14 +1331,39 @@ app.patch('/api/me', auth, (req, res) => {
     if (!STATUSES.includes(b.status)) return res.status(400).json({ error: 'Status inválido.' });
     u.status = b.status;
   }
+  // Data de nascimento (opcional, privada): define o signo-presente.
+  let pendingBirth;
+  try { pendingBirth = parseBirth(b); } catch (e) { return res.status(400).json({ error: e.message }); }
   if (b.avatar !== undefined) {
     if (typeof b.avatar !== 'string' || b.avatar.length > MAX_AVATAR_CHARS) {
       return res.status(400).json({ error: 'Foto de exibição muito grande (máx. ~300 KB).' });
     }
-    if (b.avatar && !b.avatar.startsWith('data:image/') && !b.avatar.startsWith('emoji:')) {
+    if (b.avatar.startsWith('signo:')) {
+      // Presente: só a foto do PRÓPRIO signo (dono/Ana: todas).
+      const signId = b.avatar.slice(6);
+      const effective = pendingBirth !== undefined
+        ? { ...u, birthDay: pendingBirth ? pendingBirth.day : null, birthMonth: pendingBirth ? pendingBirth.month : null }
+        : u;
+      if (!ZODIAC.some((z) => z.id === signId)) {
+        return res.status(400).json({ error: 'Foto de exibição inválida.' });
+      }
+      if (!canUseZodiacAvatar(effective, signId)) {
+        const mine = zodiacOf(effective);
+        return res.status(403).json({ error: mine
+          ? `Seu presente é a foto de ${mine.name} ${mine.emoji}. As outras artes de signos ficam na Loja. ✨`
+          : 'Informe seu dia/mês de nascimento no Perfil para ganhar a foto do seu signo. ✨' });
+      }
+    } else if (b.avatar && !b.avatar.startsWith('data:image/') && !b.avatar.startsWith('emoji:')) {
       return res.status(400).json({ error: 'Foto de exibição inválida.' });
     }
     u.avatar = b.avatar;
+  }
+  if (pendingBirth !== undefined) {
+    u.birthDay = pendingBirth ? pendingBirth.day : null;
+    u.birthMonth = pendingBirth ? pendingBirth.month : null;
+    // Mudou a data e a foto era de outro signo: presente não acumula.
+    if (typeof u.avatar === 'string' && u.avatar.startsWith('signo:')
+        && !canUseZodiacAvatar(u, u.avatar.slice(6))) u.avatar = '';
   }
   if (b.nowPlaying !== undefined) u.nowPlaying = clean(b.nowPlaying, 120);
   if (b.showNowPlaying !== undefined) u.showNowPlaying = !!b.showNowPlaying;
@@ -1446,9 +1566,11 @@ app.post('/api/messages', auth, (req, res) => {
       return res.status(403).json({
         error: sticker.seasonal
           ? seasonalLockedError(sticker)
-          : (sticker.paid
+          : (sticker.signo
+            ? `🔒 ${sticker.label} é vendido por unidade (${SIGNO_PRICE} cada signo) e fica na 🛒 Loja. Em breve, compra pelo app! O signo do seu aniversário é presente 🎂`
+            : (sticker.paid
             ? `🔒 Essa pasta de figurinhas é Premium (${sticker.price} a pasta). Em breve, compra pelo app!`
-            : 'Essa figurinha ainda está bloqueada para o seu nível.'),
+            : 'Essa figurinha ainda está bloqueada para o seu nível.')),
       });
     }
   } else {

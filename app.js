@@ -160,7 +160,9 @@ function appendDmEmoji(text, emoji, maxLen) {
 // SAZONAIS: liberados de acordo com os dias deles, grátis na época
 // (Natal 24–28/dez, libera só dia 24; Ano Novo 26/dez–2/jan). Fora da
 // época, 🔒 com a data de liberação. Servidor valida igual.
-// Signos: pasta paga ✨ realista/adulta (12 signos do zodíaco).
+// Signos ✨ realistas/adultos: NÃO é pasta — cada signo é vendido
+// pela UNIDADE na Loja (R$ 1,99 cada, mesmo valor pra todos); o signo
+// do aniversário é presente 🎂. No painel só os comprados + presente.
 // Heróis: pasta paga ANIMADA, sem nomes na arte; herói do megafone
 // é amostra grátis, os outros 7 pagos. Cada herói se mexe (CSS) e,
 // ao mandar/receber na conversa, lança o poder em tela cheia por
@@ -195,7 +197,7 @@ const STICKER_KITS = [
   { id: 'natal', label: '🎄 Natal', minLevel: 1, seasonal: { start: [12, 24], end: [12, 28], seasonLabel: '24 a 28 de dezembro', shortLabel: '24–28 dez', opensLabel: '24 de dezembro' } },
   { id: 'ano-novo', label: '🥂 Ano Novo', minLevel: 1, seasonal: { start: [12, 26], end: [1, 2], seasonLabel: '26 de dezembro a 2 de janeiro', shortLabel: '26 dez–2 jan', opensLabel: '26 de dezembro' } },
   { id: 'herois', label: '🦸 Heróis', minLevel: 1, paid: true, price: 'R$ 4,99', animated: true },
-  { id: 'signos', label: '✨ Signos', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'meus-signos', label: '✨ Meus signos', minLevel: 1, signos: true },
 ];
 const STICKERS = [
   { id: 'oi', label: 'Oi!', file: 'sticker-oi.webp', kit: 'boas-vindas', minLevel: 1 },
@@ -436,18 +438,18 @@ const STICKERS = [
   { id: 'heroi-flora', label: 'Heroína das flores', file: 'sticker-heroi-flora.webp', kit: 'herois', minLevel: 1, paid: true, price: 'R$ 4,99', animation: 'flores' },
   { id: 'heroi-rocha', label: 'Herói de pedra', file: 'sticker-heroi-rocha.webp', kit: 'herois', minLevel: 1, paid: true, price: 'R$ 4,99', animation: 'pedra' },
   { id: 'heroi-ventania', label: 'Heroína do vento', file: 'sticker-heroi-ventania.webp', kit: 'herois', minLevel: 1, paid: true, price: 'R$ 4,99', animation: 'vento' },
-  { id: 'signos-aries', label: '♈ Áries', file: 'sticker-signo-aries.webp', kit: 'signos', minLevel: 1, paid: true, price: 'R$ 4,99' },
-  { id: 'signos-touro', label: '♉ Touro', file: 'sticker-signo-touro.webp', kit: 'signos', minLevel: 1, paid: true, price: 'R$ 4,99' },
-  { id: 'signos-gemeos', label: '♊ Gêmeos', file: 'sticker-signo-gemeos.webp', kit: 'signos', minLevel: 1, paid: true, price: 'R$ 4,99' },
-  { id: 'signos-cancer', label: '♋ Câncer', file: 'sticker-signo-cancer.webp', kit: 'signos', minLevel: 1, paid: true, price: 'R$ 4,99' },
-  { id: 'signos-leao', label: '♌ Leão', file: 'sticker-signo-leao.webp', kit: 'signos', minLevel: 1, paid: true, price: 'R$ 4,99' },
-  { id: 'signos-virgem', label: '♍ Virgem', file: 'sticker-signo-virgem.webp', kit: 'signos', minLevel: 1, paid: true, price: 'R$ 4,99' },
-  { id: 'signos-libra', label: '♎ Libra', file: 'sticker-signo-libra.webp', kit: 'signos', minLevel: 1, paid: true, price: 'R$ 4,99' },
-  { id: 'signos-escorpiao', label: '♏ Escorpião', file: 'sticker-signo-escorpiao.webp', kit: 'signos', minLevel: 1, paid: true, price: 'R$ 4,99' },
-  { id: 'signos-sagitario', label: '♐ Sagitário', file: 'sticker-signo-sagitario.webp', kit: 'signos', minLevel: 1, paid: true, price: 'R$ 4,99' },
-  { id: 'signos-capricornio', label: '♑ Capricórnio', file: 'sticker-signo-capricornio.webp', kit: 'signos', minLevel: 1, paid: true, price: 'R$ 4,99' },
-  { id: 'signos-aquario', label: '♒ Aquário', file: 'sticker-signo-aquario.webp', kit: 'signos', minLevel: 1, paid: true, price: 'R$ 4,99' },
-  { id: 'signos-peixes', label: '♓ Peixes', file: 'sticker-signo-peixes.webp', kit: 'signos', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'signos-aries', label: '♈ Áries', file: 'sticker-signo-aries.webp', kit: 'meus-signos', signo: 'aries', minLevel: 1, paid: true, price: 'R$ 1,99' },
+  { id: 'signos-touro', label: '♉ Touro', file: 'sticker-signo-touro.webp', kit: 'meus-signos', signo: 'touro', minLevel: 1, paid: true, price: 'R$ 1,99' },
+  { id: 'signos-gemeos', label: '♊ Gêmeos', file: 'sticker-signo-gemeos.webp', kit: 'meus-signos', signo: 'gemeos', minLevel: 1, paid: true, price: 'R$ 1,99' },
+  { id: 'signos-cancer', label: '♋ Câncer', file: 'sticker-signo-cancer.webp', kit: 'meus-signos', signo: 'cancer', minLevel: 1, paid: true, price: 'R$ 1,99' },
+  { id: 'signos-leao', label: '♌ Leão', file: 'sticker-signo-leao.webp', kit: 'meus-signos', signo: 'leao', minLevel: 1, paid: true, price: 'R$ 1,99' },
+  { id: 'signos-virgem', label: '♍ Virgem', file: 'sticker-signo-virgem.webp', kit: 'meus-signos', signo: 'virgem', minLevel: 1, paid: true, price: 'R$ 1,99' },
+  { id: 'signos-libra', label: '♎ Libra', file: 'sticker-signo-libra.webp', kit: 'meus-signos', signo: 'libra', minLevel: 1, paid: true, price: 'R$ 1,99' },
+  { id: 'signos-escorpiao', label: '♏ Escorpião', file: 'sticker-signo-escorpiao.webp', kit: 'meus-signos', signo: 'escorpiao', minLevel: 1, paid: true, price: 'R$ 1,99' },
+  { id: 'signos-sagitario', label: '♐ Sagitário', file: 'sticker-signo-sagitario.webp', kit: 'meus-signos', signo: 'sagitario', minLevel: 1, paid: true, price: 'R$ 1,99' },
+  { id: 'signos-capricornio', label: '♑ Capricórnio', file: 'sticker-signo-capricornio.webp', kit: 'meus-signos', signo: 'capricornio', minLevel: 1, paid: true, price: 'R$ 1,99' },
+  { id: 'signos-aquario', label: '♒ Aquário', file: 'sticker-signo-aquario.webp', kit: 'meus-signos', signo: 'aquario', minLevel: 1, paid: true, price: 'R$ 1,99' },
+  { id: 'signos-peixes', label: '♓ Peixes', file: 'sticker-signo-peixes.webp', kit: 'meus-signos', signo: 'peixes', minLevel: 1, paid: true, price: 'R$ 1,99' },
 ];
 function stickerById(id) { return STICKERS.find((s) => s.id === id) || null; }
 // Pasta sazonal: janela de datas (mês/dia, America/Sao_Paulo) liberada
@@ -466,8 +468,24 @@ function seasonalKitOpen(kit, at = new Date()) {
 function seasonalLockedNote(kit) {
   return `🔒 Pasta ${kit.label} libera dia ${kit.seasonal.opensLabel}!`;
 }
+// Signos por unidade ✨: comprou aquele signo (ownedSignos), é o
+// presente do aniversário (state.me.zodiac) ou dono/Ana.
+const SIGNO_PRICE = 'R$ 1,99';
+function signoStickers() { return STICKERS.filter((s) => s.signo); }
+function ownsSigno(sticker) {
+  return !!(sticker && state.me && Array.isArray(state.me.ownedSignos)
+    && state.me.ownedSignos.includes(sticker.signo));
+}
+function isGiftSigno(sticker) {
+  return !!(sticker && state.me && state.me.zodiac && state.me.zodiac.id === sticker.signo);
+}
+function canUseSignoSticker(sticker) {
+  return hasFullAccess() || ownsSigno(sticker) || isGiftSigno(sticker);
+}
+function mySignoStickers() { return signoStickers().filter(canUseSignoSticker); }
 function canUseStickerKit(kit) {
   if (!kit) return false;
+  if (kit.signos) return mySignoStickers().length > 0;
   if (kit.seasonal) return hasFullAccess() || seasonalKitOpen(kit);
   if (!kit.paid) return hasFullAccess() || levelOf(state.me) >= (kit.minLevel || 1);
   return hasFullAccess() || !!(state.me && Array.isArray(state.me.ownedStickerKits)
@@ -478,6 +496,7 @@ function canUseStickerKit(kit) {
 function canUseStickerItem(sticker, kit) {
   if (!sticker) return false;
   if (sticker.sample) return true;
+  if (sticker.signo) return canUseSignoSticker(sticker);
   return canUseStickerKit(kit || STICKER_KITS.find((k) => k.id === sticker.kit));
 }
 // Loja 🛒 (wilton, 2026-12-10): a lista do emoji ficou gigante, então
@@ -486,7 +505,9 @@ function canUseStickerItem(sticker, kit) {
 // liberado), a pasta aparece direto na lista do 😀. No painel ficam só
 // as grátis, de missão/nível e sazonais + as pagas já compradas.
 function visibleStickerKits() {
-  return STICKER_KITS.filter((k) => !k.paid || canUseStickerKit(k));
+  return STICKER_KITS.filter((k) => (k.signos
+    ? mySignoStickers().length > 0 // só quem tem signo comprado/presente
+    : (!k.paid || canUseStickerKit(k))));
 }
 function paidStickerKits() {
   return STICKER_KITS.filter((k) => k.paid);
@@ -1026,9 +1047,42 @@ function levelChipHtml(user) {
   const lvl = levelOf(user);
   return `<span class="level-chip lvl-${lvl}" title="Nível ${lvl} ${esc(levelNameOf(user))}">${borderOf(user) === 6 ? '👑 ' : ''}Nv ${lvl} ${esc(levelNameOf(user))}</span>`;
 }
+const ZODIAC_IDS = ['aries','touro','gemeos','cancer','leao','virgem','libra','escorpiao','sagitario','capricornio','aquario','peixes'];
+// Presente do signo ✨: arte realista do próprio signo como foto de perfil.
+function showZodiacGift(z) {
+  if (!z) return;
+  $('zodiac-gift-title').textContent = `🎂 Seu signo é ${z.name}!`;
+  $('zodiac-gift-img').src = z.file;
+  $('zodiac-gift-text').textContent = `Você ganhou a foto de perfil do ${z.name} ${z.emoji} de presente! Nem tudo bonito é pago. ✨`;
+  $('zodiac-gift').classList.remove('hidden');
+}
+async function useZodiacAvatar() {
+  const z = state.me && state.me.zodiac;
+  if (!z) return;
+  try {
+    const data = await api('/api/me', { method: 'PATCH', body: { avatar: 'signo:' + z.id } });
+    state.me = data.user; state.pendingAvatar = state.me.avatar;
+    renderMe(); paintAvatar($('profile-avatar-preview'), state.me); renderZodiacBox();
+    $('zodiac-gift').classList.add('hidden');
+    toast(`Foto do ${z.name} ${z.emoji} em uso! ✨`);
+  } catch (ex) { toast(ex.message); }
+}
+function renderZodiacBox() {
+  const box = $('zodiac-box'); if (!box || !state.me) return;
+  const z = state.me.zodiac;
+  box.innerHTML = z
+    ? `<div class="zodiac-row"><img class="zodiac-art small" src="${z.file}" alt="">
+       <div><strong>${z.emoji} ${esc(z.name)}</strong><div class="muted">Sua foto de presente ✨</div>
+       <button type="button" class="btn small" id="btn-zodiac-use">${state.me.avatar === 'signo:' + z.id ? '✅ Foto em uso' : 'Usar como foto de perfil'}</button></div></div>`
+    : '<p class="muted">Informe seu dia/mês de nascimento aqui embaixo e ganhe a foto do seu signo de presente! 🎂 Fica privado, ninguém vê a data.</p>';
+  const btn = $('btn-zodiac-use');
+  if (btn) btn.addEventListener('click', useZodiacAvatar);
+}
 function avatarHtml(user) {
   const a = user && typeof user.avatar === 'string' ? user.avatar : '';
+  const signoId = a.startsWith('signo:') ? a.slice(6) : '';
   const inner = a.startsWith('data:image/') ? `<img src="${a}" alt="">`
+    : ZODIAC_IDS.includes(signoId) ? `<img src="sticker-signo-${signoId}.webp" alt="">`
     : a.startsWith('emoji:') ? esc(a.slice(6)) : '📣';
   // Borda Lenda em uso ganha a coroa sobre a foto.
   return inner + (borderOf(user) === 6 ? '<span class="crown" aria-hidden="true">👑</span>' : '');
@@ -1077,6 +1131,7 @@ function setAuthMode(mode) {
   $('tab-login').classList.toggle('active', mode === 'login');
   $('tab-register').classList.toggle('active', mode === 'register');
   $('field-nickname').classList.toggle('hidden', mode === 'login');
+  $('field-birth').classList.toggle('hidden', mode === 'login');
   $('auth-submit').textContent = mode === 'login' ? 'Entrar' : 'Criar conta';
   $('auth-password').autocomplete = mode === 'login' ? 'current-password' : 'new-password';
 }
@@ -1088,12 +1143,17 @@ $('auth-form').addEventListener('submit', async (e) => {
   err.classList.add('hidden');
   try {
     const body = { email: $('auth-email').value, password: $('auth-password').value };
-    if (authMode === 'register') body.nickname = $('auth-nickname').value;
+    if (authMode === 'register') {
+      body.nickname = $('auth-nickname').value;
+      const birth = $('auth-birth').value.trim();
+      if (birth) body.birthDate = birth;
+    }
     const data = await api(authMode === 'login' ? '/api/login' : '/api/register', { method: 'POST', body });
     state.token = data.token;
     localStorage.setItem('chamaai_token', data.token);
     state.me = data.user;
     enterApp();
+    if (authMode === 'register' && state.me.zodiac) showZodiacGift(state.me.zodiac);
     sounds.login();
   } catch (ex) {
     err.textContent = ex.message;
@@ -1277,12 +1337,16 @@ $('btn-profile').addEventListener('click', () => {
   $('profile-status').value = me.status || 'online';
   $('profile-nowplaying').value = me.nowPlaying || '';
   $('profile-show-nowplaying').checked = me.showNowPlaying !== false;
+  $('profile-birth').value = me.birthDay ? String(me.birthDay).padStart(2, '0') + '/' + String(me.birthMonth).padStart(2, '0') : '';
+  renderZodiacBox();
   $('profile-error').classList.add('hidden');
   renderNotifySetting();
   renderInstallSetting();
   $('profile-modal').classList.remove('hidden');
 });
 $('btn-profile-close').addEventListener('click', () => $('profile-modal').classList.add('hidden'));
+$('zodiac-gift-use').addEventListener('click', useZodiacAvatar);
+$('zodiac-gift-keep').addEventListener('click', () => $('zodiac-gift').classList.add('hidden'));
 $('btn-notifications').addEventListener('click', onNotifyButtonClick);
 $('btn-install').addEventListener('click', onInstallButtonClick);
 $('splash-install').addEventListener('click', onInstallButtonClick);
@@ -1323,6 +1387,7 @@ $('input-avatar').addEventListener('change', async (e) => {
   } catch { toast('Não consegui ler essa foto.'); }
 });
 $('btn-profile-save').addEventListener('click', async () => {
+  const signBefore = state.me.zodiac ? state.me.zodiac.id : null;
   try {
     const data = await api('/api/me', {
       method: 'PATCH',
@@ -1334,6 +1399,7 @@ $('btn-profile-save').addEventListener('click', async () => {
         avatar: state.pendingAvatar ?? state.me.avatar,
         nowPlaying: $('profile-nowplaying').value,
         showNowPlaying: $('profile-show-nowplaying').checked,
+        birthDate: $('profile-birth').value.trim() || null,
       },
     });
     state.me = data.user;
@@ -1341,6 +1407,7 @@ $('btn-profile-save').addEventListener('click', async () => {
     sendWs({ type: 'presence', status: state.me.status, nowPlaying: state.me.nowPlaying, showNowPlaying: state.me.showNowPlaying });
     $('profile-modal').classList.add('hidden');
     toast('Perfil salvo! 📣');
+    if (state.me.zodiac && state.me.zodiac.id !== signBefore) showZodiacGift(state.me.zodiac);
   } catch (ex) {
     const err = $('profile-error');
     err.textContent = ex.message;
@@ -1440,6 +1507,7 @@ async function loadMissions() {
     state.me.fullAccessUnlocked = !!data.fullAccessUnlocked;
     if (Array.isArray(data.ownedPremiumEmojis)) state.me.ownedPremiumEmojis = data.ownedPremiumEmojis;
     if (Array.isArray(data.ownedStickerKits)) state.me.ownedStickerKits = data.ownedStickerKits;
+    if (Array.isArray(data.ownedSignos)) state.me.ownedSignos = data.ownedSignos;
     state.me.premiumEmojisUnlocked = !!data.premiumEmojisUnlocked;
     renderPhotoEffects();
     renderMe();
@@ -1575,6 +1643,31 @@ function renderShop() {
       ${liberado
         ? shopOwnedButton(owned && !hasFullAccess() ? '✅ Comprado — já está no 😀' : '✅ Liberado — já está no 😀')
         : shopBuyButton(`figurinhas:${kit.id}`, `pasta ${kit.label}`, kit.price)}
+    </article>`;
+  }).join('');
+
+  // ✨ Signos por UNIDADE (não é pasta): 12 itens, mesmo valor pra
+  // todos; o do aniversário é presente 🎂, comprou um não libera outro.
+  const signosBox = $('shop-signos');
+  if (signosBox) signosBox.innerHTML = signoStickers().map((s) => {
+    const owned = ownsSigno(s);
+    const gift = isGiftSigno(s);
+    const liberado = canUseSignoSticker(s);
+    return `<article class="shop-card">
+      <img class="shop-signo-img" src="${s.file}" alt="">
+      <div class="shop-name">${esc(s.label)}</div>
+      <span class="shop-sub">Figurinha de signo · unidade${gift ? ' · 🎂 presente do seu aniversário' : ''}</span>
+      ${hasFullAccess()
+        ? '<span class="shop-badge liberado">✅ Liberado</span>'
+        : (owned
+          ? '<span class="shop-badge comprado">✅ Comprado</span>'
+          : (gift
+            ? '<span class="shop-badge liberado">🎂 Presente</span>'
+            : `<span class="shop-badge preco">🔒 ${esc(SIGNO_PRICE)}</span>`))}
+      ${liberado
+        ? shopOwnedButton(owned && !hasFullAccess() ? '✅ Comprado — já está no 😀'
+          : (gift && !hasFullAccess() ? '🎂 Presente — já está no 😀' : '✅ Liberado — já está no 😀'))
+        : shopBuyButton(`signo:${s.signo}`, `signo ${s.label}`, SIGNO_PRICE)}
     </article>`;
   }).join('');
 
@@ -2035,9 +2128,11 @@ function renderDmStickers() {
       : (kit.paid
         ? `🔒 Pasta ${kit.label} é Premium (${kit.price} a pasta). Em breve, compra pelo app!${kit.animated ? ' O herói do megafone é grátis de amostra! 🦸' : ''}`
         : `🔒 Kit ${kit.label} desbloqueia no nível ${kit.minLevel} (${LEVEL_NAMES[kit.minLevel]}). Faça missões pra subir! 🎯`))
-    : (kit.seasonal ? `🎉 Pasta de época liberada: grátis de ${kit.seasonal.seasonLabel}!` : '');
+    : (kit.signos
+      ? '✨ Seus signos: o do seu aniversário é presente 🎂; os outros são por unidade na 🛒 Loja (R$ 1,99 cada).'
+      : (kit.seasonal ? `🎉 Pasta de época liberada: grátis de ${kit.seasonal.seasonLabel}!` : ''));
   $('dm-sticker-note').classList.toggle('hidden', !$('dm-sticker-note').textContent);
-  $('dm-sticker-grid').innerHTML = STICKERS.filter((s) => s.kit === kit.id).map((s) => {
+  $('dm-sticker-grid').innerHTML = STICKERS.filter((s) => s.kit === kit.id && (!s.signo || canUseSignoSticker(s))).map((s) => {
     const locked = !canUseStickerItem(s, kit);
     return `<button type="button" data-dm-sticker="${s.id}" ${locked && !s.paid && !s.seasonal ? 'disabled' : ''} ` +
       `aria-label="Figurinha ${esc(s.label)}${s.sample ? ' (amostra grátis)' : ''}${locked ? ' (bloqueada)' : ''}">` +
@@ -2105,7 +2200,11 @@ $('dm-stickers').addEventListener('click', async (e) => {
     toast(seasonalLockedNote(STICKER_KITS.find((k) => k.id === sticker.kit)));
     return;
   }
-  if (sticker && sticker.paid && !canUseStickerKit(STICKER_KITS.find((k) => k.id === sticker.kit))) {
+  if (sticker && sticker.signo && !canUseSignoSticker(sticker)) {
+    toast(`🔒 ${sticker.label} é vendido por unidade (${SIGNO_PRICE} cada signo) e fica na 🛒 Loja. Em breve, compra pelo app! O signo do seu aniversário é presente 🎂`);
+    return;
+  }
+  if (sticker && sticker.paid && !sticker.signo && !canUseStickerKit(STICKER_KITS.find((k) => k.id === sticker.kit))) {
     toast(`🔒 Essa pasta de figurinhas é Premium (${sticker.price} a pasta) e fica na 🛒 Loja. Em breve, compra pelo app!`);
     return;
   }
