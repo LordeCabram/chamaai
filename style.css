@@ -237,17 +237,139 @@ input[type="text"], input[type="email"], input[type="password"], select {
   background: linear-gradient(180deg, rgba(6,34,46,.85), transparent);
   color: #fff; font-weight: 700;
 }
-#wink-overlay {
-  position: absolute; inset: 0; z-index: 5; display: flex;
-  align-items: center; justify-content: center; font-size: 110px;
-  pointer-events: none; animation: winkpop 1.6s ease forwards;
+/* Winks animados em tela cheia (estilo MSN, visual nosso): o efeito
+   entra GRANDE, faz o show e diminui sumindo, voltando ao normal. */
+#wink-fullscreen {
+  position: fixed; inset: 0; z-index: 200; pointer-events: none;
+  display: flex; align-items: center; justify-content: center;
+  overflow: hidden;
 }
-@keyframes winkpop {
-  0% { transform: scale(.3) rotate(-14deg); opacity: 0; }
-  25% { transform: scale(1.25) rotate(6deg); opacity: 1; }
-  70% { transform: scale(1) rotate(0); opacity: 1; }
-  100% { transform: scale(1.4); opacity: 0; }
+#wink-fullscreen.hidden { display: none; }
+.wink-stage { position: relative; text-align: center; }
+.wink-big { font-size: min(62vw, 320px); line-height: 1.05; filter: drop-shadow(0 14px 28px rgba(0,0,0,.35)); }
+.wink-mascot { width: min(72vw, 360px); filter: drop-shadow(0 14px 28px rgba(0,0,0,.35)); }
+.wink-shout {
+  font-size: clamp(34px, 11vw, 64px); font-weight: 900; letter-spacing: 1px;
+  color: #ffd500; text-shadow: 0 3px 0 #1a9e4b, 0 8px 22px rgba(0,0,0,.4);
 }
+.wink-mini { position: absolute; font-size: clamp(30px, 10vw, 54px); opacity: 0; }
+.wink-mini.m1 { left: -18%; top: 6%; }
+.wink-mini.m2 { right: -18%; top: 16%; }
+.wink-mini.m3 { left: 38%; top: -14%; }
+#wink-fullscreen.play .wink-mini { animation: wink-mini-float 2.4s ease-out forwards; }
+#wink-fullscreen.play .wink-mini.m2 { animation-delay: .18s; }
+#wink-fullscreen.play .wink-mini.m3 { animation-delay: .36s; }
+@keyframes wink-mini-float {
+  0% { opacity: 0; transform: translateY(26px) scale(.5); }
+  25% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-70px) scale(1.15) rotate(10deg); }
+}
+/* ✋ Mão batendo na tela: vem de longe, BATE gigante com tremida e some */
+#wink-fullscreen.play .wink-anim-mao { animation: wink-mao 2.6s ease forwards; }
+@keyframes wink-mao {
+  0% { transform: scale(.25) rotate(-18deg); opacity: 0; }
+  16% { opacity: 1; }
+  30% { transform: scale(1.45) rotate(4deg); }   /* a batida */
+  38% { transform: scale(1.28) rotate(-3deg); }
+  46% { transform: scale(1.36) rotate(2deg); }
+  62% { transform: scale(1.15) rotate(0); opacity: 1; }
+  100% { transform: scale(.55); opacity: 0; }    /* diminui e some */
+}
+.wink-impact {
+  position: absolute; inset: 12% 4%; border: 6px solid rgba(255,213,0,.9);
+  border-radius: 50%; opacity: 0;
+}
+#wink-fullscreen.play .wink-impact { animation: wink-impact .8s ease-out .55s forwards; }
+#wink-fullscreen.play .wink-impact.d2 { animation-delay: .78s; border-color: rgba(26,158,75,.85); }
+@keyframes wink-impact {
+  0% { transform: scale(.45); opacity: .95; }
+  100% { transform: scale(1.5); opacity: 0; }
+}
+body.wink-shake { animation: wink-shake .55s ease-in-out; }
+@keyframes wink-shake {
+  0%, 100% { transform: translate(0,0); }
+  18% { transform: translate(-10px, 6px) rotate(-.6deg); }
+  36% { transform: translate(9px, -7px) rotate(.6deg); }
+  54% { transform: translate(-7px, -4px); }
+  72% { transform: translate(6px, 5px); }
+  88% { transform: translate(-3px, 2px); }
+}
+/* 💋 Beijo: boca gigante estala e manda coraçãozinho */
+#wink-fullscreen.play .wink-anim-beijo { animation: wink-beijo 2.6s ease forwards; }
+@keyframes wink-beijo {
+  0% { transform: scale(.2) rotate(10deg); opacity: 0; }
+  22% { transform: scale(1.5) rotate(-4deg); opacity: 1; }
+  34% { transform: scale(1.05); }
+  48% { transform: scale(1.3) rotate(3deg); }
+  68% { transform: scale(1.12); opacity: 1; }
+  100% { transform: scale(.5) translateY(-40px); opacity: 0; }
+}
+/* 📣 ChamaNego gritando OU OU OU */
+#wink-fullscreen.play .wink-anim-chamanego { animation: wink-chamanego 2.6s ease forwards; }
+@keyframes wink-chamanego {
+  0% { transform: scale(.25) translateY(60px); opacity: 0; }
+  20% { transform: scale(1.18) translateY(0) rotate(-3deg); opacity: 1; }
+  34% { transform: scale(1.02) rotate(2deg); }
+  48% { transform: scale(1.14) rotate(-2deg); }
+  62% { transform: scale(1.04) rotate(1deg); opacity: 1; }
+  100% { transform: scale(.55) translateY(30px); opacity: 0; }
+}
+/* ❤️ Coração pulsante */
+#wink-fullscreen.play .wink-anim-coracao { animation: wink-coracao 2.6s ease forwards; }
+@keyframes wink-coracao {
+  0% { transform: scale(.25); opacity: 0; }
+  18% { transform: scale(1.35); opacity: 1; }
+  30% { transform: scale(1.02); }
+  44% { transform: scale(1.3); }
+  58% { transform: scale(1.05); }
+  72% { transform: scale(1.22); opacity: 1; }
+  100% { transform: scale(.5); opacity: 0; }
+}
+/* 🔥 Chama subindo */
+#wink-fullscreen.play .wink-anim-chama { animation: wink-chama 2.6s ease forwards; }
+@keyframes wink-chama {
+  0% { transform: scale(.3) translateY(90px); opacity: 0; }
+  22% { transform: scale(1.4) translateY(0) rotate(-3deg); opacity: 1; }
+  40% { transform: scale(1.18) rotate(3deg); }
+  58% { transform: scale(1.3) rotate(-2deg); opacity: 1; }
+  100% { transform: scale(.6) translateY(-110px); opacity: 0; }
+}
+/* 🎉 Confete caindo com o emoji gigante no meio */
+#wink-fullscreen.play .wink-anim-confete { animation: wink-confete 2.6s ease forwards; }
+@keyframes wink-confete {
+  0% { transform: scale(.25) rotate(-12deg); opacity: 0; }
+  20% { transform: scale(1.35) rotate(5deg); opacity: 1; }
+  40% { transform: scale(1.05) rotate(-3deg); }
+  65% { transform: scale(1.15); opacity: 1; }
+  100% { transform: scale(.55); opacity: 0; }
+}
+.confetti-piece {
+  position: fixed; top: -4vh; border-radius: 2px; opacity: 0;
+}
+#wink-fullscreen.play .confetti-piece { animation: confetti-fall 2.4s ease-in forwards; }
+@keyframes confetti-fall {
+  0% { transform: translateY(0) rotate(0); opacity: 1; }
+  100% { transform: translateY(112vh) rotate(660deg); opacity: .85; }
+}
+/* Aba Winks do painel da conversa + wink no histórico */
+#dm-winks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; max-height: 260px; overflow-y: auto; }
+#dm-winks button {
+  position: relative; background: #fff8e1; border: 1px solid #ffe082;
+  border-radius: 14px; cursor: pointer; padding: 10px 4px;
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+}
+#dm-winks button:active { background: #dff3d2; }
+#dm-winks button:disabled { opacity: .45; cursor: default; }
+#dm-winks .wink-icon { font-size: 38px; line-height: 1.1; }
+#dm-winks .wink-label { font-size: 12px; font-weight: 700; color: var(--muted, #567); }
+#dm-winks .sticker-lock { position: absolute; right: 4px; top: 4px; font-size: 16px; }
+#dm-box .msg.wink-msg { background: #fff8e1; border: 1px solid #ffe082; }
+.wink-replay {
+  background: none; border: none; cursor: pointer; font: inherit;
+  font-weight: 800; font-size: 17px; padding: 2px 0; text-align: left;
+}
+.wink-replay-hint { display: block; font-size: 11px; font-weight: 400; color: var(--muted, #567); }
+#call-winks { margin-top: 6px; }
 body.nudge { animation: nudge .45s ease-in-out 3; }
 @keyframes nudge {
   0%, 100% { transform: translate(0,0); }

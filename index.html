@@ -121,12 +121,14 @@
       <div class="dm-picker-tabs">
         <button type="button" class="btn small primary" data-picker-tab="emojis">😀 Emojis</button>
         <button type="button" class="btn small" data-picker-tab="stickers">📣 Figurinhas</button>
+        <button type="button" class="btn small" data-picker-tab="winks">😉 Winks</button>
       </div>
       <div id="dm-emojis"></div>
       <div id="dm-stickers" class="hidden"></div>
+      <div id="dm-winks" class="hidden"></div>
     </div>
     <form id="dm-form" class="row">
-      <button id="dm-emoji-btn" class="btn dm-emoji-btn" type="button" aria-label="Emojis e figurinhas" aria-expanded="false">😀</button>
+      <button id="dm-emoji-btn" class="btn dm-emoji-btn" type="button" aria-label="Emojis, figurinhas e winks" aria-expanded="false">😀</button>
       <input id="dm-input" type="text" maxlength="2000" placeholder="Digite sua mensagem…" autocomplete="off" enterkeyhint="send">
       <button class="btn primary" type="submit">Enviar</button>
     </form>
@@ -245,7 +247,6 @@
         <span id="partner-name"></span>
         <span id="call-timer"></span>
       </div>
-      <div id="wink-overlay" class="hidden"></div>
       <div id="nudge-overlay" class="hidden"></div>
     </div>
 
@@ -263,6 +264,7 @@
       <button id="btn-report" class="btn" disabled>🚩 Denunciar</button>
       <button id="btn-block" class="btn danger" disabled>⛔ Bloquear</button>
     </div>
+    <div id="call-winks" class="row wrap hidden" aria-label="Escolher wink"></div>
 
     <div id="chat-box"></div>
     <div id="emoticons" class="hidden"></div>
@@ -344,6 +346,7 @@
   </div>
 </div>
 
+<div id="wink-fullscreen" class="hidden" aria-hidden="true"></div>
 <div id="toast" class="hidden"></div>
 
 <script src="app.js?v=20261209c"></script>

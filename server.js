@@ -125,12 +125,14 @@ function cleanMessageText(v) {
 }
 function publicMessage(m) {
   const sticker = m && m.type === 'sticker' ? stickerById(m.sticker) : null;
+  const wink = m && m.type === 'wink' ? winkById(m.wink) : null;
   return {
     id: m.id, fromId: m.fromId, toId: m.toId,
-    type: sticker ? 'sticker' : 'text',
-    text: sticker ? '' : (typeof m.text === 'string' ? m.text : ''),
+    type: wink ? 'wink' : (sticker ? 'sticker' : 'text'),
+    text: (sticker || wink) ? '' : (typeof m.text === 'string' ? m.text : ''),
     sticker: sticker ? sticker.id : null,
-    preview: sticker ? 'Figurinha 📣' : (typeof m.text === 'string' ? m.text.slice(0, 80) : ''),
+    wink: wink ? wink.id : null,
+    preview: wink ? `${wink.icon} Wink` : (sticker ? 'Figurinha 📣' : (typeof m.text === 'string' ? m.text.slice(0, 80) : '')),
     createdAt: m.createdAt, read: !!m.read,
   };
 }
@@ -154,6 +156,54 @@ function canUseSticker(user, sticker) {
   if (isOwnerAccount(user)) return true; // dono: tudo liberado
   ensureOwnerLevel(user);
   return levelForPoints(user.points || 0).level >= (sticker.minLevel || 1);
+}
+// ---------- Winks animados (estilo MSN, visual nosso) ----------
+// Pedido do wilton (2026-12-10): mandou, rola um efeito GRANDE na tela
+// de quem recebe e depois diminui voltando ao normal (ex.: a mão que
+// batia na tela). Desenho/animação próprios no cliente, custo zero.
+// Estrutura pronta para desbloqueio por nível/pago depois (minLevel);
+// nesta versão todos livres e o dono sempre tem tudo liberado.
+const WINKS = [
+  { id: 'mao', label: 'Mão na tela', icon: '✋', minLevel: 1 },
+  { id: 'beijo', label: 'Beijo', icon: '💋', minLevel: 1 },
+  { id: 'chamanego', label: 'ChamaNego OU OU OU', icon: '📣', minLevel: 1 },
+  { id: 'coracao', label: 'Coração', icon: '❤️', minLevel: 1 },
+  { id: 'chama', label: 'Chama', icon: '🔥', minLevel: 1 },
+  { id: 'confete', label: 'Confete', icon: '🎉', minLevel: 1 },
+];
+// Cliente antigo mandava o emoji como kind; traduz para o id novo.
+const LEGACY_WINK_KINDS = { '❤️': 'coracao', '😘': 'beijo', '🥳': 'confete', '🔥': 'chama', '⭐': 'confete', '💃': 'confete' };
+function winkById(id) {
+  if (typeof id !== 'string') return null;
+  const key = LEGACY_WINK_KINDS[id] || id;
+  return WINKS.find((w) => w.id === key) || null;
+}
+function canUseWink(user, wink) {
+  if (!user || !wink) return false;
+  if (isOwnerAccount(user)) return true; // dono: tudo liberado
+  ensureOwnerLevel(user);
+  return levelForPoints(user.points || 0).level >= (wink.minLevel || 1);
+}
+// Anti-spam: intervalo mínimo entre winks da mesma pessoa (conversa e
+// chamada dividem o mesmo relógio). O da conversa lê o histórico; o da
+// chamada, que não grava, usa este mapa em memória.
+const WINK_MIN_INTERVAL_MS = 3000;
+const lastCallWinkAt = new Map(); // userId -> timestamp
+function winkTooSoon(userId) {
+  const nowMs = Date.now();
+  const lastCall = lastCallWinkAt.get(userId) || 0;
+  if (nowMs - lastCall < WINK_MIN_INTERVAL_MS) return true;
+  if (Array.isArray(db.messages)) {
+    for (let i = db.messages.length - 1; i >= 0; i--) {
+      const m = db.messages[i];
+      if (m && m.fromId === userId && m.type === 'wink') {
+        const t = new Date(m.createdAt).getTime();
+        if (!isNaN(t) && nowMs - t < WINK_MIN_INTERVAL_MS) return true;
+        break; // só o wink mais recente importa
+      }
+    }
+  }
+  return false;
 }
 // Efeitos de foto (regra do wilton, 2026-12-10): os 6 primeiros livres
 // para todos; anime/borboleta/neon/preto e branco desbloqueiam por nível
@@ -877,10 +927,21 @@ app.post('/api/messages', auth, (req, res) => {
   if (!canMessage(me.id, other)) {
     return res.status(403).json({ error: 'Só dá para mandar mensagem para contatos aceitos.' });
   }
-  const wantsSticker = !!(req.body && (req.body.type === 'sticker' || req.body.sticker));
+  const wantsWink = !!(req.body && (req.body.type === 'wink' || req.body.wink));
+  const wantsSticker = !wantsWink && !!(req.body && (req.body.type === 'sticker' || req.body.sticker));
   let text = '';
   let sticker = null;
-  if (wantsSticker) {
+  let wink = null;
+  if (wantsWink) {
+    wink = winkById(clean(req.body.wink, 40));
+    if (!wink) return res.status(400).json({ error: 'Wink inválido.' });
+    if (!canUseWink(me, wink)) {
+      return res.status(403).json({ error: 'Esse wink ainda está bloqueado para o seu nível.' });
+    }
+    if (winkTooSoon(me.id)) {
+      return res.status(429).json({ error: 'Calma aí! Espera um pouquinho entre um wink e outro. 😉' });
+    }
+  } else if (wantsSticker) {
     sticker = stickerById(clean(req.body.sticker, 40));
     if (!sticker) return res.status(400).json({ error: 'Figurinha inválida.' });
     if (!canUseSticker(me, sticker)) {
@@ -892,7 +953,8 @@ app.post('/api/messages', auth, (req, res) => {
   }
   const message = {
     id: id(), fromId: me.id, toId: other.id,
-    type: sticker ? 'sticker' : 'text', text, sticker: sticker ? sticker.id : null,
+    type: wink ? 'wink' : (sticker ? 'sticker' : 'text'), text,
+    sticker: sticker ? sticker.id : null, wink: wink ? wink.id : null,
     createdAt: now(), read: false,
   };
   db.messages.push(message);
@@ -1264,7 +1326,16 @@ wss.on('connection', (ws, req) => {
     } else if (type === 'nudge') {
       sendTo(partnerId, { type: 'nudge', from: publicProfile(me) });
     } else if (type === 'wink') {
-      sendTo(partnerId, { type: 'wink', kind: clean(msg.kind, 30) || 'coracao', from: publicProfile(me) });
+      const wink = winkById(clean(msg.wink, 40) || clean(msg.kind, 30));
+      if (!wink) return send(ws, { type: 'error', message: 'Wink inválido.' });
+      if (!canUseWink(me, wink)) {
+        return send(ws, { type: 'error', message: 'Esse wink ainda está bloqueado para o seu nível.' });
+      }
+      if (winkTooSoon(me.id)) {
+        return send(ws, { type: 'error', message: 'Calma aí! Espera um pouquinho entre um wink e outro. 😉' });
+      }
+      lastCallWinkAt.set(me.id, Date.now());
+      sendTo(partnerId, { type: 'wink', wink: wink.id, kind: wink.id, from: publicProfile(me) });
     } else if (type === 'photo') {
       if (typeof msg.dataUrl === 'string' && msg.dataUrl.startsWith('data:image/') &&
           msg.dataUrl.length <= MAX_PHOTO_CHARS) {

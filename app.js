@@ -47,7 +47,25 @@ const state = {
 };
 const EMOTICONS = ['😀','😂','😍','😎','😉','😜','😴','😱','🥳','😡','👍','👏','🙏','❤️','💔','🎵','📣','🔥','⭐','🌙','☀️','🍕','⚽','🎮'];
 const AVATAR_EMOJIS = ['📣','😎','🦁','🐼','🦊','🐸','🚀','🎧','⚽','🌟'];
-const WINKS = ['❤️','😘','🥳','🔥','⭐','💃'];
+// Winks animados estilo MSN (visual nosso, pedido do wilton em
+// 2026-12-10): mandou, rola um efeito GRANDE na tela de quem recebe e
+// depois diminui voltando ao normal. Estrutura pronta para desbloqueio
+// por nível/pago depois (minLevel); nesta versão todos livres e o
+// dono sempre tem tudo liberado (nível Lenda).
+const WINKS = [
+  { id: 'mao', label: 'Mão na tela', icon: '✋', minLevel: 1 },
+  { id: 'beijo', label: 'Beijo', icon: '💋', minLevel: 1 },
+  { id: 'chamanego', label: 'ChamaNego OU OU OU', icon: '📣', minLevel: 1 },
+  { id: 'coracao', label: 'Coração', icon: '❤️', minLevel: 1 },
+  { id: 'chama', label: 'Chama', icon: '🔥', minLevel: 1 },
+  { id: 'confete', label: 'Confete', icon: '🎉', minLevel: 1 },
+];
+const LEGACY_WINK_KINDS = { '❤️': 'coracao', '😘': 'beijo', '🥳': 'confete', '🔥': 'chama', '⭐': 'confete', '💃': 'confete' };
+function winkById(id) {
+  if (typeof id !== 'string') return null;
+  const key = LEGACY_WINK_KINDS[id] || id;
+  return WINKS.find((w) => w.id === key) || null;
+}
 // Emojis da conversa (toca e entra no campo de texto)
 const DM_EMOJIS = ['😀','😂','🤣','😍','🥰','😘','😎','😉','😜','🤔','😴','😱','🥳','😡','😢','🙏','👍','👏','💪','❤️','💔','🔥','⭐','🎵','📣','⚽','🎮','🍕','☀️','🌙','✅','👀'];
 // Kit de boas-vindas do ChamaNego: liberado para todo mundo. Kits futuros
@@ -91,6 +109,13 @@ const sounds = {
   nudge: () => { for (let i = 0; i < 4; i++) tone(180, i * .16, .13, 'square', .08); },
   ring: () => { tone(784, 0, .25, 'triangle'); tone(988, .3, .25, 'triangle'); },
   wink: () => { tone(1568, 0, .15); tone(2093, .12, .25); },
+  // Som próprio curto de cada wink (WebAudio, sem arquivo).
+  winkMao: () => { tone(140, 0, .18, 'square', .16); tone(90, .05, .22, 'sine', .18); },
+  winkBeijo: () => { tone(880, 0, .1, 'sine', .1); tone(1320, .12, .18, 'sine', .12); },
+  winkChamanego: () => { tone(523, 0, .14, 'square', .07); tone(659, .18, .14, 'square', .07); tone(784, .36, .24, 'square', .08); },
+  winkCoracao: () => { tone(1047, 0, .16, 'triangle', .12); tone(1319, .16, .22, 'triangle', .12); },
+  winkChama: () => { tone(392, 0, .3, 'sawtooth', .05); tone(587, .12, .3, 'sawtooth', .05); },
+  winkConfete: () => { [784, 988, 1175, 1568].forEach((f, i) => tone(f, i * .09, .18, 'triangle', .1)); },
 };
 
 // ---------- Utilidades ----------
@@ -737,7 +762,14 @@ function addDmMsg(m) {
   const status = mine
     ? ` <span class="read-status">${m.read ? '✓✓ lida' : '✓ enviada'}</span>` : '';
   const sticker = m.type === 'sticker' ? stickerById(m.sticker) : null;
-  if (sticker) {
+  const wink = m.type === 'wink' ? winkById(m.wink) : null;
+  if (wink) {
+    div.classList.add('wink-msg');
+    div.innerHTML = `<button type="button" class="wink-replay" data-wink-replay="${wink.id}" ` +
+      `aria-label="Ver o wink ${esc(wink.label)} de novo">${wink.icon} Wink — ${esc(wink.label)}` +
+      `<span class="wink-replay-hint">toque pra ver de novo</span></button>` +
+      `<span class="time">${esc(dmTime(m.createdAt))}${status}</span>`;
+  } else if (sticker) {
     div.classList.add('sticker-msg');
     div.innerHTML = `<img class="sticker-img" src="${sticker.file}" alt="Figurinha ${esc(sticker.label)}">` +
       `<span class="time">${esc(dmTime(m.createdAt))}${status}</span>`;
@@ -792,6 +824,10 @@ async function openConversation(userId) {
     switchTab('contacts');
   }
 }
+$('dm-box').addEventListener('click', (e) => {
+  const replay = e.target.closest('[data-wink-replay]');
+  if (replay) showWink(replay.dataset.winkReplay);
+});
 $('dm-flame').addEventListener('click', (e) => {
   if (state.openConversation) giveFlame(state.openConversation.id, e.currentTarget);
 });
@@ -831,18 +867,28 @@ function renderDmStickers() {
   }).join('');
 }
 renderDmStickers();
+function renderDmWinks() {
+  $('dm-winks').innerHTML = WINKS.map((w) => {
+    const locked = levelOf(state.me) < (w.minLevel || 1);
+    return `<button type="button" data-dm-wink="${w.id}" ${locked ? 'disabled' : ''} ` +
+      `aria-label="Wink ${esc(w.label)}${locked ? ' (bloqueado)' : ''}">` +
+      `<span class="wink-icon">${w.icon}</span><span class="wink-label">${esc(w.label)}</span>` +
+      `${locked ? '<span class="sticker-lock">🔒</span>' : ''}</button>`;
+  }).join('');
+}
 function setDmPickerTab(tab) {
   document.querySelectorAll('[data-picker-tab]').forEach((b) =>
     b.classList.toggle('primary', b.dataset.pickerTab === tab));
   $('dm-emojis').classList.toggle('hidden', tab !== 'emojis');
   $('dm-stickers').classList.toggle('hidden', tab !== 'stickers');
+  $('dm-winks').classList.toggle('hidden', tab !== 'winks');
 }
 $('dm-emoji-btn').addEventListener('click', () => {
   const picker = $('dm-picker');
   const opening = picker.classList.contains('hidden');
   picker.classList.toggle('hidden', !opening);
   $('dm-emoji-btn').setAttribute('aria-expanded', opening ? 'true' : 'false');
-  if (opening) { renderDmStickers(); $('dm-box').scrollTop = $('dm-box').scrollHeight; }
+  if (opening) { renderDmStickers(); renderDmWinks(); $('dm-box').scrollTop = $('dm-box').scrollHeight; }
 });
 document.querySelectorAll('[data-picker-tab]').forEach((b) =>
   b.addEventListener('click', () => setDmPickerTab(b.dataset.pickerTab)));
@@ -866,6 +912,23 @@ $('dm-stickers').addEventListener('click', async (e) => {
     if (empty) empty.remove();
     addDmMsg(data.message);
     loadMissions(); // figurinha conta na missão de conversar
+  } catch (ex) { toast(ex.message); }
+  btn.disabled = false;
+});
+$('dm-winks').addEventListener('click', async (e) => {
+  const btn = e.target.closest('[data-dm-wink]');
+  const conv = state.openConversation;
+  if (!btn || btn.disabled || !conv) return;
+  btn.disabled = true;
+  try {
+    const data = await api('/api/messages', {
+      method: 'POST', body: { toUserId: conv.id, type: 'wink', wink: btn.dataset.dmWink },
+    });
+    const empty = $('dm-box').querySelector('.msg.system');
+    if (empty) empty.remove();
+    addDmMsg(data.message);
+    showWink(btn.dataset.dmWink); // quem manda também vê o efeito grande
+    loadMissions(); // wink conta na missão de conversar
   } catch (ex) { toast(ex.message); }
   btn.disabled = false;
 });
@@ -1500,18 +1563,25 @@ function handleWs(msg) {
       // Mensagem normal: se a conversa com a pessoa está aberta, entra
       // ao vivo e já marca como lida; senão avisa e atualiza o selo.
       const fromId = msg.message && msg.message.fromId;
+      const liveWink = msg.message && msg.message.type === 'wink'
+        ? winkById(msg.message.wink) : null;
       if (state.openConversation && state.openConversation.id === fromId) {
         const empty = $('dm-box').querySelector('.msg.system');
         if (empty) empty.remove();
         addDmMsg(msg.message);
         markConversationRead(fromId);
       } else {
-        toast(msg.message && msg.message.type === 'sticker'
-          ? `📣 Figurinha de ${msg.from ? msg.from.nickname : 'um contato'}`
-          : `💬 Nova mensagem de ${msg.from ? msg.from.nickname : 'um contato'}`);
+        toast(liveWink
+          ? `${liveWink.icon} Wink de ${msg.from ? msg.from.nickname : 'um contato'}`
+          : (msg.message && msg.message.type === 'sticker'
+            ? `📣 Figurinha de ${msg.from ? msg.from.nickname : 'um contato'}`
+            : `💬 Nova mensagem de ${msg.from ? msg.from.nickname : 'um contato'}`));
         loadContacts();
       }
-      sounds.message();
+      // Wink ao vivo: efeito grande na tela na hora, esteja onde estiver.
+      // (No histórico, ele só reproduz quando a pessoa toca no wink.)
+      if (liveWink) showWink(liveWink.id);
+      else sounds.message();
       break;
     }
     case 'message:read':
@@ -1530,11 +1600,14 @@ function handleWs(msg) {
       sounds.nudge();
       if (navigator.vibrate) navigator.vibrate([120, 60, 120]);
       break;
-    case 'wink':
-      showWink(msg.kind);
-      addSystemMsg(`😉 ${msg.from.nickname} mandou um wink!`);
-      sounds.wink();
+    case 'wink': {
+      const wink = winkById(msg.wink || msg.kind);
+      if (wink) {
+        showWink(wink.id);
+        addSystemMsg(`${wink.icon} ${msg.from.nickname} mandou um wink: ${wink.label}!`);
+      }
       break;
+    }
     case 'photo':
       addMediaMsg(msg.from.nickname, `<img src="${msg.dataUrl}" alt="foto compartilhada">`, false);
       sounds.message();
@@ -1942,18 +2015,90 @@ $('btn-nudge').addEventListener('click', () => {
   addSystemMsg('📣 Você chamou a atenção da pessoa!');
   sounds.nudge();
 });
-let winkIndex = 0;
+// Seletor de winks da chamada: toca em 😉 Wink, escolhe e manda.
+function renderCallWinks() {
+  $('call-winks').innerHTML = WINKS.map((w) => {
+    const locked = levelOf(state.me) < (w.minLevel || 1);
+    return `<button type="button" class="btn small" data-call-wink="${w.id}" ${locked ? 'disabled' : ''} ` +
+      `aria-label="Wink ${esc(w.label)}${locked ? ' (bloqueado)' : ''}">${w.icon} ${esc(w.label)}${locked ? ' 🔒' : ''}</button>`;
+  }).join('');
+}
 $('btn-wink').addEventListener('click', () => {
-  const kind = WINKS[winkIndex++ % WINKS.length];
-  sendWs({ type: 'wink', kind });
-  showWink(kind);
+  const bar = $('call-winks');
+  const opening = bar.classList.contains('hidden');
+  if (opening) renderCallWinks();
+  bar.classList.toggle('hidden', !opening);
 });
-function showWink(kind) {
-  const overlay = $('wink-overlay');
-  overlay.textContent = WINKS.includes(kind) ? kind : '😉';
+$('call-winks').addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-call-wink]');
+  if (!btn || btn.disabled) return;
+  $('call-winks').classList.add('hidden');
+  sendWs({ type: 'wink', wink: btn.dataset.callWink });
+  showWink(btn.dataset.callWink); // quem manda também vê o efeito grande
+});
+// Efeito grande em tela cheia: entra gigante, faz o show e diminui
+// sumindo, voltando ao normal (~2,6s). Visual nosso, sem asset de fora.
+const WINK_SOUNDS = {
+  mao: 'winkMao', beijo: 'winkBeijo', chamanego: 'winkChamanego',
+  coracao: 'winkCoracao', chama: 'winkChama', confete: 'winkConfete',
+};
+const WINK_VIBRATE = {
+  mao: [90, 40, 140], beijo: [60], chamanego: [70, 60, 70, 60, 120],
+  coracao: [50, 60, 50], chama: [80], confete: [40, 40, 40, 40, 90],
+};
+function winkOverlayHtml(wink) {
+  if (wink.id === 'chamanego') {
+    return `<div class="wink-stage wink-anim-chamanego">` +
+      `<img class="wink-mascot" src="sticker-ououou.webp" alt="">` +
+      `<div class="wink-shout">OU, OU, OU!</div></div>`;
+  }
+  if (wink.id === 'confete') {
+    const cores = ['#ffd500', '#1a9e4b', '#ff5b8f', '#29b6f6', '#ab47bc', '#ff7043'];
+    let pieces = '';
+    for (let i = 0; i < 42; i++) {
+      const left = (i * 37) % 100;
+      const delay = ((i * 13) % 10) / 12;
+      const size = 7 + ((i * 7) % 8);
+      pieces += `<span class="confetti-piece" style="left:${left}%;` +
+        `background:${cores[i % cores.length]};width:${size}px;height:${size * 1.6}px;` +
+        `animation-delay:${delay}s"></span>`;
+    }
+    return `<div class="wink-stage wink-anim-confete">${pieces}` +
+      `<div class="wink-big">🎉</div></div>`;
+  }
+  const extra = wink.id === 'mao' ? '<span class="wink-impact"></span><span class="wink-impact d2"></span>'
+    : wink.id === 'beijo' ? '<span class="wink-mini m1">💗</span><span class="wink-mini m2">💗</span><span class="wink-mini m3">💋</span>'
+    : wink.id === 'coracao' ? '<span class="wink-mini m1">💖</span><span class="wink-mini m2">💖</span><span class="wink-mini m3">💗</span>'
+    : wink.id === 'chama' ? '<span class="wink-mini m1">🔥</span><span class="wink-mini m2">🔥</span><span class="wink-mini m3">🔥</span>'
+    : '';
+  return `<div class="wink-stage wink-anim-${wink.id}">${extra}` +
+    `<div class="wink-big">${wink.icon}</div></div>`;
+}
+function showWink(id) {
+  const wink = winkById(id);
+  if (!wink) return;
+  const overlay = $('wink-fullscreen');
+  overlay.innerHTML = winkOverlayHtml(wink);
   overlay.classList.remove('hidden');
+  // Reinicia a animação mesmo se outro wink acabou de passar.
+  overlay.classList.remove('play');
+  void overlay.offsetWidth;
+  overlay.classList.add('play');
+  if (wink.id === 'mao') { // a batida treme a tela, igual no MSN
+    document.body.classList.remove('wink-shake');
+    void document.body.offsetWidth;
+    document.body.classList.add('wink-shake');
+    setTimeout(() => document.body.classList.remove('wink-shake'), 700);
+  }
+  const sound = sounds[WINK_SOUNDS[wink.id]] || sounds.wink;
+  sound();
+  if (navigator.vibrate) navigator.vibrate(WINK_VIBRATE[wink.id] || 60);
   clearTimeout(showWink._t);
-  showWink._t = setTimeout(() => overlay.classList.add('hidden'), 1650);
+  showWink._t = setTimeout(() => {
+    overlay.classList.add('hidden');
+    overlay.classList.remove('play');
+    overlay.innerHTML = '';
+  }, 2700);
 }
 $('input-photo').addEventListener('change', async (e) => {
   const file = e.target.files[0];
