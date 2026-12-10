@@ -2419,3 +2419,56 @@ body[data-background="signo-peixes"]::before, .bg-swatch.bg-signo-peixes::after 
 @media (prefers-reduced-motion: reduce) {
   #call-partner-card { animation: none; }
 }
+
+/* Perfil no design da amostra aprovada (wilton, 2026-12-10):
+   capa no cabeçalho, estatísticas, banner de acesso e seções com
+   cadeado 🔒 pro seguidor/estranho; contato vê tudo liberado. */
+.contact-profile-head { position: relative; overflow: hidden; border-radius: var(--radius); padding: 0 12px 16px; }
+.profile-cover {
+  height: 92px; margin: 0 -12px;
+  background:
+    radial-gradient(120% 160% at 85% -20%, rgba(255,145,0,.55), transparent 55%),
+    radial-gradient(90% 140% at 10% 0%, rgba(45,212,191,.5), transparent 60%),
+    linear-gradient(160deg, #0b3d44, #06333a 55%, #04222a);
+  border-bottom: 1px solid rgba(45,212,191,.35);
+}
+.contact-profile-head .contact-profile-avatar { margin-top: -46px; position: relative; z-index: 1; }
+.profile-stats {
+  display: flex; justify-content: center; gap: 0; margin: 12px auto 4px; max-width: 340px;
+}
+.profile-stats > div { flex: 1; display: flex; flex-direction: column; gap: 1px; }
+.profile-stats > div + div { border-left: 1px solid rgba(45,212,191,.25); }
+.profile-stats strong { font-size: 19px; color: #f2fffc; }
+.profile-stats span { font-size: 12px; color: var(--muted); }
+.profile-access-banner {
+  margin: 12px auto 0; max-width: 380px; font-size: 13px; font-weight: 700;
+  color: #99f6e4; background: rgba(45,212,191,.1);
+  border: 1px solid rgba(45,212,191,.35); border-radius: 12px; padding: 8px 10px;
+}
+.profile-access-banner.ok { color: #bbf7d0; border-color: rgba(74,222,128,.45); background: rgba(74,222,128,.1); }
+.profile-section { margin-top: 18px; text-align: left; }
+.profile-section h3 { margin: 0 0 8px; color: #f2fffc; }
+.profile-section h3 .muted { font-size: 13px; font-weight: 600; }
+.profile-lock { float: right; font-size: 15px; opacity: .85; }
+.profile-locked-card {
+  position: relative; text-align: center; padding: 20px 14px 16px;
+  border-radius: 16px; border: 1px dashed rgba(153,246,228,.4);
+  background:
+    radial-gradient(70% 90% at 50% 0%, rgba(45,212,191,.14), transparent 70%),
+    rgba(2,24,28,.66);
+  color: var(--muted);
+}
+.profile-locked-card strong { display: block; color: #eafff8; font-size: 16px; margin-top: 6px; }
+.profile-locked-card p { margin: 5px 0 10px; font-size: 14px; }
+.profile-locked-icon {
+  width: 46px; height: 46px; margin: -34px auto 0; font-size: 22px;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(4,32,40,.95); border: 1px solid rgba(153,246,228,.45);
+  border-radius: 50%; box-shadow: 0 6px 18px rgba(0,0,0,.45);
+}
+.profile-locked { margin-top: 30px; }
+.profile-locked-badge {
+  display: inline-block; font-size: 12px; font-weight: 800; color: #99f6e4;
+  background: rgba(45,212,191,.14); border: 1px solid rgba(45,212,191,.4);
+  border-radius: 999px; padding: 3px 12px;
+}

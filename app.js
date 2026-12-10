@@ -3983,7 +3983,11 @@ $('btn-photo-publish').addEventListener('click', async () => {
 async function openContactProfile(userId) {
   try {
     const data = await api(`/api/profile/${userId}`);
-    state.contactProfile = { user: data.user, photos: data.photos || [] };
+    state.contactProfile = { user: data.user, photos: data.photos || [],
+      gallery: data.gallery || [], statusPhotos: data.status || [],
+      access: data.access || (data.isContact ? 'contact' : data.isFollowing ? 'follower' : 'public'),
+      locked: data.locked || null, isContact: !!data.isContact,
+      isFollowing: !!data.isFollowing, isSelf: !!data.isSelf };
     renderContactProfile();
     $('contact-profile').classList.remove('hidden');
     const card = document.querySelector('#contact-profile .card');
@@ -3994,48 +3998,131 @@ function closeContactProfile() {
   state.contactProfile = null;
   $('contact-profile').classList.add('hidden');
 }
+// Design do perfil aprovado pelo wilton (2026-12-10), igual à
+// amostra: cabeçalho com capa/moldura, foto grande, nome com barra,
+// nível, seguidores/seguindo/chamas, botões ➕ Adicionar e 🔥 Seguir.
+// Seguidor/estranho (perfil público básico) vê fotos públicas e as
+// seções de status, música e signo com cadeado 🔒 — "Só contato vê
+// — toque em ➕ pra pedir". Contato aceito vê tudo liberado ✅.
+function profileAddButtonHtml(p) {
+  if (!p || (state.me && p.id === state.me.id)) return '';
+  if (p.contactStatus === 'accepted' || p.isContact) {
+    return `<button type="button" class="btn" disabled title="${ADD_CONTACT_TITLE}">➕ Já é contato</button>`;
+  }
+  if (p.contactStatus === 'pending-out') {
+    return `<button type="button" class="btn" disabled title="${ADD_CONTACT_TITLE}">➕ Pedido enviado</button>`;
+  }
+  if (p.contactStatus === 'pending-in' && p.contactFriendshipId) {
+    return `<button type="button" class="btn primary" data-profile-accept="${esc(p.contactFriendshipId)}" title="${ADD_CONTACT_TITLE}">➕ Aceitar pedido</button>`;
+  }
+  return `<button type="button" class="btn primary" data-profile-add="${esc(p.id)}" title="${ADD_CONTACT_TITLE}" aria-label="Adicionar contato">➕ Adicionar</button>`;
+}
+function lockedSectionHtml(icon, title, what) {
+  return `<section class="profile-section profile-locked">
+    <h3>${icon} ${title} <span class="profile-lock" aria-hidden="true">🔒</span></h3>
+    <div class="profile-locked-card">
+      <div class="profile-locked-icon" aria-hidden="true">🔒</div>
+      <strong>Conteúdo restrito</strong>
+      <p>Só contato vê ${what} — toque em ➕ pra pedir.</p>
+      <span class="profile-locked-badge">🔒 Bloqueado</span>
+    </div>
+  </section>`;
+}
 function renderContactProfile() {
   const cp = state.contactProfile;
   if (!cp || !cp.user) return;
   const p = cp.user;
+  const isSelf = cp.isSelf || (state.me && p.id === state.me.id);
+  const isContact = isSelf || cp.isContact || p.isContact;
+  const locked = cp.locked || { status: !isContact, music: !isContact, zodiac: !isContact };
+  const gallery = cp.gallery && cp.gallery.length ? cp.gallery : cp.photos.filter((ph) => ph.inGallery);
+  const statusPhotos = cp.statusPhotos && cp.statusPhotos.length ? cp.statusPhotos : cp.photos.filter((ph) => ph.isStatus);
+  const hasStatus = statusPhotos.length > 0;
+  const thumbHtml = (ph) => {
+    const i = cp.photos.indexOf(ph);
+    return `<button type="button" class="contact-profile-thumb" data-profile-photo="${i}" aria-label="Ver foto de ${esc(p.nickname)}">
+      <img src="${esc(ph.image)}" alt="">
+      ${ph.isStatus ? '<span class="contact-profile-badge">⏳ Status 24h</span>' : ''}
+    </button>`;
+  };
+  const gridHtml = (list) => `<div class="contact-profile-grid">${list.map(thumbHtml).join('')}</div>`;
   const z = p.zodiac;
-  const hasStatus = cp.photos.some((ph) => ph.isStatus);
-  const zodiacLine = z
-    ? `<div class="contact-profile-zodiac">${artImg(z.file, `${z.emoji} ${z.name}`)}
-       <span>${esc(z.emoji)} ${esc(z.name)}</span></div>` : '';
-  const musicLine = p.nowPlaying
-    ? `<div class="contact-profile-music">🎵 ouvindo: ${esc(p.nowPlaying)}
-       <button type="button" class="btn small flame-btn" data-flame="${p.id}" aria-label="Dar chama na música de ${esc(p.nickname)}">🔥 Curtir música</button></div>` : '';
-  const photosHtml = cp.photos.length
-    ? `<div class="contact-profile-grid">${cp.photos.map((ph, i) => `
-        <button type="button" class="contact-profile-thumb" data-profile-photo="${i}" aria-label="Ver foto ${i + 1} de ${esc(p.nickname)}">
-          <img src="${esc(ph.image)}" alt="">
-          ${ph.isStatus ? '<span class="contact-profile-badge">⏳ Status 24h</span>' : ''}
-        </button>`).join('')}</div>`
-    : (cp.isContact || p.isContact || p.isFollowing
-      ? '<p class="muted">Ainda não postou fotos na galeria nem status. 📷</p>'
-      : '<p class="muted">👥 Siga para ver as fotos públicas dessa pessoa.</p>');
+  const zodiacSection = locked.zodiac
+    ? lockedSectionHtml('✨', 'Signo', 'o signo')
+    : `<section class="profile-section"><h3>✨ Signo</h3>${z
+        ? `<div class="contact-profile-zodiac">${artImg(z.file, `${z.emoji} ${z.name}`)}
+           <span>${esc(z.emoji)} ${esc(z.name)}</span></div>`
+        : '<p class="muted">Ainda não informou a data de aniversário. 🎂</p>'}</section>`;
+  const musicSection = locked.music
+    ? lockedSectionHtml('🎵', 'Música', 'o que a pessoa está ouvindo')
+    : `<section class="profile-section"><h3>🎵 Música <span class="muted">tocando agora</span></h3>${p.nowPlaying
+        ? `<div class="contact-profile-music">🎵 ouvindo: ${esc(p.nowPlaying)}
+           ${isSelf ? '' : `<button type="button" class="btn small flame-btn" data-flame="${p.id}" aria-label="Dar chama na música de ${esc(p.nickname)}">🔥 Curtir música</button>`}</div>`
+        : '<p class="muted">Não está ouvindo nada agora. 🎵</p>'}</section>`;
+  const statusSection = locked.status
+    ? lockedSectionHtml('⏳', 'Status', 'o status de 24 horas')
+    : `<section class="profile-section"><h3>⏳ Status <span class="muted">${hasStatus ? 'visível agora' : ''}</span></h3>${hasStatus
+        ? gridHtml(statusPhotos)
+        : '<p class="muted">Sem status no ar agora. ⏳</p>'}</section>`;
+  const photosSection = `<section class="profile-section"><h3>📷 ${isContact ? 'Fotos' : 'Fotos públicas'}</h3>${gallery.length
+    ? gridHtml(gallery)
+    : (isContact || p.isFollowing
+      ? '<p class="muted">Ainda não postou fotos na galeria. 📷</p>'
+      : '<p class="muted">👥 Siga para ver as fotos públicas dessa pessoa.</p>')}</section>`;
+  const accessBanner = isSelf
+    ? '<p class="profile-access-banner">🪞 Seu perfil — é assim que seus contatos te veem.</p>'
+    : isContact
+      ? '<p class="profile-access-banner ok">✅ Contato aceito — tudo liberado: status, música, signo e fotos.</p>'
+      : '<p class="profile-access-banner">👁️ Perfil público básico — seguidor vê foto, nome, nível e fotos públicas. O resto é só pra contato.</p>';
   $('contact-profile-body').innerHTML = `
     <div class="contact-profile-head ${cardFrameClass(p)}">
+      <div class="profile-cover" aria-hidden="true"></div>
       <div class="avatar big contact-profile-avatar ${levelClass(p)}${hasStatus ? ' has-status' : ''}">${avatarHtml(p)}</div>
       <div class="contact-profile-name">${nameHtml(p)}</div>
-      <div class="contact-profile-chips">${levelChipHtml(p)}<span class="muted">👥 ${p.followersCount || 0} ${p.followersCount === 1 ? 'seguidor' : 'seguidores'}</span></div>
-      <div class="sub"><span class="dot ${esc(p.status)}"></span> ${esc(statusLabel(p.status))}</div>
+      <div class="contact-profile-chips">${levelChipHtml(p)}<span class="sub"><span class="dot ${esc(p.status)}"></span> ${esc(statusLabel(p.status))}</span></div>
       ${p.phrase ? `<p class="contact-profile-phrase">💭 ${esc(p.phrase)}</p>` : ''}
-      ${zodiacLine}
-      ${musicLine}
-      <div class="sub flame-line"><span class="flame-count" data-flame-count="${p.id}">🔥 ${p.flames || 0} ${p.flames === 1 ? 'chama' : 'chamas'}</span></div>
-      <div class="row contact-profile-actions">
-        ${followButtonHtml(p)}
-        ${cp.isContact || p.isContact ? `<button type="button" class="btn primary" data-profile-call="${p.id}" ${p.online ? '' : 'disabled'}>🎥 Chamar</button>
-        <button type="button" class="btn" data-profile-message="${p.id}">💬 Mensagem</button>` : ''}
+      <div class="profile-stats">
+        <div><strong>${p.followersCount || 0}</strong><span>${p.followersCount === 1 ? 'seguidor' : 'seguidores'}</span></div>
+        <div><strong>${p.followingCount || 0}</strong><span>seguindo</span></div>
+        <div><strong>🔥 ${p.flames || 0}</strong><span>${p.flames === 1 ? 'chama' : 'chamas'}</span></div>
       </div>
-      ${cp.isContact || p.isContact
-        ? (p.online ? '' : '<p class="muted">Offline agora — a mensagem chega quando entrar. 💬</p>')
-        : '<p class="muted">👥 Seguidor vê as fotos públicas. Chamada e mensagem são para contatos aceitos.</p>'}
+      ${accessBanner}
+      <div class="row contact-profile-actions">
+        ${profileAddButtonHtml(p)}
+        ${followButtonHtml(p)}
+      </div>
+      ${isContact && !isSelf ? `<div class="row contact-profile-actions">
+        <button type="button" class="btn primary" data-profile-call="${p.id}" ${p.online ? '' : 'disabled'}>🎥 Chamar</button>
+        <button type="button" class="btn" data-profile-message="${p.id}">💬 Mensagem</button>
+      </div>
+      ${p.online ? '' : '<p class="muted">Offline agora — a mensagem chega quando entrar. 💬</p>'}` : ''}
     </div>
-    <h3>📷 Fotos${hasStatus ? ' e status' : ''}</h3>
-    ${photosHtml}`;
+    ${photosSection}
+    ${statusSection}
+    ${musicSection}
+    ${zodiacSection}`;
+}
+async function addContactFromProfile(userId, btn) {
+  if (!userId) return;
+  if (btn) btn.disabled = true;
+  try {
+    const data = await api('/api/contacts/request-user', { method: 'POST', body: { userId } });
+    const cp = state.contactProfile;
+    if (cp && cp.user.id === userId) {
+      cp.user.contactStatus = data.status || 'pending-out';
+      cp.user.contactFriendshipId = data.friendshipId || cp.user.contactFriendshipId;
+      cp.user.isContact = data.status === 'accepted';
+      cp.isContact = cp.user.isContact;
+      renderContactProfile();
+    }
+    toast(data.status === 'accepted' ? 'Vocês já são contatos! 👥'
+      : data.status === 'pending-in' ? 'Essa pessoa já te mandou pedido — aceita aí no ➕! 👥'
+      : 'Pedido enviado! A pessoa precisa aceitar. 📣');
+    loadContacts();
+  } catch (ex) {
+    toast(ex.message);
+    renderContactProfile();
+  }
 }
 $('contact-profile-back').addEventListener('click', closeContactProfile);
 $('contact-profile').addEventListener('click', (e) => {
@@ -4048,7 +4135,20 @@ $('contact-profile').addEventListener('click', (e) => {
   const call = e.target.closest('[data-profile-call]');
   if (call && !call.disabled) { closeContactProfile(); inviteCall(call.dataset.profileCall, 'direct'); return; }
   const message = e.target.closest('[data-profile-message]');
-  if (message) { closeContactProfile(); openConversation(message.dataset.profileMessage); }
+  if (message) { closeContactProfile(); openConversation(message.dataset.profileMessage); return; }
+  const add = e.target.closest('[data-profile-add]');
+  if (add && !add.disabled) { addContactFromProfile(add.dataset.profileAdd, add); return; }
+  const accept = e.target.closest('[data-profile-accept]');
+  if (accept && !accept.disabled) {
+    accept.disabled = true;
+    api(`/api/contacts/${accept.dataset.profileAccept}/respond`, { method: 'POST', body: { accept: true } })
+      .then(() => {
+        toast('Agora vocês são contatos! 👥 Tudo liberado no perfil.');
+        loadContacts(); loadMissions();
+        if (state.contactProfile) openContactProfile(state.contactProfile.user.id);
+      })
+      .catch((ex) => { toast(ex.message); renderContactProfile(); });
+  }
 });
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;

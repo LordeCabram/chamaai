@@ -2056,15 +2056,9 @@ app.post('/api/contacts/request', auth, (req, res) => {
 // Só vale para parceiro atual ou recente da chamada (anti-spam:
 // estranho sem chamada não adiciona ninguém por aqui), bloqueado
 // não entra e o e-mail nunca é exposto.
-app.post('/api/contacts/request-from-call', auth, (req, res) => {
-  const me = req.user;
-  const other = userById(clean(req.body.userId, 60));
-  if (!other) return res.status(404).json({ error: 'Usuário não encontrado.' });
-  if (other.id === me.id) return res.status(400).json({ error: 'Você não pode adicionar você mesmo.' });
-  if (isBlocked(me.id, other.id)) return res.status(403).json({ error: 'Não foi possível adicionar.' });
-  if (!isCurrentOrRecentCallPartner(me.id, other.id)) {
-    return res.status(403).json({ error: 'Só dá para adicionar quem está ou esteve com você numa chamada agora há pouco. 📣' });
-  }
+// Pedido de contato sem e-mail (chamada ou perfil): mesmo caminho,
+// mesmo anti-spam. O e-mail da outra pessoa nunca é exposto.
+function createContactRequest(me, other, via, res) {
   const existing = friendshipBetween(me.id, other.id);
   if (existing) {
     const status = existing.status === 'accepted' ? 'accepted'
@@ -2080,16 +2074,39 @@ app.post('/api/contacts/request-from-call', auth, (req, res) => {
   }
   const recent = (callContactRequestLog.get(me.id) || []).filter((t) => nowMs - t < 60 * 60 * 1000);
   if (recent.length >= CALL_CONTACT_REQUEST_MAX_PER_HOUR) {
-    return res.status(429).json({ error: 'Muitos pedidos de contato por chamada agora. Tente mais tarde. 📣' });
+    return res.status(429).json({ error: 'Muitos pedidos de contato agora. Tente mais tarde. 📣' });
   }
   recent.push(nowMs);
   callContactRequestLog.set(me.id, recent);
   lastCallContactRequestAt.set(pairKey, nowMs);
-  const f = { id: id(), fromId: me.id, toId: other.id, status: 'pending', createdAt: now(), via: 'call' };
+  const f = { id: id(), fromId: me.id, toId: other.id, status: 'pending', createdAt: now(), via };
   db.friendships.push(f);
   saveDb();
   notifyContactsChanged(me.id, other.id);
-  res.status(201).json({ ok: true, already: false, status: 'pending-out', friendshipId: f.id });
+  return res.status(201).json({ ok: true, already: false, status: 'pending-out', friendshipId: f.id });
+}
+app.post('/api/contacts/request-from-call', auth, (req, res) => {
+  const me = req.user;
+  const other = userById(clean(req.body.userId, 60));
+  if (!other) return res.status(404).json({ error: 'Usuário não encontrado.' });
+  if (other.id === me.id) return res.status(400).json({ error: 'Você não pode adicionar você mesmo.' });
+  if (isBlocked(me.id, other.id)) return res.status(403).json({ error: 'Não foi possível adicionar.' });
+  if (!isCurrentOrRecentCallPartner(me.id, other.id)) {
+    return res.status(403).json({ error: 'Só dá para adicionar quem está ou esteve com você numa chamada agora há pouco. 📣' });
+  }
+  return createContactRequest(me, other, 'call', res);
+});
+// Adicionar contato pelo perfil (design aprovado pelo wilton,
+// 2026-12-10): no perfil público básico, o botão ➕ Adicionar manda
+// o pedido ali mesmo, sem e-mail. Bloqueado não entra; anti-spam
+// igual ao da chamada.
+app.post('/api/contacts/request-user', auth, (req, res) => {
+  const me = req.user;
+  const other = userById(clean(req.body.userId, 60));
+  if (!other) return res.status(404).json({ error: 'Usuário não encontrado.' });
+  if (other.id === me.id) return res.status(400).json({ error: 'Você não pode adicionar você mesmo.' });
+  if (isBlocked(me.id, other.id)) return res.status(403).json({ error: 'Não foi possível adicionar.' });
+  return createContactRequest(me, other, 'profile', res);
 });
 
 app.post('/api/contacts/:friendshipId/respond', auth, (req, res) => {
@@ -2538,8 +2555,16 @@ app.get('/api/profile/:userId', auth, (req, res) => {
   const follower = isFollowing(me.id, owner.id);
   const photos = (contact || follower) ? photosForViewer(me.id, owner).map(publicPhoto) : [];
   const status = contact ? photos.filter((p) => p.isStatus) : [];
+  // Design aprovado (wilton, 2026-12-10): seguidor/estranho vê o
+  // perfil público básico com cadeados 🔒; contato aceito vê tudo.
+  // O cadeado é genérico: não revela se a pessoa tem status, música
+  // ou signo — só diz que é coisa de contato.
+  const access = owner.id === me.id ? 'self' : contact ? 'contact' : follower ? 'follower' : 'public';
   res.json({
     user: publicProfile(owner, contact, me.id),
+    access,
+    isSelf: owner.id === me.id,
+    locked: { status: !contact, music: !contact, zodiac: !contact },
     isContact: contact && owner.id !== me.id,
     isFollowing: follower,
     photos,
