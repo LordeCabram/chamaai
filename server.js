@@ -866,7 +866,10 @@ function hasAllPremiumStickers(u) {
 // mas NÃO o painel Base, que continua só do dono (isOwnerAccount).
 // A normalização tira espaços/enfeites, então os apelidos viram
 // biel/guielbtb/matheuskillyr/matheuskaili.
-const FULL_ACCESS_NICKNAMES = ['ana', 'biel', 'guielbtb', 'matheuskillyr', 'matheuskaili'];
+// Correção pela foto do wilton (2026-12-10, aba Base): as contas
+// reais são "BielBTB" e "Matheus Kyller" — bielbtb/matheuskyller
+// entram na lista pra liberar tudo + carta VIP nessas contas.
+const FULL_ACCESS_NICKNAMES = ['ana', 'biel', 'guielbtb', 'bielbtb', 'matheuskillyr', 'matheuskaili', 'matheuskyller'];
 function ensureFullAccess(u) {
   if (!u || typeof u.id !== 'string') return false;
   if (u.fullAccessUnlocked === true) return true;
