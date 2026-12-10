@@ -869,7 +869,11 @@ function hasAllPremiumStickers(u) {
 // Correção pela foto do wilton (2026-12-10, aba Base): as contas
 // reais são "BielBTB" e "Matheus Kyller" — bielbtb/matheuskyller
 // entram na lista pra liberar tudo + carta VIP nessas contas.
-const FULL_ACCESS_NICKNAMES = ['ana', 'biel', 'guielbtb', 'bielbtb', 'matheuskillyr', 'matheuskaili', 'matheuskyller'];
+// wilton, 2026-12-10: "A Susu tbm cara. Não esqueça dela" — a prima
+// dele também ganha liberação total + carta VIP (antes era só
+// efeitos de foto + figurinhas premium). Na foto da Base a conta é
+// "Susu", então susu e sussu entram na lista.
+const FULL_ACCESS_NICKNAMES = ['ana', 'biel', 'guielbtb', 'bielbtb', 'matheuskillyr', 'matheuskaili', 'matheuskyller', 'susu', 'sussu'];
 function ensureFullAccess(u) {
   if (!u || typeof u.id !== 'string') return false;
   if (u.fullAccessUnlocked === true) return true;
@@ -900,9 +904,11 @@ function hasFullAccess(u) {
 // coroazinha VIP visível na conta, pra diferenciar dos demais e
 // todo mundo saber que são os influenciadores do aplicativo, com
 // acesso de graça a tudo que já tem e ao que for lançado. Quem só
-// tem liberação parcial (Jó: efeitos; Sussu: efeitos + figurinhas
-// premium) NÃO é VIP. O selo é público (vip no perfil público);
-// a lista de quem tem carta VIP fica na Base, só do dono.
+// tem liberação parcial (Jó: só efeitos de foto) NÃO é VIP. A
+// Susu/Sussu entrou na liberação total a pedido do wilton
+// (2026-12-10), então ela também é VIP. O selo é público (vip no
+// perfil público); a lista de quem tem carta VIP fica na Base,
+// só do dono.
 function isVipAccount(u) {
   return hasFullAccess(u);
 }
