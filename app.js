@@ -141,7 +141,10 @@ function appendDmEmoji(text, emoji, maxLen) {
 // ChamaNego e Futebol livres; Gato Nv2, Cachorro Nv3, Sapo Nv4 por
 // nível/missão; Menina Nv3. Pastas por país (Japão, Tailândia,
 // Vietnã, Filipinas) são PAGAS: R$ 4,99 a pasta, 🔒 sem compra,
-// Halloween é de missão (Nv4 Ouro), não paga.
+// Halloween é de missão (Nv4 Ouro), não paga. Natal e Ano Novo são
+// SAZONAIS: liberados de acordo com os dias deles, grátis na época
+// (Natal 24–28/dez, libera só dia 24; Ano Novo 26/dez–2/jan). Fora da
+// época, 🔒 com a data de liberação. Servidor valida igual.
 // aviso honesto de compra pelo app em breve. Dono e Ana: tudo liberado.
 const STICKER_KITS = [
   { id: 'boas-vindas', label: '📣 ChamaNego', minLevel: 1 },
@@ -155,6 +158,8 @@ const STICKER_KITS = [
   { id: 'vietna', label: '🇻🇳 Vietnã', minLevel: 1, paid: true, price: 'R$ 4,99' },
   { id: 'filipinas', label: '🇵🇭 Filipinas', minLevel: 1, paid: true, price: 'R$ 4,99' },
   { id: 'halloween', label: '🎃 Halloween', minLevel: 4 },
+  { id: 'natal', label: '🎄 Natal', minLevel: 1, seasonal: { start: [12, 24], end: [12, 28], seasonLabel: '24 a 28 de dezembro', shortLabel: '24–28 dez', opensLabel: '24 de dezembro' } },
+  { id: 'ano-novo', label: '🥂 Ano Novo', minLevel: 1, seasonal: { start: [12, 26], end: [1, 2], seasonLabel: '26 de dezembro a 2 de janeiro', shortLabel: '26 dez–2 jan', opensLabel: '26 de dezembro' } },
 ];
 const STICKERS = [
   { id: 'oi', label: 'Oi!', file: 'sticker-oi.webp', kit: 'boas-vindas', minLevel: 1 },
@@ -255,10 +260,47 @@ const STICKERS = [
   { id: 'halloween-abobora', label: 'Tô quente e assustador!', file: 'sticker-halloween-abobora.webp', kit: 'halloween', minLevel: 4 },
   { id: 'halloween-esqueleto', label: 'Vida boa é outra história!', file: 'sticker-halloween-esqueleto.webp', kit: 'halloween', minLevel: 4 },
   { id: 'halloween-lobisomem', label: 'Lua cheia, eu mudo!', file: 'sticker-halloween-lobisomem.webp', kit: 'halloween', minLevel: 4 },
+  { id: 'natal-papai-noel', label: 'Ho ho ho! Feliz Natal!', file: 'sticker-natal-papai-noel.webp', kit: 'natal', minLevel: 1, seasonal: true },
+  { id: 'natal-mamae-noel', label: 'Muito amor pra você!', file: 'sticker-natal-mamae-noel.webp', kit: 'natal', minLevel: 1, seasonal: true },
+  { id: 'natal-duende', label: 'Ajudando com alegria!', file: 'sticker-natal-duende.webp', kit: 'natal', minLevel: 1, seasonal: true },
+  { id: 'natal-duenda', label: 'Felicidade em cada detalhe!', file: 'sticker-natal-duenda.webp', kit: 'natal', minLevel: 1, seasonal: true },
+  { id: 'natal-rena', label: 'Pronta pra voar!', file: 'sticker-natal-rena.webp', kit: 'natal', minLevel: 1, seasonal: true },
+  { id: 'natal-boneco-de-neve', label: 'Frio com carinho!', file: 'sticker-natal-boneco-de-neve.webp', kit: 'natal', minLevel: 1, seasonal: true },
+  { id: 'natal-arvore', label: 'Que brilhe o seu Natal!', file: 'sticker-natal-arvore.webp', kit: 'natal', minLevel: 1, seasonal: true },
+  { id: 'natal-presente', label: 'Um presente pra você!', file: 'sticker-natal-presente.webp', kit: 'natal', minLevel: 1, seasonal: true },
+  { id: 'ano-novo-brindando-juntos', label: 'Brindando juntos!', file: 'sticker-ano-novo-brindando-juntos.webp', kit: 'ano-novo', minLevel: 1, seasonal: true },
+  { id: 'ano-novo-tudo-novo', label: 'Tudo novo em 2027!', file: 'sticker-ano-novo-tudo-novo.webp', kit: 'ano-novo', minLevel: 1, seasonal: true },
+  { id: 'ano-novo-meia-noite', label: 'É meia-noite!', file: 'sticker-ano-novo-meia-noite.webp', kit: 'ano-novo', minLevel: 1, seasonal: true },
+  { id: 'ano-novo-que-venha', label: 'Que venha 2027!', file: 'sticker-ano-novo-que-venha.webp', kit: 'ano-novo', minLevel: 1, seasonal: true },
+  { id: 'ano-novo-uvas', label: '12 uvas, 12 desejos!', file: 'sticker-ano-novo-uvas.webp', kit: 'ano-novo', minLevel: 1, seasonal: true },
+  { id: 'ano-novo-amor', label: 'Amor em 2027!', file: 'sticker-ano-novo-amor.webp', kit: 'ano-novo', minLevel: 1, seasonal: true },
+  { id: 'ano-novo-taca-dourada', label: 'Taça dourada, ano novo!', file: 'sticker-ano-novo-taca-dourada.webp', kit: 'ano-novo', minLevel: 1, seasonal: true },
+  { id: 'ano-novo-2027', label: '2027 brilhando pra você!', file: 'sticker-ano-novo-2027.webp', kit: 'ano-novo', minLevel: 1, seasonal: true },
+  { id: 'ano-novo-chama-a-virada', label: 'Chama a virada!', file: 'sticker-ano-novo-chama-a-virada.webp', kit: 'ano-novo', minLevel: 1, seasonal: true },
+  { id: 'ano-novo-festa-boa', label: 'Festa boa é aqui!', file: 'sticker-ano-novo-festa-boa.webp', kit: 'ano-novo', minLevel: 1, seasonal: true },
+  { id: 'ano-novo-juntos-na-virada', label: 'Juntos na virada!', file: 'sticker-ano-novo-juntos-na-virada.webp', kit: 'ano-novo', minLevel: 1, seasonal: true },
+  { id: 'ano-novo-surpresa', label: 'Que 2027 te surpreenda!', file: 'sticker-ano-novo-surpresa.webp', kit: 'ano-novo', minLevel: 1, seasonal: true },
 ];
 function stickerById(id) { return STICKERS.find((s) => s.id === id) || null; }
+// Pasta sazonal: janela de datas (mês/dia, America/Sao_Paulo) liberada
+// de graça na época; janela que vira o ano (Ano Novo) funciona igual.
+function seasonalKitOpen(kit, at = new Date()) {
+  if (!kit || !kit.seasonal) return false;
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Sao_Paulo', month: '2-digit', day: '2-digit',
+  }).formatToParts(at);
+  const get = (t) => Number(parts.find((p) => p.type === t).value);
+  const today = get('month') * 100 + get('day');
+  const start = kit.seasonal.start[0] * 100 + kit.seasonal.start[1];
+  const end = kit.seasonal.end[0] * 100 + kit.seasonal.end[1];
+  return start <= end ? (today >= start && today <= end) : (today >= start || today <= end);
+}
+function seasonalLockedNote(kit) {
+  return `🔒 Pasta ${kit.label} libera dia ${kit.seasonal.opensLabel}!`;
+}
 function canUseStickerKit(kit) {
   if (!kit) return false;
+  if (kit.seasonal) return hasFullAccess() || seasonalKitOpen(kit);
   if (!kit.paid) return hasFullAccess() || levelOf(state.me) >= (kit.minLevel || 1);
   return hasFullAccess() || !!(state.me && Array.isArray(state.me.ownedStickerKits)
     && state.me.ownedStickerKits.includes(kit.id));
@@ -1164,6 +1206,7 @@ renderDmEmojis();
 // Pastas/kits de figurinhas: fileira de kits em cima, grade do kit
 // escolhido embaixo. Kit por nível mostra 🔒 e o nível necessário;
 // pasta paga por país mostra 🔒 + preço e aviso de compra em breve;
+// pasta sazonal mostra o selo da época e 🔒 fora dela, com a data;
 // dono e Ana veem tudo destravado.
 let dmStickerKit = 'boas-vindas';
 function renderDmStickers() {
@@ -1176,18 +1219,20 @@ function renderDmStickers() {
     const active = k.id === kit.id;
     return `<button type="button" class="btn small${active ? ' primary' : ''}" data-sticker-kit="${k.id}" ` +
       `aria-pressed="${active ? 'true' : 'false'}" ` +
-      `aria-label="Kit ${esc(k.label)}${locked ? (k.paid ? ` (Premium, ${k.price} a pasta)` : ` (bloqueado, nível ${k.minLevel})`) : ''}">` +
-      `${esc(k.label)}${locked ? ' 🔒' : ''}${k.paid ? ` ${esc(k.price)}` : ''}</button>`;
+      `aria-label="Kit ${esc(k.label)}${locked ? (k.seasonal ? ` (libera dia ${k.seasonal.opensLabel})` : (k.paid ? ` (Premium, ${k.price} a pasta)` : ` (bloqueado, nível ${k.minLevel})`)) : ''}">` +
+      `${esc(k.label)}${locked ? ' 🔒' : ''}${k.paid ? ` ${esc(k.price)}` : ''}${k.seasonal ? ` · ${esc(k.seasonal.shortLabel)}` : ''}</button>`;
   }).join('');
   $('dm-sticker-note').textContent = kitLocked
-    ? (kit.paid
-      ? `🔒 Pasta ${kit.label} é Premium (${kit.price} a pasta). Em breve, compra pelo app!`
-      : `🔒 Kit ${kit.label} desbloqueia no nível ${kit.minLevel} (${LEVEL_NAMES[kit.minLevel]}). Faça missões pra subir! 🎯`)
-    : '';
-  $('dm-sticker-note').classList.toggle('hidden', !kitLocked);
+    ? (kit.seasonal
+      ? seasonalLockedNote(kit)
+      : (kit.paid
+        ? `🔒 Pasta ${kit.label} é Premium (${kit.price} a pasta). Em breve, compra pelo app!`
+        : `🔒 Kit ${kit.label} desbloqueia no nível ${kit.minLevel} (${LEVEL_NAMES[kit.minLevel]}). Faça missões pra subir! 🎯`))
+    : (kit.seasonal ? `🎉 Pasta de época liberada: grátis de ${kit.seasonal.seasonLabel}!` : '');
+  $('dm-sticker-note').classList.toggle('hidden', !$('dm-sticker-note').textContent);
   $('dm-sticker-grid').innerHTML = STICKERS.filter((s) => s.kit === kit.id).map((s) => {
     const locked = !canUseStickerKit(kit);
-    return `<button type="button" data-dm-sticker="${s.id}" ${locked && !s.paid ? 'disabled' : ''} ` +
+    return `<button type="button" data-dm-sticker="${s.id}" ${locked && !s.paid && !s.seasonal ? 'disabled' : ''} ` +
       `aria-label="Figurinha ${esc(s.label)}${locked ? ' (bloqueada)' : ''}">` +
       `<img src="${s.file}" alt="">${locked ? '<span class="sticker-lock">🔒</span>' : ''}</button>`;
   }).join('');
@@ -1249,6 +1294,10 @@ $('dm-stickers').addEventListener('click', async (e) => {
   const conv = state.openConversation;
   if (!btn || btn.disabled || !conv) return;
   const sticker = stickerById(btn.dataset.dmSticker);
+  if (sticker && sticker.seasonal && !canUseStickerKit(STICKER_KITS.find((k) => k.id === sticker.kit))) {
+    toast(seasonalLockedNote(STICKER_KITS.find((k) => k.id === sticker.kit)));
+    return;
+  }
   if (sticker && sticker.paid && !canUseStickerKit(STICKER_KITS.find((k) => k.id === sticker.kit))) {
     toast(`🔒 Essa pasta de figurinhas é Premium (${sticker.price} a pasta). Em breve, compra pelo app!`);
     return;

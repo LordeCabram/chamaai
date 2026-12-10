@@ -7,7 +7,7 @@ Nenhum asset, logo ou som da Microsoft/MSN é usado.
 
 Interface em pt-BR, pensada para celular.
 
-Este é o **pacote plano**: só 117 arquivos soltos, sem nenhuma subpasta,
+Este é o **pacote plano**: só 137 arquivos soltos, sem nenhuma subpasta,
 para subir pelo navegador do celular (o upload móvel do GitHub não
 preserva pastas).
 
@@ -120,6 +120,26 @@ preserva pastas).
 | `sticker-halloween-abobora.webp` | Figurinha da pasta 🎃 Halloween (missão, nível 4): abobora |
 | `sticker-halloween-esqueleto.webp` | Figurinha da pasta 🎃 Halloween (missão, nível 4): esqueleto |
 | `sticker-halloween-lobisomem.webp` | Figurinha da pasta 🎃 Halloween (missão, nível 4): lobisomem |
+| `sticker-natal-papai-noel.webp` | Figurinha da pasta sazonal 🎄 Natal (grátis de 24 a 28 de dezembro): papai-noel |
+| `sticker-natal-mamae-noel.webp` | Figurinha da pasta sazonal 🎄 Natal (grátis de 24 a 28 de dezembro): mamae-noel |
+| `sticker-natal-duende.webp` | Figurinha da pasta sazonal 🎄 Natal (grátis de 24 a 28 de dezembro): duende |
+| `sticker-natal-duenda.webp` | Figurinha da pasta sazonal 🎄 Natal (grátis de 24 a 28 de dezembro): duenda |
+| `sticker-natal-rena.webp` | Figurinha da pasta sazonal 🎄 Natal (grátis de 24 a 28 de dezembro): rena |
+| `sticker-natal-boneco-de-neve.webp` | Figurinha da pasta sazonal 🎄 Natal (grátis de 24 a 28 de dezembro): boneco-de-neve |
+| `sticker-natal-arvore.webp` | Figurinha da pasta sazonal 🎄 Natal (grátis de 24 a 28 de dezembro): arvore |
+| `sticker-natal-presente.webp` | Figurinha da pasta sazonal 🎄 Natal (grátis de 24 a 28 de dezembro): presente |
+| `sticker-ano-novo-brindando-juntos.webp` | Figurinha da pasta sazonal 🥂 Ano Novo (grátis de 26 de dezembro a 2 de janeiro): brindando-juntos |
+| `sticker-ano-novo-tudo-novo.webp` | Figurinha da pasta sazonal 🥂 Ano Novo (grátis de 26 de dezembro a 2 de janeiro): tudo-novo |
+| `sticker-ano-novo-meia-noite.webp` | Figurinha da pasta sazonal 🥂 Ano Novo (grátis de 26 de dezembro a 2 de janeiro): meia-noite |
+| `sticker-ano-novo-que-venha.webp` | Figurinha da pasta sazonal 🥂 Ano Novo (grátis de 26 de dezembro a 2 de janeiro): que-venha |
+| `sticker-ano-novo-uvas.webp` | Figurinha da pasta sazonal 🥂 Ano Novo (grátis de 26 de dezembro a 2 de janeiro): uvas |
+| `sticker-ano-novo-amor.webp` | Figurinha da pasta sazonal 🥂 Ano Novo (grátis de 26 de dezembro a 2 de janeiro): amor |
+| `sticker-ano-novo-taca-dourada.webp` | Figurinha da pasta sazonal 🥂 Ano Novo (grátis de 26 de dezembro a 2 de janeiro): taca-dourada |
+| `sticker-ano-novo-2027.webp` | Figurinha da pasta sazonal 🥂 Ano Novo (grátis de 26 de dezembro a 2 de janeiro): 2027 |
+| `sticker-ano-novo-chama-a-virada.webp` | Figurinha da pasta sazonal 🥂 Ano Novo (grátis de 26 de dezembro a 2 de janeiro): chama-a-virada |
+| `sticker-ano-novo-festa-boa.webp` | Figurinha da pasta sazonal 🥂 Ano Novo (grátis de 26 de dezembro a 2 de janeiro): festa-boa |
+| `sticker-ano-novo-juntos-na-virada.webp` | Figurinha da pasta sazonal 🥂 Ano Novo (grátis de 26 de dezembro a 2 de janeiro): juntos-na-virada |
+| `sticker-ano-novo-surpresa.webp` | Figurinha da pasta sazonal 🥂 Ano Novo (grátis de 26 de dezembro a 2 de janeiro): surpresa |
 | `premium-coroa-dourada.webp` | Emoji Premium animado: Coroa Dourada |
 | `premium-chama-viva.webp` | Emoji Premium animado: Chama Viva |
 | `premium-coracao-neon.webp` | Emoji Premium animado: Coração Neon |
@@ -165,7 +185,7 @@ as contas em `data/db.json`. Não precisa subir pasta nenhuma.
 
 1. Crie um repositório público chamado `chamaai` em <https://github.com/new>.
 2. Dentro dele, toque em **Add file → Upload files**.
-3. Selecione os **117 arquivos** deste pacote de uma vez (os arquivos soltos,
+3. Selecione os **137 arquivos** deste pacote de uma vez (os arquivos soltos,
    não um `.zip` fechado) e toque em **Commit changes**.
 
 ### 2. Hospedar no Render

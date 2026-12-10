@@ -152,6 +152,11 @@ function publicMessage(m) {
 // (correção do wilton, 2026-12-10): R$ 4,99 a pasta, estrutura de
 // compra futura ownedStickerKits; sem compra, 403 honesto.
 // Halloween é de missão (Nv4 Ouro), não paga.
+// Natal e Ano Novo são SAZONAIS (wilton, 2026-12-10): liberados de
+// acordo com os dias deles, grátis na época — Natal de
+// 24 a 28 de dezembro (libera só dia 24, fecha dia 28); Ano Novo de
+// 26 de dezembro a 2 de janeiro (fecha dia 2, dia 3 já bloqueado).
+// Fora da época, 403 com a data de liberação.
 // Dono e Ana sempre têm tudo liberado (regra do dono).
 const STICKERS = [
   { id: 'oi', label: 'Oi!', file: 'sticker-oi.webp', kit: 'boas-vindas', minLevel: 1 },
@@ -252,6 +257,26 @@ const STICKERS = [
   { id: 'halloween-abobora', label: 'Tô quente e assustador!', file: 'sticker-halloween-abobora.webp', kit: 'halloween', minLevel: 4 },
   { id: 'halloween-esqueleto', label: 'Vida boa é outra história!', file: 'sticker-halloween-esqueleto.webp', kit: 'halloween', minLevel: 4 },
   { id: 'halloween-lobisomem', label: 'Lua cheia, eu mudo!', file: 'sticker-halloween-lobisomem.webp', kit: 'halloween', minLevel: 4 },
+  { id: 'natal-papai-noel', label: 'Ho ho ho! Feliz Natal!', file: 'sticker-natal-papai-noel.webp', kit: 'natal', minLevel: 1, seasonal: true },
+  { id: 'natal-mamae-noel', label: 'Muito amor pra você!', file: 'sticker-natal-mamae-noel.webp', kit: 'natal', minLevel: 1, seasonal: true },
+  { id: 'natal-duende', label: 'Ajudando com alegria!', file: 'sticker-natal-duende.webp', kit: 'natal', minLevel: 1, seasonal: true },
+  { id: 'natal-duenda', label: 'Felicidade em cada detalhe!', file: 'sticker-natal-duenda.webp', kit: 'natal', minLevel: 1, seasonal: true },
+  { id: 'natal-rena', label: 'Pronta pra voar!', file: 'sticker-natal-rena.webp', kit: 'natal', minLevel: 1, seasonal: true },
+  { id: 'natal-boneco-de-neve', label: 'Frio com carinho!', file: 'sticker-natal-boneco-de-neve.webp', kit: 'natal', minLevel: 1, seasonal: true },
+  { id: 'natal-arvore', label: 'Que brilhe o seu Natal!', file: 'sticker-natal-arvore.webp', kit: 'natal', minLevel: 1, seasonal: true },
+  { id: 'natal-presente', label: 'Um presente pra você!', file: 'sticker-natal-presente.webp', kit: 'natal', minLevel: 1, seasonal: true },
+  { id: 'ano-novo-brindando-juntos', label: 'Brindando juntos!', file: 'sticker-ano-novo-brindando-juntos.webp', kit: 'ano-novo', minLevel: 1, seasonal: true },
+  { id: 'ano-novo-tudo-novo', label: 'Tudo novo em 2027!', file: 'sticker-ano-novo-tudo-novo.webp', kit: 'ano-novo', minLevel: 1, seasonal: true },
+  { id: 'ano-novo-meia-noite', label: 'É meia-noite!', file: 'sticker-ano-novo-meia-noite.webp', kit: 'ano-novo', minLevel: 1, seasonal: true },
+  { id: 'ano-novo-que-venha', label: 'Que venha 2027!', file: 'sticker-ano-novo-que-venha.webp', kit: 'ano-novo', minLevel: 1, seasonal: true },
+  { id: 'ano-novo-uvas', label: '12 uvas, 12 desejos!', file: 'sticker-ano-novo-uvas.webp', kit: 'ano-novo', minLevel: 1, seasonal: true },
+  { id: 'ano-novo-amor', label: 'Amor em 2027!', file: 'sticker-ano-novo-amor.webp', kit: 'ano-novo', minLevel: 1, seasonal: true },
+  { id: 'ano-novo-taca-dourada', label: 'Taça dourada, ano novo!', file: 'sticker-ano-novo-taca-dourada.webp', kit: 'ano-novo', minLevel: 1, seasonal: true },
+  { id: 'ano-novo-2027', label: '2027 brilhando pra você!', file: 'sticker-ano-novo-2027.webp', kit: 'ano-novo', minLevel: 1, seasonal: true },
+  { id: 'ano-novo-chama-a-virada', label: 'Chama a virada!', file: 'sticker-ano-novo-chama-a-virada.webp', kit: 'ano-novo', minLevel: 1, seasonal: true },
+  { id: 'ano-novo-festa-boa', label: 'Festa boa é aqui!', file: 'sticker-ano-novo-festa-boa.webp', kit: 'ano-novo', minLevel: 1, seasonal: true },
+  { id: 'ano-novo-juntos-na-virada', label: 'Juntos na virada!', file: 'sticker-ano-novo-juntos-na-virada.webp', kit: 'ano-novo', minLevel: 1, seasonal: true },
+  { id: 'ano-novo-surpresa', label: 'Que 2027 te surpreenda!', file: 'sticker-ano-novo-surpresa.webp', kit: 'ano-novo', minLevel: 1, seasonal: true },
 ];
 function stickerById(id) { return STICKERS.find((s) => s.id === id) || null; }
 const PAID_STICKER_KITS = ['japao', 'tailandia', 'vietna', 'filipinas'];
@@ -259,9 +284,41 @@ function ownedStickerKitsOf(u) {
   if (!u || !Array.isArray(u.ownedStickerKits)) return [];
   return u.ownedStickerKits.filter((id) => PAID_STICKER_KITS.includes(id));
 }
+// Pastas sazonais: janela de datas (mês/dia, America/Sao_Paulo) em que
+// a pasta fica liberada de graça para todo mundo. Estrutura genérica:
+// para uma nova data comemorativa, é só acrescentar uma entrada aqui
+// (start/end inclusivos; janela que vira o ano, como Ano Novo, funciona).
+const SEASONAL_STICKER_KITS = {
+  natal: {
+    label: '🎄 Natal', start: { month: 12, day: 24 }, end: { month: 12, day: 28 },
+    seasonLabel: '24 a 28 de dezembro', opensLabel: '24 de dezembro',
+  },
+  'ano-novo': {
+    label: '🥂 Ano Novo', start: { month: 12, day: 26 }, end: { month: 1, day: 2 },
+    seasonLabel: '26 de dezembro a 2 de janeiro', opensLabel: '26 de dezembro',
+  },
+};
+function seasonalKitOf(sticker) {
+  return (sticker && sticker.seasonal && SEASONAL_STICKER_KITS[sticker.kit]) || null;
+}
+function seasonalKitOpen(kitId, at = new Date()) {
+  const season = SEASONAL_STICKER_KITS[kitId];
+  if (!season) return false;
+  // Dia de hoje em America/Sao_Paulo (mesma virada das missões).
+  const [, month, day] = todayKey(at).split('-').map(Number);
+  const today = month * 100 + day;
+  const start = season.start.month * 100 + season.start.day;
+  const end = season.end.month * 100 + season.end.day;
+  return start <= end ? (today >= start && today <= end) : (today >= start || today <= end);
+}
+function seasonalLockedError(sticker) {
+  const season = seasonalKitOf(sticker);
+  return season ? `🔒 Pasta ${season.label} libera dia ${season.opensLabel}!` : null;
+}
 function canUseSticker(user, sticker) {
   if (!user || !sticker) return false;
-  if (hasFullAccess(user)) return true; // dono e Ana: tudo liberado
+  if (hasFullAccess(user)) return true; // dono e Ana: tudo liberado, sempre
+  if (sticker.seasonal) return seasonalKitOpen(sticker.kit);
   if (sticker.paid) return ownedStickerKitsOf(user).includes(sticker.kit);
   ensureOwnerLevel(user);
   return levelForPoints(user.points || 0).level >= (sticker.minLevel || 1);
@@ -1229,9 +1286,11 @@ app.post('/api/messages', auth, (req, res) => {
     if (!sticker) return res.status(400).json({ error: 'Figurinha inválida.' });
     if (!canUseSticker(me, sticker)) {
       return res.status(403).json({
-        error: sticker.paid
-          ? `🔒 Essa pasta de figurinhas é Premium (${sticker.price} a pasta). Em breve, compra pelo app!`
-          : 'Essa figurinha ainda está bloqueada para o seu nível.',
+        error: sticker.seasonal
+          ? seasonalLockedError(sticker)
+          : (sticker.paid
+            ? `🔒 Essa pasta de figurinhas é Premium (${sticker.price} a pasta). Em breve, compra pelo app!`
+            : 'Essa figurinha ainda está bloqueada para o seu nível.'),
       });
     }
   } else {
