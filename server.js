@@ -780,12 +780,56 @@ const COVER_BACKGROUND_FLAMES = {
   'signo-leao': 100, 'signo-virgem': 100, 'signo-libra': 100, 'signo-escorpiao': 100,
   'signo-sagitario': 100, 'signo-capricornio': 100, 'signo-aquario': 100, 'signo-peixes': 100,
 };
+// Capas caprichadas (wilton, 2026-12-10): desenho/anime basiquinho
+// libera por chamas 🔥 (como os fundinhos); capa REALISTA/premium
+// libera por NÍVEL — chegou no nível, ganhou (Nv2..Nv6). Arte
+// original nossa em CSS/SVG no cliente (carro, paisagem, cidade,
+// praia, montanha, galáxia, Brasil, fogo, ouro, dragão, ninja),
+// nunca imagem/nome/logo de obra com direitos autorais. Foto própria
+// continua livre; dono/Ana: todas liberadas.
+const COVER_ART = [
+  // 🎨 Desenho/anime — bônus por chamas 🔥
+  { id: 'capa-anime-cidade', label: 'Anime cidade', category: 'desenho', flames: 25 },
+  { id: 'capa-anime-sakura', label: 'Anime sakura', category: 'desenho', flames: 25 },
+  { id: 'capa-desenho-carro', label: 'Carro desenho', category: 'desenho', flames: 50 },
+  { id: 'capa-desenho-brasil', label: 'Brasil desenho', category: 'desenho', flames: 50 },
+  { id: 'capa-desenho-fogo', label: 'Fogo desenho', category: 'desenho', flames: 50 },
+  { id: 'capa-desenho-galaxia', label: 'Galáxia desenho', category: 'desenho', flames: 50 },
+  { id: 'capa-desenho-dragao', label: 'Dragão desenho', category: 'desenho', flames: 100 },
+  { id: 'capa-desenho-ninja', label: 'Ninja desenho', category: 'desenho', flames: 100 },
+  // 📸 Realistas — prêmio por nível 🎯
+  { id: 'capa-real-praia', label: 'Praia realista', category: 'realista', minLevel: 2 },
+  { id: 'capa-real-paisagem', label: 'Paisagem realista', category: 'realista', minLevel: 2 },
+  { id: 'capa-real-montanha', label: 'Montanha realista', category: 'realista', minLevel: 3 },
+  { id: 'capa-real-cidade', label: 'Cidade realista', category: 'realista', minLevel: 3 },
+  { id: 'capa-real-carro', label: 'Carro realista', category: 'realista', minLevel: 4 },
+  { id: 'capa-real-brasil', label: 'Brasil realista', category: 'realista', minLevel: 4 },
+  { id: 'capa-real-galaxia', label: 'Galáxia realista', category: 'realista', minLevel: 5 },
+  { id: 'capa-real-fogo', label: 'Fogo realista', category: 'realista', minLevel: 5 },
+  { id: 'capa-real-ouro', label: 'Ouro realista', category: 'realista', minLevel: 6 },
+  { id: 'capa-real-dragao', label: 'Dragão realista', category: 'realista', minLevel: 6 },
+  { id: 'capa-real-ninja', label: 'Ninja realista', category: 'realista', minLevel: 6 },
+];
+function coverArtById(id) {
+  return typeof id === 'string' ? (COVER_ART.find((c) => c.id === id) || null) : null;
+}
+// Capa em uso pode ser fundinho do app OU arte de capa (desenho/realista).
+function coverById(id) {
+  return backgroundById(id) || coverArtById(id);
+}
 function coverBackgroundFlames(bg) {
+  if (bg && typeof bg.flames === 'number') return bg.flames;
   return (bg && COVER_BACKGROUND_FLAMES[bg.id]) || 100;
 }
 function canUseCoverBackground(u, bg) {
   if (!u || !bg) return false;
   if (hasFullAccess(u)) return true; // dono e Ana: tudo liberado
+  // Realista: prêmio por nível — chegou no nível, ganhou.
+  if (bg.minLevel) {
+    ensureOwnerLevel(u);
+    return levelForPoints(u.points).level >= bg.minLevel;
+  }
+  // Basiquinha/desenho: bônus por chamas 🔥.
   return flamesReceivedCount(u.id) >= coverBackgroundFlames(bg);
 }
 
@@ -1368,7 +1412,7 @@ function cleanCoverPhoto(u) {
   return (/^data:image\/(png|jpe?g|webp);base64,[A-Za-z0-9+/=\s]+$/.test(c) && c.length > 100) ? c : '';
 }
 function coverBackgroundOf(u) {
-  const bg = u ? backgroundById(u.coverBackground) : null;
+  const bg = u ? coverById(u.coverBackground) : null;
   return (bg && canUseCoverBackground(u, bg)) ? bg.id : '';
 }
 function publicProfile(u, includeNowPlaying = false, viewerId = null, includeCoverPhoto = false) {
@@ -1966,13 +2010,17 @@ app.patch('/api/me', auth, (req, res) => {
       }
       pendingCover = { coverPhoto: b.coverPhoto.trim(), coverBackground: '' };
     } else if (b.coverBackground) {
-      const bg = backgroundById(b.coverBackground);
+      const bg = coverById(b.coverBackground);
       if (!bg) {
         return res.status(400).json({ error: 'Fundo de capa inválido.' });
       }
       if (!canUseCoverBackground(u, bg)) {
+        // Realista é prêmio por nível; basiquinha/desenho é bônus
+        // por chamas. A mensagem mostra o requisito certo.
         return res.status(403).json({
-          error: `O fundinho ${bg.label} pra capa é bônus de ${coverBackgroundFlames(bg)} chamas 🔥 (você tem ${flamesReceivedCount(u.id)}). Ganhe chamas na sua música pra liberar — não precisa comprar!`,
+          error: bg.minLevel
+            ? `A capa ${bg.label} é prêmio do nível ${bg.minLevel} (${LEVELS[bg.minLevel - 1].name}) 🎯 (você está no nível ${levelForPoints(u.points).level}). Faça missões pra subir e liberar — não precisa comprar!`
+            : `O fundinho ${bg.label} pra capa é bônus de ${coverBackgroundFlames(bg)} chamas 🔥 (você tem ${flamesReceivedCount(u.id)}). Ganhe chamas na sua música pra liberar — não precisa comprar!`,
         });
       }
       pendingCover = { coverPhoto: '', coverBackground: bg.id };

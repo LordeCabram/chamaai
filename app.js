@@ -142,16 +142,67 @@ const COVER_BACKGROUND_FLAMES = {
   'signo-leao': 100, 'signo-virgem': 100, 'signo-libra': 100, 'signo-escorpiao': 100,
   'signo-sagitario': 100, 'signo-capricornio': 100, 'signo-aquario': 100, 'signo-peixes': 100,
 };
+// Capas caprichadas (wilton, 2026-12-10): desenho/anime basiquinho
+// libera por chamas 🔥; capa REALISTA/premium libera por NÍVEL —
+// chegou no nível, ganhou (Nv2..Nv6). Arte original nossa em CSS/SVG
+// (carro, paisagem, cidade, praia, montanha, galáxia, Brasil, fogo,
+// ouro, dragão, ninja), nunca obra com direitos autorais. Servidor
+// valida igual; dono/Ana: todas liberadas.
+const COVER_ART = [
+  // 🎨 Desenho/anime — bônus por chamas 🔥
+  { id: 'capa-anime-cidade', label: 'Anime cidade', icon: '🌆', category: 'desenho', flames: 25 },
+  { id: 'capa-anime-sakura', label: 'Anime sakura', icon: '🌸', category: 'desenho', flames: 25 },
+  { id: 'capa-desenho-carro', label: 'Carro desenho', icon: '🚗', category: 'desenho', flames: 50 },
+  { id: 'capa-desenho-brasil', label: 'Brasil desenho', icon: '🇧🇷', category: 'desenho', flames: 50 },
+  { id: 'capa-desenho-fogo', label: 'Fogo desenho', icon: '🔥', category: 'desenho', flames: 50 },
+  { id: 'capa-desenho-galaxia', label: 'Galáxia desenho', icon: '🌌', category: 'desenho', flames: 50 },
+  { id: 'capa-desenho-dragao', label: 'Dragão desenho', icon: '🐉', category: 'desenho', flames: 100 },
+  { id: 'capa-desenho-ninja', label: 'Ninja desenho', icon: '🥷', category: 'desenho', flames: 100 },
+  // 📸 Realistas — prêmio por nível 🎯
+  { id: 'capa-real-praia', label: 'Praia realista', icon: '🏖️', category: 'realista', minLevel: 2 },
+  { id: 'capa-real-paisagem', label: 'Paisagem realista', icon: '🏞️', category: 'realista', minLevel: 2 },
+  { id: 'capa-real-montanha', label: 'Montanha realista', icon: '🏔️', category: 'realista', minLevel: 3 },
+  { id: 'capa-real-cidade', label: 'Cidade realista', icon: '🌃', category: 'realista', minLevel: 3 },
+  { id: 'capa-real-carro', label: 'Carro realista', icon: '🏎️', category: 'realista', minLevel: 4 },
+  { id: 'capa-real-brasil', label: 'Brasil realista', icon: '🇧🇷', category: 'realista', minLevel: 4 },
+  { id: 'capa-real-galaxia', label: 'Galáxia realista', icon: '🌌', category: 'realista', minLevel: 5 },
+  { id: 'capa-real-fogo', label: 'Fogo realista', icon: '🔥', category: 'realista', minLevel: 5 },
+  { id: 'capa-real-ouro', label: 'Ouro realista', icon: '👑', category: 'realista', minLevel: 6 },
+  { id: 'capa-real-dragao', label: 'Dragão realista', icon: '🐲', category: 'realista', minLevel: 6 },
+  { id: 'capa-real-ninja', label: 'Ninja realista', icon: '🥷', category: 'realista', minLevel: 6 },
+];
+const COVER_LEVEL_NAMES = { 1: 'Iniciante', 2: 'Bronze', 3: 'Prata', 4: 'Ouro', 5: 'Diamante', 6: 'Lenda' };
+function coverArtById(id) { return COVER_ART.find((c) => c.id === id) || null; }
+// Capa em uso pode ser fundinho do app OU arte de capa (desenho/realista).
+function coverById(id) { return backgroundById(id) || coverArtById(id); }
 function coverBackgroundFlames(bg) {
+  if (bg && typeof bg.flames === 'number') return bg.flames;
   return (bg && COVER_BACKGROUND_FLAMES[bg.id]) || 100;
 }
 function myFlames() {
   return (state.me && typeof state.me.flames === 'number') ? state.me.flames : 0;
 }
+function myLevel() {
+  const me = state.me;
+  if (!me) return 1;
+  if (hasFullAccess()) return 6;
+  if (me.level >= 1 && me.level <= 6) return me.level;
+  let lvl = 1;
+  [0, 50, 150, 400, 1000, 2500].forEach((p, i) => { if ((me.points || 0) >= p) lvl = i + 1; });
+  return lvl;
+}
 function canUseCoverBackground(bg) {
   if (!bg || !state.me) return false;
   if (hasFullAccess()) return true;
+  // Realista: prêmio por nível — chegou no nível, ganhou.
+  if (bg.minLevel) return myLevel() >= bg.minLevel;
+  // Basiquinha/desenho: bônus por chamas 🔥.
   return myFlames() >= coverBackgroundFlames(bg);
+}
+// Requisito da capa em texto curto (seletor mostra o caminho).
+function coverRequirementText(bg) {
+  if (bg && bg.minLevel) return `🎯 Nível ${bg.minLevel} · ${COVER_LEVEL_NAMES[bg.minLevel]}`;
+  return `🔥 ${coverBackgroundFlames(bg)} chamas`;
 }
 
 // Temas do player de música (wilton, 2026-12-10): adorou os 5 designs;
@@ -2176,7 +2227,7 @@ $('background-picker').addEventListener('click', (ev) => {
 // Capa do perfil (opções no perfil próprio e no editor).
 document.addEventListener('click', (ev) => {
   const bgBtn = ev.target.closest('[data-cover-background]');
-  if (bgBtn) { chooseCoverBackground(backgroundById(bgBtn.dataset.coverBackground)); return; }
+  if (bgBtn) { chooseCoverBackground(coverById(bgBtn.dataset.coverBackground)); return; }
   if (ev.target.closest('[data-cover-remove]')) {
     saveCover({ coverPhoto: '', coverBackground: '' },
       'Foto da capa removida. Voltou o pôr-do-sol padrão. 🌇');
@@ -4273,7 +4324,7 @@ function validCoverPhoto(v) {
 }
 function profileCoverHtml(p) {
   const photo = p && validCoverPhoto(p.coverPhoto) ? p.coverPhoto : '';
-  const bg = !photo && p && backgroundById(p.coverBackground) ? p.coverBackground : '';
+  const bg = !photo && p && coverById(p.coverBackground) ? p.coverBackground : '';
   const inner = photo
     ? `<img class="profile-cover-photo" src="${esc(photo)}" alt="" onerror="this.remove()">`
     : bg
@@ -4282,38 +4333,47 @@ function profileCoverHtml(p) {
   return `<div class="profile-cover" aria-hidden="true">${inner}<span class="profile-cover-title">perfil</span></div>`;
 }
 // Opções da capa (perfil próprio e editor): foto própria livre pra
-// todos, remover, voltar ao padrão ou fundinho do app de bônus por
-// chamas 🔥 (10/25/50/100 — não compra).
+// todos, remover, voltar ao padrão, fundinho basiquinho/desenho de
+// bônus por chamas 🔥 (não compra) ou capa realista prêmio por
+// nível 🎯 (chegou no nível, ganhou). Seletor mostra o requisito.
 function coverOptionsHtml() {
   if (!state.me) return '';
   const me = state.me;
   const hasPhoto = validCoverPhoto(me.coverPhoto);
-  const currentBg = !hasPhoto && backgroundById(me.coverBackground) ? me.coverBackground : '';
+  const currentBg = !hasPhoto && coverById(me.coverBackground) ? me.coverBackground : '';
   const isDefault = !hasPhoto && !currentBg;
-  const bgOptions = BACKGROUNDS.map((bg) => {
+  const optionHtml = (bg) => {
     const locked = !canUseCoverBackground(bg);
     const selected = currentBg === bg.id;
-    const sub = locked ? `🔒 🔥 ${coverBackgroundFlames(bg)} chamas`
+    const sub = locked ? `🔒 ${coverRequirementText(bg)}`
       : selected ? '✅ Capa em uso'
-      : `🔥 ${coverBackgroundFlames(bg)} chamas · liberado`;
+      : `${coverRequirementText(bg)} · liberado`;
     return `
     <button type="button" class="background-option${selected ? ' selected' : ''}${locked ? ' locked' : ''}"
-      data-cover-background="${bg.id}" aria-pressed="${selected}">
+      data-cover-background="${bg.id}" aria-pressed="${selected}"
+      title="${esc(bg.label)} — ${locked ? 'requisito: ' + coverRequirementText(bg) : 'liberado'}">
       <span class="bg-swatch bg-${bg.id}" aria-hidden="true"></span>
       <span class="background-name">${bg.icon} ${bg.label}</span>
       <span class="background-sub">${sub}</span>
     </button>`;
-  }).join('');
+  };
+  const basicOptions = BACKGROUNDS.map(optionHtml).join('');
+  const desenhoOptions = COVER_ART.filter((c) => c.category === 'desenho').map(optionHtml).join('');
+  const realistaOptions = COVER_ART.filter((c) => c.category === 'realista').map(optionHtml).join('');
   return `<div class="cover-options" role="group" aria-label="Opções da capa do perfil">
     <h3>🖼️ Capa do perfil</h3>
-    <p class="muted">Foto própria é livre pra todo mundo 📷. Os fundinhos do app na capa são <strong>bônus por chamas 🔥</strong> (não compra): 10, 25, 50 e 100 chamas liberam as faixas. Você tem <strong>🔥 ${myFlames()} ${myFlames() === 1 ? 'chama' : 'chamas'}</strong>. Quem visita seu perfil vê a capa. 📣</p>
+    <p class="muted">Foto própria é livre pra todo mundo 📷. Capa basiquinha e de desenho é <strong>bônus por chamas 🔥</strong> (não compra); capa <strong>realista é prêmio por nível 🎯</strong> — chegou no nível, ganhou. Você tem <strong>🔥 ${myFlames()} ${myFlames() === 1 ? 'chama' : 'chamas'}</strong> e está no <strong>nível ${myLevel()} · ${COVER_LEVEL_NAMES[myLevel()]}</strong>. Quem visita seu perfil vê a capa. 📣</p>
     <div class="row wrap cover-options-actions">
       <label class="btn primary file-btn">${hasPhoto ? '📷 Trocar foto da capa' : '📷 Enviar foto própria'}<input class="input-cover-photo" type="file" accept="image/*" hidden></label>
       ${hasPhoto ? '<button type="button" class="btn" data-cover-remove>🗑️ Remover foto</button>' : ''}
       <button type="button" class="btn" data-cover-default ${isDefault ? 'disabled' : ''}>🌇 ${isDefault ? 'Padrão em uso' : 'Voltar ao padrão'}</button>
     </div>
-    <p class="muted">Ou escolha um fundinho do app pra capa (bônus por chamas 🔥):</p>
-    <div class="background-picker cover-bg-picker">${bgOptions}</div>
+    <p class="cover-section-title">🎨 Desenho e anime <span>bônus por chamas 🔥</span></p>
+    <div class="background-picker cover-bg-picker">${desenhoOptions}</div>
+    <p class="cover-section-title">📸 Realistas <span>prêmio por nível 🎯</span></p>
+    <div class="background-picker cover-bg-picker">${realistaOptions}</div>
+    <p class="cover-section-title">🌈 Fundinhos basiquinhos <span>bônus por chamas 🔥</span></p>
+    <div class="background-picker cover-bg-picker">${basicOptions}</div>
   </div>`;
 }
 function renderCoverPicker() {
@@ -4354,7 +4414,9 @@ async function saveCover(body, successMsg) {
 function chooseCoverBackground(bg) {
   if (!bg || !state.me) return;
   if (!canUseCoverBackground(bg)) {
-    toast(`🔒 O fundinho ${bg.label} pra capa é bônus de ${coverBackgroundFlames(bg)} chamas 🔥 (você tem ${myFlames()}). Ganhe chamas na sua música pra liberar — não precisa comprar!`);
+    toast(bg.minLevel
+      ? `🔒 A capa ${bg.label} é prêmio do nível ${bg.minLevel} (${COVER_LEVEL_NAMES[bg.minLevel]}) 🎯 (você está no nível ${myLevel()}). Faça missões pra subir e liberar — não precisa comprar!`
+      : `🔒 O fundinho ${bg.label} pra capa é bônus de ${coverBackgroundFlames(bg)} chamas 🔥 (você tem ${myFlames()}). Ganhe chamas na sua música pra liberar — não precisa comprar!`);
     return;
   }
   saveCover({ coverBackground: bg.id }, `Capa ${bg.label} em uso! 🖼️`);
