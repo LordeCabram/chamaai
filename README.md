@@ -7,7 +7,7 @@ Nenhum asset, logo ou som da Microsoft/MSN é usado.
 
 Interface em pt-BR, pensada para celular.
 
-Este é o **pacote plano**: só 57 arquivos soltos, sem nenhuma subpasta,
+Este é o **pacote plano**: só 77 arquivos soltos, sem nenhuma subpasta,
 para subir pelo navegador do celular (o upload móvel do GitHub não
 preserva pastas).
 
@@ -60,6 +60,26 @@ preserva pastas).
 | `sticker-sapo-opa.webp` | Figurinha do kit Sapo (nível 4): opa |
 | `sticker-sapo-consegui.webp` | Figurinha do kit Sapo (nível 4): consegui |
 | `sticker-sapo-te-adoro.webp` | Figurinha do kit Sapo (nível 4): te-adoro |
+| `sticker-menina-oi.webp` | Figurinha do kit Menina (nível 3): oi |
+| `sticker-menina-bom-dia.webp` | Figurinha do kit Menina (nível 3): bom-dia |
+| `sticker-menina-boa-noite.webp` | Figurinha do kit Menina (nível 3): boa-noite |
+| `sticker-menina-te-amo.webp` | Figurinha do kit Menina (nível 3): te-amo |
+| `sticker-menina-chorando.webp` | Figurinha do kit Menina (nível 3): chorando |
+| `sticker-menina-ta-bom.webp` | Figurinha do kit Menina (nível 3): ta-bom |
+| `sticker-menina-ok.webp` | Figurinha do kit Menina (nível 3): ok |
+| `sticker-menina-entendi.webp` | Figurinha do kit Menina (nível 3): entendi |
+| `sticker-menina-to-brava.webp` | Figurinha do kit Menina (nível 3): to-brava |
+| `sticker-menina-vergonha.webp` | Figurinha do kit Menina (nível 3): vergonha |
+| `sticker-menina-por-favor.webp` | Figurinha do kit Menina (nível 3): por-favor |
+| `sticker-menina-obrigada.webp` | Figurinha do kit Menina (nível 3): obrigada |
+| `sticker-menina-saudade.webp` | Figurinha do kit Menina (nível 3): saudade |
+| `sticker-menina-delicia.webp` | Figurinha do kit Menina (nível 3): delicia |
+| `sticker-menina-kkkkk.webp` | Figurinha do kit Menina (nível 3): kkkkk |
+| `sticker-menina-sono.webp` | Figurinha do kit Menina (nível 3): sono |
+| `sticker-menina-cafe.webp` | Figurinha do kit Menina (nível 3): cafe |
+| `sticker-menina-estudando.webp` | Figurinha do kit Menina (nível 3): estudando |
+| `sticker-menina-desculpa.webp` | Figurinha do kit Menina (nível 3): desculpa |
+| `sticker-menina-consegui.webp` | Figurinha do kit Menina (nível 3): consegui |
 | `premium-coroa-dourada.webp` | Emoji Premium animado: Coroa Dourada |
 | `premium-chama-viva.webp` | Emoji Premium animado: Chama Viva |
 | `premium-coracao-neon.webp` | Emoji Premium animado: Coração Neon |
@@ -105,7 +125,7 @@ as contas em `data/db.json`. Não precisa subir pasta nenhuma.
 
 1. Crie um repositório público chamado `chamaai` em <https://github.com/new>.
 2. Dentro dele, toque em **Add file → Upload files**.
-3. Selecione os **57 arquivos** deste pacote de uma vez (os arquivos soltos,
+3. Selecione os **77 arquivos** deste pacote de uma vez (os arquivos soltos,
    não um `.zip` fechado) e toque em **Commit changes**.
 
 ### 2. Hospedar no Render

@@ -147,7 +147,7 @@ function publicMessage(m) {
 // ---------- Figurinhas da conversa ----------
 // Figurinhas em pastas/kits por personagem (pedido do wilton, 2026-12-10):
 // ChamaNego boas-vindas e Futebol livres para todo mundo; Gato Nv2,
-// Cachorro Nv3 e Sapo Nv4 desbloqueiam por nível/missão. Dono e Ana
+// Cachorro Nv3, Sapo Nv4 e Menina Nv3 desbloqueiam por nível/missão. Dono e Ana
 // sempre têm tudo liberado (regra do dono).
 const STICKERS = [
   { id: 'oi', label: 'Oi!', file: 'sticker-oi.webp', kit: 'boas-vindas', minLevel: 1 },
@@ -190,6 +190,26 @@ const STICKERS = [
   { id: 'sapo-opa', label: 'Opa! Que isso?!', file: 'sticker-sapo-opa.webp', kit: 'sapo', minLevel: 4 },
   { id: 'sapo-consegui', label: 'Consegui! Êêê!', file: 'sticker-sapo-consegui.webp', kit: 'sapo', minLevel: 4 },
   { id: 'sapo-te-adoro', label: 'Te adoro!', file: 'sticker-sapo-te-adoro.webp', kit: 'sapo', minLevel: 4 },
+  { id: 'menina-oi', label: 'Oi!', file: 'sticker-menina-oi.webp', kit: 'menina', minLevel: 3 },
+  { id: 'menina-bom-dia', label: 'Bom dia', file: 'sticker-menina-bom-dia.webp', kit: 'menina', minLevel: 3 },
+  { id: 'menina-boa-noite', label: 'Boa noite', file: 'sticker-menina-boa-noite.webp', kit: 'menina', minLevel: 3 },
+  { id: 'menina-te-amo', label: 'Te amo', file: 'sticker-menina-te-amo.webp', kit: 'menina', minLevel: 3 },
+  { id: 'menina-chorando', label: 'Chorando…', file: 'sticker-menina-chorando.webp', kit: 'menina', minLevel: 3 },
+  { id: 'menina-ta-bom', label: 'Tá bom!', file: 'sticker-menina-ta-bom.webp', kit: 'menina', minLevel: 3 },
+  { id: 'menina-ok', label: 'Ok!', file: 'sticker-menina-ok.webp', kit: 'menina', minLevel: 3 },
+  { id: 'menina-entendi', label: 'Entendi…', file: 'sticker-menina-entendi.webp', kit: 'menina', minLevel: 3 },
+  { id: 'menina-to-brava', label: 'Tô brava!', file: 'sticker-menina-to-brava.webp', kit: 'menina', minLevel: 3 },
+  { id: 'menina-vergonha', label: 'Vergonha >.<', file: 'sticker-menina-vergonha.webp', kit: 'menina', minLevel: 3 },
+  { id: 'menina-por-favor', label: 'Por favor?', file: 'sticker-menina-por-favor.webp', kit: 'menina', minLevel: 3 },
+  { id: 'menina-obrigada', label: 'Obrigada!', file: 'sticker-menina-obrigada.webp', kit: 'menina', minLevel: 3 },
+  { id: 'menina-saudade', label: 'Saudade…', file: 'sticker-menina-saudade.webp', kit: 'menina', minLevel: 3 },
+  { id: 'menina-delicia', label: 'Hmm, delícia!', file: 'sticker-menina-delicia.webp', kit: 'menina', minLevel: 3 },
+  { id: 'menina-kkkkk', label: 'Kkkkk', file: 'sticker-menina-kkkkk.webp', kit: 'menina', minLevel: 3 },
+  { id: 'menina-sono', label: 'Tô com sono…', file: 'sticker-menina-sono.webp', kit: 'menina', minLevel: 3 },
+  { id: 'menina-cafe', label: 'Pausa pro café', file: 'sticker-menina-cafe.webp', kit: 'menina', minLevel: 3 },
+  { id: 'menina-estudando', label: 'Estudando…', file: 'sticker-menina-estudando.webp', kit: 'menina', minLevel: 3 },
+  { id: 'menina-desculpa', label: 'Desculpa!', file: 'sticker-menina-desculpa.webp', kit: 'menina', minLevel: 3 },
+  { id: 'menina-consegui', label: 'Consegui!', file: 'sticker-menina-consegui.webp', kit: 'menina', minLevel: 3 },
 ];
 function stickerById(id) { return STICKERS.find((s) => s.id === id) || null; }
 function canUseSticker(user, sticker) {
