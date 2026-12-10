@@ -859,7 +859,14 @@ function hasAllPremiumStickers(u) {
 // trocar de apelido depois não perde. Se a Ana já reivindicou os
 // efeitos de foto, aquela reivindicação vale aqui também. O Jó NÃO
 // entra nesta regra: continua só com os efeitos de foto liberados.
-const FULL_ACCESS_NICKNAMES = ['ana'];
+// wilton, 2026-12-10: "Biel"/"Guiel BTB" e "Matheus killyr"/
+// "Matheus Kaili" (nomes corrigidos por ele, cobrindo as variações)
+// também ganham liberação total nos itens (borda nível 6/Lenda,
+// efeitos, figurinhas, fundos, emojis, temas, molduras e barras) —
+// mas NÃO o painel Base, que continua só do dono (isOwnerAccount).
+// A normalização tira espaços/enfeites, então os apelidos viram
+// biel/guielbtb/matheuskillyr/matheuskaili.
+const FULL_ACCESS_NICKNAMES = ['ana', 'biel', 'guielbtb', 'matheuskillyr', 'matheuskaili'];
 function ensureFullAccess(u) {
   if (!u || typeof u.id !== 'string') return false;
   if (u.fullAccessUnlocked === true) return true;
@@ -883,6 +890,18 @@ function ensureFullAccess(u) {
 }
 function hasFullAccess(u) {
   return isOwnerAccount(u) || ensureFullAccess(u);
+}
+// Carta VIP 👑 (wilton, 2026-12-10): quem tem liberação total —
+// dono, Ana e os divulgadores/influenciadores que ele mandar
+// liberar (Biel, Matheus killyr e os próximos da lista) — ganha a
+// coroazinha VIP visível na conta, pra diferenciar dos demais e
+// todo mundo saber que são os influenciadores do aplicativo, com
+// acesso de graça a tudo que já tem e ao que for lançado. Quem só
+// tem liberação parcial (Jó: efeitos; Sussu: efeitos + figurinhas
+// premium) NÃO é VIP. O selo é público (vip no perfil público);
+// a lista de quem tem carta VIP fica na Base, só do dono.
+function isVipAccount(u) {
+  return hasFullAccess(u);
 }
 function hasAllPhotoEffects(u) {
   return hasFullAccess(u) || ensurePhotoEffectsUnlocked(u);
@@ -1665,6 +1684,7 @@ function missionsPayload(u) {
     unlockedNameBars: unlockedNameBars(u),
     nameBarsUnlocked: hasFullAccess(u),
     fullAccessUnlocked: hasFullAccess(u),
+    vip: isVipAccount(u), // 👑 carta VIP (divulgador com liberação total)
     invite: invitePayload(u),
     animalEffects: animalEffectsPayload(u), // 🐾 progresso dos bichos
     pointsToday: d.pointsToday,
@@ -1975,6 +1995,9 @@ function publicProfile(u, includeNowPlaying = false, viewerId = null, includeCov
     // pessoa escolheu mostrar na foto.
     stateBorder: stateBorderOf(u),
     stateBorderName: stateBorderOf(u) ? stateBorderByUf(stateBorderOf(u)).name : '',
+    // Carta VIP 👑: selo público de quem tem liberação total
+    // (divulgador/influenciador; dono/Ana também mostram).
+    vip: isVipAccount(u),
     flames: flamesReceivedCount(u.id),
     invitedCount: invitedCountOf(u.id), // selo/contador de convidados 🎁
     // Moldura do cartão + barra do nome em uso: o contato vê o efeito.
@@ -2519,11 +2542,14 @@ app.get('/api/owner/profiles', auth, (req, res) => {
       createdAt: created,
       followersCount: followersCountOf(u.id),
       invitedCount: invitedCount.get(u.id) || 0,
+      // Carta VIP 👑: liberação total (divulgador/influenciador).
+      vip: isVipAccount(u),
       // Por quem foi encaminhada 🎁 — só apelido/foto, sem dado pessoal.
       invitedBy: inviter ? {
         id: inviter.id,
         nickname: typeof inviter.nickname === 'string' ? inviter.nickname.slice(0, 80) : '',
         avatar: cleanAvatar(inviter),
+        vip: isVipAccount(inviter),
       } : null,
       source: inviter ? 'convite' : 'direto',
       isSelf: u.id === req.user.id,
@@ -2552,6 +2578,7 @@ app.get('/api/owner/profiles', auth, (req, res) => {
       online: p.online,
       followersCount: p.followersCount,
       invitedCount: p.invitedCount,
+      vip: !!p.vip,
       lastInvitedAt: lastInvitedAt.get(p.id) || null,
       isSelf: p.isSelf,
       isContact: p.isContact,
@@ -2559,11 +2586,35 @@ app.get('/api/owner/profiles', auth, (req, res) => {
       contactFriendshipId: p.contactFriendshipId,
     }));
   const referredCount = profiles.filter((p) => p.source === 'convite').length;
+  // Carta VIP 👑: lista de quem tem liberação total (divulgadores/
+  // influenciadores, mais dono/Ana), pra o dono saber quem são as
+  // pessoas da carta VIP. Mesma ordem de criação, sem dado pessoal.
+  const vips = profiles.filter((p) => p.vip).map((p) => ({
+    id: p.id,
+    nickname: p.nickname,
+    avatar: p.avatar,
+    level: p.level,
+    levelName: p.levelName,
+    border: p.border,
+    stateBorder: p.stateBorder,
+    online: p.online,
+    status: p.status,
+    createdAt: p.createdAt,
+    followersCount: p.followersCount,
+    invitedCount: p.invitedCount,
+    vip: true,
+    isSelf: p.isSelf,
+    isContact: p.isContact,
+    contactStatus: p.contactStatus,
+    contactFriendshipId: p.contactFriendshipId,
+  }));
   res.json({
     total: profiles.length,
     onlineCount: profiles.filter((p) => p.online).length,
     referredCount,
     directCount: profiles.length - referredCount,
+    vipCount: vips.length,
+    vips,
     profiles,
     ranking,
   });

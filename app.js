@@ -1016,12 +1016,21 @@ function canUsePremiumEmoji(emoji) {
 }
 // Enfeites de apelido estilo MSN (caracteres especiais no nome)
 const NAME_DECOR = ['★','♥','♫','✿','☀','☾','⚡','✚','ღ','ツ','♛','✩','~*','*~','•°','°•'];
+// Carta VIP 👑 (wilton, 2026-12-10): coroazinha de quem tem
+// liberação total (divulgador/influenciador; dono/Ana também),
+// diferenciando dos demais em todo lugar onde o apelido aparece:
+// perfil, contatos, feed, busca, conversa, grupo e chamada. O
+// servidor marca vip no perfil público; aqui é só o selo visual.
+function vipBadgeHtml(user) {
+  if (!user || user.vip !== true) return '';
+  return ' <span class="vip-badge" title="Carta VIP 👑 — influenciador do ChamaAí, ajuda na divulgação e tem tudo liberado">👑 VIP</span>';
+}
 function nameHtml(user) {
   const cls = user && user.nameColor ? ' name-' + esc(user.nameColor) : '';
   // Barra do nome 🏷️: efeito atrás do apelido (cartão, contatos,
   // conversa e grupo). Só id do catálogo entra na classe.
   const barCls = nameBarClass(user);
-  return `<span class="nick${cls}${barCls}">${esc(user ? user.nickname : '')}</span>`;
+  return `<span class="nick${cls}${barCls}">${esc(user ? user.nickname : '')}</span>${vipBadgeHtml(user)}`;
 }
 
 // ---------- Sons originais (WebAudio) ----------
@@ -2211,7 +2220,7 @@ function ownerProfileRowHtml(p) {
   return `<li class="owner-profile">
     <span class="avatar owner-avatar ${levelClass(p)}">${avatarHtml(p)}</span>
     <span class="owner-profile-main">
-      <strong>${esc(p && p.nickname ? p.nickname : '(sem apelido)')}</strong>
+      <strong>${esc(p && p.nickname ? p.nickname : '(sem apelido)')}${vipBadgeHtml(p)}</strong>
       <span class="muted">Nv ${Number(p && p.level) || 1} ${esc(p && p.levelName ? p.levelName : '')} · 👥 ${Number(p && p.followersCount) || 0} seguidores${invited ? ` · 🎁 ${invited} ${invited === 1 ? 'convidado' : 'convidados'}` : ''}</span>
       <span class="owner-source">${esc(ownerSourceLabel(p))}</span>
       <span class="muted">Criado em ${esc(ownerProfileDateLabel(p && p.createdAt))}</span>
@@ -2230,7 +2239,7 @@ function ownerRankingRowHtml(r) {
     <span class="owner-rank-pos">${medal} ${Number(r && r.rank) || ''}º</span>
     <span class="avatar owner-avatar ${levelClass(r)}">${avatarHtml(r)}</span>
     <span class="owner-profile-main">
-      <strong>${esc(r && r.nickname ? r.nickname : '(sem apelido)')}</strong>
+      <strong>${esc(r && r.nickname ? r.nickname : '(sem apelido)')}${vipBadgeHtml(r)}</strong>
       <span class="muted">🎁 ${invited} ${invited === 1 ? 'pessoa encaminhada' : 'pessoas encaminhadas'} · 👥 ${Number(r && r.followersCount) || 0} seguidores</span>
       <span class="muted">Último convite em ${esc(ownerProfileDateLabel(r && r.lastInvitedAt))}</span>
     </span>
@@ -2240,18 +2249,39 @@ function ownerRankingRowHtml(r) {
     </span>
   </li>`;
 }
+// Linha da lista da carta VIP 👑 na Base: quem tem liberação
+// total (divulgador/influenciador), com quantos já encaminhou.
+function ownerVipRowHtml(p) {
+  const online = !!(p && p.online);
+  const invited = Number(p && p.invitedCount) || 0;
+  return `<li class="owner-profile owner-vip">
+    <span class="avatar owner-avatar ${levelClass(p)}">${avatarHtml(p)}</span>
+    <span class="owner-profile-main">
+      <strong>${esc(p && p.nickname ? p.nickname : '(sem apelido)')}${vipBadgeHtml(p)}</strong>
+      <span class="muted">Nv ${Number(p && p.level) || 1} ${esc(p && p.levelName ? p.levelName : '')} · 👥 ${Number(p && p.followersCount) || 0} seguidores · 🎁 ${invited} ${invited === 1 ? 'convidado' : 'convidados'}</span>
+      <span class="muted">Carta VIP desde a criação da conta · ${esc(ownerProfileDateLabel(p && p.createdAt))}</span>
+    </span>
+    <span class="owner-actions">
+      <span class="owner-online ${online ? 'on' : 'off'}">${online ? '🟢 online' : '⚪ offline'}</span>
+      ${ownerAddButtonHtml(p)}
+    </span>
+  </li>`;
+}
 async function loadOwnerProfiles() {
   const box = $('owner-profiles');
   const stats = $('base-stats');
   const rankingBox = $('base-ranking');
+  const vipsBox = $('base-vips');
   if (!box || !(state.me && state.me.isOwner)) return;
   box.innerHTML = '<p class="muted">Carregando perfis… 👑</p>';
   if (stats) stats.innerHTML = '<p class="muted">Carregando a base… 👑</p>';
   if (rankingBox) rankingBox.innerHTML = '<p class="muted">Carregando ranking… 📣</p>';
+  if (vipsBox) vipsBox.innerHTML = '<p class="muted">Carregando carta VIP… 👑</p>';
   try {
     const data = await api('/api/owner/profiles');
     const profiles = Array.isArray(data.profiles) ? data.profiles : [];
     const ranking = Array.isArray(data.ranking) ? data.ranking : [];
+    const vips = Array.isArray(data.vips) ? data.vips : profiles.filter((p) => p.vip);
     const total = data.total ?? profiles.length;
     const referred = data.referredCount ?? profiles.filter((p) => p.source === 'convite').length;
     const direct = data.directCount ?? (total - referred);
@@ -2261,7 +2291,13 @@ async function loadOwnerProfiles() {
         <div class="base-stat"><strong>🟢 ${data.onlineCount || 0}</strong><span>online agora</span></div>
         <div class="base-stat"><strong>🎁 ${referred}</strong><span>por convite</span></div>
         <div class="base-stat"><strong>📣 ${direct}</strong><span>entraram direto</span></div>
+        <div class="base-stat"><strong>👑 ${data.vipCount ?? vips.length}</strong><span>carta VIP</span></div>
       </div>`;
+    }
+    if (vipsBox) {
+      vipsBox.innerHTML = vips.length
+        ? `<ul class="owner-profiles">${vips.map(ownerVipRowHtml).join('')}</ul>`
+        : '<p class="muted">Ninguém com carta VIP ainda. Quando você mandar liberar tudo pra um divulgador, ele entra nesta lista com a coroazinha. 👑</p>';
     }
     if (rankingBox) {
       rankingBox.innerHTML = ranking.length
@@ -2276,6 +2312,7 @@ async function loadOwnerProfiles() {
     box.innerHTML = msg;
     if (stats) stats.innerHTML = msg;
     if (rankingBox) rankingBox.innerHTML = '';
+    if (vipsBox) vipsBox.innerHTML = '';
   }
 }
 // Botão 👑 Base no canto: só aparece pra conta do dono.
@@ -3385,7 +3422,7 @@ function feedStatusHtml(entry) {
   return `<button type="button" class="feed-status-item" data-feed-status="${esc(u.id)}"
     aria-label="Ver status de ${esc(u.nickname)}">
     <span class="avatar feed-status-avatar ${levelClass(u)}">${avatarHtml(u)}</span>
-    <span class="feed-status-name">${esc(entry.mine ? 'Você' : u.nickname)}</span>
+    <span class="feed-status-name">${esc(entry.mine ? 'Você' : u.nickname)}${vipBadgeHtml(u)}</span>
   </button>`;
 }
 function feedPollHtml(item) {
