@@ -2419,6 +2419,11 @@ app.get('/api/owner/profiles', auth, (req, res) => {
   }
   const profiles = users.map((u) => {
     ensureOwnerLevel(u);
+    // Relação com o dono pro botão ➕ Adicionar na Base (wilton,
+    // 2026-12-10): accepted | pending-out | pending-in | null,
+    // igual à busca/perfil. Sem e-mail; pedido vai pelo caminho
+    // sem e-mail existente (POST /api/contacts/request-user).
+    const rel = u.id === req.user.id ? null : friendshipBetween(req.user.id, u.id);
     const lvl = levelForPoints(u.points);
     const created = typeof u.createdAt === 'string' && !Number.isNaN(Date.parse(u.createdAt))
       ? u.createdAt : null;
@@ -2443,6 +2448,12 @@ app.get('/api/owner/profiles', auth, (req, res) => {
         avatar: cleanAvatar(inviter),
       } : null,
       source: inviter ? 'convite' : 'direto',
+      isSelf: u.id === req.user.id,
+      isContact: !!(rel && rel.status === 'accepted'),
+      contactStatus: !rel ? null
+        : (rel.status === 'accepted' ? 'accepted'
+          : (rel.fromId === req.user.id ? 'pending-out' : 'pending-in')),
+      contactFriendshipId: rel ? rel.id : null,
     };
   });
   // Ranking de divulgadores 📣: quem trouxe mais gente pelo convite.
@@ -2464,6 +2475,10 @@ app.get('/api/owner/profiles', auth, (req, res) => {
       followersCount: p.followersCount,
       invitedCount: p.invitedCount,
       lastInvitedAt: lastInvitedAt.get(p.id) || null,
+      isSelf: p.isSelf,
+      isContact: p.isContact,
+      contactStatus: p.contactStatus,
+      contactFriendshipId: p.contactFriendshipId,
     }));
   const referredCount = profiles.filter((p) => p.source === 'convite').length;
   res.json({

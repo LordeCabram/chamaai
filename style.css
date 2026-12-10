@@ -3237,6 +3237,9 @@ button.profile-status-card { cursor: pointer; font: inherit; }
 .owner-profile-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; overflow-wrap: anywhere; }
 .owner-online { flex: 0 0 auto; font-size: .85em; white-space: nowrap; }
 .owner-online.off { opacity: .65; }
+.owner-actions { flex: 0 0 auto; display: flex; flex-direction: column; align-items: flex-end; gap: 5px; }
+.owner-actions .btn { white-space: nowrap; }
+.owner-self { font-size: .85em; font-weight: 800; color: #ffe98a; white-space: nowrap; }
 
 /* Base do dono 👑 (wilton, 2026-12-10): botão diferenciado no canto
    (topo, do lado da Loja/sininho), só o dono vê. Dourado/roxo pra

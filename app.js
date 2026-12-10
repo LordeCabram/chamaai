@@ -2153,6 +2153,56 @@ function ownerSourceLabel(p) {
   }
   return '📣 Entrou direto';
 }
+// ➕ Adicionar na Base (wilton, 2026-12-10): o dono adiciona quem
+// entrou direto da lista, pelo caminho sem e-mail existente
+// (POST /api/contacts/request-user). Estados iguais aos da busca:
+// adicionar / pedido enviado / aceitar pedido / já é contato.
+// Na própria linha não tem botão (é ele 👑).
+function ownerAddButtonHtml(p) {
+  if (!p || p.isSelf || (state.me && p.id === state.me.id)) {
+    return '<span class="owner-self">👑 você</span>';
+  }
+  const title = '➕ Adicionar contato: se a pessoa aceitar, você vê status, música e signo, e pode mandar mensagem e chamar.';
+  if (p.contactStatus === 'accepted' || p.isContact) {
+    return `<button type="button" class="btn small" disabled title="${title}">➕ Já é contato</button>`;
+  }
+  if (p.contactStatus === 'pending-out') {
+    return `<button type="button" class="btn small" disabled title="${title}">➕ Pedido enviado</button>`;
+  }
+  if (p.contactStatus === 'pending-in' && p.contactFriendshipId) {
+    return `<button type="button" class="btn small primary" data-owner-accept="${esc(p.contactFriendshipId)}" title="${title}">➕ Aceitar pedido</button>`;
+  }
+  return `<button type="button" class="btn small primary" data-owner-add="${esc(p.id)}" title="${title}" aria-label="Adicionar ${esc(p.nickname || 'pessoa')} como contato">➕ Adicionar</button>`;
+}
+async function addContactFromBase(userId, btn) {
+  if (!userId) return;
+  if (btn) btn.disabled = true;
+  try {
+    const data = await api('/api/contacts/request-user', { method: 'POST', body: { userId } });
+    toast(data.status === 'accepted' ? 'Vocês já são contatos! 👥'
+      : data.status === 'pending-in' ? 'Essa pessoa já te mandou pedido — aceita aí no ➕! 👥'
+      : 'Pedido enviado! A pessoa precisa aceitar. 📣');
+    loadOwnerProfiles();
+    loadContacts();
+  } catch (ex) {
+    toast(ex.message);
+    if (btn) btn.disabled = false;
+  }
+}
+async function acceptContactFromBase(friendshipId, btn) {
+  if (!friendshipId) return;
+  if (btn) btn.disabled = true;
+  try {
+    await api(`/api/contacts/${friendshipId}/respond`, { method: 'POST', body: { accept: true } });
+    toast('Contato aceito! 👥');
+    loadOwnerProfiles();
+    loadContacts();
+    loadMissions();
+  } catch (ex) {
+    toast(ex.message);
+    if (btn) btn.disabled = false;
+  }
+}
 function ownerProfileRowHtml(p) {
   const online = !!(p && p.online);
   const invited = Number(p && p.invitedCount) || 0;
@@ -2164,7 +2214,10 @@ function ownerProfileRowHtml(p) {
       <span class="owner-source">${esc(ownerSourceLabel(p))}</span>
       <span class="muted">Criado em ${esc(ownerProfileDateLabel(p && p.createdAt))}</span>
     </span>
-    <span class="owner-online ${online ? 'on' : 'off'}">${online ? '🟢 online' : '⚪ offline'}</span>
+    <span class="owner-actions">
+      <span class="owner-online ${online ? 'on' : 'off'}">${online ? '🟢 online' : '⚪ offline'}</span>
+      ${ownerAddButtonHtml(p)}
+    </span>
   </li>`;
 }
 function ownerRankingRowHtml(r) {
@@ -2179,7 +2232,10 @@ function ownerRankingRowHtml(r) {
       <span class="muted">🎁 ${invited} ${invited === 1 ? 'pessoa encaminhada' : 'pessoas encaminhadas'} · 👥 ${Number(r && r.followersCount) || 0} seguidores</span>
       <span class="muted">Último convite em ${esc(ownerProfileDateLabel(r && r.lastInvitedAt))}</span>
     </span>
-    <span class="owner-online ${online ? 'on' : 'off'}">${online ? '🟢 online' : '⚪ offline'}</span>
+    <span class="owner-actions">
+      <span class="owner-online ${online ? 'on' : 'off'}">${online ? '🟢 online' : '⚪ offline'}</span>
+      ${ownerAddButtonHtml(r)}
+    </span>
   </li>`;
 }
 async function loadOwnerProfiles() {
@@ -3818,10 +3874,14 @@ document.addEventListener('click', async (e) => {
   const followBtn = e.target.closest('[data-follow]');
   const searchAdd = e.target.closest('[data-search-add]');
   const searchAccept = e.target.closest('[data-search-accept]');
+  const ownerAdd = e.target.closest('[data-owner-add]');
+  const ownerAccept = e.target.closest('[data-owner-accept]');
   try {
     if (followBtn) { await toggleFollow(followBtn.dataset.follow, followBtn); return; }
     if (searchAdd) { await addContactFromSearch(searchAdd.dataset.searchAdd, searchAdd); return; }
     if (searchAccept) { await acceptContactFromSearch(searchAccept.dataset.searchAccept, searchAccept); return; }
+    if (ownerAdd) { await addContactFromBase(ownerAdd.dataset.ownerAdd, ownerAdd); return; }
+    if (ownerAccept) { await acceptContactFromBase(ownerAccept.dataset.ownerAccept, ownerAccept); return; }
     if (flame) { await giveFlame(flame.dataset.flame, flame); return; }
     if (accept) { await api(`/api/contacts/${accept.dataset.accept}/respond`, { method: 'POST', body: { accept: true } }); loadContacts(); loadMissions(); }
     if (decline) { await api(`/api/contacts/${decline.dataset.decline}/respond`, { method: 'POST', body: { accept: false } }); loadContacts(); }
