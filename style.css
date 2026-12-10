@@ -2472,3 +2472,51 @@ body[data-background="signo-peixes"]::before, .bg-swatch.bg-signo-peixes::after 
   background: rgba(45,212,191,.14); border: 1px solid rgba(45,212,191,.4);
   border-radius: 999px; padding: 3px 12px;
 }
+
+/* Ajuste fino (wilton, 2026-12-10): perfil fiel à 1ª amostra —
+   retrato à esquerda sobre a capa, nome ao lado, nada grandão no
+   meio. Moldura = borda fina no cartão + anel no retrato; barra do
+   nome discreta atrás do apelido. Layout/tamanhos da amostra. */
+.contact-profile-head { text-align: left; padding: 0 14px 14px; }
+.profile-cover {
+  height: 104px; margin: 0 -14px;
+  background:
+    radial-gradient(90% 130% at 78% 8%, rgba(255,170,60,.75), transparent 55%),
+    radial-gradient(70% 120% at 12% 0%, rgba(45,212,191,.45), transparent 60%),
+    linear-gradient(180deg, #7c4a2d 0%, #134e4a 58%, #06333a 100%);
+}
+.profile-head-row { display: flex; align-items: flex-end; gap: 12px; margin-top: -40px; position: relative; z-index: 1; }
+.contact-profile-head .avatar.big.contact-profile-avatar {
+  width: 84px; height: 84px; font-size: 40px; margin: 0; flex: none;
+  border: 3px solid rgba(242,255,252,.9);
+  box-shadow: 0 6px 18px rgba(0,0,0,.45);
+}
+.contact-profile-head .avatar.big.contact-profile-avatar .crown { top: -18px; right: -9px; font-size: 24px; }
+.profile-head-info { min-width: 0; padding-bottom: 2px; }
+.contact-profile-name { font-size: 21px; line-height: 1.15; }
+.contact-profile-chips { justify-content: flex-start; margin: 5px 0 0; }
+.contact-profile-phrase { font-size: 14px; margin: 6px 0 0; color: var(--muted); }
+/* Barra do nome discreta no perfil: só atrás do apelido */
+.contact-profile-name .nick.name-bar { padding: 1px 9px 2px; border-width: 1.5px; }
+@keyframes name-bar-glow { from { box-shadow: 0 0 4px var(--bglow); } to { box-shadow: 0 0 10px var(--bglow); } }
+/* Moldura encaixada: borda fina animada no cartão, sem mudar tamanho */
+.contact-profile-head.card-frame:not(.frame-padrao) {
+  border: 2px solid transparent; padding: 0 14px 14px; margin-bottom: 0;
+  background:
+    linear-gradient(180deg, rgba(8,38,44,.98), rgba(4,26,30,.98)) padding-box,
+    linear-gradient(120deg, var(--f1), var(--f2), var(--f3), var(--f2), var(--f1)) border-box;
+  background-size: auto, 300% 300%;
+}
+.contact-profile-head.card-frame:not(.frame-padrao) .contact-profile-avatar {
+  border-color: transparent;
+  background:
+    linear-gradient(rgba(4,26,30,.9), rgba(4,26,30,.9)) padding-box,
+    linear-gradient(140deg, var(--f1), var(--f3), var(--f2)) border-box;
+  box-shadow: 0 0 14px var(--fglow), 0 6px 18px rgba(0,0,0,.45);
+}
+.profile-stats { justify-content: flex-start; margin: 14px 0 2px; max-width: none; text-align: left; }
+.profile-stats > div { flex: 0 0 auto; padding-right: 22px; }
+.profile-stats > div + div { border-left: none; padding-left: 22px; border-left: 1px solid rgba(45,212,191,.22); }
+.profile-stats strong { font-size: 17px; }
+.profile-access-banner { margin: 12px 0 0; max-width: none; text-align: left; }
+.contact-profile-actions { justify-content: flex-start; }

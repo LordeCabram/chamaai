@@ -4077,10 +4077,14 @@ function renderContactProfile() {
   $('contact-profile-body').innerHTML = `
     <div class="contact-profile-head ${cardFrameClass(p)}">
       <div class="profile-cover" aria-hidden="true"></div>
-      <div class="avatar big contact-profile-avatar ${levelClass(p)}${hasStatus ? ' has-status' : ''}">${avatarHtml(p)}</div>
-      <div class="contact-profile-name">${nameHtml(p)}</div>
-      <div class="contact-profile-chips">${levelChipHtml(p)}<span class="sub"><span class="dot ${esc(p.status)}"></span> ${esc(statusLabel(p.status))}</span></div>
-      ${p.phrase ? `<p class="contact-profile-phrase">💭 ${esc(p.phrase)}</p>` : ''}
+      <div class="profile-head-row">
+        <div class="avatar big contact-profile-avatar ${levelClass(p)}${hasStatus ? ' has-status' : ''}">${avatarHtml(p)}</div>
+        <div class="profile-head-info">
+          <div class="contact-profile-name">${nameHtml(p)}</div>
+          <div class="contact-profile-chips">${levelChipHtml(p)}<span class="sub"><span class="dot ${esc(p.status)}"></span> ${esc(statusLabel(p.status))}</span></div>
+          ${p.phrase ? `<p class="contact-profile-phrase">💭 ${esc(p.phrase)}</p>` : ''}
+        </div>
+      </div>
       <div class="profile-stats">
         <div><strong>${p.followersCount || 0}</strong><span>${p.followersCount === 1 ? 'seguidor' : 'seguidores'}</span></div>
         <div><strong>${p.followingCount || 0}</strong><span>seguindo</span></div>
@@ -4097,9 +4101,7 @@ function renderContactProfile() {
       </div>
       ${p.online ? '' : '<p class="muted">Offline agora — a mensagem chega quando entrar. 💬</p>'}` : ''}
     </div>
-    ${photosSection}
-    ${statusSection}
-    ${musicSection}
+    ${isContact ? `${statusSection}${musicSection}${photosSection}` : `${photosSection}${statusSection}${musicSection}`}
     ${zodiacSection}`;
 }
 async function addContactFromProfile(userId, btn) {
