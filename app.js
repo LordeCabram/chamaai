@@ -69,7 +69,7 @@ const LEGACY_WINK_KINDS = { '❤️': 'coracao', '😘': 'beijo', '🥳': 'confe
 // exemplo (compra pelo app em breve, sem cobrança real ainda). O
 // servidor valida a liberação; dono tem tudo liberado.
 const BACKGROUNDS = [
-  { id: 'azul-classico', label: 'Azul clássico', icon: '💙', premium: false },
+  { id: 'azul-classico', label: 'Verde-azulado oficial', icon: '🌊', premium: false },
   { id: 'verde-amarelo', label: 'Verde e amarelo', icon: '💚', premium: false },
   { id: 'rosa', label: 'Rosa', icon: '🌸', premium: false },
   { id: 'preto', label: 'Preto', icon: '🖤', premium: false },
@@ -740,12 +740,42 @@ async function loadMissions() {
   } catch { /* missões são bônus: se falhar, o app segue normal */ }
 }
 
-// ---------- Abas ----------
+// ---------- Navegação inferior + botão central de fogo 🔥 ----------
+// Barra fixa no canto de baixo da tela (design aprovado pelo wilton):
+// Contatos | Fotos | 🔥 Chamar | Missões | Músicas. O fogo abre o menu
+// com Vídeo (roleta), Radar (pessoas perto) e Live (em breve).
 document.querySelectorAll('#main-tabs .tab').forEach((tab) => {
   tab.addEventListener('click', () => switchTab(tab.dataset.tab));
 });
+function closeFireMenu() {
+  $('fire-menu').classList.add('hidden');
+  $('btn-fire').setAttribute('aria-expanded', 'false');
+}
+$('btn-fire').addEventListener('click', (e) => {
+  e.stopPropagation();
+  const menu = $('fire-menu');
+  const opening = menu.classList.contains('hidden');
+  menu.classList.toggle('hidden', !opening);
+  $('btn-fire').setAttribute('aria-expanded', opening ? 'true' : 'false');
+});
+document.querySelectorAll('#fire-menu .fire-option').forEach((opt) => {
+  opt.addEventListener('click', () => {
+    closeFireMenu();
+    if (opt.dataset.fire === 'video') switchTab('video');
+    else if (opt.dataset.fire === 'radar') switchTab('radar');
+    else toast('🔴 Live em breve! Estamos preparando as salas ao vivo do ChamaAí. 📣');
+  });
+});
+// Tocar fora do menu (ou apertar Esc) fecha o menu do fogo.
+document.addEventListener('click', (e) => {
+  if (!$('fire-menu').classList.contains('hidden') && !e.target.closest('#main-tabs')) closeFireMenu();
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeFireMenu(); });
 function switchTab(name) {
+  closeFireMenu();
   document.querySelectorAll('#main-tabs .tab').forEach((t) => t.classList.toggle('active', t.dataset.tab === name));
+  // Vídeo e Radar moram no botão de fogo: ele acende quando estão abertos.
+  $('btn-fire').classList.toggle('active', name === 'video' || name === 'radar');
   for (const page of ['contacts', 'radar', 'video', 'conversation', 'photos', 'missions', 'music']) {
     $('tab-' + page).classList.toggle('hidden', page !== name);
   }
@@ -1981,6 +2011,10 @@ function updateToggleButtons() {
   }
 }
 function setCallButtons() {
+  // Durante a videochamada a barra inferior some, para não cobrir os
+  // controles da chamada; ela volta sozinha ao encerrar.
+  document.body.classList.toggle('in-call', state.inCall);
+  if (state.inCall) closeFireMenu();
   $('btn-random').classList.toggle('hidden', state.inCall || state.searching);
   $('btn-next').classList.toggle('hidden', !state.inCall);
   $('btn-end').classList.toggle('hidden', !(state.inCall || state.searching));

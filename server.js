@@ -385,7 +385,7 @@ function canUsePhotoEffect(user, effect) {
 // preço de exemplo; a estrutura de compra futura é ownedBackgrounds
 // (ids que a conta já comprou). Dono: tudo liberado (regra do dono).
 const BACKGROUNDS = [
-  { id: 'azul-classico', label: 'Azul clássico', premium: false },
+  { id: 'azul-classico', label: 'Verde-azulado oficial', premium: false },
   { id: 'verde-amarelo', label: 'Verde e amarelo', premium: false },
   { id: 'rosa', label: 'Rosa', premium: false },
   { id: 'preto', label: 'Preto', premium: false },

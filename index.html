@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#06333a">
 <title>ChamaAí 📣 — vídeo chat</title>
 <link rel="stylesheet" href="style.css?v=20261209c">
 </head>
@@ -66,6 +67,9 @@
 
 <!-- App -->
 <section id="app" class="screen hidden">
+  <!-- Design oficial (montagem aprovada pelo wilton): marca com chama no
+       topo, cartão do perfil grande e opções na barra inferior. -->
+  <div class="app-brand" aria-label="ChamaAí"><span class="brand-flame" aria-hidden="true">🔥</span>Chama<span class="brand-ai">Aí</span></div>
   <header id="me-bar">
     <div id="me-avatar" class="avatar"></div>
     <div class="me-info">
@@ -78,15 +82,6 @@
     <button id="btn-profile" class="btn small">Perfil</button>
     <button id="btn-logout" class="btn small danger">Sair</button>
   </header>
-
-  <nav id="main-tabs">
-    <button data-tab="contacts" class="tab active">👥 Contatos</button>
-    <button data-tab="radar" class="tab">📡 Radar</button>
-    <button data-tab="video" class="tab">🎥 Vídeo</button>
-    <button data-tab="photos" class="tab">📷 Fotos</button>
-    <button data-tab="missions" class="tab">🎯 Missões</button>
-    <button data-tab="music" class="tab">🎵 Músicas</button>
-  </nav>
 
   <!-- Contatos -->
   <div id="tab-contacts" class="tab-page">
@@ -292,6 +287,44 @@
       <button class="btn primary" type="submit">Enviar</button>
     </form>
   </div>
+
+  <!-- Navegação inferior fixa (design aprovado pelo wilton): opções
+       organizadas no canto de baixo da tela, botão central de fogo 🔥
+       abre Vídeo, Radar e Live. -->
+  <nav id="main-tabs" aria-label="Navegação principal">
+    <button data-tab="contacts" class="tab nav-item active" type="button">
+      <span class="nav-icon" aria-hidden="true">👥</span><span class="nav-label">Contatos</span>
+    </button>
+    <button data-tab="photos" class="tab nav-item" type="button">
+      <span class="nav-icon" aria-hidden="true">📷</span><span class="nav-label">Fotos</span>
+    </button>
+    <div class="nav-center">
+      <button id="btn-fire" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Chamar: vídeo, radar ou live">🔥</button>
+      <span class="nav-label nav-center-label">Chamar</span>
+    </div>
+    <button data-tab="missions" class="tab nav-item" type="button">
+      <span class="nav-icon" aria-hidden="true">🎯</span><span class="nav-label">Missões</span>
+    </button>
+    <button data-tab="music" class="tab nav-item" type="button">
+      <span class="nav-icon" aria-hidden="true">🎵</span><span class="nav-label">Músicas</span>
+    </button>
+
+    <!-- Menu do botão de fogo -->
+    <div id="fire-menu" class="hidden" role="menu" aria-label="Chamar">
+      <button type="button" class="fire-option" data-fire="video" role="menuitem">
+        <span class="fire-icon" aria-hidden="true">🎥</span>
+        <span class="fire-text"><strong>Vídeo</strong><small>Roleta: chamar alguém</small></span>
+      </button>
+      <button type="button" class="fire-option" data-fire="radar" role="menuitem">
+        <span class="fire-icon" aria-hidden="true">📡</span>
+        <span class="fire-text"><strong>Radar</strong><small>Pessoas perto de você</small></span>
+      </button>
+      <button type="button" class="fire-option" data-fire="live" role="menuitem">
+        <span class="fire-icon" aria-hidden="true">🔴</span>
+        <span class="fire-text"><strong>Live</strong><small>Em breve 📣</small></span>
+      </button>
+    </div>
+  </nav>
 </section>
 
 <!-- Modal: chamada recebida -->
