@@ -2359,14 +2359,18 @@ $('avatar-choices').addEventListener('click', (e) => {
   state.pendingAvatar = 'emoji:' + btn.dataset.emoji;
   $('profile-avatar-preview').textContent = btn.dataset.emoji;
 });
-$('input-avatar').addEventListener('change', async (e) => {
-  const file = e.target.files[0];
+async function applyAvatarFile(file) {
   if (!file) return;
   try {
     const dataUrl = await resizeImage(file, 256);
     state.pendingAvatar = dataUrl;
     $('profile-avatar-preview').innerHTML = `<span class="avatar-fallback" aria-hidden="true">📣</span><img src="${dataUrl}" alt="" onerror="this.remove()">`;
   } catch { toast('Não consegui ler essa foto.'); }
+}
+$('input-avatar').addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  applyAvatarFile(file);
 });
 $('btn-profile-save').addEventListener('click', async () => {
   const signBefore = state.me.zodiac ? state.me.zodiac.id : null;
@@ -2437,6 +2441,202 @@ function resizeImage(file, maxSide) {
   });
 }
 
+// ---------- Câmera pra tirar foto 📷 (pedido do wilton, 2026-12-10) ----------
+// Onde a pessoa escolhe foto (perfil, capa, fotos/status e grupo) tem
+// dois botões: 📷 Tirar foto (câmera do aparelho, prévia ao vivo via
+// getUserMedia, virar frontal/traseira, tirar/usar/refazer) e
+// 🖼️ Galeria (input de arquivo de sempre). Sem permissão ou sem
+// câmera: aviso claro no modal e botão pra voltar pra galeria.
+// O stream é SEMPRE encerrado ao usar/cancelar/fechar/trocar de app,
+// pra não segurar a câmera do aparelho (lição da videochamada).
+const CAMERA_TITLES = {
+  avatar: '📷 Foto do perfil',
+  cover: '📷 Foto da capa',
+  post: '📷 Foto pro álbum',
+  group: '📷 Foto do grupo',
+};
+const cameraState = {
+  target: null,        // 'avatar' | 'cover' | 'post' | 'group'
+  galleryInput: null,  // input da galeria daquele lugar (fallback)
+  stream: null,
+  facing: 'user',      // 'user' frontal | 'environment' traseira
+  shotBlob: null,
+  shotUrl: '',
+  seq: 0,              // invalida getUserMedia de abertura já fechada
+};
+function cameraErrorText(err) {
+  const name = (err && err.name) || '';
+  if (name === 'NotAllowedError' || name === 'SecurityError') {
+    return 'Permissão da câmera negada. 📷 Permita a câmera nas configurações do navegador/app, ou toque em 🖼️ Galeria pra escolher uma foto pronta.';
+  }
+  if (name === 'NotFoundError' || name === 'OverconstrainedError' || name === 'DevicesNotFoundError') {
+    return 'Não achei câmera neste aparelho. 📷 Toque em 🖼️ Galeria pra escolher uma foto pronta.';
+  }
+  if (name === 'NotReadableError' || name === 'TrackStartError' || name === 'AbortError') {
+    return 'A câmera está ocupada por outro app/chamada. 📷 Feche o outro app e tente de novo, ou toque em 🖼️ Galeria.';
+  }
+  return 'Não consegui abrir a câmera neste aparelho. 📷 Toque em 🖼️ Galeria pra escolher uma foto pronta.';
+}
+function stopCameraStream() {
+  if (cameraState.stream) {
+    cameraState.stream.getTracks().forEach((t) => { try { t.stop(); } catch { /* já parou */ } });
+    cameraState.stream = null;
+  }
+  const video = $('camera-video');
+  if (video) video.srcObject = null;
+}
+function setCameraUi(mode, errorText) {
+  // mode: 'starting' | 'live' | 'shot' | 'error'
+  const video = $('camera-video');
+  const shot = $('camera-shot');
+  const err = $('camera-error');
+  video.classList.toggle('hidden', mode === 'shot' || mode === 'error');
+  video.classList.toggle('camera-mirror', cameraState.facing === 'user');
+  shot.classList.toggle('hidden', mode !== 'shot');
+  $('btn-camera-snap').classList.toggle('hidden', mode === 'shot');
+  $('btn-camera-snap').disabled = mode !== 'live';
+  $('btn-camera-flip').classList.toggle('hidden', mode === 'shot');
+  $('btn-camera-flip').disabled = mode !== 'live';
+  $('btn-camera-use').classList.toggle('hidden', mode !== 'shot');
+  $('btn-camera-retake').classList.toggle('hidden', mode !== 'shot');
+  err.textContent = errorText || '';
+  err.classList.toggle('hidden', mode !== 'error');
+  $('camera-hint').textContent = mode === 'shot'
+    ? 'Ficou boa? Toque em ✅ Usar foto, ou ↩️ Refazer pra tirar outra.'
+    : mode === 'error'
+      ? 'Sem câmera por aqui — a galeria resolve. 🖼️'
+      : 'Enquadre e toque em 📸 Tirar foto.';
+}
+async function startCamera() {
+  const seq = ++cameraState.seq;
+  stopCameraStream();
+  cameraState.shotBlob = null;
+  if (cameraState.shotUrl) { URL.revokeObjectURL(cameraState.shotUrl); cameraState.shotUrl = ''; }
+  setCameraUi('starting');
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    setCameraUi('error', 'Este navegador não abre a câmera por aqui. 📷 Toque em 🖼️ Galeria pra escolher uma foto pronta.');
+    return;
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: {
+        facingMode: { ideal: cameraState.facing },
+        width: { ideal: 1280 },
+        height: { ideal: 1280 },
+      },
+      audio: false,
+    });
+    if (seq !== cameraState.seq || $('camera-modal').classList.contains('hidden')) {
+      stream.getTracks().forEach((t) => { try { t.stop(); } catch { /* já parou */ } });
+      return;
+    }
+    cameraState.stream = stream;
+    const video = $('camera-video');
+    video.srcObject = stream;
+    try { await video.play(); } catch { /* autoplay muted/playsinline costuma ir */ }
+    setCameraUi('live');
+  } catch (err) {
+    if (seq !== cameraState.seq) return;
+    setCameraUi('error', cameraErrorText(err));
+  }
+}
+function openCamera(target, galleryInput) {
+  if (!CAMERA_TITLES[target]) return;
+  if (state.inCall) {
+    toast('Termine a chamada pra usar a câmera pra foto. 📷');
+    return;
+  }
+  cameraState.target = target;
+  cameraState.galleryInput = galleryInput || null;
+  cameraState.facing = 'user';
+  $('camera-title').textContent = CAMERA_TITLES[target];
+  $('camera-modal').classList.remove('hidden');
+  startCamera();
+}
+function closeCamera() {
+  cameraState.seq += 1;
+  stopCameraStream();
+  cameraState.shotBlob = null;
+  if (cameraState.shotUrl) { URL.revokeObjectURL(cameraState.shotUrl); cameraState.shotUrl = ''; }
+  $('camera-modal').classList.add('hidden');
+}
+function snapCameraPhoto() {
+  const video = $('camera-video');
+  if (!cameraState.stream || !video.videoWidth || !video.videoHeight) {
+    toast('A câmera ainda está abrindo. Espera um pouquinho e tenta de novo. 📷');
+    return;
+  }
+  const canvas = document.createElement('canvas');
+  canvas.width = video.videoWidth;
+  canvas.height = video.videoHeight;
+  const ctx = canvas.getContext('2d');
+  if (cameraState.facing === 'user') {
+    // Prévia frontal é espelhada (igual espelho); a foto sai igual à prévia.
+    ctx.translate(canvas.width, 0);
+    ctx.scale(-1, 1);
+  }
+  ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+  canvas.toBlob((blob) => {
+    if (!blob) { toast('Não consegui tirar a foto. Tenta de novo. 📷'); return; }
+    cameraState.shotBlob = blob;
+    if (cameraState.shotUrl) URL.revokeObjectURL(cameraState.shotUrl);
+    cameraState.shotUrl = URL.createObjectURL(blob);
+    $('camera-shot').src = cameraState.shotUrl;
+    setCameraUi('shot');
+  }, 'image/jpeg', 0.9);
+}
+function useCameraPhoto() {
+  const blob = cameraState.shotBlob;
+  const target = cameraState.target;
+  if (!blob || !target) return;
+  let file = blob;
+  try { file = new File([blob], 'foto-camera.jpg', { type: 'image/jpeg' }); } catch { /* blob serve */ }
+  closeCamera();
+  if (target === 'avatar') applyAvatarFile(file);
+  else if (target === 'cover') uploadCoverPhoto(file);
+  else if (target === 'post') applyPostPhotoFile(file);
+  else if (target === 'group') applyGroupAvatarFile(file);
+}
+// Botões 📷 Tirar foto (estáticos e dinâmicos, ex.: capa) por delegação.
+document.addEventListener('click', (ev) => {
+  const btn = ev.target.closest('[data-camera-for]');
+  if (!btn) return;
+  const row = btn.closest('.row');
+  const galleryInput = row ? row.querySelector('input[type="file"]') : null;
+  openCamera(btn.dataset.cameraFor, galleryInput);
+});
+$('btn-camera-snap').addEventListener('click', snapCameraPhoto);
+$('btn-camera-use').addEventListener('click', useCameraPhoto);
+$('btn-camera-retake').addEventListener('click', () => {
+  cameraState.shotBlob = null;
+  if (cameraState.shotUrl) { URL.revokeObjectURL(cameraState.shotUrl); cameraState.shotUrl = ''; }
+  if (cameraState.stream) setCameraUi('live');
+  else startCamera();
+});
+$('btn-camera-flip').addEventListener('click', () => {
+  cameraState.facing = cameraState.facing === 'user' ? 'environment' : 'user';
+  startCamera();
+});
+$('btn-camera-cancel').addEventListener('click', closeCamera);
+$('btn-camera-gallery').addEventListener('click', () => {
+  const input = cameraState.galleryInput;
+  closeCamera();
+  if (input) input.click();
+  else toast('Toque em 🖼️ Galeria pra escolher a foto.');
+});
+$('camera-modal').addEventListener('click', (ev) => {
+  if (ev.target === $('camera-modal')) closeCamera();
+});
+document.addEventListener('keydown', (ev) => {
+  if (ev.key === 'Escape' && !$('camera-modal').classList.contains('hidden')) closeCamera();
+});
+// Trocar de app/minimizar solta a câmera na hora.
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && !$('camera-modal').classList.contains('hidden')) closeCamera();
+});
+window.addEventListener('pagehide', () => {
+  if (!$('camera-modal').classList.contains('hidden')) closeCamera();
+});
 
 // ---------- Missões diárias e nível ----------
 // Fila de avisos: um toast de cada vez, sem um apagar o outro
@@ -3608,14 +3808,18 @@ $('group-create-emojis').addEventListener('click', (e) => {
   $('group-create-emoji').value = btn.dataset.groupEmoji;
   if (!state.pendingGroupAvatar) $('group-create-avatar').textContent = btn.dataset.groupEmoji;
 });
-$('input-group-avatar').addEventListener('change', async (e) => {
-  const file = e.target.files[0];
+async function applyGroupAvatarFile(file) {
   if (!file) return;
   try {
     state.pendingGroupAvatar = await resizeImage(file, 256);
     $('group-create-avatar').innerHTML =
       `<span class="avatar-fallback" aria-hidden="true">👥</span><img src="${state.pendingGroupAvatar}" alt="" onerror="this.remove()">`;
   } catch { toast('Não consegui ler essa foto.'); }
+}
+$('input-group-avatar').addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  applyGroupAvatarFile(file);
 });
 $('btn-group-create').addEventListener('click', async () => {
   const err = $('group-create-error');
@@ -4137,9 +4341,7 @@ function renderPhotoEffects() {
   $('photo-effects').innerHTML = photoEffectsHtml(levelOf(state.me), state.photoEffect,
     !!(state.me && (state.me.photoEffectsUnlocked || state.me.fullAccessUnlocked)));
 }
-$('input-post-photo').addEventListener('change', async (e) => {
-  const file = e.target.files[0];
-  e.target.value = '';
+async function applyPostPhotoFile(file) {
   if (!file) return;
   try {
     state.pendingPhoto = await resizeImage(file, 1080);
@@ -4163,6 +4365,11 @@ $('input-post-photo').addEventListener('change', async (e) => {
     $('photo-editor').classList.remove('hidden');
     $('photo-editor').scrollIntoView({ behavior: 'smooth', block: 'start' });
   } catch { toast('Não consegui ler essa foto.'); }
+}
+$('input-post-photo').addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  applyPostPhotoFile(file);
 });
 $('photo-filters').addEventListener('click', (e) => {
   const btn = e.target.closest('[data-filter]');
@@ -4390,7 +4597,8 @@ function coverOptionsHtml() {
     <h3>🖼️ Capa do perfil</h3>
     <p class="muted">Foto própria é livre pra todo mundo 📷. Capa basiquinha e de desenho é <strong>troca por chamas 🔁</strong>: ganhou fogos, troca pelo item e ele fica seu pra sempre. Capa <strong>realista é prêmio por nível 🎯</strong> — chegou no nível, ganhou e escolhe. Seu saldo trocável é <strong>🔁 ${myFlameBalance()} ${myFlameBalance() === 1 ? 'chama' : 'chamas'}</strong> (total recebido: 🔥 ${myFlames()}) e você está no <strong>nível ${myLevel()} · ${COVER_LEVEL_NAMES[myLevel()]}</strong>. Quem visita seu perfil vê a capa. 📣</p>
     <div class="row wrap cover-options-actions">
-      <label class="btn primary file-btn">${hasPhoto ? '📷 Trocar foto da capa' : '📷 Enviar foto própria'}<input class="input-cover-photo" type="file" accept="image/*" hidden></label>
+      <button type="button" class="btn primary" data-camera-for="cover">📷 Tirar foto</button>
+      <label class="btn file-btn">🖼️ Galeria<input class="input-cover-photo" type="file" accept="image/*" hidden></label>
       ${hasPhoto ? '<button type="button" class="btn" data-cover-remove>🗑️ Remover foto</button>' : ''}
       <button type="button" class="btn" data-cover-default ${isDefault ? 'disabled' : ''}>🌇 ${isDefault ? 'Padrão em uso' : 'Voltar ao padrão'}</button>
     </div>

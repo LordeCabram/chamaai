@@ -173,8 +173,11 @@
 
   <!-- Fotos: postar na galeria e/ou status de 24h -->
   <div id="tab-photos" class="tab-page hidden">
-    <label class="btn primary file-btn">📷 Postar foto<input id="input-post-photo" type="file" accept="image/*" hidden></label>
-    <p class="muted">Poste na galeria do seu perfil e/ou como status de 24 horas. O status é privado: só seus contatos aceitos veem. 🔒</p>
+    <div class="row wrap photo-source-row" role="group" aria-label="Postar foto: câmera ou galeria">
+      <button class="btn primary" type="button" data-camera-for="post">📷 Tirar foto pro álbum</button>
+      <label class="btn file-btn">🖼️ Galeria<input id="input-post-photo" type="file" accept="image/*" hidden></label>
+    </div>
+    <p class="muted">Tire foto na hora 📷 ou escolha da galeria 🖼️ e salve no álbum do seu perfil e/ou como status de 24 horas. O status é privado: só seus contatos aceitos veem. 🔒</p>
 
     <div id="photo-editor" class="hidden">
       <canvas id="photo-preview" aria-label="Prévia da foto com filtro e efeito"></canvas>
@@ -481,7 +484,10 @@
     <h2>Meu perfil</h2>
     <div id="profile-avatar-preview" class="avatar big"></div>
     <div class="row wrap" id="avatar-choices"></div>
-    <label class="btn file-btn">Trocar foto de exibição<input id="input-avatar" type="file" accept="image/*" hidden></label>
+    <div class="row wrap photo-source-row" role="group" aria-label="Foto de exibição: câmera ou galeria">
+      <button class="btn primary" type="button" data-camera-for="avatar">📷 Tirar foto</button>
+      <label class="btn file-btn">🖼️ Galeria<input id="input-avatar" type="file" accept="image/*" hidden></label>
+    </div>
     <label>Apelido<input id="profile-nickname" type="text" maxlength="40"></label>
     <div class="muted">Enfeitar o apelido (toca pra colocar no nome):</div>
     <div class="row wrap" id="name-decor"></div>
@@ -594,7 +600,10 @@
     <label>Nome do grupo<input id="group-create-name" type="text" maxlength="60" placeholder="Ex.: Família, Galera do jogo…"></label>
     <label>Emoji do grupo (opcional)<input id="group-create-emoji" type="text" maxlength="8" placeholder="👥"></label>
     <div class="row wrap" id="group-create-emojis" aria-label="Escolher emoji do grupo"></div>
-    <label class="btn file-btn">Foto do grupo (opcional)<input id="input-group-avatar" type="file" accept="image/*" hidden></label>
+    <div class="row wrap photo-source-row" role="group" aria-label="Foto do grupo: câmera ou galeria">
+      <button class="btn" type="button" data-camera-for="group">📷 Tirar foto</button>
+      <label class="btn file-btn">🖼️ Galeria<input id="input-group-avatar" type="file" accept="image/*" hidden></label>
+    </div>
     <h3>Quem vai entrar?</h3>
     <p class="muted">Só contatos aceitos. Você é o admin do grupo. 👑</p>
     <div id="group-create-members" class="group-member-picker"></div>
@@ -627,6 +636,30 @@
       <button id="photos-next" class="btn" type="button">Próxima ➡️</button>
     </div>
     <button id="photos-close" class="btn primary" type="button">Fechar</button>
+  </div>
+</div>
+
+<!-- Modal: câmera pra tirar foto (perfil, capa, fotos/status, grupo).
+     Prévia ao vivo via getUserMedia; sem permissão/câmera, aviso claro
+     e botão pra voltar pra galeria. O stream é sempre encerrado ao
+     fechar/usar/cancelar/trocar de app (não segurar a câmera). -->
+<div id="camera-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="camera-title">
+  <div class="card camera-card">
+    <h2 id="camera-title">📷 Tirar foto</h2>
+    <p id="camera-hint" class="muted">Enquadre e toque em 📸 Tirar foto.</p>
+    <div class="camera-stage">
+      <video id="camera-video" autoplay playsinline muted aria-label="Prévia da câmera"></video>
+      <img id="camera-shot" class="hidden" alt="Foto tirada, aguardando confirmação">
+    </div>
+    <p id="camera-error" class="error hidden" role="alert"></p>
+    <div class="row wrap camera-actions">
+      <button id="btn-camera-flip" class="btn" type="button">🔄 Virar câmera</button>
+      <button id="btn-camera-snap" class="btn primary" type="button">📸 Tirar foto</button>
+      <button id="btn-camera-use" class="btn primary hidden" type="button">✅ Usar foto</button>
+      <button id="btn-camera-retake" class="btn hidden" type="button">↩️ Refazer</button>
+      <button id="btn-camera-gallery" class="btn" type="button">🖼️ Galeria</button>
+      <button id="btn-camera-cancel" class="btn" type="button">✖️ Cancelar</button>
+    </div>
   </div>
 </div>
 
