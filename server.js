@@ -1063,16 +1063,56 @@ function photoVisible(p, at = Date.now()) {
 // de visibilidade da foto — lista nenhuma carrega áudio pesado.
 function photoMusicMeta(p) {
   const m = p && p.music;
-  if (!m || typeof m !== 'object' || typeof m.clip !== 'string' || !m.clip) return null;
+  if (!m || typeof m !== 'object') return null;
+  const hasClip = typeof m.clip === 'string' && !!m.clip;
+  const hasPreview = m.source === 'online' &&
+    typeof m.previewUrl === 'string' && !!m.previewUrl;
+  if (!hasClip && !hasPreview) return null;
   return {
     title: typeof m.title === 'string' && m.title ? m.title : 'Música',
+    artist: typeof m.artist === 'string' ? m.artist : '',
+    source: hasPreview ? 'online' : 'device',
     seconds: Number(m.seconds) || 0,
   };
+}
+// Prévia oficial online (iTunes): só URL https dos domínios da Apple,
+// nada de link qualquer nem música inteira hospedada aqui.
+function validOnlinePreviewUrl(value) {
+  if (typeof value !== 'string' || value.length > 600) return false;
+  let u;
+  try { u = new URL(value); } catch { return false; }
+  if (u.protocol !== 'https:') return false;
+  const host = u.hostname.toLowerCase();
+  const appleHost = host === 'itunes.apple.com' || host.endsWith('.itunes.apple.com') ||
+    host === 'mzstatic.com' || host.endsWith('.mzstatic.com');
+  return appleHost && /\.(m4a|mp3|aac)$/i.test(u.pathname);
 }
 function parsePhotoMusic(raw) {
   if (raw == null) return { music: null };
   if (typeof raw !== 'object' || Array.isArray(raw)) {
     return { error: 'Música da foto inválida.' };
+  }
+  if (raw.source === 'online' || raw.previewUrl !== undefined) {
+    if (!validOnlinePreviewUrl(raw.previewUrl)) {
+      return { error: 'Prévia online inválida. Busque a música de novo. 🌐' };
+    }
+    const start = Number(raw.start) || 0;
+    const secs = Number(raw.seconds);
+    if (!Number.isFinite(start) || start < 0 || start > 29 ||
+        !Number.isFinite(secs) || secs <= 0 ||
+        secs > MAX_PHOTO_MUSIC_SECONDS + 0.5 || start + secs > 30.5) {
+      return { error: `O trecho da prévia pode ter até ${MAX_PHOTO_MUSIC_SECONDS} segundos.` };
+    }
+    return {
+      music: {
+        source: 'online',
+        title: clean(raw.title, 120) || 'Música',
+        artist: clean(raw.artist, 120),
+        previewUrl: raw.previewUrl,
+        start: Math.round(start * 10) / 10,
+        seconds: Math.round(secs * 10) / 10,
+      },
+    };
   }
   const clip = typeof raw.clip === 'string' ? raw.clip : '';
   if (!/^data:audio\/(wav|mpeg|mp4|ogg|webm|x-m4a|aac);base64,/.test(clip)) {
@@ -1087,7 +1127,9 @@ function parsePhotoMusic(raw) {
   }
   return {
     music: {
+      source: 'device',
       title: clean(raw.title, 120) || 'Música',
+      artist: clean(raw.artist, 120),
       clip,
       seconds: Math.round(seconds * 10) / 10,
     },
@@ -2844,12 +2886,14 @@ app.get('/api/photos/:photoId/music', auth, (req, res) => {
   if (!canHear) {
     return res.status(403).json({ error: 'Siga a pessoa para ouvir a música das fotos públicas dela. 👥' });
   }
+  const meta = photoMusicMeta(photo);
   res.json({
-    music: {
-      title: photoMusicMeta(photo).title,
-      seconds: photoMusicMeta(photo).seconds,
-      clip: photo.music.clip,
-    },
+    music: meta.source === 'online'
+      ? { title: meta.title, artist: meta.artist, source: 'online',
+          seconds: meta.seconds, start: Number(photo.music.start) || 0,
+          previewUrl: photo.music.previewUrl }
+      : { title: meta.title, artist: meta.artist, source: 'device',
+          seconds: meta.seconds, clip: photo.music.clip },
   });
 });
 
