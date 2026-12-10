@@ -240,6 +240,23 @@ function levelForPoints(points) {
   const next = LEVELS.find((l) => l.level === current.level + 1) || null;
   return { ...current, next, pointsToNext: next ? next.points - (points || 0) : 0 };
 }
+// Borda escolhida: quem desbloqueou várias bordas (subiu de nível) pode
+// escolher qual usar, em vez de ficar sempre com a do nível atual.
+// chosenBorder = nível da borda (1-6) ou null/ausente = automática
+// (segue o nível). Banco antigo sem o campo = automática. A conta do
+// dono tem todas as bordas liberadas (regra do dono).
+function unlockedBorderLevel(u) {
+  ensureOwnerLevel(u);
+  return isOwnerAccount(u) ? LEVELS.length : levelForPoints(u.points).level;
+}
+function chosenBorderOf(u) {
+  const c = u ? u.chosenBorder : null;
+  if (Number.isInteger(c) && c >= 1 && c <= LEVELS.length && c <= unlockedBorderLevel(u)) return c;
+  return null; // automática (ou valor antigo/inválido: ignora sem quebrar)
+}
+function borderLevelOf(u) {
+  return chosenBorderOf(u) || levelForPoints(u ? u.points : 0).level;
+}
 function todayKey(at = new Date()) {
   // Data do dia em America/Sao_Paulo (YYYY-MM-DD), para a virada das missões.
   const parts = new Intl.DateTimeFormat('en-CA', {
@@ -286,6 +303,8 @@ function missionsPayload(u) {
     levelName: lvl.name,
     nextLevel: lvl.next ? { level: lvl.next.level, name: lvl.next.name, points: lvl.next.points } : null,
     pointsToNext: lvl.pointsToNext,
+    border: borderLevelOf(u),
+    chosenBorder: chosenBorderOf(u),
     pointsToday: d.pointsToday,
     maxPointsToday: MAX_POINTS_PER_DAY,
     missions: MISSIONS.map((m) => ({
@@ -366,6 +385,10 @@ function publicProfile(u, includeNowPlaying = false) {
     points: typeof u.points === 'number' ? u.points : 0,
     level: levelForPoints(u.points).level,
     levelName: levelForPoints(u.points).name,
+    // Borda em uso (escolhida ou automática), separada do nível real:
+    // o selo "Nv X" continua mostrando o nível de verdade.
+    border: borderLevelOf(u),
+    borderName: LEVELS[borderLevelOf(u) - 1].name,
     flames: flamesReceivedCount(u.id),
     nowPlaying: includeNowPlaying && u.showNowPlaying && typeof u.nowPlaying === 'string'
       ? u.nowPlaying : '',
@@ -379,6 +402,7 @@ function ownProfile(u) {
     nowPlaying: u.nowPlaying || '',
     showNowPlaying: u.showNowPlaying !== false,
     radarOptIn: !!u.radarOptIn,
+    chosenBorder: chosenBorderOf(u),
   };
 }
 // Arredonda para ~1 km: guardamos só o suficiente para faixas de distância.
@@ -526,7 +550,7 @@ app.post('/api/register', async (req, res) => {
     nickname, nameColor: '', phrase: '', avatar: '', status: 'online',
     nowPlaying: '', showNowPlaying: true,
     radarOptIn: false, lat: null, lng: null, createdAt: now(),
-    points: WELCOME_POINTS, welcomeBonus: true, missions: null,
+    points: WELCOME_POINTS, welcomeBonus: true, missions: null, chosenBorder: null,
     pendingToasts: [{ welcomeBonus: { points: WELCOME_POINTS } }],
   };
   db.users.push(user);
@@ -564,6 +588,23 @@ app.get('/api/missions', auth, (req, res) => {
 app.patch('/api/me', auth, (req, res) => {
   const u = req.user;
   const b = req.body || {};
+  // Borda escolhida: null = automática (segue o nível); 1-6 = borda
+  // daquele nível, só se já desbloqueada (dono: todas liberadas).
+  let pendingBorder;
+  if (b.chosenBorder !== undefined) {
+    if (b.chosenBorder === null) {
+      pendingBorder = null;
+    } else if (Number.isInteger(b.chosenBorder) && b.chosenBorder >= 1 && b.chosenBorder <= LEVELS.length) {
+      if (b.chosenBorder > unlockedBorderLevel(u)) {
+        return res.status(403).json({
+          error: `A borda ${LEVELS[b.chosenBorder - 1].name} ainda não foi desbloqueada. Suba para o nível ${b.chosenBorder} nas missões para liberar. 🎯`,
+        });
+      }
+      pendingBorder = b.chosenBorder;
+    } else {
+      return res.status(400).json({ error: 'Borda inválida.' });
+    }
+  }
   if (b.nickname !== undefined) {
     const v = clean(b.nickname, 40);
     if (!v) return res.status(400).json({ error: 'Apelido não pode ficar vazio.' });
@@ -593,8 +634,9 @@ app.patch('/api/me', auth, (req, res) => {
     u.radarOptIn = !!b.radarOptIn;
     if (!u.radarOptIn) { u.lat = null; u.lng = null; }
   }
+  if (pendingBorder !== undefined) u.chosenBorder = pendingBorder;
   saveDb();
-  broadcastPresence(u.id);
+  broadcastPresence(u.id); // contatos veem a borda nova na hora
   res.json({ user: ownProfile(u) });
 });
 

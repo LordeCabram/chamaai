@@ -145,17 +145,25 @@ function levelOf(user) {
 function levelNameOf(user) {
   return (user && user.levelName) || LEVEL_NAMES[levelOf(user)];
 }
-function levelClass(user) { return 'lvl-' + levelOf(user); }
+// Borda em uso: a escolhida pela pessoa (quem desbloqueou várias pode
+// escolher qual usar) ou, sem escolha, a do nível atual. O selo "Nv X"
+// continua mostrando o nível real; a coroa só aparece com a borda
+// Lenda em uso.
+function borderOf(user) {
+  if (user && user.border >= 1 && user.border <= 6) return user.border;
+  return levelOf(user);
+}
+function levelClass(user) { return 'lvl-' + borderOf(user); }
 function levelChipHtml(user) {
   const lvl = levelOf(user);
-  return `<span class="level-chip lvl-${lvl}" title="Nível ${lvl} ${esc(levelNameOf(user))}">${lvl === 6 ? '👑 ' : ''}Nv ${lvl} ${esc(levelNameOf(user))}</span>`;
+  return `<span class="level-chip lvl-${lvl}" title="Nível ${lvl} ${esc(levelNameOf(user))}">${borderOf(user) === 6 ? '👑 ' : ''}Nv ${lvl} ${esc(levelNameOf(user))}</span>`;
 }
 function avatarHtml(user) {
   const a = user && typeof user.avatar === 'string' ? user.avatar : '';
   const inner = a.startsWith('data:image/') ? `<img src="${a}" alt="">`
     : a.startsWith('emoji:') ? esc(a.slice(6)) : '📣';
-  // Lenda (nível 6) ganha a coroa sobre a foto.
-  return inner + (levelOf(user) === 6 ? '<span class="crown" aria-hidden="true">👑</span>' : '');
+  // Borda Lenda em uso ganha a coroa sobre a foto.
+  return inner + (borderOf(user) === 6 ? '<span class="crown" aria-hidden="true">👑</span>' : '');
 }
 // Aplica a borda do nível num elemento .avatar já existente na tela.
 function paintAvatar(el, user) {
@@ -280,7 +288,54 @@ function renderMe() {
     np.textContent = '🎵 ouvindo: ' + me.nowPlaying;
     np.classList.remove('hidden');
   } else np.classList.add('hidden');
+  renderBorderPicker();
 }
+
+// ---------- Minha borda (escolher entre as desbloqueadas) ----------
+function renderBorderPicker() {
+  const box = $('border-picker');
+  if (!box || !state.me) return;
+  const me = state.me;
+  const myLevel = levelOf(me);
+  const chosen = (me.chosenBorder >= 1 && me.chosenBorder <= 6) ? me.chosenBorder : null;
+  const preview = (border) => {
+    const fake = { ...me, border };
+    return `<span class="avatar border-preview lvl-${border}">${avatarHtml(fake)}</span>`;
+  };
+  const auto = `
+    <button type="button" class="border-option${chosen === null ? ' selected' : ''}" data-border="auto">
+      ${preview(myLevel)}
+      <span class="border-name">Automática</span>
+      <span class="border-sub">segue seu nível</span>
+    </button>`;
+  const options = [1, 2, 3, 4, 5, 6].map((n) => {
+    const locked = n > myLevel;
+    return `
+    <button type="button" class="border-option${chosen === n ? ' selected' : ''}${locked ? ' locked' : ''}"
+      data-border="${n}" ${locked ? 'disabled' : ''}>
+      ${preview(n)}
+      <span class="border-name">${locked ? '🔒 ' : ''}${LEVEL_NAMES[n]}</span>
+      <span class="border-sub">${locked ? `nível ${n} · ${LEVEL_POINTS[n - 1]} pts` : 'desbloqueada'}</span>
+    </button>`;
+  }).join('');
+  box.innerHTML = auto + options;
+}
+$('border-picker').addEventListener('click', async (ev) => {
+  const btn = ev.target.closest('[data-border]');
+  if (!btn || btn.disabled || !state.me) return;
+  const value = btn.dataset.border === 'auto' ? null : Number(btn.dataset.border);
+  try {
+    const data = await api('/api/me', { method: 'PATCH', body: { chosenBorder: value } });
+    state.me = { ...state.me, ...data.user };
+    renderMe();
+    paintAvatar($('level-avatar'), state.me);
+    toast(value === null
+      ? 'Borda automática: ela segue o seu nível. 📣'
+      : `Borda ${LEVEL_NAMES[value]} em uso! 📣`);
+  } catch (ex) {
+    toast(ex.message);
+  }
+});
 $('btn-profile').addEventListener('click', () => {
   const me = state.me;
   state.pendingAvatar = me.avatar || '';
@@ -418,7 +473,10 @@ async function loadMissions() {
     state.me.points = data.points;
     state.me.level = data.level;
     state.me.levelName = data.levelName;
+    state.me.border = data.border;
+    state.me.chosenBorder = data.chosenBorder;
     renderMe();
+    renderBorderPicker();
     paintAvatar($('level-avatar'), state.me);
     $('level-title').innerHTML = `🎯 Nível ${data.level} — ${esc(data.levelName)}`;
     $('level-points').textContent = `${data.points} pontos no total`;

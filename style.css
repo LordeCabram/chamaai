@@ -491,3 +491,23 @@ body.nudge { animation: nudge .45s ease-in-out 3; }
 .flame-info { flex: 1; min-width: 0; }
 .flame-who { font-weight: 700; }
 .flame-info .sub { color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Seletor "Minha borda": prévia da foto com cada borda desbloqueada */
+.border-picker {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;
+  margin: 8px 0 4px;
+}
+.border-option {
+  display: flex; flex-direction: column; align-items: center; gap: 3px;
+  background: #fff; border: 2px solid #d4e9f4; border-radius: 14px;
+  padding: 10px 4px 8px; cursor: pointer; font: inherit; color: inherit;
+}
+.border-option.selected { border-color: #1a9e4b; background: #eafff1; }
+.border-option.locked { opacity: .55; cursor: not-allowed; }
+.border-option .avatar.border-preview {
+  width: 46px; height: 46px; font-size: 22px; margin-top: 8px;
+  display: flex; align-items: center; justify-content: center;
+}
+.border-option .avatar.border-preview img { width: 100%; height: 100%; object-fit: cover; }
+.border-name { font-size: 12px; font-weight: 800; }
+.border-sub { font-size: 10px; color: #5b6b72; text-align: center; }
