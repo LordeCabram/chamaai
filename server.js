@@ -1608,6 +1608,11 @@ const DAYS_IN_MONTH = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 // Aceita {birthDay, birthMonth} ou {birthDate: 'DD/MM'}; null/'' limpa.
 // Retorna {day, month}, null (limpar) ou undefined (não veio no corpo).
 // Lança Error com mensagem pt-BR se a data for inválida.
+// "5/9" e "05/09" são a mesma data guardada (comparação sem revalidar).
+function formatBirthKey(v) {
+  const m = typeof v === 'string' ? v.trim().match(/^(\d{1,2})\/(\d{1,2})$/) : null;
+  return m ? m[1].padStart(2, '0') + '/' + m[2].padStart(2, '0') : '';
+}
 function parseBirth(body) {
   if (!body || (body.birthDay === undefined && body.birthMonth === undefined && body.birthDate === undefined)) return undefined;
   if (body.birthDate === null || body.birthDate === '') return null;
@@ -1695,7 +1700,7 @@ function publicProfile(u, includeNowPlaying = false, viewerId = null, includeCov
     // nunca na lista de contatos/radar/chamada.
     coverBackground: coverBackgroundOf(u),
     coverPhoto: includeCoverPhoto ? cleanCoverPhoto(u) : '',
-    status: online.has(u.id) ? (u.status || 'online') : 'offline',
+    status: online.has(u.id) ? (STATUSES.includes(u.status) ? u.status : 'online') : 'offline',
     online: online.has(u.id),
     // Pontuação é PRIVADA (regra do wilton): público/contatos NÃO
     // veem quantos pontos o outro tem — só nível/borda visuais.
@@ -1745,7 +1750,7 @@ function ownProfile(u) {
     followerPoints: followerPointsOf(u.id),
     followerPointsEach: FOLLOWER_POINTS_EACH,
     email: u.email,
-    status: u.status || 'online',
+    status: STATUSES.includes(u.status) ? u.status : 'online',
     nowPlaying: u.nowPlaying || '',
     showNowPlaying: u.showNowPlaying !== false,
     city: u.city || '',
@@ -2206,7 +2211,7 @@ app.get('/api/owner/profiles', auth, (req, res) => {
         levelName: lvl.name,
         border: borderLevelOf(u),
         online: online.has(u.id),
-        status: online.has(u.id) ? (u.status || 'online') : 'offline',
+        status: online.has(u.id) ? (STATUSES.includes(u.status) ? u.status : 'online') : 'offline',
         createdAt: created,
         followersCount: followersCountOf(u.id),
       };
@@ -2349,26 +2354,42 @@ app.patch('/api/me', auth, (req, res) => {
       pendingCover = { coverPhoto: '', coverBackground: '' };
     }
   }
+  // Perfil (correção 2026-12-10, cidade do wilton): valida TUDO antes
+  // de mexer na conta — erro num campo não pode salvar metade nem
+  // bloquear campo certo (ex.: cidade "Rio de Janeiro"). Valor antigo
+  // fora da lista se cura sozinho (status 'offline'/'' -> 'online',
+  // cor desconhecida -> padrão) e foto/nascimento SEM mudança não são
+  // revalidados: o que já estava guardado não derruba o salvamento.
+  let pendingNickname, pendingNameColor, pendingPhrase, pendingCity,
+    pendingShowCity, pendingStatus, pendingNowPlaying, pendingShowNowPlaying,
+    pendingRadarOptIn, pendingAvatar;
   if (b.nickname !== undefined) {
     const v = clean(b.nickname, 40);
-    if (!v) return res.status(400).json({ error: 'Apelido não pode ficar vazio.' });
-    u.nickname = v;
+    if (!v && clean(u.nickname, 40)) return res.status(400).json({ error: 'Apelido não pode ficar vazio.' });
+    if (v) pendingNickname = v;
   }
   if (b.nameColor !== undefined) {
-    if (!NAME_COLORS.includes(b.nameColor)) return res.status(400).json({ error: 'Cor do apelido inválida.' });
-    u.nameColor = b.nameColor;
+    pendingNameColor = NAME_COLORS.includes(b.nameColor) ? b.nameColor : '';
   }
-  if (b.phrase !== undefined) u.phrase = clean(b.phrase, 120);
-  if (b.city !== undefined) u.city = clean(b.city, 60);
-  if (b.showCity !== undefined) u.showCity = !!b.showCity;
+  if (b.phrase !== undefined) pendingPhrase = clean(b.phrase, 120);
+  if (b.city !== undefined) pendingCity = clean(b.city, 60);
+  if (b.showCity !== undefined) pendingShowCity = !!b.showCity;
   if (b.status !== undefined) {
-    if (!STATUSES.includes(b.status)) return res.status(400).json({ error: 'Status inválido.' });
-    u.status = b.status;
+    pendingStatus = STATUSES.includes(b.status) ? b.status : 'online';
   }
   // Data de nascimento (opcional, privada): define o signo-presente.
+  // Igual à já guardada = sem mudança, não revalida (banco antigo).
   let pendingBirth;
-  try { pendingBirth = parseBirth(b); } catch (e) { return res.status(400).json({ error: e.message }); }
-  if (b.avatar !== undefined) {
+  const storedBirth = u.birthDay
+    ? String(u.birthDay).padStart(2, '0') + '/' + String(u.birthMonth).padStart(2, '0') : null;
+  const sameBirth = (typeof b.birthDate === 'string' && storedBirth
+      && formatBirthKey(b.birthDate) === storedBirth)
+    || (b.birthDay !== undefined && Number(b.birthDay) === Number(u.birthDay)
+      && Number(b.birthMonth) === Number(u.birthMonth));
+  if (!sameBirth) {
+    try { pendingBirth = parseBirth(b); } catch (e) { return res.status(400).json({ error: e.message }); }
+  }
+  if (b.avatar !== undefined && b.avatar !== u.avatar) {
     if (typeof b.avatar !== 'string' || b.avatar.length > MAX_AVATAR_CHARS) {
       return res.status(400).json({ error: 'Foto de exibição muito grande (máx. ~300 KB).' });
     }
@@ -2390,8 +2411,19 @@ app.patch('/api/me', auth, (req, res) => {
     } else if (b.avatar && !cleanAvatar({ avatar: b.avatar })) {
       return res.status(400).json({ error: 'Foto de exibição inválida.' });
     }
-    u.avatar = b.avatar;
+    pendingAvatar = b.avatar;
   }
+  if (b.nowPlaying !== undefined) pendingNowPlaying = clean(b.nowPlaying, 120);
+  if (b.showNowPlaying !== undefined) pendingShowNowPlaying = !!b.showNowPlaying;
+  if (b.radarOptIn !== undefined) pendingRadarOptIn = !!b.radarOptIn;
+  // Tudo válido: agora sim aplica de uma vez.
+  if (pendingNickname !== undefined) u.nickname = pendingNickname;
+  if (pendingNameColor !== undefined) u.nameColor = pendingNameColor;
+  if (pendingPhrase !== undefined) u.phrase = pendingPhrase;
+  if (pendingCity !== undefined) u.city = pendingCity;
+  if (pendingShowCity !== undefined) u.showCity = pendingShowCity;
+  if (pendingStatus !== undefined) u.status = pendingStatus;
+  if (pendingAvatar !== undefined) u.avatar = pendingAvatar;
   if (pendingBirth !== undefined) {
     u.birthDay = pendingBirth ? pendingBirth.day : null;
     u.birthMonth = pendingBirth ? pendingBirth.month : null;
@@ -2399,10 +2431,10 @@ app.patch('/api/me', auth, (req, res) => {
     if (typeof u.avatar === 'string' && u.avatar.startsWith('signo:')
         && !canUseZodiacAvatar(u, u.avatar.slice(6))) u.avatar = '';
   }
-  if (b.nowPlaying !== undefined) u.nowPlaying = clean(b.nowPlaying, 120);
-  if (b.showNowPlaying !== undefined) u.showNowPlaying = !!b.showNowPlaying;
-  if (b.radarOptIn !== undefined) {
-    u.radarOptIn = !!b.radarOptIn;
+  if (pendingNowPlaying !== undefined) u.nowPlaying = pendingNowPlaying;
+  if (pendingShowNowPlaying !== undefined) u.showNowPlaying = pendingShowNowPlaying;
+  if (pendingRadarOptIn !== undefined) {
+    u.radarOptIn = pendingRadarOptIn;
     if (!u.radarOptIn) { u.lat = null; u.lng = null; }
   }
   if (pendingBorder !== undefined) u.chosenBorder = pendingBorder;

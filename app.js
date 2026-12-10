@@ -1790,7 +1790,7 @@ async function api(path, opts = {}) {
   // a tela. Erro 4xx (sessão, validação) não repete. Cada tentativa
   // tem prazo: requisição pendurada (servidor acordando/reiniciando)
   // não pode deixar a tela vazia para sempre.
-  const attempts = method === 'GET' ? 4 : 1;
+  const attempts = method === 'GET' ? 4 : (opts.idempotent ? 3 : 1); // PATCH idempotente (perfil) também repete
   let lastError = null;
   for (let attempt = 0; attempt < attempts; attempt++) {
     if (attempt > 0) await new Promise((r) => setTimeout(r, attempt * 1200));
@@ -2402,12 +2402,12 @@ function openProfileEditor(targetId) {
   state.pendingAvatar = me.avatar || '';
   paintAvatar($('profile-avatar-preview'), me);
   $('profile-nickname').value = me.nickname;
-  $('profile-namecolor').value = me.nameColor || '';
+  $('profile-namecolor').value = ['', 'verde', 'amarelo', 'azul', 'vermelho', 'roxo', 'rosa', 'laranja'].includes(me.nameColor) ? me.nameColor : '';
   updateNamePreview();
   $('profile-phrase').value = me.phrase || '';
   $('profile-city').value = me.city || '';
   $('profile-show-city').checked = me.showCity !== false;
-  $('profile-status').value = me.status || 'online';
+  $('profile-status').value = ['online', 'ausente', 'ocupado'].includes(me.status) ? me.status : 'online';
   $('profile-nowplaying').value = me.nowPlaying || '';
   $('profile-show-nowplaying').checked = me.showNowPlaying !== false;
   $('profile-birth').value = me.birthDay ? String(me.birthDay).padStart(2, '0') + '/' + String(me.birthMonth).padStart(2, '0') : '';
@@ -2495,12 +2495,38 @@ $('input-avatar').addEventListener('change', (e) => {
   e.target.value = '';
   applyAvatarFile(file);
 });
+// Salvar perfil manda SÓ o que mudou (correção 2026-12-10: wilton
+// tentou pôr a cidade "Rio de Janeiro" e deu erro). Antes o
+// formulário inteiro era reenviado, então um campo antigo inválido
+// (status guardado fora da lista, foto de signo, nascimento) derrubava
+// o salvamento todo — inclusive a cidade, que estava certa. Campo
+// sem mudança não vai; status/cor fora da lista viram o padrão.
+function buildProfileSaveBody(me, v) {
+  const body = {};
+  const status = ['online', 'ausente', 'ocupado'].includes(v.status) ? v.status : 'online';
+  const meStatus = ['online', 'ausente', 'ocupado'].includes(me.status) ? me.status : 'online';
+  const nameColor = ['', 'verde', 'amarelo', 'azul', 'vermelho', 'roxo', 'rosa', 'laranja'].includes(v.nameColor) ? v.nameColor : '';
+  if (v.nickname !== (me.nickname || '')) body.nickname = v.nickname;
+  if (nameColor !== (me.nameColor || '')) body.nameColor = nameColor;
+  if (v.phrase !== (me.phrase || '')) body.phrase = v.phrase;
+  if (v.city !== (me.city || '')) body.city = v.city;
+  if (!!v.showCity !== (me.showCity !== false)) body.showCity = !!v.showCity;
+  if (status !== meStatus) body.status = status;
+  if ((v.avatar ?? '') !== (me.avatar || '')) body.avatar = v.avatar ?? '';
+  if (v.nowPlaying !== (me.nowPlaying || '')) body.nowPlaying = v.nowPlaying;
+  if (!!v.showNowPlaying !== (me.showNowPlaying !== false)) body.showNowPlaying = !!v.showNowPlaying;
+  const birthDate = formatBirthDate(v.birthRaw, true) || null;
+  const meBirth = me.birthDay ? String(me.birthDay).padStart(2, '0') + '/' + String(me.birthMonth).padStart(2, '0') : null;
+  if (birthDate !== meBirth) body.birthDate = birthDate;
+  return body;
+}
 $('btn-profile-save').addEventListener('click', async () => {
   const signBefore = state.me.zodiac ? state.me.zodiac.id : null;
   try {
     const data = await api('/api/me', {
       method: 'PATCH',
-      body: {
+      idempotent: true, // repetir não duplica nada; servidor acordando não perde o salvamento
+      body: buildProfileSaveBody(state.me, {
         nickname: $('profile-nickname').value,
         nameColor: $('profile-namecolor').value,
         phrase: $('profile-phrase').value,
@@ -2510,8 +2536,8 @@ $('btn-profile-save').addEventListener('click', async () => {
         avatar: state.pendingAvatar ?? state.me.avatar,
         nowPlaying: $('profile-nowplaying').value,
         showNowPlaying: $('profile-show-nowplaying').checked,
-        birthDate: formatBirthDate($('profile-birth').value, true) || null,
-      },
+        birthRaw: $('profile-birth').value,
+      }),
     });
     state.me = data.user;
     renderMe();
