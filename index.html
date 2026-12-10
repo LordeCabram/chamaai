@@ -62,8 +62,8 @@
         <input id="auth-nickname" type="text" maxlength="40" autocomplete="nickname" placeholder="Ex.: Wilton 📣">
       </label>
       <label id="field-birth" class="hidden">Dia/mês de nascimento (opcional) ✨
-        <input id="auth-birth" type="text" inputmode="numeric" maxlength="5" placeholder="Ex.: 15/08">
-        <span class="muted">Só dia e mês, fica privado — e você ganha a foto do seu signo de presente! 🎂</span>
+        <input id="auth-birth" type="text" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="DD/MM">
+        <span class="muted">É só digitar os números, a barra entra sozinha. Só dia e mês, fica privado — e você ganha a foto do seu signo de presente! 🎂</span>
       </label>
       <label>E-mail
         <input id="auth-email" type="email" required autocomplete="email" placeholder="voce@email.com">
@@ -490,7 +490,8 @@
     <h3>✨ Meu signo</h3>
     <div id="zodiac-box"></div>
     <label>Dia/mês de nascimento (opcional, privado)
-      <input id="profile-birth" type="text" inputmode="numeric" maxlength="5" placeholder="Ex.: 15/08">
+      <input id="profile-birth" type="text" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="DD/MM">
+      <span class="muted">É só digitar os números, a barra entra sozinha.</span>
     </label>
     <h3>📲 Aplicativo no celular</h3>
     <p class="muted">Instala o ChamaAí na tela inicial, com ícone do ChamaNego e abrindo em tela cheia, igual aplicativo. 📣</p>

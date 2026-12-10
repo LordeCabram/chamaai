@@ -1117,6 +1117,83 @@ function levelChipHtml(user) {
   return `<span class="level-chip lvl-${lvl}" title="Nível ${lvl} ${esc(levelNameOf(user))}">${borderOf(user) === 6 ? '👑 ' : ''}Nv ${lvl} ${esc(levelNameOf(user))}</span>`;
 }
 const ZODIAC_IDS = ['aries','touro','gemeos','cancer','leao','virgem','libra','escorpiao','sagitario','capricornio','aquario','peixes'];
+
+// Máscara automática da data de nascimento 🎂 (pedido do wilton
+// 2026-12-10): a pessoa só digita os números e o campo monta DD/MM
+// sozinho — completou o dia, a barra entra e já vai pro mês; dia ou
+// mês de 1 a 9 ganha o 0 na frente (digitar 5 e depois 9 vira 05/09).
+// Vale no cadastro e no Perfil → Meu signo. A validação da data
+// continua a mesma (servidor avisa se a data não existir).
+function formatBirthDate(raw, complete) {
+  const text = String(raw || '');
+  const padMonth = (m) => (m.length === 1 && (complete || m > '1') ? '0' + m : m);
+  if (/[/.\-]/.test(text)) {
+    const parts = text.split(/[/.\-]/);
+    const dayDigits = (parts[0] || '').replace(/\D/g, '').slice(0, 2);
+    const monthDigits = parts.slice(1).join('').replace(/\D/g, '').slice(0, 2);
+    if (!dayDigits) return '';
+    const day = dayDigits.length === 1 ? '0' + dayDigits : dayDigits;
+    return day + '/' + padMonth(monthDigits);
+  }
+  const digits = text.replace(/\D/g, '');
+  if (!digits) return '';
+  let day; let rest;
+  if (digits[0] > '3') { day = '0' + digits[0]; rest = digits.slice(1); }
+  else if (digits.length === 1) return complete ? '0' + digits + '/' : digits;
+  else { day = digits.slice(0, 2); rest = digits.slice(2); }
+  return day + '/' + padMonth(rest.slice(0, 2));
+}
+function applyBirthMask(input, complete) {
+  const raw = input.value;
+  const cursor = input.selectionStart == null ? raw.length : input.selectionStart;
+  const atEnd = cursor >= raw.length;
+  const digitsBeforeCursor = raw.slice(0, cursor).replace(/\D/g, '').length;
+  const formatted = formatBirthDate(raw, complete);
+  input.value = formatted;
+  let pos = formatted.length;
+  if (!atEnd) {
+    pos = 0; let seen = 0;
+    while (pos < formatted.length && seen < digitsBeforeCursor) {
+      if (/\d/.test(formatted[pos])) seen++;
+      pos++;
+    }
+  }
+  try { input.setSelectionRange(pos, pos); } catch (e) { /* sem cursor */ }
+}
+function setupBirthMask(input) {
+  if (!input) return;
+  input.addEventListener('beforeinput', (e) => {
+    // Apagar a barra não pode travar: apaga junto o último número do
+    // dia (15/ -> 1), ou só ele mantendo o mês (15/08 -> 01/08).
+    if (e.inputType !== 'deleteContentBackward') return;
+    const start = input.selectionStart; const end = input.selectionEnd;
+    if (start == null || start !== end || start === 0 || input.value[start - 1] !== '/') return;
+    e.preventDefault();
+    const after = input.value.slice(start);
+    input.value = /\d/.test(after)
+      ? input.value.slice(0, start - 2) + '/' + after
+      : input.value.slice(0, start - 2);
+    input.value = formatBirthDate(input.value);
+    const pos = /\d/.test(after) ? 2 : input.value.length;
+    try { input.setSelectionRange(pos, pos); } catch (err) { /* sem cursor */ }
+  });
+  input.addEventListener('input', () => applyBirthMask(input));
+  input.addEventListener('paste', (e) => {
+    const text = e.clipboardData && e.clipboardData.getData('text');
+    if (!text) return;
+    e.preventDefault();
+    const start = input.selectionStart == null ? input.value.length : input.selectionStart;
+    const end = input.selectionEnd == null ? start : input.selectionEnd;
+    input.value = input.value.slice(0, start) + text + input.value.slice(end);
+    input.setSelectionRange(input.value.length, input.value.length);
+    applyBirthMask(input);
+  });
+  // Saiu do campo: completa o 0 que faltava (15/1 -> 15/01).
+  input.addEventListener('blur', () => applyBirthMask(input, true));
+}
+setupBirthMask($('auth-birth'));
+setupBirthMask($('profile-birth'));
+// Fim da máscara da data de nascimento.
 // Presente do signo ✨: arte realista do próprio signo como foto de perfil.
 function showZodiacGift(z) {
   if (!z) return;
@@ -1214,6 +1291,7 @@ $('auth-form').addEventListener('submit', async (e) => {
     const body = { email: $('auth-email').value, password: $('auth-password').value };
     if (authMode === 'register') {
       body.nickname = $('auth-nickname').value;
+      $('auth-birth').value = formatBirthDate($('auth-birth').value, true);
       const birth = $('auth-birth').value.trim();
       if (birth) body.birthDate = birth;
     }
@@ -1469,7 +1547,7 @@ $('btn-profile-save').addEventListener('click', async () => {
         avatar: state.pendingAvatar ?? state.me.avatar,
         nowPlaying: $('profile-nowplaying').value,
         showNowPlaying: $('profile-show-nowplaying').checked,
-        birthDate: $('profile-birth').value.trim() || null,
+        birthDate: formatBirthDate($('profile-birth').value, true) || null,
       },
     });
     state.me = data.user;
