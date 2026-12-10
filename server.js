@@ -500,6 +500,9 @@ function seasonalLockedError(sticker) {
 function canUseSticker(user, sticker) {
   if (!user || !sticker) return false;
   if (hasFullAccess(user)) return true; // dono e Ana: tudo liberado, sempre
+  // Sussu: figurinhas premium (pastas pagas, heróis, signos por
+  // unidade) liberadas — só as pagas; nível/sazonal seguem normais.
+  if (sticker.paid && hasAllPremiumStickers(user)) return true;
   if (sticker.sample) return true; // amostra grátis da pasta paga (Heróis)
   if (sticker.signo) { // unidade: comprou aquele, ou é o presente 🎂
     if (ownedSignosOf(user).includes(sticker.signo)) return true;
@@ -776,16 +779,17 @@ const PHOTO_EFFECTS = [
   { id: 'ano-novo-champanhe', label: 'Ano Novo Champanhe', minLevel: 1, seasonal: 'ano-novo' },
 ];
 function photoEffectById(id) { return PHOTO_EFFECTS.find((e) => e.id === id) || null; }
-// Liberação temporária a pedido do dono (wilton, 2026-12-10): TODOS os
-// efeitos de foto liberados para a esposa dele (apelido "Ana") e para o
-// "Jó", sem mexer em nível/borda/figurinhas. Como apelido pode ser
+// Liberação a pedido do dono (wilton, 2026-12-10): TODOS os
+// efeitos de foto liberados para a esposa dele (apelido "Ana"), para o
+// "Jó" e para a prima dele "Sussu" (vai ajudar na divulgação), sem
+// mexer em nível/borda/fundos. Como apelido pode ser
 // trocado ou duplicado no futuro, a liberação é amarrada ao ID da conta
 // na primeira vez que ela entra com esse apelido (db.photoEffectGrants
 // guarda apelido normalizado -> id, e o usuário ganha
 // photoEffectsUnlocked). Só a conta mais antiga com o apelido reivindica:
 // um xará criado depois não herda a liberação, e trocar de apelido
 // depois não perde o que já foi liberado.
-const PHOTO_EFFECTS_UNLOCKED_NICKNAMES = ['ana', 'jo'];
+const PHOTO_EFFECTS_UNLOCKED_NICKNAMES = ['ana', 'jo', 'sussu'];
 function normalizeNickname(v) {
   return (typeof v === 'string' ? v : '')
     .normalize('NFD').replace(/[\u0300-\u036f]/g, '') // tira acentos: Jó -> jo
@@ -809,6 +813,37 @@ function ensurePhotoEffectsUnlocked(u) {
   u.photoEffectsUnlocked = true;
   saveDb();
   return true;
+}
+// Figurinhas PREMIUM liberadas pra "Sussu" (wilton, 2026-12-10): prima
+// dele, vai ajudar na divulgação — todas as pastas pagas (países,
+// menino, heróis) e os signos por unidade, junto com os efeitos de
+// foto acima. SÓ isso: nível, bordas, fundos, emojis premium, temas
+// de música, molduras/barras e pastas de nível/sazonais seguem as
+// regras normais. Mesmo mecanismo de reivindicação por apelido dos
+// efeitos de foto: amarrado ao ID da conta mais antiga com o apelido
+// (db.premiumStickerGrants), sem diferenciar maiúsculas/acentos;
+// xará criada depois não herda e trocar de apelido não perde.
+const PREMIUM_STICKERS_UNLOCKED_NICKNAMES = ['sussu'];
+function ensurePremiumStickersUnlocked(u) {
+  if (!u || typeof u.id !== 'string') return false;
+  if (u.premiumStickersUnlocked === true) return true;
+  const key = normalizeNickname(u.nickname);
+  if (!PREMIUM_STICKERS_UNLOCKED_NICKNAMES.includes(key)) return false;
+  if (!db.premiumStickerGrants || typeof db.premiumStickerGrants !== 'object'
+    || Array.isArray(db.premiumStickerGrants)) db.premiumStickerGrants = {};
+  const claimedBy = db.premiumStickerGrants[key];
+  if (claimedBy && claimedBy !== u.id) return false; // já é de outra conta
+  const olderSameNickname = db.users.some((other) => other && other.id !== u.id
+    && normalizeNickname(other.nickname) === key
+    && String(other.createdAt || '') < String(u.createdAt || ''));
+  if (olderSameNickname) return false;
+  db.premiumStickerGrants[key] = u.id;
+  u.premiumStickersUnlocked = true;
+  saveDb();
+  return true;
+}
+function hasAllPremiumStickers(u) {
+  return hasFullAccess(u) || ensurePremiumStickersUnlocked(u);
 }
 // Liberação TOTAL (regra do wilton, 2026-12-10): tudo que for liberado
 // para ele (dono) também é liberado para a esposa dele, conta "Ana" —
@@ -1531,6 +1566,8 @@ function missionsPayload(u) {
     premiumEmojisUnlocked: hasFullAccess(u),
     ownedStickerKits: ownedStickerKitsOf(u),
     ownedSignos: ownedSignosOf(u),
+    // Cliente destrava pastas pagas/signos na lista e na Loja (Sussu).
+    premiumStickersUnlocked: hasAllPremiumStickers(u),
     musicTheme: musicThemeOf(u),
     ownedMusicThemes: ownedMusicThemesOf(u),
     musicThemesUnlocked: hasFullAccess(u),
@@ -1929,6 +1966,8 @@ function ownProfile(u) {
     premiumEmojisUnlocked: hasFullAccess(u),
     ownedStickerKits: ownedStickerKitsOf(u),
     ownedSignos: ownedSignosOf(u),
+    // Cliente destrava pastas pagas/signos na lista e na Loja (Sussu).
+    premiumStickersUnlocked: hasAllPremiumStickers(u),
     musicTheme: musicThemeOf(u),
     ownedMusicThemes: ownedMusicThemesOf(u),
     musicThemesUnlocked: hasFullAccess(u),

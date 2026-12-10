@@ -945,8 +945,14 @@ function ownsSigno(sticker) {
 function isGiftSigno(sticker) {
   return !!(sticker && state.me && state.me.zodiac && state.me.zodiac.id === sticker.signo);
 }
+// Figurinhas premium liberadas (dono/Ana sempre; Sussu por liberação
+// do wilton, 2026-12-10 — prima que ajuda na divulgação). Só as
+// pagas: nível, bordas, fundos e emojis premium seguem normais.
+function hasPremiumStickers() {
+  return hasFullAccess() || !!(state.me && state.me.premiumStickersUnlocked);
+}
 function canUseSignoSticker(sticker) {
-  return hasFullAccess() || ownsSigno(sticker) || isGiftSigno(sticker);
+  return hasPremiumStickers() || ownsSigno(sticker) || isGiftSigno(sticker);
 }
 function mySignoStickers() { return signoStickers().filter(canUseSignoSticker); }
 function canUseStickerKit(kit) {
@@ -956,7 +962,7 @@ function canUseStickerKit(kit) {
   if (!kit.paid) return hasFullAccess() || levelOf(state.me) >= (kit.minLevel || 1)
     || !!(state.me && state.me.invite && Array.isArray(state.me.invite.unlockedKits)
       && state.me.invite.unlockedKits.includes(kit.id)); // marco de convites 🎁
-  return hasFullAccess() || !!(state.me && Array.isArray(state.me.ownedStickerKits)
+  return hasPremiumStickers() || !!(state.me && Array.isArray(state.me.ownedStickerKits)
     && state.me.ownedStickerKits.includes(kit.id));
 }
 // Por figurinha: a amostra grátis (herói do megafone) libera mesmo
@@ -3133,6 +3139,7 @@ async function loadMissions() {
     if (Array.isArray(data.ownedPremiumEmojis)) state.me.ownedPremiumEmojis = data.ownedPremiumEmojis;
     if (Array.isArray(data.ownedStickerKits)) state.me.ownedStickerKits = data.ownedStickerKits;
     if (Array.isArray(data.ownedSignos)) state.me.ownedSignos = data.ownedSignos;
+    state.me.premiumStickersUnlocked = !!data.premiumStickersUnlocked;
     if (data.musicTheme) state.me.musicTheme = data.musicTheme;
     if (Array.isArray(data.ownedMusicThemes)) state.me.ownedMusicThemes = data.ownedMusicThemes;
     state.me.musicThemesUnlocked = !!data.musicThemesUnlocked;
@@ -3297,7 +3304,7 @@ function renderShop() {
       <div class="shop-preview">${preview}</div>
       <div class="shop-name">${esc(kit.label)}</div>
       <span class="shop-sub">${items.length} figurinhas${kit.animated ? ' animadas' : ''} · pasta</span>${sample}
-      ${shopBadge(owned, kit.price)}
+      ${shopBadge(owned, kit.price, liberado)}
       ${liberado
         ? shopOwnedButton(owned && !hasFullAccess() ? '✅ Comprado — já está no 😀' : '✅ Liberado — já está no 😀')
         : shopBuyButton(`figurinhas:${kit.id}`, `pasta ${kit.label}`, kit.price)}
@@ -3315,7 +3322,7 @@ function renderShop() {
       ${artImg(s.file, s.label, 'shop-signo-img')}
       <div class="shop-name">${esc(s.label)}</div>
       <span class="shop-sub">Figurinha de signo · unidade${gift ? ' · 🎂 presente do seu aniversário' : ''}</span>
-      ${hasFullAccess()
+      ${hasPremiumStickers()
         ? '<span class="shop-badge liberado">✅ Liberado</span>'
         : (owned
           ? '<span class="shop-badge comprado">✅ Comprado</span>'
