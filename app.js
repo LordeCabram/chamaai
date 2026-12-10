@@ -137,8 +137,16 @@ function appendDmEmoji(text, emoji, maxLen) {
   return base + add;
 }
 // === EMOJIS POR CATEGORIA (fim) ===
-// Kit de boas-vindas do ChamaNego: liberado para todo mundo. Kits futuros
-// por nível/pagos entram aqui com minLevel maior (dono sempre liberado).
+// Figurinhas em pastas/kits por personagem (wilton, 2026-12-10):
+// ChamaNego e Futebol livres; Gato Nv2, Cachorro Nv3, Sapo Nv4 por
+// nível/missão. Dono e Ana sempre têm tudo liberado.
+const STICKER_KITS = [
+  { id: 'boas-vindas', label: '📣 ChamaNego', minLevel: 1 },
+  { id: 'futebol', label: '⚽ Futebol', minLevel: 1 },
+  { id: 'gato', label: '🐱 Gato', minLevel: 2 },
+  { id: 'cachorro', label: '🐶 Cachorro', minLevel: 3 },
+  { id: 'sapo', label: '🐸 Sapo', minLevel: 4 },
+];
 const STICKERS = [
   { id: 'oi', label: 'Oi!', file: 'sticker-oi.webp', kit: 'boas-vindas', minLevel: 1 },
   { id: 'ououou', label: 'OU OU OU!', file: 'sticker-ououou.webp', kit: 'boas-vindas', minLevel: 1 },
@@ -148,6 +156,38 @@ const STICKERS = [
   { id: 'kkkk', label: 'Kkkk', file: 'sticker-kkkk.webp', kit: 'boas-vindas', minLevel: 1 },
   { id: 'boa-noite', label: 'Boa noite', file: 'sticker-boa-noite.webp', kit: 'boas-vindas', minLevel: 1 },
   { id: 'te-amo', label: 'Te amo', file: 'sticker-te-amo.webp', kit: 'boas-vindas', minLevel: 1 },
+  { id: 'futebol-gol', label: 'Gooool! É nosso!', file: 'sticker-futebol-gol.webp', kit: 'futebol', minLevel: 1 },
+  { id: 'futebol-rapidez', label: 'Rapidez é tudo!', file: 'sticker-futebol-rapidez.webp', kit: 'futebol', minLevel: 1 },
+  { id: 'futebol-trofeu', label: 'A gente merece!', file: 'sticker-futebol-trofeu.webp', kit: 'futebol', minLevel: 1 },
+  { id: 'futebol-apita-falta', label: 'Apita que é falta!', file: 'sticker-futebol-apita-falta.webp', kit: 'futebol', minLevel: 1 },
+  { id: 'futebol-gato-rindo', label: 'Isso é impossível!', file: 'sticker-futebol-gato-rindo.webp', kit: 'futebol', minLevel: 1 },
+  { id: 'futebol-cachorro-tranquilo', label: 'Tô tranquilo aqui!', file: 'sticker-futebol-cachorro-tranquilo.webp', kit: 'futebol', minLevel: 1 },
+  { id: 'futebol-sapo-pensando', label: 'Hum… e agora?', file: 'sticker-futebol-sapo-pensando.webp', kit: 'futebol', minLevel: 1 },
+  { id: 'futebol-chama-todo-mundo', label: 'Chama todo mundo!', file: 'sticker-futebol-chama-todo-mundo.webp', kit: 'futebol', minLevel: 1 },
+  { id: 'gato-rindo', label: 'Tô rindo muito!', file: 'sticker-gato-rindo.webp', kit: 'gato', minLevel: 2 },
+  { id: 'gato-apaixonado', label: 'Tô apaixonado!', file: 'sticker-gato-apaixonado.webp', kit: 'gato', minLevel: 2 },
+  { id: 'gato-bravo', label: 'Tô muito bravo!', file: 'sticker-gato-bravo.webp', kit: 'gato', minLevel: 2 },
+  { id: 'gato-soneca', label: 'Zzz… só mais 5 min', file: 'sticker-gato-soneca.webp', kit: 'gato', minLevel: 2 },
+  { id: 'gato-de-boa', label: 'Só de boa!', file: 'sticker-gato-de-boa.webp', kit: 'gato', minLevel: 2 },
+  { id: 'gato-consegui', label: 'Aeeee! Consegui!', file: 'sticker-gato-consegui.webp', kit: 'gato', minLevel: 2 },
+  { id: 'gato-nao-aguento', label: 'Não aguento!', file: 'sticker-gato-nao-aguento.webp', kit: 'gato', minLevel: 2 },
+  { id: 'gato-te-amo', label: 'Te amo!', file: 'sticker-gato-te-amo.webp', kit: 'gato', minLevel: 2 },
+  { id: 'cachorro-de-boa', label: 'Só de boa', file: 'sticker-cachorro-de-boa.webp', kit: 'cachorro', minLevel: 3 },
+  { id: 'cachorro-rindo', label: 'Rindo à toa', file: 'sticker-cachorro-rindo.webp', kit: 'cachorro', minLevel: 3 },
+  { id: 'cachorro-apaixonado', label: 'Apaixonado', file: 'sticker-cachorro-apaixonado.webp', kit: 'cachorro', minLevel: 3 },
+  { id: 'cachorro-nao-perturba', label: 'Não me perturba!', file: 'sticker-cachorro-nao-perturba.webp', kit: 'cachorro', minLevel: 3 },
+  { id: 'cachorro-soneca', label: 'Hora da soneca', file: 'sticker-cachorro-soneca.webp', kit: 'cachorro', minLevel: 3 },
+  { id: 'cachorro-gol', label: 'É goool!', file: 'sticker-cachorro-gol.webp', kit: 'cachorro', minLevel: 3 },
+  { id: 'cachorro-lanche', label: 'Hora do lanche', file: 'sticker-cachorro-lanche.webp', kit: 'cachorro', minLevel: 3 },
+  { id: 'cachorro-te-amo', label: 'Te amo!', file: 'sticker-cachorro-te-amo.webp', kit: 'cachorro', minLevel: 3 },
+  { id: 'sapo-pensando', label: 'Deixa eu pensar…', file: 'sticker-sapo-pensando.webp', kit: 'sapo', minLevel: 4 },
+  { id: 'sapo-kkkk', label: 'Kkkk muito bom!', file: 'sticker-sapo-kkkk.webp', kit: 'sapo', minLevel: 4 },
+  { id: 'sapo-apaixonado', label: 'Tô apaixonado!', file: 'sticker-sapo-apaixonado.webp', kit: 'sapo', minLevel: 4 },
+  { id: 'sapo-saco-cheio', label: 'Tô de saco cheio!', file: 'sticker-sapo-saco-cheio.webp', kit: 'sapo', minLevel: 4 },
+  { id: 'sapo-soninho', label: 'Zzz… soninho bom', file: 'sticker-sapo-soninho.webp', kit: 'sapo', minLevel: 4 },
+  { id: 'sapo-opa', label: 'Opa! Que isso?!', file: 'sticker-sapo-opa.webp', kit: 'sapo', minLevel: 4 },
+  { id: 'sapo-consegui', label: 'Consegui! Êêê!', file: 'sticker-sapo-consegui.webp', kit: 'sapo', minLevel: 4 },
+  { id: 'sapo-te-adoro', label: 'Te adoro!', file: 'sticker-sapo-te-adoro.webp', kit: 'sapo', minLevel: 4 },
 ];
 function stickerById(id) { return STICKERS.find((s) => s.id === id) || null; }
 // Enfeites de apelido estilo MSN (caracteres especiais no nome)
@@ -987,13 +1027,34 @@ function renderDmEmojis() {
   $('dm-emoji-grid').scrollTop = 0;
 }
 renderDmEmojis();
+// Pastas/kits de figurinhas: fileira de kits em cima, grade do kit
+// escolhido embaixo. Kit por nível mostra 🔒 e o nível necessário;
+// dono e Ana veem tudo destravado.
+let dmStickerKit = 'boas-vindas';
 function renderDmStickers() {
-  $('dm-stickers').innerHTML = STICKERS.map((s) => {
-  const locked = !hasFullAccess() && levelOf(state.me) < (s.minLevel || 1);
-  return `<button type="button" data-dm-sticker="${s.id}" ${locked ? 'disabled' : ''} ` +
-    `aria-label="Figurinha ${esc(s.label)}${locked ? ' (bloqueada)' : ''}">` +
-    `<img src="${s.file}" alt="">${locked ? '<span class="sticker-lock">🔒</span>' : ''}</button>`;
+  const kit = STICKER_KITS.find((k) => k.id === dmStickerKit) || STICKER_KITS[0];
+  dmStickerKit = kit.id;
+  const myLevel = levelOf(state.me);
+  const kitLocked = !hasFullAccess() && myLevel < (kit.minLevel || 1);
+  $('dm-sticker-kits').innerHTML = STICKER_KITS.map((k) => {
+    const locked = !hasFullAccess() && myLevel < (k.minLevel || 1);
+    const active = k.id === kit.id;
+    return `<button type="button" class="btn small${active ? ' primary' : ''}" data-sticker-kit="${k.id}" ` +
+      `aria-pressed="${active ? 'true' : 'false'}" ` +
+      `aria-label="Kit ${esc(k.label)}${locked ? ` (bloqueado, nível ${k.minLevel})` : ''}">` +
+      `${esc(k.label)}${locked ? ' 🔒' : ''}</button>`;
   }).join('');
+  $('dm-sticker-note').textContent = kitLocked
+    ? `🔒 Kit ${kit.label} desbloqueia no nível ${kit.minLevel} (${LEVEL_NAMES[kit.minLevel]}). Faça missões pra subir! 🎯`
+    : '';
+  $('dm-sticker-note').classList.toggle('hidden', !kitLocked);
+  $('dm-sticker-grid').innerHTML = STICKERS.filter((s) => s.kit === kit.id).map((s) => {
+    const locked = !hasFullAccess() && myLevel < (s.minLevel || 1);
+    return `<button type="button" data-dm-sticker="${s.id}" ${locked ? 'disabled' : ''} ` +
+      `aria-label="Figurinha ${esc(s.label)}${locked ? ' (bloqueada)' : ''}">` +
+      `<img src="${s.file}" alt="">${locked ? '<span class="sticker-lock">🔒</span>' : ''}</button>`;
+  }).join('');
+  $('dm-sticker-grid').scrollTop = 0;
 }
 renderDmStickers();
 function renderDmWinks() {
@@ -1031,6 +1092,8 @@ $('dm-emojis').addEventListener('click', (e) => {
   input.focus();
 });
 $('dm-stickers').addEventListener('click', async (e) => {
+  const kitBtn = e.target.closest('[data-sticker-kit]');
+  if (kitBtn) { dmStickerKit = kitBtn.dataset.stickerKit; renderDmStickers(); return; }
   const btn = e.target.closest('[data-dm-sticker]');
   const conv = state.openConversation;
   if (!btn || btn.disabled || !conv) return;

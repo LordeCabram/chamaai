@@ -7,7 +7,7 @@ Nenhum asset, logo ou som da Microsoft/MSN é usado.
 
 Interface em pt-BR, pensada para celular.
 
-Este é o **pacote plano**: só 17 arquivos soltos, sem nenhuma subpasta,
+Este é o **pacote plano**: só 49 arquivos soltos, sem nenhuma subpasta,
 para subir pelo navegador do celular (o upload móvel do GitHub não
 preserva pastas).
 
@@ -28,6 +28,38 @@ preserva pastas).
 | `sticker-kkkk.webp` | Figurinha do ChamaNego: Kkkk |
 | `sticker-boa-noite.webp` | Figurinha do ChamaNego: Boa noite |
 | `sticker-te-amo.webp` | Figurinha do ChamaNego: Te amo |
+| `sticker-futebol-gol.webp` | Figurinha do kit Futebol e memes (livre): gol |
+| `sticker-futebol-rapidez.webp` | Figurinha do kit Futebol e memes (livre): rapidez |
+| `sticker-futebol-trofeu.webp` | Figurinha do kit Futebol e memes (livre): trofeu |
+| `sticker-futebol-apita-falta.webp` | Figurinha do kit Futebol e memes (livre): apita-falta |
+| `sticker-futebol-gato-rindo.webp` | Figurinha do kit Futebol e memes (livre): gato-rindo |
+| `sticker-futebol-cachorro-tranquilo.webp` | Figurinha do kit Futebol e memes (livre): cachorro-tranquilo |
+| `sticker-futebol-sapo-pensando.webp` | Figurinha do kit Futebol e memes (livre): sapo-pensando |
+| `sticker-futebol-chama-todo-mundo.webp` | Figurinha do kit Futebol e memes (livre): chama-todo-mundo |
+| `sticker-gato-rindo.webp` | Figurinha do kit Gato (nível 2): rindo |
+| `sticker-gato-apaixonado.webp` | Figurinha do kit Gato (nível 2): apaixonado |
+| `sticker-gato-bravo.webp` | Figurinha do kit Gato (nível 2): bravo |
+| `sticker-gato-soneca.webp` | Figurinha do kit Gato (nível 2): soneca |
+| `sticker-gato-de-boa.webp` | Figurinha do kit Gato (nível 2): de-boa |
+| `sticker-gato-consegui.webp` | Figurinha do kit Gato (nível 2): consegui |
+| `sticker-gato-nao-aguento.webp` | Figurinha do kit Gato (nível 2): nao-aguento |
+| `sticker-gato-te-amo.webp` | Figurinha do kit Gato (nível 2): te-amo |
+| `sticker-cachorro-de-boa.webp` | Figurinha do kit Cachorro (nível 3): de-boa |
+| `sticker-cachorro-rindo.webp` | Figurinha do kit Cachorro (nível 3): rindo |
+| `sticker-cachorro-apaixonado.webp` | Figurinha do kit Cachorro (nível 3): apaixonado |
+| `sticker-cachorro-nao-perturba.webp` | Figurinha do kit Cachorro (nível 3): nao-perturba |
+| `sticker-cachorro-soneca.webp` | Figurinha do kit Cachorro (nível 3): soneca |
+| `sticker-cachorro-gol.webp` | Figurinha do kit Cachorro (nível 3): gol |
+| `sticker-cachorro-lanche.webp` | Figurinha do kit Cachorro (nível 3): lanche |
+| `sticker-cachorro-te-amo.webp` | Figurinha do kit Cachorro (nível 3): te-amo |
+| `sticker-sapo-pensando.webp` | Figurinha do kit Sapo (nível 4): pensando |
+| `sticker-sapo-kkkk.webp` | Figurinha do kit Sapo (nível 4): kkkk |
+| `sticker-sapo-apaixonado.webp` | Figurinha do kit Sapo (nível 4): apaixonado |
+| `sticker-sapo-saco-cheio.webp` | Figurinha do kit Sapo (nível 4): saco-cheio |
+| `sticker-sapo-soninho.webp` | Figurinha do kit Sapo (nível 4): soninho |
+| `sticker-sapo-opa.webp` | Figurinha do kit Sapo (nível 4): opa |
+| `sticker-sapo-consegui.webp` | Figurinha do kit Sapo (nível 4): consegui |
+| `sticker-sapo-te-adoro.webp` | Figurinha do kit Sapo (nível 4): te-adoro |
 | `package.json` | Dependências e comandos (`npm start`) |
 | `package-lock.json` | Versões exatas das dependências |
 | `render.yaml` | Configura o Render sozinho (Blueprint) |
@@ -65,7 +97,7 @@ as contas em `data/db.json`. Não precisa subir pasta nenhuma.
 
 1. Crie um repositório público chamado `chamaai` em <https://github.com/new>.
 2. Dentro dele, toque em **Add file → Upload files**.
-3. Selecione os **17 arquivos** deste pacote de uma vez (os arquivos soltos,
+3. Selecione os **49 arquivos** deste pacote de uma vez (os arquivos soltos,
    não um `.zip` fechado) e toque em **Commit changes**.
 
 ### 2. Hospedar no Render

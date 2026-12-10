@@ -143,9 +143,10 @@ function publicMessage(m) {
   };
 }
 // ---------- Figurinhas da conversa ----------
-// Kit de boas-vindas do ChamaNego, liberado para todo mundo. A estrutura
-// já prevê kits futuros por nível/pagos: cada figurinha tem kit e nível
-// mínimo; a conta do dono sempre tem tudo liberado (regra do dono).
+// Figurinhas em pastas/kits por personagem (pedido do wilton, 2026-12-10):
+// ChamaNego boas-vindas e Futebol livres para todo mundo; Gato Nv2,
+// Cachorro Nv3 e Sapo Nv4 desbloqueiam por nível/missão. Dono e Ana
+// sempre têm tudo liberado (regra do dono).
 const STICKERS = [
   { id: 'oi', label: 'Oi!', file: 'sticker-oi.webp', kit: 'boas-vindas', minLevel: 1 },
   { id: 'ououou', label: 'OU OU OU!', file: 'sticker-ououou.webp', kit: 'boas-vindas', minLevel: 1 },
@@ -155,6 +156,38 @@ const STICKERS = [
   { id: 'kkkk', label: 'Kkkk', file: 'sticker-kkkk.webp', kit: 'boas-vindas', minLevel: 1 },
   { id: 'boa-noite', label: 'Boa noite', file: 'sticker-boa-noite.webp', kit: 'boas-vindas', minLevel: 1 },
   { id: 'te-amo', label: 'Te amo', file: 'sticker-te-amo.webp', kit: 'boas-vindas', minLevel: 1 },
+  { id: 'futebol-gol', label: 'Gooool! É nosso!', file: 'sticker-futebol-gol.webp', kit: 'futebol', minLevel: 1 },
+  { id: 'futebol-rapidez', label: 'Rapidez é tudo!', file: 'sticker-futebol-rapidez.webp', kit: 'futebol', minLevel: 1 },
+  { id: 'futebol-trofeu', label: 'A gente merece!', file: 'sticker-futebol-trofeu.webp', kit: 'futebol', minLevel: 1 },
+  { id: 'futebol-apita-falta', label: 'Apita que é falta!', file: 'sticker-futebol-apita-falta.webp', kit: 'futebol', minLevel: 1 },
+  { id: 'futebol-gato-rindo', label: 'Isso é impossível!', file: 'sticker-futebol-gato-rindo.webp', kit: 'futebol', minLevel: 1 },
+  { id: 'futebol-cachorro-tranquilo', label: 'Tô tranquilo aqui!', file: 'sticker-futebol-cachorro-tranquilo.webp', kit: 'futebol', minLevel: 1 },
+  { id: 'futebol-sapo-pensando', label: 'Hum… e agora?', file: 'sticker-futebol-sapo-pensando.webp', kit: 'futebol', minLevel: 1 },
+  { id: 'futebol-chama-todo-mundo', label: 'Chama todo mundo!', file: 'sticker-futebol-chama-todo-mundo.webp', kit: 'futebol', minLevel: 1 },
+  { id: 'gato-rindo', label: 'Tô rindo muito!', file: 'sticker-gato-rindo.webp', kit: 'gato', minLevel: 2 },
+  { id: 'gato-apaixonado', label: 'Tô apaixonado!', file: 'sticker-gato-apaixonado.webp', kit: 'gato', minLevel: 2 },
+  { id: 'gato-bravo', label: 'Tô muito bravo!', file: 'sticker-gato-bravo.webp', kit: 'gato', minLevel: 2 },
+  { id: 'gato-soneca', label: 'Zzz… só mais 5 min', file: 'sticker-gato-soneca.webp', kit: 'gato', minLevel: 2 },
+  { id: 'gato-de-boa', label: 'Só de boa!', file: 'sticker-gato-de-boa.webp', kit: 'gato', minLevel: 2 },
+  { id: 'gato-consegui', label: 'Aeeee! Consegui!', file: 'sticker-gato-consegui.webp', kit: 'gato', minLevel: 2 },
+  { id: 'gato-nao-aguento', label: 'Não aguento!', file: 'sticker-gato-nao-aguento.webp', kit: 'gato', minLevel: 2 },
+  { id: 'gato-te-amo', label: 'Te amo!', file: 'sticker-gato-te-amo.webp', kit: 'gato', minLevel: 2 },
+  { id: 'cachorro-de-boa', label: 'Só de boa', file: 'sticker-cachorro-de-boa.webp', kit: 'cachorro', minLevel: 3 },
+  { id: 'cachorro-rindo', label: 'Rindo à toa', file: 'sticker-cachorro-rindo.webp', kit: 'cachorro', minLevel: 3 },
+  { id: 'cachorro-apaixonado', label: 'Apaixonado', file: 'sticker-cachorro-apaixonado.webp', kit: 'cachorro', minLevel: 3 },
+  { id: 'cachorro-nao-perturba', label: 'Não me perturba!', file: 'sticker-cachorro-nao-perturba.webp', kit: 'cachorro', minLevel: 3 },
+  { id: 'cachorro-soneca', label: 'Hora da soneca', file: 'sticker-cachorro-soneca.webp', kit: 'cachorro', minLevel: 3 },
+  { id: 'cachorro-gol', label: 'É goool!', file: 'sticker-cachorro-gol.webp', kit: 'cachorro', minLevel: 3 },
+  { id: 'cachorro-lanche', label: 'Hora do lanche', file: 'sticker-cachorro-lanche.webp', kit: 'cachorro', minLevel: 3 },
+  { id: 'cachorro-te-amo', label: 'Te amo!', file: 'sticker-cachorro-te-amo.webp', kit: 'cachorro', minLevel: 3 },
+  { id: 'sapo-pensando', label: 'Deixa eu pensar…', file: 'sticker-sapo-pensando.webp', kit: 'sapo', minLevel: 4 },
+  { id: 'sapo-kkkk', label: 'Kkkk muito bom!', file: 'sticker-sapo-kkkk.webp', kit: 'sapo', minLevel: 4 },
+  { id: 'sapo-apaixonado', label: 'Tô apaixonado!', file: 'sticker-sapo-apaixonado.webp', kit: 'sapo', minLevel: 4 },
+  { id: 'sapo-saco-cheio', label: 'Tô de saco cheio!', file: 'sticker-sapo-saco-cheio.webp', kit: 'sapo', minLevel: 4 },
+  { id: 'sapo-soninho', label: 'Zzz… soninho bom', file: 'sticker-sapo-soninho.webp', kit: 'sapo', minLevel: 4 },
+  { id: 'sapo-opa', label: 'Opa! Que isso?!', file: 'sticker-sapo-opa.webp', kit: 'sapo', minLevel: 4 },
+  { id: 'sapo-consegui', label: 'Consegui! Êêê!', file: 'sticker-sapo-consegui.webp', kit: 'sapo', minLevel: 4 },
+  { id: 'sapo-te-adoro', label: 'Te adoro!', file: 'sticker-sapo-te-adoro.webp', kit: 'sapo', minLevel: 4 },
 ];
 function stickerById(id) { return STICKERS.find((s) => s.id === id) || null; }
 function canUseSticker(user, sticker) {

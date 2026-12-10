@@ -198,12 +198,16 @@ input[type="text"], input[type="email"], input[type="password"], select {
 #dm-emoji-grid { display: flex; flex-wrap: wrap; gap: 2px; max-height: 170px; overflow-y: auto; }
 #dm-emoji-grid button { font-size: 26px; background: none; border: none; cursor: pointer; padding: 5px; border-radius: 10px; }
 #dm-emoji-grid button:active { background: #e6f3fb; }
-#dm-stickers { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; max-height: 260px; overflow-y: auto; }
-#dm-stickers button { position: relative; background: #f4fbff; border: 1px solid #d4e9f4; border-radius: 14px; cursor: pointer; padding: 4px; }
-#dm-stickers button:active { background: #dff3d2; }
-#dm-stickers button:disabled { opacity: .45; cursor: default; }
-#dm-stickers img { width: 100%; height: 92px; object-fit: contain; display: block; }
-#dm-stickers .sticker-lock { position: absolute; right: 4px; top: 4px; font-size: 16px; }
+/* Pastas/kits de figurinhas: fileira rolável + grade do kit */
+.dm-sticker-kits { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 4px; scrollbar-width: thin; }
+.dm-sticker-kits .btn { flex: none; white-space: nowrap; }
+#dm-sticker-note { margin: 2px 0 8px; }
+#dm-sticker-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; max-height: 260px; overflow-y: auto; }
+#dm-sticker-grid button { position: relative; background: #f4fbff; border: 1px solid #d4e9f4; border-radius: 14px; cursor: pointer; padding: 4px; }
+#dm-sticker-grid button:active { background: #dff3d2; }
+#dm-sticker-grid button:disabled { opacity: .45; cursor: default; }
+#dm-sticker-grid img { width: 100%; height: 92px; object-fit: contain; display: block; }
+#dm-sticker-grid .sticker-lock { position: absolute; right: 4px; top: 4px; font-size: 16px; }
 #dm-box .msg.sticker-msg { background: none; border: none; padding: 2px; max-width: 62%; }
 #dm-box .msg.sticker-msg .sticker-img { width: 170px; max-width: 100%; border-radius: 0; filter: drop-shadow(0 3px 5px rgba(0,0,0,.25)); }
 #dm-box .msg.sticker-msg .time { text-align: right; }
