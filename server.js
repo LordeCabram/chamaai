@@ -38,7 +38,7 @@ const STATUSES = ['online', 'ausente', 'ocupado'];
 const NAME_COLORS = ['', 'verde', 'amarelo', 'azul', 'vermelho', 'roxo', 'rosa', 'laranja'];
 
 // ---------- Banco em arquivo JSON (escrita atômica) ----------
-let db = { users: [], friendships: [], blocks: [], reports: [], messages: [], photos: [], scoredFriendPairs: [] };
+let db = { users: [], friendships: [], blocks: [], reports: [], messages: [], photos: [], flames: [], scoredFriendPairs: [] };
 function loadDb() {
   try {
     fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -57,6 +57,7 @@ function loadDb() {
         reports: listOf(parsed.reports),
         messages: listOf(parsed.messages),
         photos: listOf(parsed.photos),
+        flames: listOf(parsed.flames),
         scoredFriendPairs: Array.isArray(parsed.scoredFriendPairs)
           ? parsed.scoredFriendPairs.filter((x) => typeof x === 'string')
           : [],
@@ -326,6 +327,27 @@ function touchLogin(u) {
   ensureDaily(u);
   completeMission(u, 'login');
 }
+// ---------- Chamas 🔥 (curtida da música) ----------
+// A chama é a curtida: contato aceito aperta 🔥 na música que a pessoa
+// está ouvindo. No perfil de quem recebeu fica a numeração de chamas e
+// a lista de quem curtiu. Anti-spam: a mesma pessoa não conta duas
+// vezes para a mesma música da mesma pessoa no mesmo dia.
+function flamesReceivedCount(uid) {
+  return db.flames.filter((x) => x && x.toId === uid).length;
+}
+function flameSongKey(song) {
+  return (typeof song === 'string' ? song : '').trim().toLowerCase().replace(/\s+/g, ' ');
+}
+function publicFlame(x) {
+  const from = userById(x.fromId);
+  return {
+    id: x.id,
+    from: from ? publicProfile(from) : null,
+    song: typeof x.song === 'string' ? x.song : '',
+    createdAt: x.createdAt,
+  };
+}
+
 // Perfil público: NUNCA inclui e-mail nem coordenadas.
 // "Ouvindo agora" só vai para contato mútuo aceito (includeNowPlaying),
 // para aparecer na lista de contatos/perfil — nunca na videochamada,
@@ -344,6 +366,7 @@ function publicProfile(u, includeNowPlaying = false) {
     points: typeof u.points === 'number' ? u.points : 0,
     level: levelForPoints(u.points).level,
     levelName: levelForPoints(u.points).name,
+    flames: flamesReceivedCount(u.id),
     nowPlaying: includeNowPlaying && u.showNowPlaying && typeof u.nowPlaying === 'string'
       ? u.nowPlaying : '',
   };
@@ -869,6 +892,49 @@ app.delete('/api/photos/:photoId', auth, (req, res) => {
   saveDb();
   notifyPhotosChanged(me.id);
   res.json({ ok: true });
+});
+
+// ---------- Chamas 🔥: curtir a música do contato ----------
+// Dar chama: só contato mútuo aceito, sem bloqueio, nunca em si mesmo.
+// A música curtida é a que o servidor sabe que a pessoa está ouvindo
+// agora (e mostrando para contatos) — não dá para inventar título.
+app.post('/api/flames', auth, (req, res) => {
+  const me = req.user;
+  const other = userById(clean(req.body && req.body.toUserId, 60));
+  if (!other) return res.status(400).json({ error: 'Usuário inválido.' });
+  if (other.id === me.id) return res.status(400).json({ error: 'Você não pode dar chama na sua própria música.' });
+  if (isBlocked(me.id, other.id) || !areContacts(me.id, other.id)) {
+    return res.status(403).json({ error: 'Só contatos aceitos podem dar chama na música.' });
+  }
+  const song = other.showNowPlaying ? clean(other.nowPlaying, 120) : '';
+  if (!song) {
+    return res.status(409).json({ error: 'Essa pessoa não está mostrando música agora.' });
+  }
+  const today = todayKey();
+  const already = db.flames.some((x) => x && x.fromId === me.id && x.toId === other.id &&
+    flameSongKey(x.song) === flameSongKey(song) &&
+    x.createdAt && todayKey(new Date(x.createdAt)) === today);
+  if (already) {
+    return res.json({ ok: true, already: true, song, total: flamesReceivedCount(other.id) });
+  }
+  const flame = { id: id(), fromId: me.id, toId: other.id, song, createdAt: now() };
+  db.flames.push(flame);
+  saveDb();
+  const total = flamesReceivedCount(other.id);
+  // Aviso em tempo real para quem recebeu a chama.
+  sendTo(other.id, { type: 'flame:new', flame: publicFlame(flame), from: publicProfile(me), total });
+  // Contatos veem a numeração nova no perfil (presença carrega flames).
+  broadcastPresence(other.id);
+  res.status(201).json({ ok: true, already: false, song, total, flame: publicFlame(flame) });
+});
+
+// Minhas chamas: numeração total + quem curtiu minhas músicas
+// (nome/foto/música/hora), visível só para o dono do perfil.
+app.get('/api/flames/me', auth, (req, res) => {
+  const mine = db.flames
+    .filter((x) => x && x.toId === req.user.id)
+    .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+  res.json({ total: mine.length, flames: mine.slice(0, 100).map(publicFlame) });
 });
 
 // ---------- Bloquear / denunciar ----------

@@ -32,6 +32,7 @@ const state = {
   photoFilter: 'normal',  // filtro escolhido na prévia
   photosViewer: null,     // { userId, nickname, photos, index } aberto
   missions: null,         // missões de hoje / nível (GET /api/missions)
+  flames: null,           // minhas chamas 🔥 (GET /api/flames/me)
   music: {                // músicas DO APARELHO (IndexedDB, nada sobe)
     tracks: [],           // { id, title, name, size, type, addedAt, blob }
     index: -1,            // faixa atual na lista
@@ -257,6 +258,7 @@ async function enterApp() {
   connectWs();
   loadContacts();
   loadMissions();
+  loadFlames();
   loadMusicLibrary(); // músicas guardadas no aparelho (IndexedDB)
   $('radar-toggle').checked = !!state.me.radarOptIn;
   if (state.me.radarOptIn) refreshRadar();
@@ -272,6 +274,7 @@ function renderMe() {
   $('me-phrase').textContent = me.phrase || statusLabel(me.status);
   $('me-level').innerHTML = levelChipHtml(me) +
     ` <span class="muted">${me.points || 0} pontos</span>`;
+  $('me-flames').textContent = `🔥 ${me.flames || 0} ${me.flames === 1 ? 'chama' : 'chamas'}`;
   const np = $('me-nowplaying');
   if (me.showNowPlaying && me.nowPlaying) {
     np.textContent = '🎵 ouvindo: ' + me.nowPlaying;
@@ -460,7 +463,7 @@ function switchTab(name) {
   if (name !== 'conversation') state.openConversation = null;
   if (name === 'radar' && state.me && state.me.radarOptIn) refreshRadar();
   if (name === 'photos' && state.me) loadMyPhotos();
-  if (name === 'missions' && state.me) loadMissions();
+  if (name === 'missions' && state.me) { loadMissions(); loadFlames(); }
   if (name === 'music' && state.me) loadMusicLibrary();
 }
 
@@ -469,6 +472,13 @@ function switchTab(name) {
 // nunca no radar, em pedidos pendentes ou na tela da chamada.
 function personHtml(p, actionsHtml, subExtra = '', showNowPlaying = false, compactActions = false, showPhotos = false) {
   const np = showNowPlaying && p.nowPlaying ? `<div class="sub">🎵 ouvindo: ${esc(p.nowPlaying)}</div>` : '';
+  // Chama 🔥 = curtida da música (só contato aceito, igual ao ouvindo
+  // agora): numeração sempre visível e botão para curtir a música atual.
+  const flameLine = showNowPlaying ? `<div class="sub flame-line">` +
+    `<span class="flame-count" data-flame-count="${p.id}">🔥 ${p.flames || 0}</span>` +
+    (p.nowPlaying
+      ? ` <button type="button" class="btn small flame-btn" data-flame="${p.id}" aria-label="Dar chama na música de ${esc(p.nickname)}">🔥 Curtir música</button>`
+      : '') + `</div>` : '';
   // Contato aceito: tocar na foto/nome abre galeria + status dele.
   // Anel colorido = tem status de 24h no ar.
   const photoAttr = showPhotos ? ` data-photos="${p.id}" title="Ver fotos" role="button"` : '';
@@ -478,10 +488,56 @@ function personHtml(p, actionsHtml, subExtra = '', showNowPlaying = false, compa
     <div class="avatar ${levelClass(p)}${showPhotos && p.hasStatus ? ' has-status' : ''}${showPhotos ? ' clickable' : ''}"${photoAttr}>${avatarHtml(p)}</div>
     <div class="info${showPhotos ? ' clickable' : ''}"${photoAttr}>
       <div class="name"><span class="dot ${esc(p.status)}"></span>${nameHtml(p)}${levelChipHtml(p)}</div>
-      <div class="sub">${esc(p.phrase || statusLabel(p.status))}${subExtra}</div>${np}${photoLine}
+      <div class="sub">${esc(p.phrase || statusLabel(p.status))}${subExtra}</div>${np}${flameLine}${photoLine}
     </div>
     <div class="actions${compactActions ? ' compact' : ''}">${actionsHtml}</div>
   </li>`;
+}
+// Dar chama 🔥 na música que o contato está ouvindo agora.
+async function giveFlame(userId, btn) {
+  if (btn) {
+    btn.disabled = true;
+    btn.classList.remove('flame-pop');
+    void btn.offsetWidth; // reinicia a animação
+    btn.classList.add('flame-pop');
+  }
+  try {
+    const data = await api('/api/flames', { method: 'POST', body: { toUserId: userId } });
+    document.querySelectorAll(`[data-flame-count="${userId}"]`).forEach((el) => {
+      el.textContent = `🔥 ${data.total}`;
+    });
+    if (state.openConversation && state.openConversation.id === userId) {
+      state.openConversation.flames = data.total;
+      renderDmHead(state.openConversation);
+    }
+    toast(data.already
+      ? 'Você já deu chama nessa música hoje. 🔥'
+      : `🔥 Chama dada em “${data.song}”!`);
+    setTimeout(loadContacts, 900); // deixa a animação aparecer antes de redesenhar
+  } catch (ex) {
+    toast(ex.message);
+    if (btn) btn.disabled = false;
+  }
+}
+// Minhas chamas: numeração + quem curtiu minhas músicas (aba Missões).
+async function loadFlames() {
+  if (!state.me) return;
+  try {
+    const data = await api('/api/flames/me');
+    state.flames = data;
+    if (state.me) { state.me.flames = data.total; renderMe(); }
+    $('flames-total').textContent = `🔥 ${data.total} ${data.total === 1 ? 'chama' : 'chamas'}`;
+    $('flames-list').innerHTML = data.flames.length ? data.flames.map((f) => `
+      <li class="flame-item">
+        <div class="avatar ${f.from ? levelClass(f.from) : ''}">${f.from ? avatarHtml(f.from) : '📣'}</div>
+        <div class="flame-info">
+          <div class="flame-who">🔥 ${f.from ? nameHtml(f.from) : 'Alguém'} curtiu sua música</div>
+          <div class="sub">🎵 ${esc(f.song)}</div>
+          <div class="sub">${esc(dmTime(f.createdAt))}</div>
+        </div>
+      </li>`).join('')
+      : '<li class="muted">Nenhuma chama ainda. Coloque uma música pra tocar e seus contatos podem curtir com a chamazinha. 🔥</li>';
+  } catch { /* chamas são bônus: se falhar, o app segue normal */ }
 }
 async function loadContacts() {
   try {
@@ -527,7 +583,9 @@ document.addEventListener('click', async (e) => {
   const message = e.target.closest('[data-message]');
   const photos = e.target.closest('[data-photos]');
   const delPhoto = e.target.closest('[data-delete-photo]');
+  const flame = e.target.closest('[data-flame]');
   try {
+    if (flame) { await giveFlame(flame.dataset.flame, flame); return; }
     if (accept) { await api(`/api/contacts/${accept.dataset.accept}/respond`, { method: 'POST', body: { accept: true } }); loadContacts(); loadMissions(); }
     if (decline) { await api(`/api/contacts/${decline.dataset.decline}/respond`, { method: 'POST', body: { accept: false } }); loadContacts(); }
     if (remove) { await api(`/api/contacts/${remove.dataset.remove}`, { method: 'DELETE' }); loadContacts(); }
@@ -576,15 +634,29 @@ function addDmMsg(m) {
 async function markConversationRead(userId) {
   try { await api(`/api/messages/${userId}/read`, { method: 'POST', body: {} }); } catch { /* segue */ }
 }
-async function openConversation(userId) {
-  const contact = state.contacts.find((c) => c.id === userId) || { id: userId, nickname: 'Contato', status: 'offline' };
-  state.openConversation = contact;
+function renderDmHead(contact) {
+  if (!contact) return;
   paintAvatar($('dm-avatar'), contact);
-  $('dm-name').innerHTML = nameHtml(contact);
+  $('dm-name').innerHTML = nameHtml(contact) +
+    ` <span class="flame-count" data-flame-count="${contact.id}">🔥 ${contact.flames || 0}</span>`;
   $('dm-dot').className = 'dot ' + (contact.status || 'offline');
   $('dm-status').textContent = contact.online
     ? statusLabel(contact.status)
     : 'Offline — a pessoa vê a mensagem quando entrar';
+  const np = $('dm-nowplaying');
+  if (contact.nowPlaying) {
+    np.textContent = '🎵 ouvindo: ' + contact.nowPlaying;
+    np.classList.remove('hidden');
+    $('dm-flame').classList.remove('hidden');
+  } else {
+    np.classList.add('hidden');
+    $('dm-flame').classList.add('hidden');
+  }
+}
+async function openConversation(userId) {
+  const contact = state.contacts.find((c) => c.id === userId) || { id: userId, nickname: 'Contato', status: 'offline' };
+  state.openConversation = contact;
+  renderDmHead(contact);
   $('dm-box').innerHTML = '<div class="msg system">Carregando conversa…</div>';
   switchTab('conversation');
   state.openConversation = contact; // switchTab limpa ao sair; aqui estamos entrando
@@ -592,12 +664,7 @@ async function openConversation(userId) {
     const data = await api(`/api/messages/${userId}`);
     if (!state.openConversation || state.openConversation.id !== userId) return;
     state.openConversation = data.contact;
-    paintAvatar($('dm-avatar'), data.contact);
-    $('dm-name').innerHTML = nameHtml(data.contact);
-    $('dm-dot').className = 'dot ' + (data.contact.status || 'offline');
-    $('dm-status').textContent = data.contact.online
-      ? statusLabel(data.contact.status)
-      : 'Offline — a pessoa vê a mensagem quando entrar';
+    renderDmHead(data.contact);
     $('dm-box').innerHTML = data.messages.length ? '' :
       '<div class="msg system">Nenhuma mensagem ainda. Manda a primeira! 💬</div>';
     for (const m of data.messages) addDmMsg(m);
@@ -609,6 +676,9 @@ async function openConversation(userId) {
     switchTab('contacts');
   }
 }
+$('dm-flame').addEventListener('click', (e) => {
+  if (state.openConversation) giveFlame(state.openConversation.id, e.currentTarget);
+});
 $('dm-back').addEventListener('click', () => {
   switchTab('contacts');
   loadContacts();
@@ -888,10 +958,26 @@ function sendWs(obj) {
 function handleWs(msg) {
   switch (msg.type) {
     case 'presence:update':
+      if (state.openConversation && msg.user && msg.user.id === state.openConversation.id) {
+        state.openConversation = { ...state.openConversation, ...msg.user };
+        renderDmHead(state.openConversation);
+      }
+      loadContacts();
+      if (state.me.radarOptIn) refreshRadar();
+      break;
     case 'contacts:changed':
       loadContacts();
       if (state.me.radarOptIn) refreshRadar();
       break;
+    case 'flame:new': {
+      const quem = msg.from ? msg.from.nickname : 'Um contato';
+      const musica = msg.flame && msg.flame.song ? ` “${msg.flame.song}”` : '';
+      queueToast(`🔥 ${quem} curtiu sua música${musica}`);
+      sounds.wink();
+      if (navigator.vibrate) navigator.vibrate(80);
+      loadFlames(); // numeração e lista em dia
+      break;
+    }
     case 'missions:update':
       missionNoticeToasts(msg);
       loadMissions();

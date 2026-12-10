@@ -458,3 +458,36 @@ body.nudge { animation: nudge .45s ease-in-out 3; }
 }
 .music-item .music-sub { color: var(--muted); font-size: 13px; }
 .music-item .btn { flex: none; }
+
+/* Chamas 🔥 (curtida da música) */
+.me-flames { color: #d35400; font-size: 13px; font-weight: 800; margin-top: 2px; }
+.person .sub.flame-line { white-space: normal; overflow: visible; margin-top: 3px; }
+.flame-count { color: #d35400; font-weight: 800; }
+.flame-btn {
+  background: linear-gradient(180deg, #fff3e0, #ffe0b2); border-color: #ffb74d;
+  color: #bf360c; font-weight: 800; padding: 4px 10px;
+}
+.flame-btn:active { background: linear-gradient(180deg, #ffe0b2, #ffcc80); }
+.flame-btn.flame-pop { animation: flame-pop .7s ease; }
+@keyframes flame-pop {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.35) rotate(-6deg); }
+  65% { transform: scale(1.15) rotate(5deg); }
+  100% { transform: scale(1); }
+}
+#dm-flame { font-size: 22px; padding: 8px 14px; border-radius: 999px; flex: none; }
+.flames-total {
+  font-size: 22px; font-weight: 900; color: #bf360c; text-align: center;
+  background: linear-gradient(180deg, #fff8e1, #ffe0b2); border: 1px solid #ffb74d;
+  border-radius: 14px; padding: 10px; margin: 8px 0;
+}
+.flames-list { list-style: none; margin: 0 0 8px; padding: 0; }
+.flame-item {
+  display: flex; gap: 10px; align-items: center;
+  background: #fff; border: 1px solid #ffe0b2; border-radius: 14px;
+  padding: 9px 10px; margin-bottom: 8px;
+}
+.flame-item .avatar { width: 44px; height: 44px; font-size: 24px; }
+.flame-info { flex: 1; min-width: 0; }
+.flame-who { font-weight: 700; }
+.flame-info .sub { color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

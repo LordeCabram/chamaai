@@ -72,6 +72,7 @@
       <div class="me-name"><span id="me-dot" class="dot online"></span><strong id="me-nickname"></strong></div>
       <div id="me-phrase" class="muted"></div>
       <div id="me-level" class="me-level"></div>
+      <div id="me-flames" class="me-flames"></div>
       <div id="me-nowplaying" class="nowplaying hidden"></div>
     </div>
     <button id="btn-profile" class="btn small">Perfil</button>
@@ -110,7 +111,9 @@
       <div class="info">
         <div class="name"><span id="dm-dot" class="dot offline"></span><span id="dm-name"></span></div>
         <div id="dm-status" class="sub"></div>
+        <div id="dm-nowplaying" class="sub hidden"></div>
       </div>
+      <button id="dm-flame" class="btn small flame-btn hidden" type="button" aria-label="Dar chama na música">🔥</button>
     </div>
     <div id="dm-box"></div>
     <p class="muted">Mensagem normal, sem videochamada: se a pessoa estiver offline, ela vê quando entrar. 💬</p>
@@ -169,6 +172,10 @@
         <div id="level-next" class="muted"></div>
       </div>
     </div>
+    <h3>🔥 Minhas chamas</h3>
+    <p class="muted">A chama é a curtida da música: quando um contato curte o que você está ouvindo, ele aperta a chamazinha e ela entra aqui, com quem curtiu e qual música era.</p>
+    <div id="flames-total" class="flames-total">🔥 0 chamas</div>
+    <ul id="flames-list" class="flames-list"></ul>
     <h3>🎯 Missões de hoje</h3>
     <p class="muted">Missões iguais para todo mundo, renovam todo dia. Máximo de 60 pontos por dia. Subindo de nível, a borda da sua foto muda sozinha. 📣</p>
     <ul id="missions-list" class="missions"></ul>
