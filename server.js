@@ -158,6 +158,9 @@ function publicMessage(m) {
 // 24 a 28 de dezembro (libera só dia 24, fecha dia 28); Ano Novo de
 // 26 de dezembro a 2 de janeiro (fecha dia 2, dia 3 já bloqueado).
 // Fora da época, 403 com a data de liberação.
+// Heróis (wilton, 2026-12-10): pasta paga ANIMADA, sem os nomes na
+// arte; o herói do megafone é amostra grátis para todos, os outros
+// 7 são pagos (R$ 4,99 a pasta, ownedStickerKits).
 // Dono e Ana sempre têm tudo liberado (regra do dono).
 const STICKERS = [
   { id: 'oi', label: 'Oi!', file: 'sticker-oi.webp', kit: 'boas-vindas', minLevel: 1 },
@@ -326,9 +329,17 @@ const STICKERS = [
   { id: 'ano-novo-festa-boa', label: 'Festa boa é aqui!', file: 'sticker-ano-novo-festa-boa.webp', kit: 'ano-novo', minLevel: 1, seasonal: true },
   { id: 'ano-novo-juntos-na-virada', label: 'Juntos na virada!', file: 'sticker-ano-novo-juntos-na-virada.webp', kit: 'ano-novo', minLevel: 1, seasonal: true },
   { id: 'ano-novo-surpresa', label: 'Que 2027 te surpreenda!', file: 'sticker-ano-novo-surpresa.webp', kit: 'ano-novo', minLevel: 1, seasonal: true },
+  { id: 'heroi-voz-do-bairro', label: 'Herói do megafone', file: 'sticker-heroi-voz-do-bairro.webp', kit: 'herois', minLevel: 1, sample: true, animation: 'megafone' },
+  { id: 'heroi-brasa', label: 'Heroína de fogo', file: 'sticker-heroi-brasa.webp', kit: 'herois', minLevel: 1, paid: true, price: 'R$ 4,99', animation: 'fogo' },
+  { id: 'heroi-glacial', label: 'Herói de gelo', file: 'sticker-heroi-glacial.webp', kit: 'herois', minLevel: 1, paid: true, price: 'R$ 4,99', animation: 'gelo' },
+  { id: 'heroi-volta', label: 'Heroína do raio', file: 'sticker-heroi-volta.webp', kit: 'herois', minLevel: 1, paid: true, price: 'R$ 4,99', animation: 'raio' },
+  { id: 'heroi-vigia', label: 'Herói da noite', file: 'sticker-heroi-vigia.webp', kit: 'herois', minLevel: 1, paid: true, price: 'R$ 4,99', animation: 'noite' },
+  { id: 'heroi-flora', label: 'Heroína das flores', file: 'sticker-heroi-flora.webp', kit: 'herois', minLevel: 1, paid: true, price: 'R$ 4,99', animation: 'flores' },
+  { id: 'heroi-rocha', label: 'Herói de pedra', file: 'sticker-heroi-rocha.webp', kit: 'herois', minLevel: 1, paid: true, price: 'R$ 4,99', animation: 'pedra' },
+  { id: 'heroi-ventania', label: 'Heroína do vento', file: 'sticker-heroi-ventania.webp', kit: 'herois', minLevel: 1, paid: true, price: 'R$ 4,99', animation: 'vento' },
 ];
 function stickerById(id) { return STICKERS.find((s) => s.id === id) || null; }
-const PAID_STICKER_KITS = ['japao', 'tailandia', 'vietna', 'filipinas', 'coreia', 'china', 'indonesia', 'brasil', 'mexico', 'eua'];
+const PAID_STICKER_KITS = ['japao', 'tailandia', 'vietna', 'filipinas', 'coreia', 'china', 'indonesia', 'brasil', 'mexico', 'eua', 'herois'];
 function ownedStickerKitsOf(u) {
   if (!u || !Array.isArray(u.ownedStickerKits)) return [];
   return u.ownedStickerKits.filter((id) => PAID_STICKER_KITS.includes(id));
@@ -367,6 +378,7 @@ function seasonalLockedError(sticker) {
 function canUseSticker(user, sticker) {
   if (!user || !sticker) return false;
   if (hasFullAccess(user)) return true; // dono e Ana: tudo liberado, sempre
+  if (sticker.sample) return true; // amostra grátis da pasta paga (Heróis)
   if (sticker.seasonal) return seasonalKitOpen(sticker.kit);
   if (sticker.paid) return ownedStickerKitsOf(user).includes(sticker.kit);
   ensureOwnerLevel(user);

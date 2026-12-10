@@ -7,7 +7,7 @@ Nenhum asset, logo ou som da Microsoft/MSN é usado.
 
 Interface em pt-BR, pensada para celular.
 
-Este é o **pacote plano**: só 185 arquivos soltos, sem nenhuma subpasta,
+Este é o **pacote plano**: só 193 arquivos soltos, sem nenhuma subpasta,
 para subir pelo navegador do celular (o upload móvel do GitHub não
 preserva pastas).
 
@@ -188,6 +188,14 @@ preserva pastas).
 | `sticker-ano-novo-festa-boa.webp` | Figurinha da pasta sazonal 🥂 Ano Novo (grátis de 26 de dezembro a 2 de janeiro): festa-boa |
 | `sticker-ano-novo-juntos-na-virada.webp` | Figurinha da pasta sazonal 🥂 Ano Novo (grátis de 26 de dezembro a 2 de janeiro): juntos-na-virada |
 | `sticker-ano-novo-surpresa.webp` | Figurinha da pasta sazonal 🥂 Ano Novo (grátis de 26 de dezembro a 2 de janeiro): surpresa |
+| `sticker-heroi-voz-do-bairro.webp` | Figurinha animada da pasta 🦸 Heróis (amostra grátis, sem nome na arte): voz-do-bairro |
+| `sticker-heroi-brasa.webp` | Figurinha animada da pasta 🦸 Heróis (paga R$ 4,99 a pasta, sem nome na arte): brasa |
+| `sticker-heroi-glacial.webp` | Figurinha animada da pasta 🦸 Heróis (paga R$ 4,99 a pasta, sem nome na arte): glacial |
+| `sticker-heroi-volta.webp` | Figurinha animada da pasta 🦸 Heróis (paga R$ 4,99 a pasta, sem nome na arte): volta |
+| `sticker-heroi-vigia.webp` | Figurinha animada da pasta 🦸 Heróis (paga R$ 4,99 a pasta, sem nome na arte): vigia |
+| `sticker-heroi-flora.webp` | Figurinha animada da pasta 🦸 Heróis (paga R$ 4,99 a pasta, sem nome na arte): flora |
+| `sticker-heroi-rocha.webp` | Figurinha animada da pasta 🦸 Heróis (paga R$ 4,99 a pasta, sem nome na arte): rocha |
+| `sticker-heroi-ventania.webp` | Figurinha animada da pasta 🦸 Heróis (paga R$ 4,99 a pasta, sem nome na arte): ventania |
 | `premium-coroa-dourada.webp` | Emoji Premium animado: Coroa Dourada |
 | `premium-chama-viva.webp` | Emoji Premium animado: Chama Viva |
 | `premium-coracao-neon.webp` | Emoji Premium animado: Coração Neon |
@@ -233,7 +241,7 @@ as contas em `data/db.json`. Não precisa subir pasta nenhuma.
 
 1. Crie um repositório público chamado `chamaai` em <https://github.com/new>.
 2. Dentro dele, toque em **Add file → Upload files**.
-3. Selecione os **185 arquivos** deste pacote de uma vez (os arquivos soltos,
+3. Selecione os **193 arquivos** deste pacote de uma vez (os arquivos soltos,
    não um `.zip` fechado) e toque em **Commit changes**.
 
 ### 2. Hospedar no Render

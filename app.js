@@ -146,6 +146,8 @@ function appendDmEmoji(text, emoji, maxLen) {
 // SAZONAIS: liberados de acordo com os dias deles, grátis na época
 // (Natal 24–28/dez, libera só dia 24; Ano Novo 26/dez–2/jan). Fora da
 // época, 🔒 com a data de liberação. Servidor valida igual.
+// Heróis: pasta paga ANIMADA, sem nomes na arte; herói do megafone
+// é amostra grátis, os outros 7 pagos. Cada herói se mexe (CSS).
 // aviso honesto de compra pelo app em breve. Dono e Ana: tudo liberado.
 const STICKER_KITS = [
   { id: 'boas-vindas', label: '📣 ChamaNego', minLevel: 1 },
@@ -167,6 +169,7 @@ const STICKER_KITS = [
   { id: 'halloween', label: '🎃 Halloween', minLevel: 4 },
   { id: 'natal', label: '🎄 Natal', minLevel: 1, seasonal: { start: [12, 24], end: [12, 28], seasonLabel: '24 a 28 de dezembro', shortLabel: '24–28 dez', opensLabel: '24 de dezembro' } },
   { id: 'ano-novo', label: '🥂 Ano Novo', minLevel: 1, seasonal: { start: [12, 26], end: [1, 2], seasonLabel: '26 de dezembro a 2 de janeiro', shortLabel: '26 dez–2 jan', opensLabel: '26 de dezembro' } },
+  { id: 'herois', label: '🦸 Heróis', minLevel: 1, paid: true, price: 'R$ 4,99', animated: true },
 ];
 const STICKERS = [
   { id: 'oi', label: 'Oi!', file: 'sticker-oi.webp', kit: 'boas-vindas', minLevel: 1 },
@@ -335,6 +338,14 @@ const STICKERS = [
   { id: 'ano-novo-festa-boa', label: 'Festa boa é aqui!', file: 'sticker-ano-novo-festa-boa.webp', kit: 'ano-novo', minLevel: 1, seasonal: true },
   { id: 'ano-novo-juntos-na-virada', label: 'Juntos na virada!', file: 'sticker-ano-novo-juntos-na-virada.webp', kit: 'ano-novo', minLevel: 1, seasonal: true },
   { id: 'ano-novo-surpresa', label: 'Que 2027 te surpreenda!', file: 'sticker-ano-novo-surpresa.webp', kit: 'ano-novo', minLevel: 1, seasonal: true },
+  { id: 'heroi-voz-do-bairro', label: 'Herói do megafone', file: 'sticker-heroi-voz-do-bairro.webp', kit: 'herois', minLevel: 1, sample: true, animation: 'megafone' },
+  { id: 'heroi-brasa', label: 'Heroína de fogo', file: 'sticker-heroi-brasa.webp', kit: 'herois', minLevel: 1, paid: true, price: 'R$ 4,99', animation: 'fogo' },
+  { id: 'heroi-glacial', label: 'Herói de gelo', file: 'sticker-heroi-glacial.webp', kit: 'herois', minLevel: 1, paid: true, price: 'R$ 4,99', animation: 'gelo' },
+  { id: 'heroi-volta', label: 'Heroína do raio', file: 'sticker-heroi-volta.webp', kit: 'herois', minLevel: 1, paid: true, price: 'R$ 4,99', animation: 'raio' },
+  { id: 'heroi-vigia', label: 'Herói da noite', file: 'sticker-heroi-vigia.webp', kit: 'herois', minLevel: 1, paid: true, price: 'R$ 4,99', animation: 'noite' },
+  { id: 'heroi-flora', label: 'Heroína das flores', file: 'sticker-heroi-flora.webp', kit: 'herois', minLevel: 1, paid: true, price: 'R$ 4,99', animation: 'flores' },
+  { id: 'heroi-rocha', label: 'Herói de pedra', file: 'sticker-heroi-rocha.webp', kit: 'herois', minLevel: 1, paid: true, price: 'R$ 4,99', animation: 'pedra' },
+  { id: 'heroi-ventania', label: 'Heroína do vento', file: 'sticker-heroi-ventania.webp', kit: 'herois', minLevel: 1, paid: true, price: 'R$ 4,99', animation: 'vento' },
 ];
 function stickerById(id) { return STICKERS.find((s) => s.id === id) || null; }
 // Pasta sazonal: janela de datas (mês/dia, America/Sao_Paulo) liberada
@@ -359,6 +370,13 @@ function canUseStickerKit(kit) {
   if (!kit.paid) return hasFullAccess() || levelOf(state.me) >= (kit.minLevel || 1);
   return hasFullAccess() || !!(state.me && Array.isArray(state.me.ownedStickerKits)
     && state.me.ownedStickerKits.includes(kit.id));
+}
+// Por figurinha: a amostra grátis (herói do megafone) libera mesmo
+// sem comprar a pasta paga; o resto segue a regra da pasta.
+function canUseStickerItem(sticker, kit) {
+  if (!sticker) return false;
+  if (sticker.sample) return true;
+  return canUseStickerKit(kit || STICKER_KITS.find((k) => k.id === sticker.kit));
 }
 
 // Emojis Premium ANIMADOS (pedido do wilton, 2026-12-10): arte da
@@ -1158,7 +1176,7 @@ function addDmMsg(m) {
       `<span class="time">${esc(dmTime(m.createdAt))}${status}</span>`;
   } else if (sticker) {
     div.classList.add('sticker-msg');
-    div.innerHTML = `<img class="sticker-img" src="${sticker.file}" alt="Figurinha ${esc(sticker.label)}">` +
+    div.innerHTML = `<img class="sticker-img${sticker.animation ? ` sticker-anim sticker-anim-${sticker.animation}` : ''}" src="${sticker.file}" alt="Figurinha ${esc(sticker.label)}">` +
       `<span class="time">${esc(dmTime(m.createdAt))}${status}</span>`;
   } else {
     div.innerHTML = `${esc(m.text)}<span class="time">${esc(dmTime(m.createdAt))}${status}</span>`;
@@ -1281,15 +1299,15 @@ function renderDmStickers() {
     ? (kit.seasonal
       ? seasonalLockedNote(kit)
       : (kit.paid
-        ? `🔒 Pasta ${kit.label} é Premium (${kit.price} a pasta). Em breve, compra pelo app!`
+        ? `🔒 Pasta ${kit.label} é Premium (${kit.price} a pasta). Em breve, compra pelo app!${kit.animated ? ' O herói do megafone é grátis de amostra! 🦸' : ''}`
         : `🔒 Kit ${kit.label} desbloqueia no nível ${kit.minLevel} (${LEVEL_NAMES[kit.minLevel]}). Faça missões pra subir! 🎯`))
     : (kit.seasonal ? `🎉 Pasta de época liberada: grátis de ${kit.seasonal.seasonLabel}!` : '');
   $('dm-sticker-note').classList.toggle('hidden', !$('dm-sticker-note').textContent);
   $('dm-sticker-grid').innerHTML = STICKERS.filter((s) => s.kit === kit.id).map((s) => {
-    const locked = !canUseStickerKit(kit);
+    const locked = !canUseStickerItem(s, kit);
     return `<button type="button" data-dm-sticker="${s.id}" ${locked && !s.paid && !s.seasonal ? 'disabled' : ''} ` +
-      `aria-label="Figurinha ${esc(s.label)}${locked ? ' (bloqueada)' : ''}">` +
-      `<img src="${s.file}" alt="">${locked ? '<span class="sticker-lock">🔒</span>' : ''}</button>`;
+      `aria-label="Figurinha ${esc(s.label)}${s.sample ? ' (amostra grátis)' : ''}${locked ? ' (bloqueada)' : ''}">` +
+      `<img${s.animation ? ` class="sticker-anim sticker-anim-${s.animation}"` : ''} src="${s.file}" alt="">${locked ? '<span class="sticker-lock">🔒</span>' : ''}</button>`;
   }).join('');
   $('dm-sticker-grid').scrollTop = 0;
 }
