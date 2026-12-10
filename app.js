@@ -1845,7 +1845,53 @@ function borderOf(user) {
   if (user && user.border >= 1 && user.border <= 6) return user.border;
   return levelOf(user);
 }
-function levelClass(user) { return 'lvl-' + borderOf(user); }
+// Bordas dos estados 🇧🇷 (wilton, 2026-12-10): 26 estados + DF, cores
+// inspiradas na bandeira de cada um (anel + selo da sigla, CSS nosso).
+// Brinde automático: colocou a cidade/estado no perfil, a borda do
+// estado libera pra sempre. Dono/Ana: todas liberadas.
+const STATE_BORDERS = [
+  { uf: 'AC', name: 'Acre', capital: 'Rio Branco', symbol: '⭐' },
+  { uf: 'AL', name: 'Alagoas', capital: 'Maceió', symbol: '⭐' },
+  { uf: 'AP', name: 'Amapá', capital: 'Macapá', symbol: '⭐' },
+  { uf: 'AM', name: 'Amazonas', capital: 'Manaus', symbol: '🌿' },
+  { uf: 'BA', name: 'Bahia', capital: 'Salvador', symbol: '⭐' },
+  { uf: 'CE', name: 'Ceará', capital: 'Fortaleza', symbol: '☀️' },
+  { uf: 'DF', name: 'Distrito Federal', capital: 'Brasília', symbol: '🌟' },
+  { uf: 'ES', name: 'Espírito Santo', capital: 'Vitória', symbol: '🌸' },
+  { uf: 'GO', name: 'Goiás', capital: 'Goiânia', symbol: '⭐' },
+  { uf: 'MA', name: 'Maranhão', capital: 'São Luís', symbol: '⭐' },
+  { uf: 'MT', name: 'Mato Grosso', capital: 'Cuiabá', symbol: '⭐' },
+  { uf: 'MS', name: 'Mato Grosso do Sul', capital: 'Campo Grande', symbol: '⭐' },
+  { uf: 'MG', name: 'Minas Gerais', capital: 'Belo Horizonte', symbol: '🔺' },
+  { uf: 'PA', name: 'Pará', capital: 'Belém', symbol: '⭐' },
+  { uf: 'PB', name: 'Paraíba', capital: 'João Pessoa', symbol: '☀️' },
+  { uf: 'PR', name: 'Paraná', capital: 'Curitiba', symbol: '🌲' },
+  { uf: 'PE', name: 'Pernambuco', capital: 'Recife', symbol: '🌈' },
+  { uf: 'PI', name: 'Piauí', capital: 'Teresina', symbol: '⭐' },
+  { uf: 'RJ', name: 'Rio de Janeiro', capital: 'Rio de Janeiro', symbol: '🌊' },
+  { uf: 'RN', name: 'Rio Grande do Norte', capital: 'Natal', symbol: '🌴' },
+  { uf: 'RS', name: 'Rio Grande do Sul', capital: 'Porto Alegre', symbol: '🧉' },
+  { uf: 'RO', name: 'Rondônia', capital: 'Porto Velho', symbol: '⭐' },
+  { uf: 'RR', name: 'Roraima', capital: 'Boa Vista', symbol: '⭐' },
+  { uf: 'SC', name: 'Santa Catarina', capital: 'Florianópolis', symbol: '🌊' },
+  { uf: 'SP', name: 'São Paulo', capital: 'São Paulo', symbol: '🏙️' },
+  { uf: 'SE', name: 'Sergipe', capital: 'Aracaju', symbol: '⭐' },
+  { uf: 'TO', name: 'Tocantins', capital: 'Palmas', symbol: '☀️' },
+];
+function stateBorderByUf(uf) { return STATE_BORDERS.find((s) => s.uf === uf) || null; }
+function stateBorderOf(user) {
+  const uf = user && typeof user.stateBorder === 'string' ? user.stateBorder : null;
+  return stateBorderByUf(uf) ? uf : null;
+}
+function ownedStateBorders() {
+  if (hasFullAccess()) return STATE_BORDERS.map((s) => s.uf);
+  const owned = (state.me && state.me.ownedStateBorders) || [];
+  return owned.filter((uf) => stateBorderByUf(uf));
+}
+function levelClass(user) {
+  const uf = stateBorderOf(user);
+  return 'lvl-' + borderOf(user) + (uf ? ' uf-' + uf.toLowerCase() : '');
+}
 function levelChipHtml(user) {
   const lvl = levelOf(user);
   return `<span class="level-chip lvl-${lvl}" title="Nível ${lvl} ${esc(levelNameOf(user))}">${borderOf(user) === 6 ? '👑 ' : ''}Nv ${lvl} ${esc(levelNameOf(user))}</span>`;
@@ -1977,13 +2023,18 @@ function avatarHtml(user) {
   const inner = isPhoto ? img(a)
     : ZODIAC_IDS.includes(signoId) ? img(assetUrl(`sticker-signo-${signoId}.webp`))
     : emoji ? esc(emoji.slice(0, 8)) : fallback;
-  // Borda Lenda em uso ganha a coroa sobre a foto.
-  return inner + (borderOf(user) === 6 ? '<span class="crown" aria-hidden="true">👑</span>' : '');
+  // Borda Lenda em uso ganha a coroa sobre a foto; borda do estado
+  // ganha o selinho com a sigla (bandeirinha do estado na foto).
+  const uf = stateBorderOf(user);
+  const badge = uf
+    ? `<span class="uf-badge uf-${uf.toLowerCase()}" title="Borda do ${esc(stateBorderByUf(uf).name)}">${uf}</span>`
+    : (borderOf(user) === 6 ? '<span class="crown" aria-hidden="true">👑</span>' : '');
+  return inner + badge;
 }
 // Aplica a borda do nível num elemento .avatar já existente na tela.
 function paintAvatar(el, user) {
   if (!el) return;
-  el.className = el.className.replace(/\blvl-\d\b/g, '').trim() + ' ' + levelClass(user);
+  el.className = el.className.replace(/\blvl-\d\b/g, '').replace(/\buf-[a-z]{2}\b/g, '').trim() + ' ' + levelClass(user);
   el.innerHTML = avatarHtml(user);
 }
 function statusLabel(s) {
@@ -2278,7 +2329,8 @@ function renderBorderPicker() {
   if (!box || !state.me) return;
   const me = state.me;
   const myLevel = levelOf(me);
-  const chosen = (me.chosenBorder >= 1 && me.chosenBorder <= 6) ? me.chosenBorder : null;
+  const chosen = stateBorderOf(me) ? -1
+    : ((me.chosenBorder >= 1 && me.chosenBorder <= 6) ? me.chosenBorder : null);
   const preview = (border) => {
     const fake = { ...me, border };
     return `<span class="avatar border-preview lvl-${border}">${avatarHtml(fake)}</span>`;
@@ -2299,7 +2351,35 @@ function renderBorderPicker() {
       <span class="border-sub">${locked ? `nível ${n} · ${LEVEL_POINTS[n - 1]} pts` : 'desbloqueada'}</span>
     </button>`;
   }).join('');
-  box.innerHTML = auto + options;
+  const ownedUfs = ownedStateBorders();
+  const chosenUf = stateBorderOf(me);
+  const stateOptions = STATE_BORDERS.map((s) => {
+    const locked = !ownedUfs.includes(s.uf);
+    const fake = { ...me, stateBorder: s.uf };
+    return `
+    <button type="button" class="border-option${chosenUf === s.uf ? ' selected' : ''}${locked ? ' locked' : ''}"
+      data-state-border="${s.uf}" ${locked ? 'disabled' : ''}>
+      <span class="avatar border-preview ${levelClass(fake)}">${avatarHtml(fake)}</span>
+      <span class="border-name">${locked ? '🔒 ' : ''}${s.symbol} ${esc(s.name)}</span>
+      <span class="border-sub">${locked ? 'brinde: coloque sua cidade 📍' : 'desbloqueada 🎁'}</span>
+    </button>`;
+  }).join('');
+  box.innerHTML = auto + options +
+    '<p class="muted border-picker-note">🇧🇷 Bordas dos estados: brinde de quem coloca a cidade/estado no perfil. Colocou, liberou pra sempre!</p>' +
+    stateOptions;
+}
+// Escolher a borda do estado em uso (só as já ganhas; dono/Ana todas).
+async function chooseStateBorder(uf) {
+  try {
+    const data = await api('/api/me', { method: 'PATCH', body: { chosenStateBorder: uf } });
+    state.me = { ...state.me, ...data.user };
+    renderMe();
+    paintAvatar($('level-avatar'), state.me);
+    const s = stateBorderByUf(uf);
+    toast(`Borda do ${s ? s.name : uf} em uso! ${s ? s.symbol : '🇧🇷'}`);
+  } catch (ex) {
+    toast(ex.message);
+  }
 }
 // Escolher a borda em uso (Missões e Loja 🛒 usam o mesmo caminho).
 async function chooseBorderValue(value) {
@@ -2316,8 +2396,11 @@ async function chooseBorderValue(value) {
   }
 }
 $('border-picker').addEventListener('click', (ev) => {
+  if (!state.me) return;
+  const stateBtn = ev.target.closest('[data-state-border]');
+  if (stateBtn && !stateBtn.disabled) { chooseStateBorder(stateBtn.dataset.stateBorder); return; }
   const btn = ev.target.closest('[data-border]');
-  if (!btn || btn.disabled || !state.me) return;
+  if (!btn || btn.disabled) return;
   chooseBorderValue(btn.dataset.border === 'auto' ? null : Number(btn.dataset.border));
 });
 // ---------- Plano de fundo (grátis + Premium em breve) ----------
@@ -2543,7 +2626,9 @@ $('btn-profile-save').addEventListener('click', async () => {
     renderMe();
     sendWs({ type: 'presence', status: state.me.status, nowPlaying: state.me.nowPlaying, showNowPlaying: state.me.showNowPlaying });
     closeProfileEditor();
-    toast('Perfil salvo! 📣');
+    if (data.stateBorderGift) {
+      toast(`🎁 Brinde! Borda do ${data.stateBorderGift.name} ${data.stateBorderGift.symbol} liberada e já em uso na sua foto!`);
+    } else toast('Perfil salvo! 📣');
     if (state.me.zodiac && state.me.zodiac.id !== signBefore) showZodiacGift(state.me.zodiac);
   } catch (ex) {
     const err = $('profile-error');
@@ -3023,6 +3108,9 @@ async function loadMissions() {
     state.me.levelName = data.levelName;
     state.me.border = data.border;
     state.me.chosenBorder = data.chosenBorder;
+    if (data.stateBorder !== undefined) state.me.stateBorder = data.stateBorder;
+    if (data.chosenStateBorder !== undefined) state.me.chosenStateBorder = data.chosenStateBorder;
+    if (Array.isArray(data.ownedStateBorders)) state.me.ownedStateBorders = data.ownedStateBorders;
     state.me.photoEffectsUnlocked = !!data.photoEffectsUnlocked;
     if (Array.isArray(data.ownedPhotoEffects)) state.me.ownedPhotoEffects = data.ownedPhotoEffects;
     if (data.background) state.me.background = data.background;
@@ -3323,13 +3411,14 @@ function renderShop() {
 
   // 🖼️ Bordas: as de nível (grátis por missão) + pagas futuras.
   const chosenBorder = me && me.chosenBorder >= 1 && me.chosenBorder <= 6 ? me.chosenBorder : null;
+  const chosenUf = stateBorderOf(me);
   const borderPreview = (border) => {
     const fake = { ...(me || {}), border };
     return `<span class="avatar border-preview shop-border-preview lvl-${border}">${avatarHtml(fake)}</span>`;
   };
   $('shop-borders').innerHTML = [1, 2, 3, 4, 5, 6].map((n) => {
     const locked = !hasFullAccess() && n > myLevel;
-    const emUso = chosenBorder === n || (chosenBorder === null && borderOf(me) === n);
+    const emUso = !chosenUf && (chosenBorder === n || (chosenBorder === null && borderOf(me) === n));
     return `<article class="shop-card">
       ${borderPreview(n)}
       <div class="shop-name">${n === 6 ? '👑 ' : ''}${LEVEL_NAMES[n]}</div>
@@ -3340,6 +3429,21 @@ function renderShop() {
       ${locked
         ? `<button type="button" class="btn shop-buy" data-shop-missions="1">🎯 Fazer missões</button>`
         : `<button type="button" class="btn${emUso ? '' : ' primary'} shop-buy" data-shop-border="${n}" ${emUso ? 'disabled' : ''}>${emUso ? '✅ Borda em uso' : '🖼️ Usar esta borda'}</button>`}
+    </article>`;
+  }).join('') + STATE_BORDERS.map((s) => {
+    const locked = !ownedStateBorders().includes(s.uf);
+    const emUso = chosenUf === s.uf;
+    const fake = { ...(me || {}), stateBorder: s.uf };
+    return `<article class="shop-card">
+      <span class="avatar border-preview shop-border-preview ${levelClass(fake)}">${avatarHtml(fake)}</span>
+      <div class="shop-name">${s.symbol} ${esc(s.name)}</div>
+      <span class="shop-sub">Borda do estado · brinde da cidade 📍</span>
+      ${locked
+        ? '<span class="shop-badge preco">🔒 Coloque sua cidade</span>'
+        : '<span class="shop-badge liberado">🎁 Desbloqueada</span>'}
+      ${locked
+        ? `<button type="button" class="btn shop-buy" data-shop-state-locked="${s.uf}">📍 Ganhar de brinde</button>`
+        : `<button type="button" class="btn${emUso ? '' : ' primary'} shop-buy" data-shop-state-border="${s.uf}" ${emUso ? 'disabled' : ''}>${emUso ? '✅ Borda em uso' : '🖼️ Usar esta borda'}</button>`}
     </article>`;
   }).join('') + PAID_BORDERS.map((b) => `<article class="shop-card">
       <div class="shop-big-icon" aria-hidden="true">${b.icon}</div>
@@ -3431,6 +3535,14 @@ $('tab-shop').addEventListener('click', (ev) => {
   if (barBtn && !barBtn.disabled) { chooseNameBar(nameBarById(barBtn.dataset.shopNameBar)); return; }
   const borderBtn = ev.target.closest('[data-shop-border]');
   if (borderBtn && !borderBtn.disabled) { chooseBorderValue(Number(borderBtn.dataset.shopBorder)); return; }
+  const stateBorderBtn = ev.target.closest('[data-shop-state-border]');
+  if (stateBorderBtn && !stateBorderBtn.disabled) { chooseStateBorder(stateBorderBtn.dataset.shopStateBorder); return; }
+  const stateLockedBtn = ev.target.closest('[data-shop-state-locked]');
+  if (stateLockedBtn) {
+    const s = stateBorderByUf(stateLockedBtn.dataset.shopStateLocked);
+    toast(`📍 Brinde: coloque sua cidade/estado no perfil (ex.: ${s ? s.capital : ''}) que a borda do ${s ? s.name : 'estado'} libera na hora! 🎁`);
+    return;
+  }
   if (ev.target.closest('[data-shop-missions]')) { switchTab('missions'); return; }
   if (ev.target.closest('[data-shop-photos]')) switchTab('photos');
 });

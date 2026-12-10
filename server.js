@@ -1330,6 +1330,113 @@ function chosenBorderOf(u) {
 function borderLevelOf(u) {
   return chosenBorderOf(u) || levelForPoints(u ? u.points : 0).level;
 }
+// Bordas dos estados 🇧🇷 (wilton, 2026-12-10): colocou a cidade/estado
+// no perfil, ganha de brinde a borda do estado — cores inspiradas na
+// bandeira de cada estado, desenho nosso (anel em CSS + selo da sigla).
+// 26 estados + DF. Detecção pelo texto da cidade: nome do estado,
+// capital ou sigla (RJ, SP...). Dono/Ana: todas liberadas, sempre.
+const STATE_BORDERS = [
+  { uf: 'AC', name: 'Acre', capital: 'Rio Branco', symbol: '⭐' },
+  { uf: 'AL', name: 'Alagoas', capital: 'Maceió', symbol: '⭐' },
+  { uf: 'AP', name: 'Amapá', capital: 'Macapá', symbol: '⭐' },
+  { uf: 'AM', name: 'Amazonas', capital: 'Manaus', symbol: '🌿' },
+  { uf: 'BA', name: 'Bahia', capital: 'Salvador', symbol: '⭐' },
+  { uf: 'CE', name: 'Ceará', capital: 'Fortaleza', symbol: '☀️' },
+  { uf: 'DF', name: 'Distrito Federal', capital: 'Brasília', symbol: '🌟' },
+  { uf: 'ES', name: 'Espírito Santo', capital: 'Vitória', symbol: '🌸' },
+  { uf: 'GO', name: 'Goiás', capital: 'Goiânia', symbol: '⭐' },
+  { uf: 'MA', name: 'Maranhão', capital: 'São Luís', symbol: '⭐' },
+  { uf: 'MT', name: 'Mato Grosso', capital: 'Cuiabá', symbol: '⭐' },
+  { uf: 'MS', name: 'Mato Grosso do Sul', capital: 'Campo Grande', symbol: '⭐' },
+  { uf: 'MG', name: 'Minas Gerais', capital: 'Belo Horizonte', symbol: '🔺' },
+  { uf: 'PA', name: 'Pará', capital: 'Belém', symbol: '⭐' },
+  { uf: 'PB', name: 'Paraíba', capital: 'João Pessoa', symbol: '☀️' },
+  { uf: 'PR', name: 'Paraná', capital: 'Curitiba', symbol: '🌲' },
+  { uf: 'PE', name: 'Pernambuco', capital: 'Recife', symbol: '🌈' },
+  { uf: 'PI', name: 'Piauí', capital: 'Teresina', symbol: '⭐' },
+  { uf: 'RJ', name: 'Rio de Janeiro', capital: 'Rio de Janeiro', symbol: '🌊' },
+  { uf: 'RN', name: 'Rio Grande do Norte', capital: 'Natal', symbol: '🌴' },
+  { uf: 'RS', name: 'Rio Grande do Sul', capital: 'Porto Alegre', symbol: '🧉' },
+  { uf: 'RO', name: 'Rondônia', capital: 'Porto Velho', symbol: '⭐' },
+  { uf: 'RR', name: 'Roraima', capital: 'Boa Vista', symbol: '⭐' },
+  { uf: 'SC', name: 'Santa Catarina', capital: 'Florianópolis', symbol: '🌊' },
+  { uf: 'SP', name: 'São Paulo', capital: 'São Paulo', symbol: '🏙️' },
+  { uf: 'SE', name: 'Sergipe', capital: 'Aracaju', symbol: '⭐' },
+  { uf: 'TO', name: 'Tocantins', capital: 'Palmas', symbol: '☀️' },
+];
+function stateBorderByUf(uf) {
+  return STATE_BORDERS.find((s) => s.uf === uf) || null;
+}
+function normalizePlaceText(v) {
+  return (typeof v === 'string' ? v : '')
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+}
+// Apelidos comuns que a pessoa escreve na cidade.
+const STATE_ALIASES = {
+  RJ: ['rio'], SP: ['sampa'], MG: ['minas'], DF: ['brasilia df'],
+  ES: ['espirito santo'], RN: ['rio grande do norte'],
+};
+function detectStateFromCity(city) {
+  const raw = typeof city === 'string' ? city.trim() : '';
+  if (!raw) return null;
+  const text = ' ' + normalizePlaceText(raw) + ' ';
+  // Nome do estado / capital / apelido: frase inteira, a mais longa
+  // primeiro (Rio Grande do Norte antes de Rio; Mato Grosso do Sul
+  // antes de Mato Grosso; Paraiba nao vira Para).
+  const phrases = [];
+  for (const s of STATE_BORDERS) {
+    phrases.push([normalizePlaceText(s.name), s]);
+    phrases.push([normalizePlaceText(s.capital), s]);
+    for (const a of STATE_ALIASES[s.uf] || []) phrases.push([a, s]);
+  }
+  phrases.sort((a, b) => b[0].length - a[0].length);
+  for (const [phrase, s] of phrases) {
+    // "para" sem acento é preposição comum: só vira Pará se for a
+    // cidade inteira ou vier acentuado (Pará).
+    if (phrase === 'para' && text.trim() !== 'para' && !/pará/i.test(raw)) continue;
+    if (phrase && text.includes(' ' + phrase + ' ')) return s;
+  }
+  // Sigla: só em maiúsculas no texto original (RJ, SP) ou depois de
+  // separador no fim (Niterói - rj / Campinas/sp), pra palavra comum ("se",
+  // "to", "ma") nao virar estado sem querer.
+  const upper = raw.match(/(?<![A-Za-zÀ-ÿ])([A-Z]{2})(?![A-Za-zÀ-ÿ])/g) || [];
+  const afterSep = [...raw.matchAll(/[-/,]\s*([A-Za-z]{2})\s*[.!)]?\s*$/g)].map((m) => m[1].toUpperCase());
+  for (const token of [...upper, ...afterSep]) {
+    const s = stateBorderByUf(token);
+    if (s) return s;
+  }
+  return null;
+}
+function ownedStateBordersOf(u) {
+  if (hasFullAccess(u)) return STATE_BORDERS.map((s) => s.uf);
+  if (!u || !Array.isArray(u.ownedStateBorders)) return [];
+  return [...new Set(u.ownedStateBorders.filter((uf) => stateBorderByUf(uf)))];
+}
+// Presente automático: cidade com estado reconhecido libera a borda
+// pra sempre e já coloca em uso (a pessoa troca depois se quiser).
+// Conta antiga com cidade já preenchida ganha na primeira leitura do
+// perfil. Dono/Ana já têm todas: nada a presentear nem trocar sozinho.
+function ensureStateBorderGift(u) {
+  if (!u || hasFullAccess(u)) return null;
+  const detected = detectStateFromCity(u.city);
+  if (!detected) return null;
+  if (!Array.isArray(u.ownedStateBorders)) u.ownedStateBorders = [];
+  if (u.ownedStateBorders.includes(detected.uf)) return null;
+  u.ownedStateBorders.push(detected.uf);
+  u.chosenStateBorder = detected.uf;
+  saveDb();
+  return detected;
+}
+function chosenStateBorderOf(u) {
+  const uf = u && typeof u.chosenStateBorder === 'string' ? u.chosenStateBorder : null;
+  if (!uf || !stateBorderByUf(uf)) return null;
+  return ownedStateBordersOf(u).includes(uf) ? uf : null;
+}
+function stateBorderOf(u) {
+  ensureStateBorderGift(u);
+  return chosenStateBorderOf(u);
+}
 function todayKey(at = new Date()) {
   // Data do dia em America/Sao_Paulo (YYYY-MM-DD), para a virada das missões.
   const parts = new Intl.DateTimeFormat('en-CA', {
@@ -1378,6 +1485,10 @@ function missionsPayload(u) {
     pointsToNext: lvl.pointsToNext,
     border: borderLevelOf(u),
     chosenBorder: chosenBorderOf(u),
+    stateBorder: stateBorderOf(u),
+    chosenStateBorder: chosenStateBorderOf(u),
+    ownedStateBorders: ownedStateBordersOf(u),
+    stateBordersUnlocked: hasFullAccess(u),
     photoEffectsUnlocked: hasAllPhotoEffects(u),
     ownedPhotoEffects: ownedPhotoEffectsOf(u),
     background: backgroundOf(u),
@@ -1711,6 +1822,11 @@ function publicProfile(u, includeNowPlaying = false, viewerId = null, includeCov
     // o selo "Nv X" continua mostrando o nível de verdade.
     border: borderLevelOf(u),
     borderName: LEVELS[borderLevelOf(u) - 1].name,
+    // Borda do estado em uso 🇧🇷 (brinde da cidade): só a sigla/nome,
+    // nunca localização real. Cidade oculta nao esconde a borda que a
+    // pessoa escolheu mostrar na foto.
+    stateBorder: stateBorderOf(u),
+    stateBorderName: stateBorderOf(u) ? stateBorderByUf(stateBorderOf(u)).name : '',
     flames: flamesReceivedCount(u.id),
     invitedCount: invitedCountOf(u.id), // selo/contador de convidados 🎁
     // Moldura do cartão + barra do nome em uso: o contato vê o efeito.
@@ -1757,6 +1873,11 @@ function ownProfile(u) {
     showCity: u.showCity !== false,
     radarOptIn: !!u.radarOptIn,
     chosenBorder: chosenBorderOf(u),
+    stateBorder: stateBorderOf(u),
+    chosenStateBorder: chosenStateBorderOf(u),
+    ownedStateBorders: ownedStateBordersOf(u),
+    detectedState: (() => { const d = detectStateFromCity(u.city); return d ? d.uf : null; })(),
+    stateBordersUnlocked: hasFullAccess(u),
     // Cliente usa para destravar o seletor de efeitos (dono/Ana/Jó).
     photoEffectsUnlocked: hasAllPhotoEffects(u),
     ownedPhotoEffects: ownedPhotoEffectsOf(u),
@@ -2143,6 +2264,7 @@ app.post('/api/register', async (req, res) => {
     radarOptIn: false, lat: null, lng: null, createdAt: now(),
     points: WELCOME_POINTS + (inviter ? INVITE_POINTS_INVITED : 0),
     welcomeBonus: true, missions: null, chosenBorder: null,
+    ownedStateBorders: [], chosenStateBorder: null,
     background: DEFAULT_BACKGROUND, ownedBackgrounds: [], ownedPremiumEmojis: [], ownedStickerKits: [], ownedSignos: [], ownedPhotoEffects: [],
     coverPhoto: '', coverBackground: '', ownedCovers: [], flamesSpent: 0,
     musicTheme: DEFAULT_MUSIC_THEME, ownedMusicThemes: [],
@@ -2210,6 +2332,7 @@ app.get('/api/owner/profiles', auth, (req, res) => {
         level: lvl.level,
         levelName: lvl.name,
         border: borderLevelOf(u),
+        stateBorder: stateBorderOf(u),
         online: online.has(u.id),
         status: online.has(u.id) ? (STATUSES.includes(u.status) ? u.status : 'online') : 'offline',
         createdAt: created,
@@ -2252,6 +2375,28 @@ app.patch('/api/me', auth, (req, res) => {
     } else {
       return res.status(400).json({ error: 'Borda inválida.' });
     }
+  }
+  // Borda do estado 🇧🇷: sigla de borda já ganha de brinde (cidade)
+  // ou dono/Ana (todas). null = volta pra borda de nível/automática.
+  // Escolher borda de nível sem falar da de estado também volta pra
+  // ela (uma borda em uso por vez na foto).
+  let pendingStateBorder;
+  if (b.chosenStateBorder !== undefined) {
+    if (b.chosenStateBorder === null) {
+      pendingStateBorder = null;
+    } else {
+      const st = typeof b.chosenStateBorder === 'string'
+        ? stateBorderByUf(b.chosenStateBorder.toUpperCase()) : null;
+      if (!st) return res.status(400).json({ error: 'Borda de estado inválida.' });
+      if (!ownedStateBordersOf(u).includes(st.uf)) {
+        return res.status(403).json({
+          error: `A borda do ${st.name} é brinde: coloque sua cidade/estado no perfil (ex.: ${st.capital}) que ela libera na hora! 📍`,
+        });
+      }
+      pendingStateBorder = st.uf;
+    }
+  } else if (pendingBorder !== undefined) {
+    pendingStateBorder = null;
   }
   // Plano de fundo: id do catálogo; premium só com liberação
   // (dono sempre; compra futura grava em ownedBackgrounds).
@@ -2438,6 +2583,7 @@ app.patch('/api/me', auth, (req, res) => {
     if (!u.radarOptIn) { u.lat = null; u.lng = null; }
   }
   if (pendingBorder !== undefined) u.chosenBorder = pendingBorder;
+  if (pendingStateBorder !== undefined) u.chosenStateBorder = pendingStateBorder;
   if (pendingBackground !== undefined) u.background = pendingBackground;
   if (pendingCover !== undefined) {
     u.coverPhoto = pendingCover.coverPhoto;
@@ -2446,9 +2592,15 @@ app.patch('/api/me', auth, (req, res) => {
   if (pendingMusicTheme !== undefined) u.musicTheme = pendingMusicTheme;
   if (pendingCardFrame !== undefined) u.cardFrame = pendingCardFrame;
   if (pendingNameBar !== undefined) u.nameBar = pendingNameBar;
+  // Brinde da cidade 📍: salvou cidade com estado reconhecido, a
+  // borda daquele estado libera pra sempre e entra em uso na hora.
+  const stateGift = ensureStateBorderGift(u);
   saveDb();
   broadcastPresence(u.id); // contatos veem a borda nova na hora
-  res.json({ user: ownProfile(u) });
+  res.json({
+    user: ownProfile(u),
+    ...(stateGift ? { stateBorderGift: { uf: stateGift.uf, name: stateGift.name, symbol: stateGift.symbol } } : {}),
+  });
 });
 
 // Localização aproximada para o radar (arredondada no servidor)

@@ -3237,3 +3237,72 @@ button.profile-status-card { cursor: pointer; font: inherit; }
 .owner-profile-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; overflow-wrap: anywhere; }
 .owner-online { flex: 0 0 auto; font-size: .85em; white-space: nowrap; }
 .owner-online.off { opacity: .65; }
+
+/* Bordas dos estados 🇧🇷 (wilton, 2026-12-10): anel nas cores
+   inspiradas na bandeira de cada estado + selo com a sigla na foto.
+   Desenho nosso, só CSS. Brinde de quem coloca a cidade/estado. */
+.avatar[class*="uf-"] { border-width: 3px; border-style: solid; }
+.uf-badge {
+  position: absolute; bottom: -7px; right: -9px; z-index: 2;
+  font-size: 9px; font-weight: 900; line-height: 1.5; letter-spacing: .04em;
+  padding: 0 5px; border-radius: 999px; color: #fff;
+  border: 1.5px solid #fff; box-shadow: 0 2px 5px rgba(0,0,0,.45);
+  pointer-events: none; text-shadow: 0 1px 2px rgba(0,0,0,.55);
+}
+.avatar.big .uf-badge { font-size: 12px; bottom: -8px; right: -11px; padding: 1px 8px; }
+.avatar.mini .uf-badge { display: none; }
+.border-picker-note { grid-column: 1 / -1; margin: 6px 0 0; }
+.avatar.uf-ac { border-color: #009739; box-shadow: 0 0 0 2px #fedd00, 0 0 0 4px #da291c, 0 0 12px #00973999; }
+.uf-badge.uf-ac { background: linear-gradient(90deg, #009739, #da291c); }
+.avatar.uf-al { border-color: #da291c; box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px #012169, 0 0 12px #da291c99; }
+.uf-badge.uf-al { background: linear-gradient(90deg, #da291c, #012169); }
+.avatar.uf-ap { border-color: #003da5; box-shadow: 0 0 0 2px #009739, 0 0 0 4px #fedd00, 0 0 12px #003da599; }
+.uf-badge.uf-ap { background: linear-gradient(90deg, #003da5, #fedd00); }
+.avatar.uf-am { border-color: #da291c; box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px #012169, 0 0 12px #da291c99; }
+.uf-badge.uf-am { background: linear-gradient(90deg, #da291c, #012169); }
+.avatar.uf-ba { border-color: #012169; box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px #da291c, 0 0 12px #01216999; }
+.uf-badge.uf-ba { background: linear-gradient(90deg, #012169, #da291c); }
+.avatar.uf-ce { border-color: #009739; box-shadow: 0 0 0 2px #fedd00, 0 0 0 4px #003da5, 0 0 12px #00973999; }
+.uf-badge.uf-ce { background: linear-gradient(90deg, #009739, #003da5); }
+.avatar.uf-df { border-color: #009739; box-shadow: 0 0 0 2px #fedd00, 0 0 0 4px #ffffff, 0 0 12px #00973999; }
+.uf-badge.uf-df { background: linear-gradient(90deg, #009739, #ffffff); }
+.avatar.uf-es { border-color: #003da5; box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px #f4a6c0, 0 0 12px #003da599; }
+.uf-badge.uf-es { background: linear-gradient(90deg, #003da5, #f4a6c0); }
+.avatar.uf-go { border-color: #009739; box-shadow: 0 0 0 2px #fedd00, 0 0 0 4px #003da5, 0 0 12px #00973999; }
+.uf-badge.uf-go { background: linear-gradient(90deg, #009739, #003da5); }
+.avatar.uf-ma { border-color: #da291c; box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px #000000, 0 0 12px #da291c99; }
+.uf-badge.uf-ma { background: linear-gradient(90deg, #da291c, #000000); }
+.avatar.uf-mt { border-color: #003da5; box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px #fedd00, 0 0 12px #003da599; }
+.uf-badge.uf-mt { background: linear-gradient(90deg, #003da5, #fedd00); }
+.avatar.uf-ms { border-color: #009739; box-shadow: 0 0 0 2px #003da5, 0 0 0 4px #fedd00, 0 0 12px #00973999; }
+.uf-badge.uf-ms { background: linear-gradient(90deg, #009739, #fedd00); }
+.avatar.uf-mg { border-color: #da291c; box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px #8a0f0f, 0 0 12px #da291c99; }
+.uf-badge.uf-mg { background: linear-gradient(90deg, #da291c, #8a0f0f); }
+.avatar.uf-pa { border-color: #da291c; box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px #003da5, 0 0 12px #da291c99; }
+.uf-badge.uf-pa { background: linear-gradient(90deg, #da291c, #003da5); }
+.avatar.uf-pb { border-color: #da291c; box-shadow: 0 0 0 2px #000000, 0 0 0 4px #ffffff, 0 0 12px #da291c99; }
+.uf-badge.uf-pb { background: linear-gradient(90deg, #da291c, #ffffff); }
+.avatar.uf-pr { border-color: #009739; box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px #003da5, 0 0 12px #00973999; }
+.uf-badge.uf-pr { background: linear-gradient(90deg, #009739, #003da5); }
+.avatar.uf-pe { border-color: #003da5; box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px #009739, 0 0 12px #003da599; }
+.uf-badge.uf-pe { background: linear-gradient(90deg, #003da5, #009739); }
+.avatar.uf-pi { border-color: #009739; box-shadow: 0 0 0 2px #fedd00, 0 0 0 4px #003da5, 0 0 12px #00973999; }
+.uf-badge.uf-pi { background: linear-gradient(90deg, #009739, #003da5); }
+.avatar.uf-rj { border-color: #003da5; box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px #57c8e8, 0 0 12px #003da599; }
+.uf-badge.uf-rj { background: linear-gradient(90deg, #003da5, #57c8e8); }
+.avatar.uf-rn { border-color: #009739; box-shadow: 0 0 0 2px #fedd00, 0 0 0 4px #ffffff, 0 0 12px #00973999; }
+.uf-badge.uf-rn { background: linear-gradient(90deg, #009739, #ffffff); }
+.avatar.uf-rs { border-color: #009739; box-shadow: 0 0 0 2px #da291c, 0 0 0 4px #fedd00, 0 0 12px #00973999; }
+.uf-badge.uf-rs { background: linear-gradient(90deg, #009739, #fedd00); }
+.avatar.uf-ro { border-color: #003da5; box-shadow: 0 0 0 2px #fedd00, 0 0 0 4px #009739, 0 0 12px #003da599; }
+.uf-badge.uf-ro { background: linear-gradient(90deg, #003da5, #009739); }
+.avatar.uf-rr { border-color: #003da5; box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px #009739, 0 0 12px #003da599; }
+.uf-badge.uf-rr { background: linear-gradient(90deg, #003da5, #009739); }
+.avatar.uf-sc { border-color: #da291c; box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px #f2b705, 0 0 12px #da291c99; }
+.uf-badge.uf-sc { background: linear-gradient(90deg, #da291c, #f2b705); }
+.avatar.uf-sp { border-color: #000000; box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px #da291c, 0 0 12px #00000099; }
+.uf-badge.uf-sp { background: linear-gradient(90deg, #000000, #da291c); }
+.avatar.uf-se { border-color: #009739; box-shadow: 0 0 0 2px #fedd00, 0 0 0 4px #003da5, 0 0 12px #00973999; }
+.uf-badge.uf-se { background: linear-gradient(90deg, #009739, #003da5); }
+.avatar.uf-to { border-color: #003da5; box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px #fedd00, 0 0 12px #003da599; }
+.uf-badge.uf-to { background: linear-gradient(90deg, #003da5, #fedd00); }
