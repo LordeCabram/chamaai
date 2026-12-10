@@ -324,9 +324,14 @@ body.nudge { animation: nudge .45s ease-in-out 3; }
   padding: 12px; margin: 12px 0;
 }
 #photo-preview {
-  width: 100%; max-height: 52dvh; object-fit: contain;
+  width: 100%; height: auto; max-height: 52dvh; object-fit: contain;
   border-radius: 12px; background: #06222e; display: block;
 }
+/* Seletor de efeitos da foto: botõezinhos com ícone, toque = prévia na hora */
+#photo-effects { gap: 6px; }
+#photo-effects .effect-btn { display: inline-flex; align-items: center; gap: 5px; }
+#photo-effects .effect-btn:disabled { opacity: .45; cursor: default; }
+#photo-effects .effect-icon { font-size: 16px; line-height: 1; }
 .photo-grid {
   display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
   gap: 10px;

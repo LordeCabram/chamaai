@@ -149,6 +149,29 @@ function canUseSticker(user, sticker) {
   ensureOwnerLevel(user);
   return levelForPoints(user.points || 0).level >= (sticker.minLevel || 1);
 }
+// Efeitos de foto (regra do wilton, 2026-12-10): os 6 primeiros livres
+// para todos; anime/borboleta/neon/preto e branco desbloqueiam por nível
+// (missões). O efeito vai gravado na imagem no cliente, mas o cliente
+// manda o id junto e o servidor valida o nível aqui. Dono: tudo liberado.
+const PHOTO_EFFECTS = [
+  { id: 'moldura', label: 'Moldura verde e amarela', minLevel: 1 },
+  { id: 'coracoes', label: 'Corações flutuando', minLevel: 1 },
+  { id: 'chamas', label: 'Chamas de fogo', minLevel: 1 },
+  { id: 'estrela', label: 'Brilho de estrela', minLevel: 1 },
+  { id: 'megafone', label: 'Megafone OU OU OU', minLevel: 1 },
+  { id: 'retro', label: 'Retrô anos 2000', minLevel: 1 },
+  { id: 'anime', label: 'Anime', minLevel: 5 },
+  { id: 'borboleta', label: 'Borboletas', minLevel: 4 },
+  { id: 'neon', label: 'Neon', minLevel: 3 },
+  { id: 'pb', label: 'Preto e branco', minLevel: 2 },
+];
+function photoEffectById(id) { return PHOTO_EFFECTS.find((e) => e.id === id) || null; }
+function canUsePhotoEffect(user, effect) {
+  if (!user || !effect) return false;
+  if (isOwnerAccount(user)) return true; // dono: tudo liberado
+  ensureOwnerLevel(user);
+  return levelForPoints(user.points || 0).level >= (effect.minLevel || 1);
+}
 
 function unreadFrom(meId, otherId) {
   if (!Array.isArray(db.messages)) return 0;
@@ -168,6 +191,7 @@ function publicPhoto(p) {
   return {
     id: p.id, ownerId: p.ownerId, image: p.image, caption: p.caption || '',
     inGallery: !!p.inGallery, isStatus: photoStatusActive(p),
+    effect: typeof p.effect === 'string' ? p.effect : null,
     createdAt: p.createdAt, expiresAt: p.expiresAt || null,
   };
 }
@@ -891,6 +915,14 @@ app.post('/api/photos', auth, (req, res) => {
   if (!inGallery && !isStatus) {
     return res.status(400).json({ error: 'Escolha galeria, status de 24h, ou os dois.' });
   }
+  // Efeito de foto: id opcional (cliente antigo não manda). Se mandar um
+  // efeito conhecido acima do nível da pessoa, recusa; desconhecido ignora.
+  const effect = typeof b.effect === 'string' ? photoEffectById(b.effect) : null;
+  if (effect && !canUsePhotoEffect(me, effect)) {
+    return res.status(403).json({
+      error: `O efeito ${effect.label} desbloqueia no nível ${effect.minLevel} (${LEVELS[effect.minLevel - 1].name}). Faça missões pra subir! 🎯`,
+    });
+  }
   const mine = db.photos.filter((p) => p.ownerId === me.id && photoVisible(p));
   if (mine.length >= MAX_PHOTOS_PER_USER) {
     return res.status(409).json({ error: `Limite de ${MAX_PHOTOS_PER_USER} fotos. Apague alguma para postar outra.` });
@@ -899,6 +931,7 @@ app.post('/api/photos', auth, (req, res) => {
   const photo = {
     id: id(), ownerId: me.id, image,
     caption: clean(b.caption, 200),
+    effect: effect ? effect.id : null,
     inGallery, isStatus,
     createdAt: created.toISOString(),
     expiresAt: isStatus ? new Date(created.getTime() + STATUS_TTL_MS).toISOString() : null,

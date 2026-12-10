@@ -29,7 +29,9 @@ const state = {
   contacts: [],          // contatos aceitos (para abrir conversa por mensagem)
   openConversation: null, // { id, nickname, ... } da conversa de texto aberta
   pendingPhoto: null,     // dataURL da foto escolhida, aguardando publicar
+  pendingPhotoImg: null,  // Image decodificada da foto (prévia no canvas)
   photoFilter: 'normal',  // filtro escolhido na prévia
+  photoEffect: 'none',    // efeito escolhido na prévia (PHOTO_EFFECTS)
   photosViewer: null,     // { userId, nickname, photos, index } aberto
   missions: null,         // missões de hoje / nível (GET /api/missions)
   flames: null,           // minhas chamas 🔥 (GET /api/flames/me)
@@ -869,6 +871,13 @@ $('dm-stickers').addEventListener('click', async (e) => {
 // ---------- Fotos: galeria do perfil e status de 24h ----------
 // Filtros "pra ficar elegante": prévia em CSS e o mesmo efeito é
 // aplicado no canvas ao publicar, então a foto salva já vai filtrada.
+// Filtros "pra ficar elegante" + EFEITOS de foto aprovados pelo wilton
+// (2026-12-10): prévia ao vivo no canvas e o mesmo desenho é gravado na
+// imagem ao publicar. Tudo desenhado no aparelho, custo zero de servidor.
+// Cada efeito tem minLevel (regra do wilton, 2026-12-10): os 6 primeiros
+// são livres para todos; anime/borboleta/neon/preto e branco desbloqueiam
+// subindo de nível nas missões. Dono sempre tudo liberado (nível Lenda).
+// === EFEITOS DE FOTO (início — trecho testável isolado) ===
 const PHOTO_FILTERS = {
   normal: 'none',
   pb: 'grayscale(1)',
@@ -876,23 +885,296 @@ const PHOTO_FILTERS = {
   frio: 'saturate(1.1) hue-rotate(15deg) brightness(1.05)',
   vivo: 'saturate(1.7) contrast(1.15)',
 };
-function applyPhotoFilter(dataUrl, filter) {
-  if (!filter || filter === 'normal') return Promise.resolve(dataUrl);
-  return new Promise((resolve) => {
-    const img = new Image();
-    img.onload = () => {
-      const canvas = document.createElement('canvas');
-      canvas.width = img.width;
-      canvas.height = img.height;
-      const ctx = canvas.getContext('2d');
-      try { ctx.filter = PHOTO_FILTERS[filter] || 'none'; } catch { /* sem filtro, segue */ }
-      ctx.drawImage(img, 0, 0);
-      resolve(canvas.toDataURL('image/jpeg', 0.85));
-    };
-    img.onerror = () => resolve(dataUrl);
-    img.src = dataUrl;
-  });
+const PHOTO_EFFECTS = [
+  { id: 'moldura', label: 'Moldura verde e amarela', icon: '🖼️', minLevel: 1 },
+  { id: 'coracoes', label: 'Corações flutuando', icon: '💖', minLevel: 1 },
+  { id: 'chamas', label: 'Chamas de fogo', icon: '🔥', minLevel: 1 },
+  { id: 'estrela', label: 'Brilho de estrela', icon: '⭐', minLevel: 1 },
+  { id: 'megafone', label: 'Megafone OU OU OU', icon: '📣', minLevel: 1 },
+  { id: 'retro', label: 'Retrô anos 2000', icon: '📸', minLevel: 1 },
+  { id: 'anime', label: 'Anime', icon: '🎌', minLevel: 5 },
+  { id: 'borboleta', label: 'Borboletas', icon: '🦋', minLevel: 4 },
+  { id: 'neon', label: 'Neon', icon: '💜', minLevel: 3 },
+  { id: 'pb', label: 'Preto e branco', icon: '🖤', minLevel: 2 },
+];
+function photoEffectById(id) { return PHOTO_EFFECTS.find((e) => e.id === id) || null; }
+// Alguns efeitos mexem na base da foto (filtro CSS do canvas), combinável
+// com o filtro escolhido; os outros são camada desenhada por cima.
+const PHOTO_EFFECT_BASE = {
+  retro: 'sepia(0.55) saturate(1.25) contrast(1.05) brightness(1.03)',
+  anime: 'saturate(1.9) contrast(1.25) brightness(1.06)',
+  neon: 'saturate(1.6) contrast(1.2) brightness(0.98)',
+  pb: 'grayscale(1) contrast(1.12)',
+};
+function photoBaseFilter(filter, effectId) {
+  const parts = [];
+  if (filter && filter !== 'normal' && PHOTO_FILTERS[filter]) parts.push(PHOTO_FILTERS[filter]);
+  if (PHOTO_EFFECT_BASE[effectId]) parts.push(PHOTO_EFFECT_BASE[effectId]);
+  return parts.length ? parts.join(' ') : 'none';
 }
+// Sorteio com semente fixa: a prévia sai igualzinha à foto publicada.
+function seededRandom(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function drawHeart(ctx, x, y, s, color, alpha) {
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(x, y + s * 0.35);
+  ctx.bezierCurveTo(x, y, x - s * 0.55, y - s * 0.1, x - s * 0.55, y + s * 0.28);
+  ctx.bezierCurveTo(x - s * 0.55, y + s * 0.62, x - s * 0.2, y + s * 0.8, x, y + s);
+  ctx.bezierCurveTo(x + s * 0.2, y + s * 0.8, x + s * 0.55, y + s * 0.62, x + s * 0.55, y + s * 0.28);
+  ctx.bezierCurveTo(x + s * 0.55, y - s * 0.1, x, y, x, y + s * 0.35);
+  ctx.fill();
+  ctx.restore();
+}
+function drawFlame(ctx, x, y, s, lean) {
+  // Chama simples em camadas (desenho próprio): vermelha, laranja, amarela.
+  const layers = [['#e63b12', 1], ['#ff7a00', 0.72], ['#ffc400', 0.45]];
+  for (const [color, k] of layers) {
+    const h = s * k, w = s * 0.42 * k;
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(x - w, y);
+    ctx.bezierCurveTo(x - w, y - h * 0.45, x - w * 0.25, y - h * 0.6, x + lean * s * 0.3, y - h);
+    ctx.bezierCurveTo(x + w * 0.55, y - h * 0.55, x + w, y - h * 0.4, x + w, y);
+    ctx.quadraticCurveTo(x, y + s * 0.08, x - w, y);
+    ctx.fill();
+  }
+}
+function drawSparkle(ctx, x, y, s, color, alpha) {
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(x, y - s);
+  ctx.quadraticCurveTo(x, y, x + s, y);
+  ctx.quadraticCurveTo(x, y, x, y + s);
+  ctx.quadraticCurveTo(x, y, x - s, y);
+  ctx.quadraticCurveTo(x, y, x, y - s);
+  ctx.fill();
+  ctx.restore();
+}
+function drawButterfly(ctx, x, y, s, color, angle) {
+  // Borboleta genérica de desenho próprio (nada de logo de terceiros).
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  ctx.fillStyle = color;
+  for (const side of [-1, 1]) {
+    ctx.beginPath(); // asa de cima
+    ctx.ellipse(side * s * 0.42, -s * 0.28, s * 0.46, s * 0.3, side * -0.6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 0.75;
+    ctx.beginPath(); // asa de baixo
+    ctx.ellipse(side * s * 0.36, s * 0.3, s * 0.38, s * 0.26, side * 0.6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+  ctx.fillStyle = '#333';
+  ctx.beginPath();
+  ctx.ellipse(0, 0, s * 0.09, s * 0.48, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#333';
+  ctx.lineWidth = Math.max(1.5, s * 0.05);
+  for (const side of [-1, 1]) { // anteninhas
+    ctx.beginPath();
+    ctx.moveTo(0, -s * 0.42);
+    ctx.quadraticCurveTo(side * s * 0.3, -s * 0.75, side * s * 0.45, -s * 0.8);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+function roundRectPath(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+// Desenha a camada do efeito por cima da foto já desenhada.
+// opts: { now: Date, megaphoneImg: Image|null }
+function drawPhotoEffect(ctx, w, h, effectId, opts = {}) {
+  const u = Math.min(w, h); // unidade proporcional ao tamanho da foto
+  const rnd = seededRandom(20261210);
+  ctx.save();
+  try {
+    if (effectId === 'moldura') {
+      const grad = ctx.createLinearGradient(0, 0, w, h);
+      grad.addColorStop(0, '#00c853'); grad.addColorStop(0.5, '#ffea00'); grad.addColorStop(1, '#00c853');
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = u * 0.035;
+      ctx.shadowColor = 'rgba(255,234,0,.9)';
+      ctx.shadowBlur = u * 0.04;
+      roundRectPath(ctx, u * 0.03, u * 0.03, w - u * 0.06, h - u * 0.06, u * 0.05);
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+      ctx.lineWidth = u * 0.012;
+      ctx.strokeStyle = '#ffffff';
+      roundRectPath(ctx, u * 0.065, u * 0.065, w - u * 0.13, h - u * 0.13, u * 0.04);
+      ctx.stroke();
+      for (let i = 0; i < 14; i++) {
+        drawSparkle(ctx, rnd() * w, rnd() * h, u * (0.012 + rnd() * 0.02), '#fff59d', 0.85);
+      }
+    } else if (effectId === 'coracoes') {
+      const colors = ['#ff2e7e', '#ff5c8a', '#e91e63', '#ff8fab'];
+      for (let i = 0; i < 16; i++) {
+        const edge = rnd();
+        const x = edge < 0.5 ? rnd() * w : (rnd() < 0.5 ? rnd() * w * 0.2 : w - rnd() * w * 0.2);
+        const y = edge < 0.5 ? rnd() * h * 0.3 : rnd() * h;
+        drawHeart(ctx, x, y, u * (0.05 + rnd() * 0.09), colors[i % colors.length], 0.65 + rnd() * 0.35);
+      }
+    } else if (effectId === 'chamas') {
+      const n = Math.max(8, Math.round(w / (u * 0.09)));
+      for (let i = 0; i <= n; i++) {
+        drawFlame(ctx, (w / n) * i + (rnd() - 0.5) * u * 0.03, h + u * 0.01,
+          u * (0.16 + rnd() * 0.14), rnd() - 0.5);
+      }
+      for (let i = 0; i < 5; i++) { // labaredas nas laterais
+        drawFlame(ctx, u * 0.01, h - (h / 5) * i, u * (0.1 + rnd() * 0.08), 0.6);
+        drawFlame(ctx, w - u * 0.01, h - (h / 5) * i, u * (0.1 + rnd() * 0.08), -0.6);
+      }
+    } else if (effectId === 'estrela') {
+      for (let i = 0; i < 22; i++) {
+        drawSparkle(ctx, rnd() * w, rnd() * h, u * (0.02 + rnd() * 0.05),
+          i % 3 ? '#ffd700' : '#fff3b0', 0.55 + rnd() * 0.45);
+      }
+      ctx.fillStyle = '#ffe082';
+      for (let i = 0; i < 40; i++) {
+        ctx.globalAlpha = 0.35 + rnd() * 0.6;
+        ctx.beginPath();
+        ctx.arc(rnd() * w, rnd() * h, u * (0.003 + rnd() * 0.006), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    } else if (effectId === 'megafone') {
+      const s = u * 0.42;
+      if (opts.megaphoneImg) {
+        // Figurinha do ChamaNego gritando OU OU OU (arte própria do projeto)
+        ctx.drawImage(opts.megaphoneImg, w - s - u * 0.02, h - s - u * 0.02, s, s);
+      } else {
+        ctx.font = `${u * 0.3}px sans-serif`;
+        ctx.textAlign = 'right';
+        ctx.fillText('📣', w - u * 0.03, h - u * 0.05);
+      }
+    } else if (effectId === 'retro') {
+      const vig = ctx.createRadialGradient(w / 2, h / 2, u * 0.35, w / 2, h / 2, Math.max(w, h) * 0.75);
+      vig.addColorStop(0, 'rgba(0,0,0,0)');
+      vig.addColorStop(1, 'rgba(40,20,0,.45)');
+      ctx.fillStyle = vig;
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = '#fff';
+      for (let i = 0; i < 350; i++) { // granulado de câmera antiga
+        ctx.globalAlpha = rnd() * 0.16;
+        ctx.fillRect(rnd() * w, rnd() * h, 1.6, 1.6);
+      }
+      ctx.globalAlpha = 1;
+      const d = opts.now || new Date();
+      const pad = (v) => String(v).padStart(2, '0');
+      const stamp = `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+      ctx.font = `bold ${Math.max(14, u * 0.045)}px "Courier New", monospace`;
+      ctx.textAlign = 'right';
+      ctx.shadowColor = 'rgba(255,110,0,.95)';
+      ctx.shadowBlur = u * 0.012;
+      ctx.fillStyle = '#ff8c1a';
+      ctx.fillText(stamp, w - u * 0.04, h - u * 0.04);
+      ctx.shadowBlur = 0;
+    } else if (effectId === 'anime') {
+      // Posterização (cores chapadas de desenho) é feita na base; aqui vão
+      // brilhos de anime por cima.
+      for (let i = 0; i < 12; i++) {
+        drawSparkle(ctx, rnd() * w, rnd() * h * 0.7, u * (0.015 + rnd() * 0.03), '#ffffff', 0.8);
+      }
+      drawHeart(ctx, w * 0.88, h * 0.06, u * 0.07, '#ff5c8a', 0.9);
+    } else if (effectId === 'borboleta') {
+      const colors = ['#ff8fab', '#7ec8ff', '#c39bff', '#ffd166', '#8affc1', '#ff9f68'];
+      for (let i = 0; i < 8; i++) {
+        drawButterfly(ctx, w * (0.08 + rnd() * 0.84), h * (0.06 + rnd() * 0.55),
+          u * (0.05 + rnd() * 0.05), colors[i % colors.length], (rnd() - 0.5) * 0.9);
+      }
+    } else if (effectId === 'neon') {
+      const vig = ctx.createRadialGradient(w / 2, h / 2, u * 0.3, w / 2, h / 2, Math.max(w, h) * 0.72);
+      vig.addColorStop(0, 'rgba(0,0,0,0)');
+      vig.addColorStop(1, 'rgba(10,0,40,.55)');
+      ctx.fillStyle = vig;
+      ctx.fillRect(0, 0, w, h);
+      ctx.lineWidth = u * 0.014;
+      ctx.shadowBlur = u * 0.035;
+      ctx.strokeStyle = '#00e5ff';
+      ctx.shadowColor = '#00e5ff';
+      roundRectPath(ctx, u * 0.035, u * 0.035, w - u * 0.07, h - u * 0.07, u * 0.05);
+      ctx.stroke();
+      ctx.strokeStyle = '#ff2ec4';
+      ctx.shadowColor = '#ff2ec4';
+      roundRectPath(ctx, u * 0.06, u * 0.06, w - u * 0.12, h - u * 0.12, u * 0.04);
+      ctx.stroke();
+      ctx.font = `italic bold ${Math.max(16, u * 0.07)}px "Segoe Script", "Comic Sans MS", cursive`;
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#fff';
+      ctx.shadowColor = '#ff2ec4';
+      ctx.shadowBlur = u * 0.04;
+      ctx.fillText('ChamaAí', w / 2, h - u * 0.07);
+      ctx.shadowBlur = 0;
+    }
+    // 'pb' e 'none' não têm camada: só a base (ou nada).
+  } finally {
+    ctx.restore();
+  }
+}
+// Anime: achata as cores em faixas (posterização) direto nos pixels.
+function posterizeCanvas(ctx, w, h, levels = 6) {
+  const data = ctx.getImageData(0, 0, w, h);
+  const px = data.data;
+  const step = 255 / (levels - 1);
+  for (let i = 0; i < px.length; i += 4) {
+    px[i] = Math.round(px[i] / step) * step;
+    px[i + 1] = Math.round(px[i + 1] / step) * step;
+    px[i + 2] = Math.round(px[i + 2] / step) * step;
+  }
+  ctx.putImageData(data, 0, 0);
+}
+// Desenha foto + filtro + efeito num canvas (prévia e publicação usam o mesmo).
+function renderPhotoToCanvas(canvas, img, filter, effectId, opts = {}) {
+  canvas.width = img.naturalWidth || img.width;
+  canvas.height = img.naturalHeight || img.height;
+  const ctx = canvas.getContext('2d');
+  try { ctx.filter = photoBaseFilter(filter, effectId); } catch { /* sem filtro, segue */ }
+  ctx.drawImage(img, 0, 0);
+  try { ctx.filter = 'none'; } catch { /* ok */ }
+  if (effectId === 'anime') {
+    try { posterizeCanvas(ctx, canvas.width, canvas.height); } catch { /* segue sem */ }
+  }
+  drawPhotoEffect(ctx, canvas.width, canvas.height, effectId, opts);
+  return canvas;
+}
+// Botões do seletor (Sem efeito + 10 efeitos; bloqueado mostra 🔒 + nível).
+function photoEffectsHtml(level, selectedId) {
+  const names = (typeof LEVEL_NAMES !== 'undefined')
+    ? LEVEL_NAMES
+    : { 1: 'Iniciante', 2: 'Bronze', 3: 'Prata', 4: 'Ouro', 5: 'Diamante', 6: 'Lenda' };
+  const btn = (id, icon, label, locked, minLevel) =>
+    `<button type="button" class="btn small effect-btn${selectedId === id ? ' primary' : ''}" ` +
+    `data-effect="${id}" ${locked ? 'disabled' : ''} aria-pressed="${selectedId === id}"` +
+    (locked ? ` title="Desbloqueia no nível ${minLevel} (${names[minLevel]}) fazendo missões 🎯"` : '') +
+    `><span class="effect-icon">${icon}</span>${label}` +
+    (locked ? ` 🔒 Nv ${minLevel} ${names[minLevel]}` : '') + '</button>';
+  return btn('none', '🚫', 'Sem efeito', false, 1) + PHOTO_EFFECTS.map((e) =>
+    btn(e.id, e.icon, e.label, level < (e.minLevel || 1), e.minLevel || 1)).join('');
+}
+function canUsePhotoEffect(level, effectId) {
+  const e = photoEffectById(effectId);
+  return !e || level >= (e.minLevel || 1);
+}
+// === EFEITOS DE FOTO (fim) ===
 function photoBadges(p) {
   const parts = [];
   if (p.isStatus) parts.push('⏳ Status 24h');
@@ -915,17 +1197,44 @@ async function loadMyPhotos() {
       : '<p class="muted">Nenhuma foto ainda. Toque em 📷 Postar foto aqui em cima. 👆</p>';
   } catch (ex) { toast(ex.message); }
 }
+// Prévia ao vivo: redesenha foto + filtro + efeito no canvas do editor.
+let megaphoneStickerImg = null;
+function loadMegaphoneSticker() {
+  if (megaphoneStickerImg) return Promise.resolve(megaphoneStickerImg);
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => { megaphoneStickerImg = img; resolve(img); };
+    img.onerror = () => resolve(null); // sem figurinha, cai no 📣 desenhado
+    img.src = 'sticker-ououou.webp';
+  });
+}
+function renderPhotoPreview() {
+  if (!state.pendingPhotoImg) return;
+  renderPhotoToCanvas($('photo-preview'), state.pendingPhotoImg,
+    state.photoFilter, state.photoEffect, { megaphoneImg: megaphoneStickerImg });
+}
+function renderPhotoEffects() {
+  $('photo-effects').innerHTML = photoEffectsHtml(levelOf(state.me), state.photoEffect);
+}
 $('input-post-photo').addEventListener('change', async (e) => {
   const file = e.target.files[0];
   e.target.value = '';
   if (!file) return;
   try {
     state.pendingPhoto = await resizeImage(file, 1080);
+    state.pendingPhotoImg = await new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = reject;
+      img.src = state.pendingPhoto;
+    });
     state.photoFilter = 'normal';
-    $('photo-preview').src = state.pendingPhoto;
-    $('photo-preview').style.filter = 'none';
+    state.photoEffect = 'none';
     document.querySelectorAll('#photo-filters [data-filter]').forEach((b) =>
       b.classList.toggle('primary', b.dataset.filter === 'normal'));
+    renderPhotoEffects();
+    renderPhotoPreview();
+    loadMegaphoneSticker(); // deixa pronto pro efeito megafone
     $('photo-caption').value = '';
     $('photo-to-gallery').checked = true;
     $('photo-to-status').checked = true;
@@ -938,12 +1247,21 @@ $('photo-filters').addEventListener('click', (e) => {
   const btn = e.target.closest('[data-filter]');
   if (!btn) return;
   state.photoFilter = btn.dataset.filter;
-  $('photo-preview').style.filter = PHOTO_FILTERS[state.photoFilter] || 'none';
   document.querySelectorAll('#photo-filters [data-filter]').forEach((b) =>
     b.classList.toggle('primary', b === btn));
+  renderPhotoPreview();
+});
+$('photo-effects').addEventListener('click', async (e) => {
+  const btn = e.target.closest('[data-effect]');
+  if (!btn || btn.disabled) return;
+  state.photoEffect = btn.dataset.effect;
+  renderPhotoEffects();
+  if (state.photoEffect === 'megafone') await loadMegaphoneSticker();
+  renderPhotoPreview();
 });
 $('btn-photo-cancel').addEventListener('click', () => {
   state.pendingPhoto = null;
+  state.pendingPhotoImg = null;
   $('photo-editor').classList.add('hidden');
 });
 $('btn-photo-publish').addEventListener('click', async () => {
@@ -957,14 +1275,30 @@ $('btn-photo-publish').addEventListener('click', async () => {
     err.classList.remove('hidden');
     return;
   }
+  if (!canUsePhotoEffect(levelOf(state.me), state.photoEffect)) {
+    const e = photoEffectById(state.photoEffect);
+    err.textContent = `O efeito ${e.label} desbloqueia no nível ${e.minLevel} (${LEVEL_NAMES[e.minLevel]}). Faça missões pra subir! 🎯`;
+    err.classList.remove('hidden');
+    return;
+  }
   $('btn-photo-publish').disabled = true;
   try {
-    const image = await applyPhotoFilter(state.pendingPhoto, state.photoFilter);
+    // Grava filtro + efeito na imagem publicada (mesmo desenho da prévia).
+    if (state.photoEffect === 'megafone') await loadMegaphoneSticker();
+    let image = state.pendingPhoto;
+    if (state.pendingPhotoImg &&
+        (state.photoFilter !== 'normal' || state.photoEffect !== 'none')) {
+      const canvas = renderPhotoToCanvas(document.createElement('canvas'),
+        state.pendingPhotoImg, state.photoFilter, state.photoEffect,
+        { megaphoneImg: megaphoneStickerImg });
+      image = canvas.toDataURL('image/jpeg', 0.85);
+    }
     await api('/api/photos', {
       method: 'POST',
-      body: { image, caption: $('photo-caption').value, gallery, status },
+      body: { image, caption: $('photo-caption').value, gallery, status, effect: state.photoEffect },
     });
     state.pendingPhoto = null;
+    state.pendingPhotoImg = null;
     $('photo-editor').classList.add('hidden');
     toast('Foto publicada! 📷📣');
     loadMyPhotos();
