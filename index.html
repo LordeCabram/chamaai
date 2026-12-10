@@ -235,6 +235,15 @@
     <p id="music-msg" class="muted"></p>
 
     <div id="music-player" class="hidden">
+      <div id="music-stage" class="music-stage theme-vinil" aria-hidden="true">
+        <div class="music-art">
+          <div class="music-disc"><span class="music-disc-label">📣</span></div>
+          <div class="music-waves"><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+          <div class="music-cassette"><span class="music-reel"></span><span class="music-tape-window"></span><span class="music-reel"></span></div>
+          <div class="music-stage-lights"><span class="music-beam beam-left"></span><span class="music-beam beam-right"></span><span class="music-mic">🎤</span></div>
+          <div class="music-eq"><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+        </div>
+      </div>
       <div id="music-now-title">Nenhuma música tocando</div>
       <div class="music-progress-row">
         <span id="music-time-now">0:00</span>
@@ -250,6 +259,10 @@
       </div>
     </div>
 
+    <h3>🎨 Tema do player</h3>
+    <p class="muted">O vinil girando é a base grátis pra todo mundo. Os outros designs são Premium e ficam na 🛒 Loja.</p>
+    <div id="music-theme-picker" class="background-picker"></div>
+
     <h3>Minha lista</h3>
     <ul id="music-list" class="music-list"></ul>
     <p class="muted">Limite: até 100 músicas, 25 MB cada. Se o navegador limpar os dados do site, pode ser preciso escolher as músicas de novo.</p>
@@ -262,10 +275,11 @@
        baixo (que já tem o fogo no meio). -->
   <div id="tab-shop" class="tab-page hidden">
     <h3 class="shop-title">🛒 Loja do ChamaAí</h3>
-    <p class="muted">Figurinhas, planos de fundo, emojis premium, bordas e efeitos, cada um com seu valor. Comprou, aparece direto onde você usa. A compra pelo app chega em breve — por enquanto, nada é cobrado. 📣</p>
+    <p class="muted">Figurinhas, planos de fundo, temas de música, emojis premium, bordas e efeitos, cada um com seu valor. Comprou, aparece direto onde você usa. A compra pelo app chega em breve — por enquanto, nada é cobrado. 📣</p>
     <div class="shop-cats" role="group" aria-label="Categorias da Loja">
       <button type="button" class="btn small" data-shop-cat="shop-sec-stickers">📣 Figurinhas</button>
       <button type="button" class="btn small" data-shop-cat="shop-sec-backgrounds">🎨 Fundos</button>
+      <button type="button" class="btn small" data-shop-cat="shop-sec-music">🎵 Temas de música</button>
       <button type="button" class="btn small" data-shop-cat="shop-sec-premium">👑 Emojis Premium</button>
       <button type="button" class="btn small" data-shop-cat="shop-sec-borders">🖼️ Bordas</button>
       <button type="button" class="btn small" data-shop-cat="shop-sec-effects">✨ Efeitos</button>
@@ -282,6 +296,10 @@
     <h3 id="shop-sec-backgrounds">🎨 Planos de fundo Premium</h3>
     <p class="muted">Fundos desenhados e frenéticos. Os simples de cor continuam grátis no Perfil.</p>
     <div id="shop-backgrounds" class="shop-grid"></div>
+
+    <h3 id="shop-sec-music">🎵 Temas de música</h3>
+    <p class="muted">Design do player da aba Músicas. O vinil girando é a base grátis pra todo mundo; os outros são Premium.</p>
+    <div id="shop-music-themes" class="shop-grid"></div>
 
     <h3 id="shop-sec-premium">👑 Emojis Premium</h3>
     <p class="muted">Animados, mandam grande e se mexendo na conversa. Emoji comum continua grátis pra todo mundo.</p>

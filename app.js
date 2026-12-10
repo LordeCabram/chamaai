@@ -121,6 +121,75 @@ function canUseBackground(bg) {
 function applyBackground(id) {
   document.body.dataset.background = backgroundById(id) ? id : 'azul-classico';
 }
+
+// Temas do player de música (wilton, 2026-12-10): adorou os 5 designs;
+// o primeiro (vinil girando) é a base grátis pra todos, os outros 4 são
+// VENDA premium na Loja. Arte original em CSS/animação nossa, respeita
+// prefers-reduced-motion. Servidor valida a liberação; dono e Ana têm
+// todos liberados e trocam livre. Escolha salva na conta.
+const MUSIC_THEMES = [
+  { id: 'vinil', label: 'Vinil girando', icon: '💿', premium: false },
+  { id: 'ondas-neon', label: 'Ondas neon', icon: '🌊', premium: true, price: 'R$ 4,99' },
+  { id: 'fita-cassete', label: 'Fita cassete retrô', icon: '📼', premium: true, price: 'R$ 4,99' },
+  { id: 'palco-show', label: 'Palco de show', icon: '🎤', premium: true, price: 'R$ 4,99' },
+  { id: 'equalizador-fogo', label: 'Equalizador de fogo', icon: '🔥', premium: true, price: 'R$ 4,99' },
+];
+function musicThemeById(id) { return MUSIC_THEMES.find((t) => t.id === id) || null; }
+function canUseMusicTheme(theme) {
+  if (!theme) return false;
+  if (!theme.premium) return true; // vinil: base grátis pra todos
+  const me = state.me;
+  if (!me) return false;
+  return hasFullAccess() || !!me.musicThemesUnlocked
+    || (Array.isArray(me.ownedMusicThemes) && me.ownedMusicThemes.includes(theme.id));
+}
+function currentMusicTheme() {
+  const theme = state.me ? musicThemeById(state.me.musicTheme) : null;
+  return (theme && canUseMusicTheme(theme)) ? theme : MUSIC_THEMES[0];
+}
+// Aplica o tema no palco do player (a arte de cada tema já está no HTML;
+// o CSS mostra só a do tema em uso e anima só tocando).
+function applyMusicThemeVisual() {
+  const stage = $('music-stage');
+  if (stage) stage.className = 'music-stage theme-' + currentMusicTheme().id;
+}
+function renderMusicThemePicker() {
+  const box = $('music-theme-picker');
+  if (!box || !state.me) return;
+  const current = currentMusicTheme().id;
+  box.innerHTML = MUSIC_THEMES.map((theme) => {
+    const locked = !canUseMusicTheme(theme);
+    const sub = locked
+      ? `🔒 Premium · ${theme.price}`
+      : (theme.premium ? 'Premium liberado' : 'Grátis · base');
+    return `
+    <button type="button" class="background-option music-theme-option${current === theme.id ? ' selected' : ''}${locked ? ' locked' : ''}"
+      data-music-theme="${theme.id}" aria-pressed="${current === theme.id}">
+      <span class="music-swatch theme-${theme.id}" aria-hidden="true">${theme.icon}</span>
+      <span class="background-name">${theme.icon} ${theme.label}</span>
+      <span class="background-sub">${sub}</span>
+    </button>`;
+  }).join('');
+  applyMusicThemeVisual();
+}
+// Trocar o tema do player (aba Músicas e Loja 🛒 usam o mesmo caminho).
+async function chooseMusicTheme(theme) {
+  if (!theme || !state.me) return;
+  if (!canUseMusicTheme(theme)) {
+    // Premium sem liberação: aviso honesto, nada é cobrado nem aplicado.
+    toast(`🔒 Tema ${theme.label} é Premium (${theme.price}) e fica na 🛒 Loja. Em breve, compra pelo app!`);
+    return;
+  }
+  try {
+    const data = await api('/api/me', { method: 'PATCH', body: { musicTheme: theme.id } });
+    state.me = { ...state.me, ...data.user };
+    renderMusicThemePicker();
+    renderShop();
+    toast(`Tema ${theme.label} no player! 🎵`);
+  } catch (ex) {
+    toast(ex.message);
+  }
+}
 function winkById(id) {
   if (typeof id !== 'string') return null;
   const key = LEGACY_WINK_KINDS[id] || id;
@@ -1234,6 +1303,7 @@ function renderMe() {
   applyBackground(me.background);
   renderBorderPicker();
   renderBackgroundPicker();
+  renderMusicThemePicker();
   renderShop(); // selos da Loja 🛒 acompanham o que já está liberado
 }
 
@@ -1508,11 +1578,15 @@ async function loadMissions() {
     if (Array.isArray(data.ownedPremiumEmojis)) state.me.ownedPremiumEmojis = data.ownedPremiumEmojis;
     if (Array.isArray(data.ownedStickerKits)) state.me.ownedStickerKits = data.ownedStickerKits;
     if (Array.isArray(data.ownedSignos)) state.me.ownedSignos = data.ownedSignos;
+    if (data.musicTheme) state.me.musicTheme = data.musicTheme;
+    if (Array.isArray(data.ownedMusicThemes)) state.me.ownedMusicThemes = data.ownedMusicThemes;
+    state.me.musicThemesUnlocked = !!data.musicThemesUnlocked;
     state.me.premiumEmojisUnlocked = !!data.premiumEmojisUnlocked;
     renderPhotoEffects();
     renderMe();
     renderBorderPicker();
     renderDmStickers(); // pasta comprada/liberada entra na lista do 😀
+    renderMusicThemePicker();
     renderShop();
     paintAvatar($('level-avatar'), state.me);
     $('level-title').innerHTML = `🎯 Nível ${data.level} — ${esc(data.levelName)}`;
@@ -1688,6 +1762,26 @@ function renderShop() {
     </article>`;
   }).join('');
 
+  // 🎵 Temas de música: vinil é base grátis; os outros 4 são premium.
+  const musicThemesBox = $('shop-music-themes');
+  if (musicThemesBox) {
+    const currentTheme = currentMusicTheme().id;
+    musicThemesBox.innerHTML = MUSIC_THEMES.map((theme) => {
+      const owned = !!(me && Array.isArray(me.ownedMusicThemes) && me.ownedMusicThemes.includes(theme.id));
+      const liberado = canUseMusicTheme(theme);
+      const emUso = currentTheme === theme.id;
+      return `<article class="shop-card">
+        <span class="music-swatch shop-swatch theme-${theme.id}" aria-hidden="true">${theme.icon}</span>
+        <div class="shop-name">${theme.icon} ${esc(theme.label)}</div>
+        <span class="shop-sub">Tema do player de música${theme.premium ? '' : ' · base grátis'}</span>
+        ${theme.premium ? shopBadge(owned, theme.price) : '<span class="shop-badge liberado">✅ Grátis</span>'}
+        ${liberado
+          ? `<button type="button" class="btn${emUso ? '' : ' primary'} shop-buy" data-shop-music-theme="${theme.id}" ${emUso ? 'disabled' : ''}>${emUso ? '✅ Tema em uso' : '🎵 Usar tema'}</button>`
+          : shopBuyButton(`tema-musica:${theme.id}`, `tema ${theme.label}`, theme.price)}
+      </article>`;
+    }).join('');
+  }
+
   // 👑 Emojis Premium animados.
   $('shop-premium').innerHTML = PREMIUM_EMOJIS.map((e) => {
     const owned = !!(me && Array.isArray(me.ownedPremiumEmojis) && me.ownedPremiumEmojis.includes(e.id));
@@ -1770,6 +1864,8 @@ $('tab-shop').addEventListener('click', (ev) => {
   }
   const bgBtn = ev.target.closest('[data-shop-background]');
   if (bgBtn && !bgBtn.disabled) { applyBackgroundChoice(backgroundById(bgBtn.dataset.shopBackground)); return; }
+  const themeBtn = ev.target.closest('[data-shop-music-theme]');
+  if (themeBtn && !themeBtn.disabled) { chooseMusicTheme(musicThemeById(themeBtn.dataset.shopMusicTheme)); return; }
   const borderBtn = ev.target.closest('[data-shop-border]');
   if (borderBtn && !borderBtn.disabled) { chooseBorderValue(Number(borderBtn.dataset.shopBorder)); return; }
   if (ev.target.closest('[data-shop-missions]')) { switchTab('missions'); return; }
@@ -3830,6 +3926,9 @@ $('music-list').addEventListener('click', async (e) => {
 function renderMusicPlayer() {
   const has = state.music.tracks.length > 0;
   $('music-player').classList.toggle('hidden', !has);
+  // Arte do tema só se mexe tocando (vinil gira, ondas/equalizador dançam).
+  $('music-player').classList.toggle('playing', !musicAudio.paused && !musicAudio.ended);
+  applyMusicThemeVisual();
   const track = state.music.tracks[state.music.index];
   $('music-now-title').textContent = track
     ? (musicAudio.paused ? '⏸️ ' : '🎵 ') + track.title
@@ -3947,6 +4046,11 @@ function pauseMusicForCall(message) {
   }
 }
 
+$('music-theme-picker').addEventListener('click', (ev) => {
+  const btn = ev.target.closest('[data-music-theme]');
+  if (!btn || !state.me) return;
+  chooseMusicTheme(musicThemeById(btn.dataset.musicTheme));
+});
 $('music-play').addEventListener('click', toggleMusic);
 $('music-next').addEventListener('click', () => stepMusic(1));
 $('music-prev').addEventListener('click', () => stepMusic(-1));

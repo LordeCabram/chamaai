@@ -1943,3 +1943,156 @@ body[data-background="signo-peixes"]::before, .bg-swatch.bg-signo-peixes::after 
 .zodiac-gift-card .row { justify-content: center; flex-wrap: wrap; }
 
 .shop-signo-img { width: 84px; height: 112px; object-fit: contain; display: block; margin: 0 auto; }
+
+/* Temas do player de música (wilton, 2026-12-10): vinil girando é a
+   base grátis; ondas neon, fita cassete, palco de show e equalizador
+   de fogo são Premium na Loja. Arte original em CSS; a arte só se mexe
+   tocando (#music-player.playing) e para com prefers-reduced-motion. */
+.music-stage {
+  position: relative; height: 168px; border-radius: 16px; overflow: hidden;
+  margin-bottom: 12px; display: flex; align-items: center; justify-content: center;
+  background: radial-gradient(90% 90% at 50% 0%, rgba(45,212,191,.28), transparent 60%),
+    linear-gradient(165deg, #07333c, #04222a);
+  border: 1px solid rgba(94,234,212,.35);
+}
+.music-art { position: relative; width: 220px; height: 150px; }
+.music-art > div { display: none; }
+.music-stage.theme-vinil .music-disc,
+.music-stage.theme-ondas-neon .music-waves,
+.music-stage.theme-fita-cassete .music-cassette,
+.music-stage.theme-palco-show .music-stage-lights,
+.music-stage.theme-equalizador-fogo .music-eq { display: flex; }
+
+/* 💿 Vinil girando (base grátis): disco com sulcos e selo verde/amarelo */
+.music-disc {
+  width: 148px; height: 148px; margin: 0 auto; border-radius: 50%;
+  align-items: center; justify-content: center;
+  background:
+    radial-gradient(circle, transparent 0 34px, rgba(255,255,255,.14) 35px 36px, transparent 37px),
+    repeating-radial-gradient(circle, #101418 0 3px, #1d242c 3px 5px);
+  box-shadow: 0 10px 26px rgba(0,0,0,.55), inset 0 0 0 2px rgba(255,255,255,.08);
+  animation: music-spin 4s linear infinite; animation-play-state: paused;
+}
+.music-disc-label {
+  width: 58px; height: 58px; border-radius: 50%; display: flex;
+  align-items: center; justify-content: center; font-size: 26px;
+  background: radial-gradient(circle at 50% 42%, #ffe45e, #17a33a 78%);
+  box-shadow: inset 0 0 0 3px rgba(255,255,255,.55);
+}
+#music-player.playing .music-disc { animation-play-state: running; }
+@keyframes music-spin { to { transform: rotate(360deg); } }
+
+/* 🌊 Ondas neon (Premium): barrinhas ciano/rosa dançando */
+.music-stage.theme-ondas-neon {
+  background: radial-gradient(80% 70% at 50% 100%, rgba(255,0,200,.30), transparent 65%),
+    linear-gradient(170deg, #12002e, #2b0057 65%, #0d0221);
+}
+.music-waves { height: 150px; align-items: center; justify-content: center; gap: 10px; }
+.music-waves span {
+  width: 14px; height: 92px; border-radius: 999px; transform-origin: center;
+  background: linear-gradient(180deg, #00f0ff, #ff2fb3);
+  box-shadow: 0 0 14px rgba(0,240,255,.75), 0 0 22px rgba(255,47,179,.45);
+  animation: music-wave 1.1s ease-in-out infinite alternate; animation-play-state: paused;
+}
+.music-waves span:nth-child(2) { animation-delay: .12s; height: 118px; }
+.music-waves span:nth-child(3) { animation-delay: .24s; height: 74px; }
+.music-waves span:nth-child(4) { animation-delay: .36s; height: 132px; }
+.music-waves span:nth-child(5) { animation-delay: .48s; height: 74px; }
+.music-waves span:nth-child(6) { animation-delay: .6s; height: 118px; }
+.music-waves span:nth-child(7) { animation-delay: .72s; }
+#music-player.playing .music-waves span { animation-play-state: running; }
+@keyframes music-wave { from { transform: scaleY(.35); } to { transform: scaleY(1); } }
+
+/* 📼 Fita cassete retrô (Premium): carcaça anos 2000, carretéis girando */
+.music-stage.theme-fita-cassete {
+  background: radial-gradient(85% 80% at 50% 0%, rgba(255,180,84,.35), transparent 60%),
+    linear-gradient(165deg, #3a1c07, #1c0f04);
+}
+.music-cassette {
+  width: 212px; height: 128px; margin: 10px auto 0; border-radius: 16px;
+  align-items: center; justify-content: space-evenly; position: relative;
+  background: linear-gradient(180deg, #ffb84d, #e07b1f 55%, #b85a10);
+  box-shadow: 0 12px 26px rgba(0,0,0,.5), inset 0 0 0 3px rgba(255,255,255,.35);
+}
+.music-cassette::before {
+  content: "ChamaAí · lado A"; position: absolute; top: 10px; left: 0; right: 0;
+  text-align: center; font-weight: 900; font-size: 14px; color: #4a2403;
+  letter-spacing: .06em;
+}
+.music-tape-window {
+  width: 64px; height: 34px; border-radius: 8px; margin-top: 26px;
+  background: linear-gradient(180deg, #2b1603, #120801);
+  box-shadow: inset 0 0 0 2px rgba(255,255,255,.35);
+}
+.music-reel {
+  width: 52px; height: 52px; border-radius: 50%; margin-top: 26px; flex: none;
+  background: repeating-conic-gradient(#fff7e8 0 24deg, #8a4d12 24deg 48deg);
+  box-shadow: inset 0 0 0 7px #3a1c07, 0 2px 8px rgba(0,0,0,.4);
+  animation: music-spin 2.6s linear infinite; animation-play-state: paused;
+}
+#music-player.playing .music-reel { animation-play-state: running; }
+
+/* 🎤 Palco de show (Premium): feixes de luz balançando e microfone */
+.music-stage.theme-palco-show {
+  background: radial-gradient(70% 55% at 50% 100%, rgba(255,213,77,.35), transparent 65%),
+    linear-gradient(180deg, #0a0618, #1d0b38 70%, #12071f);
+}
+.music-stage-lights { height: 150px; align-items: flex-end; justify-content: center; position: relative; }
+.music-beam {
+  position: absolute; top: -6px; width: 74px; height: 158px; opacity: .75;
+  clip-path: polygon(42% 0, 58% 0, 100% 100%, 0 100%);
+  transform-origin: 50% 0;
+  animation: music-beam 2.8s ease-in-out infinite alternate; animation-play-state: paused;
+}
+.music-beam.beam-left { left: 6px; background: linear-gradient(180deg, rgba(0,240,255,.85), transparent 88%); }
+.music-beam.beam-right { right: 6px; background: linear-gradient(180deg, rgba(255,47,179,.85), transparent 88%); animation-delay: 1.4s; }
+#music-player.playing .music-beam { animation-play-state: running; }
+@keyframes music-beam { from { transform: rotate(-13deg); } to { transform: rotate(13deg); } }
+.music-mic {
+  font-size: 64px; line-height: 1; margin-bottom: 8px;
+  filter: drop-shadow(0 8px 16px rgba(0,0,0,.6));
+  animation: music-mic-bounce 1.2s ease-in-out infinite alternate; animation-play-state: paused;
+}
+#music-player.playing .music-mic { animation-play-state: running; }
+@keyframes music-mic-bounce { from { transform: translateY(0); } to { transform: translateY(-9px); } }
+
+/* 🔥 Equalizador de fogo (Premium): barras em chama subindo */
+.music-stage.theme-equalizador-fogo {
+  background: radial-gradient(80% 70% at 50% 100%, rgba(255,110,0,.42), transparent 65%),
+    linear-gradient(180deg, #170402, #2b0a02);
+}
+.music-eq { height: 150px; align-items: flex-end; justify-content: center; gap: 9px; padding-bottom: 12px; }
+.music-eq span {
+  width: 20px; height: 112px; border-radius: 10px 10px 4px 4px; transform-origin: bottom;
+  background: linear-gradient(0deg, #d32f00, #ff7a00 48%, #ffc400 82%, #fff3b0);
+  box-shadow: 0 0 16px rgba(255,122,0,.75);
+  animation: music-eq-bar .8s ease-in-out infinite alternate; animation-play-state: paused;
+}
+.music-eq span:nth-child(2) { animation-delay: .1s; height: 84px; }
+.music-eq span:nth-child(3) { animation-delay: .2s; height: 126px; }
+.music-eq span:nth-child(4) { animation-delay: .3s; height: 96px; }
+.music-eq span:nth-child(5) { animation-delay: .4s; height: 132px; }
+.music-eq span:nth-child(6) { animation-delay: .5s; height: 78px; }
+.music-eq span:nth-child(7) { animation-delay: .6s; height: 104px; }
+#music-player.playing .music-eq span { animation-play-state: running; }
+@keyframes music-eq-bar { from { transform: scaleY(.3); } to { transform: scaleY(1); } }
+
+/* Prévia dos temas (seletor da aba Músicas e Loja) */
+.music-swatch {
+  display: flex; align-items: center; justify-content: center;
+  height: 52px; border-radius: 12px; font-size: 30px;
+  background: linear-gradient(165deg, #0b3b4f, #12708c);
+}
+.music-swatch.shop-swatch { height: 64px; }
+.music-swatch.theme-vinil { background: radial-gradient(circle at 50% 50%, #17a33a 0 16%, #101418 17% 62%, #07333c 63%); }
+.music-swatch.theme-ondas-neon { background: linear-gradient(160deg, #2b0057, #ff2fb3 130%); }
+.music-swatch.theme-fita-cassete { background: linear-gradient(160deg, #ffb84d, #b85a10); }
+.music-swatch.theme-palco-show { background: linear-gradient(160deg, #1d0b38, #7b2ff7 130%); }
+.music-swatch.theme-equalizador-fogo { background: linear-gradient(0deg, #d32f00, #ffc400 120%); }
+.music-theme-option.locked .music-swatch { filter: saturate(.75) brightness(.92); }
+
+@media (prefers-reduced-motion: reduce) {
+  .music-disc, .music-waves span, .music-reel, .music-beam, .music-mic, .music-eq span {
+    animation: none;
+  }
+}

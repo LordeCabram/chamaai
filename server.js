@@ -733,6 +733,43 @@ function backgroundOf(u) {
   return (bg && canUseBackground(u, bg)) ? bg.id : DEFAULT_BACKGROUND;
 }
 
+// Temas do player de música (wilton, 2026-12-10): adorou os 5 designs;
+// o primeiro (vinil girando) é a BASE grátis pra todos, os outros 4 são
+// VENDA premium. Arte original em CSS no cliente, sem custo. Premium sem
+// compra: 403; estrutura de compra futura é ownedMusicThemes. Dono e
+// Ana: todos liberados, trocam livre.
+const MUSIC_THEMES = [
+  { id: 'vinil', label: 'Vinil girando', premium: false },
+  { id: 'ondas-neon', label: 'Ondas neon', premium: true, price: 'R$ 4,99' },
+  { id: 'fita-cassete', label: 'Fita cassete retrô', premium: true, price: 'R$ 4,99' },
+  { id: 'palco-show', label: 'Palco de show', premium: true, price: 'R$ 4,99' },
+  { id: 'equalizador-fogo', label: 'Equalizador de fogo', premium: true, price: 'R$ 4,99' },
+];
+const DEFAULT_MUSIC_THEME = 'vinil';
+function musicThemeById(id) {
+  return typeof id === 'string' ? (MUSIC_THEMES.find((t) => t.id === id) || null) : null;
+}
+// Temas premium que a conta já tem (compra futura grava aqui).
+// Banco antigo sem o campo, ou com lixo, vira lista vazia.
+function ownedMusicThemesOf(u) {
+  if (!u || !Array.isArray(u.ownedMusicThemes)) return [];
+  return [...new Set(u.ownedMusicThemes.filter((id) => {
+    const theme = musicThemeById(id);
+    return !!theme && theme.premium;
+  }))];
+}
+function canUseMusicTheme(u, theme) {
+  if (!u || !theme) return false;
+  if (!theme.premium) return true; // vinil: base grátis pra todos
+  if (hasFullAccess(u)) return true; // dono e Ana: tudo liberado
+  return ownedMusicThemesOf(u).includes(theme.id);
+}
+// Tema em uso: o guardado, se válido e liberado; senão o vinil de base.
+function musicThemeOf(u) {
+  const theme = u ? musicThemeById(u.musicTheme) : null;
+  return (theme && canUseMusicTheme(u, theme)) ? theme.id : DEFAULT_MUSIC_THEME;
+}
+
 function unreadFrom(meId, otherId) {
   if (!Array.isArray(db.messages)) return 0;
   return db.messages.filter((m) => m && m.fromId === otherId && m.toId === meId && !m.read).length;
@@ -900,6 +937,9 @@ function missionsPayload(u) {
     premiumEmojisUnlocked: hasFullAccess(u),
     ownedStickerKits: ownedStickerKitsOf(u),
     ownedSignos: ownedSignosOf(u),
+    musicTheme: musicThemeOf(u),
+    ownedMusicThemes: ownedMusicThemesOf(u),
+    musicThemesUnlocked: hasFullAccess(u),
     fullAccessUnlocked: hasFullAccess(u),
     pointsToday: d.pointsToday,
     maxPointsToday: MAX_POINTS_PER_DAY,
@@ -1075,6 +1115,9 @@ function ownProfile(u) {
     premiumEmojisUnlocked: hasFullAccess(u),
     ownedStickerKits: ownedStickerKitsOf(u),
     ownedSignos: ownedSignosOf(u),
+    musicTheme: musicThemeOf(u),
+    ownedMusicThemes: ownedMusicThemesOf(u),
+    musicThemesUnlocked: hasFullAccess(u),
     // Cliente usa para não mostrar cadeado nenhum (dono e Ana).
     fullAccessUnlocked: hasFullAccess(u),
     // Data de nascimento é PRIVADA: só no próprio perfil, nunca no público.
@@ -1247,6 +1290,7 @@ app.post('/api/register', async (req, res) => {
     radarOptIn: false, lat: null, lng: null, createdAt: now(),
     points: WELCOME_POINTS, welcomeBonus: true, missions: null, chosenBorder: null,
     background: DEFAULT_BACKGROUND, ownedBackgrounds: [], ownedPremiumEmojis: [], ownedStickerKits: [], ownedSignos: [],
+    musicTheme: DEFAULT_MUSIC_THEME, ownedMusicThemes: [],
     birthDay: birth ? birth.day : null, birthMonth: birth ? birth.month : null,
     pendingToasts: [{ welcomeBonus: { points: WELCOME_POINTS } }],
   };
@@ -1317,6 +1361,21 @@ app.patch('/api/me', auth, (req, res) => {
     }
     pendingBackground = bg.id;
   }
+  // Tema do player de música: vinil é base grátis; os outros 4 são
+  // premium (dono/Ana sempre; compra futura grava em ownedMusicThemes).
+  let pendingMusicTheme;
+  if (b.musicTheme !== undefined) {
+    const theme = musicThemeById(b.musicTheme);
+    if (!theme) {
+      return res.status(400).json({ error: 'Tema de música inválido.' });
+    }
+    if (!canUseMusicTheme(u, theme)) {
+      return res.status(403).json({
+        error: `O tema ${theme.label} é Premium (${theme.price}) e fica na Loja. A compra pelo app chega em breve! 🔒`,
+      });
+    }
+    pendingMusicTheme = theme.id;
+  }
   if (b.nickname !== undefined) {
     const v = clean(b.nickname, 40);
     if (!v) return res.status(400).json({ error: 'Apelido não pode ficar vazio.' });
@@ -1373,6 +1432,7 @@ app.patch('/api/me', auth, (req, res) => {
   }
   if (pendingBorder !== undefined) u.chosenBorder = pendingBorder;
   if (pendingBackground !== undefined) u.background = pendingBackground;
+  if (pendingMusicTheme !== undefined) u.musicTheme = pendingMusicTheme;
   saveDb();
   broadcastPresence(u.id); // contatos veem a borda nova na hora
   res.json({ user: ownProfile(u) });
