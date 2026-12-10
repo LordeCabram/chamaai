@@ -33,6 +33,8 @@ const MAX_PHOTO_CHARS = 2.5 * 1024 * 1024; // foto compartilhada (base64)
 const MAX_MESSAGE_CHARS = 2000;            // mensagem de texto normal
 const MAX_POST_PHOTO_CHARS = 1400 * 1024;  // foto postada (base64, já redimensionada)
 const MAX_PHOTOS_PER_USER = 60;            // galeria + status por pessoa
+const MAX_PHOTO_MUSIC_CHARS = 700 * 1024;  // trecho de música da foto (base64, já comprimido)
+const MAX_PHOTO_MUSIC_SECONDS = 15;        // trecho de até 15s junto da foto
 const STATUS_TTL_MS = 24 * 60 * 60 * 1000; // status dura 24 horas
 const STATUSES = ['online', 'ausente', 'ocupado'];
 // Cores do apelido (estilo MSN Plus, identidade própria): lista fechada.
@@ -1053,11 +1055,50 @@ function photoStatusActive(p, at = Date.now()) {
 function photoVisible(p, at = Date.now()) {
   return !!p && (!!p.inGallery || photoStatusActive(p, at));
 }
+// Música na foto (ideia do wilton, 2026-12-10): a pessoa posta a foto
+// com um trecho curto da música do aparelho dela; quem vê a foto ouve.
+// O trecho vai guardado junto da foto (comprimido no aparelho, limite
+// de tamanho aqui). Nas listagens vai só o selo (nome + duração); o
+// áudio em si só sai em GET /api/photos/:id/music, com a mesma regra
+// de visibilidade da foto — lista nenhuma carrega áudio pesado.
+function photoMusicMeta(p) {
+  const m = p && p.music;
+  if (!m || typeof m !== 'object' || typeof m.clip !== 'string' || !m.clip) return null;
+  return {
+    title: typeof m.title === 'string' && m.title ? m.title : 'Música',
+    seconds: Number(m.seconds) || 0,
+  };
+}
+function parsePhotoMusic(raw) {
+  if (raw == null) return { music: null };
+  if (typeof raw !== 'object' || Array.isArray(raw)) {
+    return { error: 'Música da foto inválida.' };
+  }
+  const clip = typeof raw.clip === 'string' ? raw.clip : '';
+  if (!/^data:audio\/(wav|mpeg|mp4|ogg|webm|x-m4a|aac);base64,/.test(clip)) {
+    return { error: 'Música da foto inválida.' };
+  }
+  if (clip.length > MAX_PHOTO_MUSIC_CHARS) {
+    return { error: 'Trecho de música muito grande. Escolha um trecho mais curto.' };
+  }
+  const seconds = Number(raw.seconds);
+  if (!Number.isFinite(seconds) || seconds <= 0 || seconds > MAX_PHOTO_MUSIC_SECONDS + 0.5) {
+    return { error: `O trecho da música pode ter até ${MAX_PHOTO_MUSIC_SECONDS} segundos.` };
+  }
+  return {
+    music: {
+      title: clean(raw.title, 120) || 'Música',
+      clip,
+      seconds: Math.round(seconds * 10) / 10,
+    },
+  };
+}
 function publicPhoto(p) {
   return {
     id: p.id, ownerId: p.ownerId, image: p.image, caption: p.caption || '',
     inGallery: !!p.inGallery, isStatus: photoStatusActive(p),
     effect: typeof p.effect === 'string' ? p.effect : null,
+    music: photoMusicMeta(p),
     createdAt: p.createdAt, expiresAt: p.expiresAt || null,
   };
 }
@@ -1846,7 +1887,7 @@ function parseMessageContent(me, body) {
 
 // ---------- Express ----------
 const app = express();
-app.use(express.json({ limit: '2mb' }));
+app.use(express.json({ limit: '3mb' })); // foto postada + trecho de música da foto
 app.use('/api', (req, res, next) => {
   res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
   next();
@@ -2727,6 +2768,8 @@ app.post('/api/photos', auth, (req, res) => {
           : `O efeito ${effect.label} desbloqueia no nível ${effect.minLevel} (${LEVELS[effect.minLevel - 1].name}). Faça missões pra subir! 🎯`),
     });
   }
+  const parsedMusic = parsePhotoMusic(b.music);
+  if (parsedMusic.error) return res.status(400).json({ error: parsedMusic.error });
   const mine = db.photos.filter((p) => p.ownerId === me.id && photoVisible(p));
   if (mine.length >= MAX_PHOTOS_PER_USER) {
     return res.status(409).json({ error: `Limite de ${MAX_PHOTOS_PER_USER} fotos. Apague alguma para postar outra.` });
@@ -2736,6 +2779,7 @@ app.post('/api/photos', auth, (req, res) => {
     id: id(), ownerId: me.id, image,
     caption: clean(b.caption, 200),
     effect: effect ? effect.id : null,
+    music: parsedMusic.music,
     inGallery, isStatus,
     createdAt: created.toISOString(),
     expiresAt: isStatus ? new Date(created.getTime() + STATUS_TTL_MS).toISOString() : null,
@@ -2779,6 +2823,33 @@ app.get('/api/photos/user/:userId', auth, (req, res) => {
     photos,
     gallery: photos.filter((p) => p.inGallery),
     status: contact ? photos.filter((p) => p.isStatus) : [],
+  });
+});
+
+// Áudio do trecho de música de uma foto. Mesma visibilidade da foto:
+// dono e contato mútuo ouvem galeria + status; seguidor só foto da
+// galeria pública; estranho/bloqueado, nada. Foto sem música: 404.
+app.get('/api/photos/:photoId/music', auth, (req, res) => {
+  const me = req.user;
+  const photo = (Array.isArray(db.photos) ? db.photos : [])
+    .find((p) => p && p.id === clean(req.params.photoId, 60));
+  if (!photo || !photoVisible(photo) || !photoMusicMeta(photo)) {
+    return res.status(404).json({ error: 'Essa foto não tem música.' });
+  }
+  const owner = userById(photo.ownerId);
+  if (!owner) return res.status(404).json({ error: 'Essa foto não tem música.' });
+  const canHear = owner.id === me.id
+    || (!isBlocked(me.id, owner.id)
+      && (areContacts(me.id, owner.id) || (photo.inGallery && isFollowing(me.id, owner.id))));
+  if (!canHear) {
+    return res.status(403).json({ error: 'Siga a pessoa para ouvir a música das fotos públicas dela. 👥' });
+  }
+  res.json({
+    music: {
+      title: photoMusicMeta(photo).title,
+      seconds: photoMusicMeta(photo).seconds,
+      clip: photo.music.clip,
+    },
   });
 });
 

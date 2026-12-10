@@ -192,6 +192,25 @@
       <div class="muted">Efeito pra chamar atenção: 📣</div>
       <p id="photo-baked-effect" class="muted hidden"></p>
       <div class="row wrap" id="photo-effects"></div>
+      <div class="muted">Música na foto: 🎵 <span class="muted">(quem vê a foto ouve)</span></div>
+      <div id="photo-music-box">
+        <button id="btn-photo-music-add" class="btn small" type="button">🎵 Adicionar música</button>
+        <div id="photo-music-list" class="hidden" role="group" aria-label="Escolher música do aparelho"></div>
+        <div id="photo-music-chosen" class="hidden">
+          <div class="photo-music-chosen-head">
+            <span id="photo-music-title"></span>
+            <button id="btn-photo-music-remove" class="btn small danger" type="button">✕ Tirar</button>
+          </div>
+          <label class="photo-music-start-label">Começo do trecho
+            <input id="photo-music-start" type="range" min="0" max="0" step="1" value="0" aria-label="Começo do trecho da música">
+          </label>
+          <div class="row wrap">
+            <button id="btn-photo-music-preview" class="btn small" type="button">▶️ Ouvir trecho</button>
+            <span id="photo-music-range" class="muted"></span>
+          </div>
+        </div>
+        <p class="muted photo-music-note">Escolha das músicas já adicionadas na aba Músicas. Vai junto da foto um trecho de até 15 segundos, comprimido — a música inteira continua só no seu aparelho.</p>
+      </div>
       <label>Legenda (opcional)<input id="photo-caption" type="text" maxlength="200" placeholder="Escreva uma legenda…"></label>
       <label class="check"><input type="checkbox" id="photo-to-gallery" checked> Galeria do perfil</label>
       <label class="check"><input type="checkbox" id="photo-to-status" checked> Status de 24 horas (só contatos)</label>
@@ -630,6 +649,10 @@
     <h2 id="photos-viewer-title">Fotos</h2>
     <img id="photos-viewer-img" alt="Foto">
     <p id="photos-viewer-caption"></p>
+    <div id="photos-viewer-music" class="hidden">
+      <span id="photos-viewer-music-title"></span>
+      <button id="photos-viewer-music-btn" class="btn small" type="button">⏹️ Parar</button>
+    </div>
     <p id="photos-viewer-meta" class="muted"></p>
     <div class="row">
       <button id="photos-prev" class="btn" type="button">⬅️ Anterior</button>

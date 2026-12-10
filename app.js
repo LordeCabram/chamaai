@@ -36,6 +36,7 @@ const state = {
   photoFilter: 'normal',  // filtro escolhido na prévia
   photoEffect: 'none',    // efeito escolhido na prévia (PHOTO_EFFECTS)
   pendingPhotoEffect: 'none', // efeito já gravado na foto tirada na câmera do álbum
+  pendingPhotoMusic: null, // { trackId, title, start, duration } música escolhida pra foto
   photosViewer: null,     // { userId, nickname, photos, index } aberto
   contactProfile: null,   // { user, photos } do perfil de contato aberto
   missions: null,         // missões de hoje / nível (GET /api/missions)
@@ -5666,6 +5667,7 @@ async function loadMyPhotos() {
     $('my-photos').innerHTML = data.photos.length ? data.photos.map((p) => `
       <figure class="photo-card">
         <img src="${esc(p.image)}" alt="Minha foto">
+        ${p.music ? `<span class="photo-music-badge" title="Foto com música">🎵 ${esc(p.music.title)}</span>` : ''}
         <figcaption>
           <span class="photo-badges">${esc(photoBadges(p))}</span>
           ${p.caption ? `<span class="photo-caption">${esc(p.caption)}</span>` : ''}
@@ -5726,6 +5728,7 @@ async function applyPostPhotoFile(file, bakedEffect = 'none') {
     renderPhotoPreview();
     loadMegaphoneSticker(); // deixa pronto pro efeito megafone
     $('photo-caption').value = '';
+    resetPhotoMusicChoice();
     $('photo-to-gallery').checked = true;
     $('photo-to-status').checked = true;
     $('photo-error').classList.add('hidden');
@@ -5758,6 +5761,7 @@ $('btn-photo-cancel').addEventListener('click', () => {
   state.pendingPhoto = null;
   state.pendingPhotoImg = null;
   state.pendingPhotoEffect = 'none';
+  resetPhotoMusicChoice();
   $('photo-editor').classList.add('hidden');
 });
 $('btn-photo-publish').addEventListener('click', async () => {
@@ -5797,13 +5801,27 @@ $('btn-photo-publish').addEventListener('click', async () => {
         { megaphoneImg: megaphoneStickerImg });
       image = canvas.toDataURL('image/jpeg', 0.85);
     }
+    // Música na foto: comprime o trecho escolhido (até 15s) e manda
+    // junto; quem vê a foto ouve. Se não der pra preparar, avisa e
+    // não publica sem a pessoa saber — ela pode tirar a música.
+    let music = null;
+    if (state.pendingPhotoMusic) {
+      try {
+        music = await encodePhotoMusicClip(state.pendingPhotoMusic);
+      } catch {
+        err.textContent = 'Não consegui preparar o trecho dessa música neste aparelho. Tire a música ou escolha outra. 🎵';
+        err.classList.remove('hidden');
+        return;
+      }
+    }
     await api('/api/photos', {
       method: 'POST',
-      body: { image, caption: $('photo-caption').value, gallery, status, effect: effectiveEffect },
+      body: { image, caption: $('photo-caption').value, gallery, status, effect: effectiveEffect, music },
     });
     state.pendingPhoto = null;
     state.pendingPhotoImg = null;
     state.pendingPhotoEffect = 'none';
+    resetPhotoMusicChoice();
     $('photo-editor').classList.add('hidden');
     toast('Foto publicada! 📷📣');
     loadMyPhotos();
@@ -5816,6 +5834,262 @@ $('btn-photo-publish').addEventListener('click', async () => {
     $('btn-photo-publish').disabled = false;
   }
 });
+// ---------- Música na foto 🎵 (ideia do wilton, 2026-12-10) ----------
+// A pessoa posta a foto e junto coloca uma música das que já estão na
+// aba Músicas (aparelho dela). Como a música inteira só existe no
+// aparelho de quem postou, vai junto da foto um TRECHO curto
+// comprimido (até 15s, mono 16 kHz) — quem vê a foto ouve o trecho.
+// O servidor guarda com limite de tamanho e só entrega o áudio pra
+// quem pode ver a foto (GET /api/photos/:id/music).
+// PHOTO-MUSIC-PURE-START (funções puras, testáveis fora do navegador)
+const PHOTO_MUSIC_MAX_SECONDS = 15;
+const PHOTO_MUSIC_SAMPLE_RATE = 16000;
+function clampPhotoMusicStart(duration, start) {
+  const dur = Number.isFinite(duration) && duration > 0 ? duration : 0;
+  const maxStart = Math.max(0, dur - 1); // pelo menos 1s de trecho
+  const st = Number.isFinite(start) ? start : 0;
+  return Math.min(Math.max(0, st), maxStart);
+}
+function photoMusicClipSeconds(duration, start) {
+  const dur = Number.isFinite(duration) && duration > 0 ? duration : 0;
+  const st = clampPhotoMusicStart(dur, start);
+  return Math.max(0, Math.min(PHOTO_MUSIC_MAX_SECONDS, dur - st));
+}
+function photoMusicTimeLabel(sec) {
+  const v = Number.isFinite(sec) && sec > 0 ? Math.floor(sec) : 0;
+  return Math.floor(v / 60) + ':' + String(v % 60).padStart(2, '0');
+}
+// WAV mono 16-bit: simples, toca em qualquer celular e o trecho de
+// 15s a 16 kHz fica ~480 KB (base64 ~640 mil caracteres, no limite).
+function encodeWavMono(samples, sampleRate) {
+  const n = samples.length;
+  const bytes = new Uint8Array(44 + n * 2);
+  const view = new DataView(bytes.buffer);
+  const writeStr = (off, str) => { for (let i = 0; i < str.length; i++) bytes[off + i] = str.charCodeAt(i); };
+  writeStr(0, 'RIFF'); view.setUint32(4, 36 + n * 2, true); writeStr(8, 'WAVE');
+  writeStr(12, 'fmt '); view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true); // PCM
+  view.setUint16(22, 1, true); // mono
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  writeStr(36, 'data'); view.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) {
+    const v = Math.max(-1, Math.min(1, samples[i] || 0));
+    view.setInt16(44 + i * 2, Math.round(v * 32767), true);
+  }
+  return bytes;
+}
+// PHOTO-MUSIC-PURE-END
+
+// --- Escolher a música no editor da foto ---
+const photoMusicPreviewAudio = new Audio();
+photoMusicPreviewAudio.preload = 'none';
+let photoMusicPreviewTimer = null;
+let photoMusicPreviewUrl = '';
+function stopPhotoMusicPreview() {
+  clearTimeout(photoMusicPreviewTimer);
+  photoMusicPreviewTimer = null;
+  photoMusicPreviewAudio.pause();
+  const btn = $('btn-photo-music-preview');
+  if (btn) btn.textContent = '▶️ Ouvir trecho';
+}
+function resetPhotoMusicChoice() {
+  stopPhotoMusicPreview();
+  state.pendingPhotoMusic = null;
+  const list = $('photo-music-list');
+  if (list) { list.classList.add('hidden'); list.innerHTML = ''; }
+  renderPhotoMusicChosen();
+}
+function renderPhotoMusicChosen() {
+  const box = $('photo-music-chosen');
+  if (!box) return;
+  const chosen = state.pendingPhotoMusic;
+  box.classList.toggle('hidden', !chosen);
+  const addBtn = $('btn-photo-music-add');
+  if (addBtn) addBtn.textContent = chosen ? '🎵 Trocar música' : '🎵 Adicionar música';
+  if (!chosen) return;
+  $('photo-music-title').textContent = '🎵 ' + chosen.title;
+  const slider = $('photo-music-start');
+  const maxStart = Math.max(0, Math.floor((chosen.duration || 0) - 1));
+  slider.max = String(maxStart);
+  slider.value = String(Math.floor(chosen.start || 0));
+  slider.disabled = maxStart <= 0;
+  const seconds = photoMusicClipSeconds(chosen.duration, chosen.start);
+  $('photo-music-range').textContent =
+    `trecho de ${photoMusicTimeLabel(chosen.start)} a ${photoMusicTimeLabel((chosen.start || 0) + seconds)} (${Math.round(seconds)}s)`;
+}
+async function renderPhotoMusicPicker() {
+  const list = $('photo-music-list');
+  list.classList.remove('hidden');
+  list.innerHTML = '<p class="muted">Carregando suas músicas… 🎵</p>';
+  await loadMusicLibrary();
+  if (!state.music.tracks.length) {
+    list.innerHTML = `<p class="muted">Nenhuma música ainda. Adicione na aba Músicas e volte aqui. 🎵</p>
+      <button type="button" class="btn small" data-photo-music-go>🎵 Ir pra aba Músicas</button>`;
+    return;
+  }
+  list.innerHTML = state.music.tracks.map((t) =>
+    `<button type="button" class="btn small photo-music-option" data-photo-music-track="${esc(t.id)}">🎵 ${esc(t.title)}</button>`).join('');
+}
+function trackDurationSeconds(track) {
+  return new Promise((resolve) => {
+    const url = URL.createObjectURL(track.blob);
+    const probe = new Audio();
+    probe.preload = 'metadata';
+    const done = (v) => { URL.revokeObjectURL(url); resolve(v); };
+    probe.onloadedmetadata = () => done(Number.isFinite(probe.duration) ? probe.duration : 0);
+    probe.onerror = () => done(0);
+    setTimeout(() => done(Number.isFinite(probe.duration) ? probe.duration : 0), 4000);
+    probe.src = url;
+  });
+}
+async function choosePhotoMusic(track) {
+  stopPhotoMusicPreview();
+  const duration = await trackDurationSeconds(track);
+  state.pendingPhotoMusic = { trackId: track.id, title: track.title, start: 0, duration };
+  $('photo-music-list').classList.add('hidden');
+  renderPhotoMusicChosen();
+  toast('🎵 Música escolhida! Ajuste o começo do trecho se quiser.');
+}
+$('btn-photo-music-add').addEventListener('click', () => {
+  const list = $('photo-music-list');
+  if (!list.classList.contains('hidden')) { list.classList.add('hidden'); return; }
+  renderPhotoMusicPicker();
+});
+$('photo-music-list').addEventListener('click', (e) => {
+  if (e.target.closest('[data-photo-music-go]')) { switchTab('music'); return; }
+  const btn = e.target.closest('[data-photo-music-track]');
+  if (!btn) return;
+  const track = state.music.tracks.find((t) => t.id === btn.dataset.photoMusicTrack);
+  if (track) choosePhotoMusic(track);
+});
+$('btn-photo-music-remove').addEventListener('click', resetPhotoMusicChoice);
+$('photo-music-start').addEventListener('input', (e) => {
+  if (!state.pendingPhotoMusic) return;
+  stopPhotoMusicPreview();
+  state.pendingPhotoMusic.start = clampPhotoMusicStart(
+    state.pendingPhotoMusic.duration, Number(e.target.value));
+  renderPhotoMusicChosen();
+});
+$('btn-photo-music-preview').addEventListener('click', () => {
+  const chosen = state.pendingPhotoMusic;
+  if (!chosen) return;
+  if (!photoMusicPreviewAudio.paused) { stopPhotoMusicPreview(); return; }
+  const track = state.music.tracks.find((t) => t.id === chosen.trackId);
+  if (!track) { toast('Essa música não está mais na lista.'); return; }
+  if (photoMusicPreviewUrl) URL.revokeObjectURL(photoMusicPreviewUrl);
+  photoMusicPreviewUrl = URL.createObjectURL(track.blob);
+  photoMusicPreviewAudio.src = photoMusicPreviewUrl;
+  photoMusicPreviewAudio.currentTime = chosen.start || 0;
+  const seconds = photoMusicClipSeconds(chosen.duration, chosen.start) || PHOTO_MUSIC_MAX_SECONDS;
+  photoMusicPreviewAudio.play().then(() => {
+    $('btn-photo-music-preview').textContent = '⏹️ Parar';
+    clearTimeout(photoMusicPreviewTimer);
+    photoMusicPreviewTimer = setTimeout(stopPhotoMusicPreview, seconds * 1000);
+  }).catch(() => toast('Não consegui tocar o trecho neste aparelho.'));
+});
+photoMusicPreviewAudio.addEventListener('ended', stopPhotoMusicPreview);
+
+// Comprime o trecho escolhido: decodifica a música do aparelho, corta
+// até 15s do começo escolhido, mistura pra mono 16 kHz com fadezinho
+// nas pontas e devolve { title, clip, seconds } pra mandar na foto.
+async function encodePhotoMusicClip(chosen) {
+  const track = state.music.tracks.find((t) => t.id === chosen.trackId);
+  if (!track) throw new Error('música fora da lista');
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC || typeof OfflineAudioContext === 'undefined') throw new Error('sem WebAudio');
+  const ctx = new AC();
+  let decoded;
+  try {
+    decoded = await ctx.decodeAudioData(await track.blob.arrayBuffer());
+  } finally {
+    if (ctx.close) ctx.close().catch(() => {});
+  }
+  const start = clampPhotoMusicStart(decoded.duration, chosen.start);
+  const seconds = photoMusicClipSeconds(decoded.duration, start);
+  if (seconds < 0.5) throw new Error('trecho curto demais');
+  const frames = Math.ceil(seconds * PHOTO_MUSIC_SAMPLE_RATE);
+  const offline = new OfflineAudioContext(1, frames, PHOTO_MUSIC_SAMPLE_RATE);
+  const source = offline.createBufferSource();
+  source.buffer = decoded;
+  const gain = offline.createGain();
+  const fade = Math.min(0.3, seconds / 4);
+  gain.gain.setValueAtTime(0, 0);
+  gain.gain.linearRampToValueAtTime(0.9, fade);
+  gain.gain.setValueAtTime(0.9, Math.max(fade, seconds - fade));
+  gain.gain.linearRampToValueAtTime(0, seconds);
+  source.connect(gain); gain.connect(offline.destination);
+  source.start(0, start, seconds);
+  const rendered = await offline.startRendering();
+  const wav = encodeWavMono(rendered.getChannelData(0), PHOTO_MUSIC_SAMPLE_RATE);
+  const clip = await new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = reject;
+    reader.readAsDataURL(new Blob([wav], { type: 'audio/wav' }));
+  });
+  return { title: chosen.title, clip, seconds: Math.round(seconds * 10) / 10 };
+}
+
+// --- Ouvir a música da foto no visualizador ---
+const photoMusicAudio = new Audio();
+photoMusicAudio.preload = 'auto';
+photoMusicAudio.volume = 0.85; // volume do aparelho manda; aqui só não estoura
+const photoMusicClipCache = new Map();
+let photoMusicSeq = 0;       // invalida busca de áudio de foto já trocada
+let photoMusicCurrentId = null;
+let photoMusicStoppedId = null; // pessoa apertou parar nesta foto
+function updatePhotoMusicBtn() {
+  const btn = $('photos-viewer-music-btn');
+  if (!btn) return;
+  btn.textContent = (!photoMusicAudio.paused && !photoMusicAudio.ended)
+    ? '⏹️ Parar' : '▶️ Tocar música';
+}
+function stopPhotoMusic() {
+  photoMusicSeq += 1;
+  photoMusicAudio.pause();
+  photoMusicCurrentId = null;
+  updatePhotoMusicBtn();
+}
+async function playPhotoMusic(photo) {
+  if (!photo || !photo.music) return;
+  // Nunca atrapalhar chamada: em videochamada/busca, só o botão fica.
+  if (state.inCall || state.searching || state.incomingCallId) { updatePhotoMusicBtn(); return; }
+  const seq = ++photoMusicSeq;
+  photoMusicCurrentId = photo.id;
+  photoMusicStoppedId = null;
+  try {
+    let clip = photoMusicClipCache.get(photo.id);
+    if (!clip) {
+      const data = await api(`/api/photos/${photo.id}/music`);
+      clip = data.music && data.music.clip;
+      if (clip) photoMusicClipCache.set(photo.id, clip);
+    }
+    if (seq !== photoMusicSeq || !clip) return; // já trocou de foto
+    // Não tocar duas músicas juntas: pausa a do aparelho (aba Músicas).
+    if (!musicAudio.paused && !musicAudio.ended) pauseMusicForCall('');
+    stopPhotoMusicPreview();
+    if (photoMusicAudio.src !== clip) photoMusicAudio.src = clip;
+    await photoMusicAudio.play();
+  } catch { /* autoplay barrado ou sem rede: botão ▶️ fica pra pessoa tocar */ }
+  updatePhotoMusicBtn();
+}
+$('photos-viewer-music-btn').addEventListener('click', () => {
+  const v = state.photosViewer;
+  if (!v || !v.photos[v.index]) return;
+  if (!photoMusicAudio.paused && !photoMusicAudio.ended) {
+    photoMusicStoppedId = v.photos[v.index].id;
+    stopPhotoMusic();
+  } else {
+    playPhotoMusic(v.photos[v.index]);
+  }
+});
+photoMusicAudio.addEventListener('ended', updatePhotoMusicBtn);
+photoMusicAudio.addEventListener('pause', updatePhotoMusicBtn);
+photoMusicAudio.addEventListener('play', updatePhotoMusicBtn);
+
 // Perfil do contato (ideia do wilton, 2026-12-10): clicar no nome/foto
 // nos contatos abre o perfil completo — foto grande com borda, apelido,
 // frase, nível, status, ouvindo agora com 🔥, signo (só o signo, nunca
@@ -6121,6 +6395,7 @@ function renderContactProfile() {
     return `<button type="button" class="contact-profile-thumb" data-profile-photo="${i}" aria-label="Ver foto de ${esc(p.nickname)}">
       <img src="${esc(ph.image)}" alt="">
       ${ph.isStatus ? '<span class="contact-profile-badge">⏳ Status 24h</span>' : ''}
+      ${ph.music ? `<span class="photo-music-badge" title="Foto com música">🎵 ${esc(ph.music.title)}</span>` : ''}
     </button>`;
   };
   const gridHtml = (list) => `<div class="contact-profile-grid">${list.map(thumbHtml).join('')}</div>`;
@@ -6349,6 +6624,7 @@ $('contact-profile').addEventListener('click', (e) => {
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
   if (!$('photos-viewer').classList.contains('hidden')) {
+    stopPhotoMusic();
     state.photosViewer = null;
     $('photos-viewer').classList.add('hidden');
   } else if (!$('contact-profile').classList.contains('hidden')) closeContactProfile();
@@ -6377,6 +6653,18 @@ function renderPhotosViewer() {
   $('photos-viewer-img').src = p.image;
   $('photos-viewer-caption').textContent = p.caption || '';
   $('photos-viewer-meta').textContent = `${photoBadges(p)} · ${dmTime(p.createdAt)}`;
+  // Música na foto: selo com o nome e toca ao abrir (botão pra parar).
+  const musicBar = $('photos-viewer-music');
+  if (p.music) {
+    musicBar.classList.remove('hidden');
+    $('photos-viewer-music-title').textContent = `🎵 ${p.music.title}`;
+    const jaTocando = photoMusicCurrentId === p.id && !photoMusicAudio.paused && !photoMusicAudio.ended;
+    if (!jaTocando && photoMusicStoppedId !== p.id) playPhotoMusic(p);
+    else updatePhotoMusicBtn();
+  } else {
+    musicBar.classList.add('hidden');
+    stopPhotoMusic();
+  }
   $('photos-counter').textContent = `${v.index + 1} de ${v.photos.length}`;
   $('photos-prev').disabled = v.index === 0;
   $('photos-next').disabled = v.index === v.photos.length - 1;
@@ -6384,6 +6672,7 @@ function renderPhotosViewer() {
 $('photos-prev').addEventListener('click', () => { if (state.photosViewer) { state.photosViewer.index -= 1; renderPhotosViewer(); } });
 $('photos-next').addEventListener('click', () => { if (state.photosViewer) { state.photosViewer.index += 1; renderPhotosViewer(); } });
 $('photos-close').addEventListener('click', () => {
+  stopPhotoMusic();
   state.photosViewer = null;
   $('photos-viewer').classList.add('hidden');
 });
@@ -7754,6 +8043,8 @@ function stopMusic() {
 // aparelho nunca interfere no áudio da conversa. Não volta sozinha
 // depois — a pessoa toca em ▶️ quando quiser.
 function pauseMusicForCall(message) {
+  stopPhotoMusic(); // música da foto nunca interfere na chamada
+  stopPhotoMusicPreview();
   if (!musicAudio.paused && !musicAudio.ended) {
     musicAudio.pause();
     clearNowPlayingTitle();
@@ -7828,6 +8119,7 @@ async function checkForUpdate() {
   if (!EMBEDDED_VERSION || updateReloading) return;
   if (state.inCall || state.searching || state.incomingCallId) return;
   if (!musicAudio.paused && !musicAudio.ended) return; // não cortar a música
+  if (!photoMusicAudio.paused && !photoMusicAudio.ended) return; // nem a da foto
   const dm = $('dm-input');
   if (dm && dm.value.trim()) return; // não apagar mensagem digitada
   try {

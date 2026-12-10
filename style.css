@@ -3164,3 +3164,34 @@ button.profile-status-card { cursor: pointer; font: inherit; }
   border: 2px solid rgba(255,255,255,.5);
 }
 #camera-modal.camera-fullscreen .hidden { display: none !important; }
+
+/* Música na foto (wilton, 2026-12-10): escolher trecho no editor,
+   selo 🎵 nas grades e barra de tocar/parar no visualizador. */
+#photo-music-box { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+#photo-music-list { display: flex; flex-direction: column; gap: 6px; width: 100%; max-height: 220px; overflow-y: auto; }
+#photo-music-list .photo-music-option { text-align: left; width: 100%; }
+#photo-music-chosen {
+  width: 100%; box-sizing: border-box; display: flex; flex-direction: column; gap: 8px;
+  background: rgba(2, 24, 28, .55); border: 1px solid rgba(45, 212, 191, .35);
+  border-radius: 14px; padding: 10px;
+}
+#photo-music-chosen.hidden, #photo-music-list.hidden { display: none; }
+.photo-music-chosen-head { display: flex; align-items: center; gap: 8px; }
+#photo-music-title { flex: 1; font-weight: 800; word-break: break-word; }
+.photo-music-start-label { display: flex; flex-direction: column; gap: 4px; width: 100%; }
+.photo-music-start-label input[type="range"] { width: 100%; }
+.photo-music-note { margin: 0; font-size: 13px; }
+.photo-music-badge {
+  position: absolute; right: 5px; top: 5px; background: rgba(2, 24, 28, .82);
+  color: #5eead4; font-size: 11px; font-weight: 800; border-radius: 999px; padding: 2px 8px;
+  max-width: calc(100% - 10px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.photo-card { position: relative; }
+.photo-card .photo-music-badge { right: 5px; top: 5px; }
+#photos-viewer-music {
+  display: flex; align-items: center; gap: 8px; margin: 6px 0;
+  background: rgba(2, 24, 28, .55); border: 1px solid rgba(45, 212, 191, .35);
+  border-radius: 999px; padding: 6px 8px 6px 14px;
+}
+#photos-viewer-music.hidden { display: none; }
+#photos-viewer-music-title { flex: 1; font-weight: 800; word-break: break-word; }
