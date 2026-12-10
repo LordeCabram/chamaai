@@ -302,6 +302,22 @@ const STICKERS = [
   { id: 'eua-brava', label: 'Tô brava, sério!', file: 'sticker-eua-brava.webp', kit: 'eua', minLevel: 1, paid: true, price: 'R$ 4,99' },
   { id: 'eua-vergonha', label: 'Ai, que vergonha…', file: 'sticker-eua-vergonha.webp', kit: 'eua', minLevel: 1, paid: true, price: 'R$ 4,99' },
   { id: 'eua-coracao', label: 'Do coração dos EUA!', file: 'sticker-eua-coracao.webp', kit: 'eua', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'mongolia-chorando', label: 'Snif… tô chorando…', file: 'sticker-mongolia-chorando.webp', kit: 'mongolia', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'mongolia-alegre', label: 'HAHAHA ai, amei!', file: 'sticker-mongolia-alegre.webp', kit: 'mongolia', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'mongolia-autoestima', label: 'Sou mongol, né?', file: 'sticker-mongolia-autoestima.webp', kit: 'mongolia', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'mongolia-beijo', label: 'Beijos da Mongólia!', file: 'sticker-mongolia-beijo.webp', kit: 'mongolia', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'mongolia-apaixonada', label: 'Tô apaixonada!', file: 'sticker-mongolia-apaixonada.webp', kit: 'mongolia', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'mongolia-brava', label: 'Tô brava, tá?!', file: 'sticker-mongolia-brava.webp', kit: 'mongolia', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'mongolia-vergonha', label: 'Ai, que vergonha…', file: 'sticker-mongolia-vergonha.webp', kit: 'mongolia', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'mongolia-coracao', label: 'Te amo, chama aí!', file: 'sticker-mongolia-coracao.webp', kit: 'mongolia', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'chile-chorando', label: 'Snif… tô chorando…', file: 'sticker-chile-chorando.webp', kit: 'chile', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'chile-alegre', label: 'HAHAHA ai, amei!', file: 'sticker-chile-alegre.webp', kit: 'chile', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'chile-autoestima', label: 'Sou chilena, né?', file: 'sticker-chile-autoestima.webp', kit: 'chile', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'chile-beijo', label: 'Beijos do Chile!', file: 'sticker-chile-beijo.webp', kit: 'chile', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'chile-apaixonada', label: 'Tô apaixonada!', file: 'sticker-chile-apaixonada.webp', kit: 'chile', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'chile-brava', label: 'Tô brava, tá?!', file: 'sticker-chile-brava.webp', kit: 'chile', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'chile-vergonha', label: 'Ai, que vergonha…', file: 'sticker-chile-vergonha.webp', kit: 'chile', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'chile-coracao', label: 'Te amo, chama aí!', file: 'sticker-chile-coracao.webp', kit: 'chile', minLevel: 1, paid: true, price: 'R$ 4,99' },
   { id: 'halloween-vampira', label: 'Sangue doce, coração selvagem!', file: 'sticker-halloween-vampira.webp', kit: 'halloween', minLevel: 4 },
   { id: 'halloween-bruxa', label: 'Na minha, só magia boa!', file: 'sticker-halloween-bruxa.webp', kit: 'halloween', minLevel: 4 },
   { id: 'halloween-mago', label: 'Segredo? É truque… ou não?', file: 'sticker-halloween-mago.webp', kit: 'halloween', minLevel: 4 },
@@ -339,7 +355,7 @@ const STICKERS = [
   { id: 'heroi-ventania', label: 'Heroína do vento', file: 'sticker-heroi-ventania.webp', kit: 'herois', minLevel: 1, paid: true, price: 'R$ 4,99', animation: 'vento' },
 ];
 function stickerById(id) { return STICKERS.find((s) => s.id === id) || null; }
-const PAID_STICKER_KITS = ['japao', 'tailandia', 'vietna', 'filipinas', 'coreia', 'china', 'indonesia', 'brasil', 'mexico', 'eua', 'herois'];
+const PAID_STICKER_KITS = ['japao', 'tailandia', 'vietna', 'filipinas', 'coreia', 'china', 'indonesia', 'brasil', 'mexico', 'eua', 'mongolia', 'chile', 'herois'];
 function ownedStickerKitsOf(u) {
   if (!u || !Array.isArray(u.ownedStickerKits)) return [];
   return u.ownedStickerKits.filter((id) => PAID_STICKER_KITS.includes(id));

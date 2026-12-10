@@ -7,7 +7,7 @@ Nenhum asset, logo ou som da Microsoft/MSN é usado.
 
 Interface em pt-BR, pensada para celular.
 
-Este é o **pacote plano**: só 199 arquivos soltos, sem nenhuma subpasta,
+Este é o **pacote plano**: só 215 arquivos soltos, sem nenhuma subpasta,
 para subir pelo navegador do celular (o upload móvel do GitHub não
 preserva pastas).
 
@@ -166,6 +166,22 @@ preserva pastas).
 | `sticker-eua-brava.webp` | Figurinha da pasta paga 🇺🇸 EUA (R$ 4,99 a pasta): brava |
 | `sticker-eua-vergonha.webp` | Figurinha da pasta paga 🇺🇸 EUA (R$ 4,99 a pasta): vergonha |
 | `sticker-eua-coracao.webp` | Figurinha da pasta paga 🇺🇸 EUA (R$ 4,99 a pasta): coracao |
+| `sticker-mongolia-chorando.webp` | Figurinha da pasta paga 🇲🇳 Mongólia (R$ 4,99 a pasta): chorando |
+| `sticker-mongolia-alegre.webp` | Figurinha da pasta paga 🇲🇳 Mongólia (R$ 4,99 a pasta): alegre |
+| `sticker-mongolia-autoestima.webp` | Figurinha da pasta paga 🇲🇳 Mongólia (R$ 4,99 a pasta): autoestima |
+| `sticker-mongolia-beijo.webp` | Figurinha da pasta paga 🇲🇳 Mongólia (R$ 4,99 a pasta): beijo |
+| `sticker-mongolia-apaixonada.webp` | Figurinha da pasta paga 🇲🇳 Mongólia (R$ 4,99 a pasta): apaixonada |
+| `sticker-mongolia-brava.webp` | Figurinha da pasta paga 🇲🇳 Mongólia (R$ 4,99 a pasta): brava |
+| `sticker-mongolia-vergonha.webp` | Figurinha da pasta paga 🇲🇳 Mongólia (R$ 4,99 a pasta): vergonha |
+| `sticker-mongolia-coracao.webp` | Figurinha da pasta paga 🇲🇳 Mongólia (R$ 4,99 a pasta): coracao |
+| `sticker-chile-chorando.webp` | Figurinha da pasta paga 🇨🇱 Chile (R$ 4,99 a pasta): chorando |
+| `sticker-chile-alegre.webp` | Figurinha da pasta paga 🇨🇱 Chile (R$ 4,99 a pasta): alegre |
+| `sticker-chile-autoestima.webp` | Figurinha da pasta paga 🇨🇱 Chile (R$ 4,99 a pasta): autoestima |
+| `sticker-chile-beijo.webp` | Figurinha da pasta paga 🇨🇱 Chile (R$ 4,99 a pasta): beijo |
+| `sticker-chile-apaixonada.webp` | Figurinha da pasta paga 🇨🇱 Chile (R$ 4,99 a pasta): apaixonada |
+| `sticker-chile-brava.webp` | Figurinha da pasta paga 🇨🇱 Chile (R$ 4,99 a pasta): brava |
+| `sticker-chile-vergonha.webp` | Figurinha da pasta paga 🇨🇱 Chile (R$ 4,99 a pasta): vergonha |
+| `sticker-chile-coracao.webp` | Figurinha da pasta paga 🇨🇱 Chile (R$ 4,99 a pasta): coracao |
 | `sticker-halloween-vampiro.webp` | Figurinha da pasta 🎃 Halloween (missão, nível 4): vampiro |
 | `sticker-halloween-vampira.webp` | Figurinha da pasta 🎃 Halloween (missão, nível 4): vampira |
 | `sticker-halloween-bruxa.webp` | Figurinha da pasta 🎃 Halloween (missão, nível 4): bruxa |
