@@ -101,6 +101,18 @@
 
   <!-- Contatos -->
   <div id="tab-contacts" class="tab-page">
+    <!-- Procurar por nome/apelido (wilton, 2026-12-10): além do e-mail -->
+    <section class="people-search" aria-label="Procurar pessoas por nome">
+      <h3>🔎 Procurar pessoas</h3>
+      <form id="people-search-form" class="row" role="search">
+        <input id="people-search-input" type="search" maxlength="60"
+          placeholder="Procurar por nome ou apelido" autocomplete="off"
+          enterkeyhint="search" aria-label="Procurar por nome ou apelido">
+        <button class="btn primary" type="submit">Procurar</button>
+      </form>
+      <p id="people-search-msg" class="muted">Digite pelo menos 2 letras. ➕ adiciona como contato; 🔥 segue e vê as fotos públicas.</p>
+      <ul id="people-search-results" class="people"></ul>
+    </section>
     <form id="add-contact-form" class="row">
       <input id="add-contact-email" type="email" placeholder="Adicionar por e-mail" required>
       <button class="btn primary" type="submit">Adicionar</button>
@@ -195,13 +207,7 @@
       <div class="muted">Música na foto: 🎵 <span class="muted">(quem vê a foto ouve)</span></div>
       <div id="photo-music-box">
         <button id="btn-photo-music-add" class="btn small" type="button">🎵 Adicionar música</button>
-        <div id="photo-music-list" class="hidden" role="group" aria-label="Escolher música online ou do aparelho">
-          <div class="photo-music-search-row">
-            <input id="photo-music-search" type="search" maxlength="80" placeholder="Buscar música ou artista online… ex.: Rihanna" aria-label="Buscar música online">
-            <button id="btn-photo-music-search" class="btn small primary" type="button">🔎 Buscar online</button>
-          </div>
-          <p class="muted photo-music-note">🌐 Online: prévia oficial de 30 segundos (Apple/iTunes), mesmo sem ter a música no aparelho. Nada de música pirata nem música inteira hospedada aqui.</p>
-          <div id="photo-music-online-results"></div>
+        <div id="photo-music-list" class="hidden" role="group" aria-label="Escolher música do aparelho">
           <div class="muted">📱 Do seu aparelho:</div>
           <div id="photo-music-device-list"></div>
         </div>
@@ -218,7 +224,7 @@
             <span id="photo-music-range" class="muted"></span>
           </div>
         </div>
-        <p class="muted photo-music-note">Busque online ou escolha das músicas já adicionadas na aba Músicas. Na foto toca um trecho de até 15 segundos.</p>
+        <p class="muted photo-music-note">Escolha das músicas já adicionadas na aba Músicas. Na foto toca um trecho de até 15 segundos.</p>
       </div>
       <label>Legenda (opcional)<input id="photo-caption" type="text" maxlength="200" placeholder="Escreva uma legenda…"></label>
       <label class="check"><input type="checkbox" id="photo-to-gallery" checked> Galeria do perfil</label>
@@ -267,20 +273,8 @@
   </div>
 
 
-  <!-- Músicas: prévias oficiais online 🌐 + aparelho (IndexedDB) -->
+  <!-- Músicas do aparelho (IndexedDB) -->
   <div id="tab-music" class="tab-page hidden">
-    <h3>🌐 Ouvir online</h3>
-    <div class="photo-music-search-row">
-      <input id="music-online-search" type="search" maxlength="80" placeholder="Escreva o nome da música ou do artista… ex.: Rihanna" aria-label="Buscar música online">
-      <button id="btn-music-online-search" class="btn small primary" type="button">🔎 Buscar online</button>
-    </div>
-    <p class="muted photo-music-note">🌐 Precisa de internet: toca a <strong>prévia oficial de 30 segundos</strong> (Apple/iTunes), mesmo sem ter a música no aparelho. Nada de música pirata nem música inteira hospedada aqui — quando a prévia acaba, toca a próxima da fila. Só o nome do que você está ouvindo aparece para seus contatos (se a opção estiver ligada no perfil).</p>
-    <div id="music-online-results"></div>
-
-    <h3>🎧 Minha playlist online</h3>
-    <p class="muted photo-music-note">Ouviu online e se interessou? Toque em <strong>➕ Playlist</strong> e a música fica salva <strong>na sua conta</strong> pra ouvir depois — toca a prévia oficial de 30 segundos, em fila. 🎧</p>
-    <div id="music-playlist"></div>
-
     <h3>📱 Músicas do aparelho</h3>
     <label class="btn primary file-btn music-allow-btn"><span id="music-allow-label">🎵 Permitir mídia</span><input id="input-music" type="file" accept="audio/*" multiple hidden></label>
     <p class="muted music-allow-note">Toque em <strong>Permitir mídia</strong> e escolha suas músicas baixadas — pode selecionar várias de uma vez, e tocar de novo pra adicionar mais. No site, o aparelho pede pra você escolher; no futuro APK, com a sua permissão, ele lê a biblioteca direto. Elas ficam guardadas <strong>só no seu aparelho</strong> — nenhum arquivo sobe para o servidor. Só o nome da música que você está ouvindo aparece para seus contatos (se você deixar essa opção ligada no perfil). 🔒</p>
@@ -344,7 +338,6 @@
         <button id="music-prev" class="btn" type="button" aria-label="Música anterior">⏮️</button>
         <button id="music-play" class="btn primary music-play-btn" type="button" aria-label="Tocar ou pausar">▶️</button>
         <button id="music-next" class="btn" type="button" aria-label="Próxima música">⏭️</button>
-        <button id="music-add-playlist" class="btn small hidden" type="button">➕ Playlist</button>
         <button id="music-shuffle" class="btn small" type="button" aria-pressed="false">🔀 Aleatório</button>
         <button id="music-repeat" class="btn small" type="button" aria-pressed="false">🔁 Repetir</button>
       </div>
@@ -417,6 +410,18 @@
 
   <!-- Radar -->
   <div id="tab-radar" class="tab-page hidden">
+    <!-- Procurar por nome/apelido também no radar (wilton, 2026-12-10) -->
+    <section class="people-search" aria-label="Procurar pessoas por nome no radar">
+      <h3>🔎 Procurar pessoas</h3>
+      <form id="radar-people-search-form" class="row" role="search">
+        <input id="radar-people-search-input" type="search" maxlength="60"
+          placeholder="Procurar por nome ou apelido" autocomplete="off"
+          enterkeyhint="search" aria-label="Procurar por nome ou apelido no radar">
+        <button class="btn primary" type="submit">Procurar</button>
+      </form>
+      <p id="radar-people-search-msg" class="muted">Não precisa estar por perto nem com o radar ligado pra procurar pelo nome.</p>
+      <ul id="radar-people-search-results" class="people"></ul>
+    </section>
     <label class="check"><input type="checkbox" id="radar-toggle"> Aparecer no radar (distância aproximada)</label>
     <p class="muted">Quem estiver online e com o radar ligado aparece aqui com distância em faixas (ex.: 1–5 km). Ninguém vê seu endereço ou coordenada exata.</p>
     <button id="radar-refresh" class="btn">🔄 Atualizar radar</button>

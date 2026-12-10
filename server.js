@@ -1064,89 +1064,20 @@ function photoVisible(p, at = Date.now()) {
 function photoMusicMeta(p) {
   const m = p && p.music;
   if (!m || typeof m !== 'object') return null;
-  const hasClip = typeof m.clip === 'string' && !!m.clip;
-  const hasPreview = m.source === 'online' &&
-    typeof m.previewUrl === 'string' && !!m.previewUrl;
-  if (!hasClip && !hasPreview) return null;
+  // Dados antigos de prévia online são ignorados sem quebrar a foto:
+  // só trecho de música do aparelho aparece/toca (decisão 2026-12-10).
+  if (typeof m.clip !== 'string' || !m.clip) return null;
   return {
     title: typeof m.title === 'string' && m.title ? m.title : 'Música',
     artist: typeof m.artist === 'string' ? m.artist : '',
-    source: hasPreview ? 'online' : 'device',
+    source: 'device',
     seconds: Number(m.seconds) || 0,
   };
-}
-// Prévia oficial online (iTunes): só URL https dos domínios da Apple,
-// nada de link qualquer nem música inteira hospedada aqui.
-function validOnlinePreviewUrl(value) {
-  if (typeof value !== 'string' || value.length > 600) return false;
-  let u;
-  try { u = new URL(value); } catch { return false; }
-  if (u.protocol !== 'https:') return false;
-  const host = u.hostname.toLowerCase();
-  const appleHost = host === 'itunes.apple.com' || host.endsWith('.itunes.apple.com') ||
-    host === 'mzstatic.com' || host.endsWith('.mzstatic.com');
-  return appleHost && /\.(m4a|mp3|aac)$/i.test(u.pathname);
-}
-// Capa do álbum online: só imagem https dos domínios da Apple.
-function validOnlineArtworkUrl(value) {
-  if (!value) return true; // capa é opcional
-  if (typeof value !== 'string' || value.length > 600) return false;
-  let u;
-  try { u = new URL(value); } catch { return false; }
-  if (u.protocol !== 'https:') return false;
-  const host = u.hostname.toLowerCase();
-  const appleHost = host === 'itunes.apple.com' || host.endsWith('.itunes.apple.com') ||
-    host === 'mzstatic.com' || host.endsWith('.mzstatic.com');
-  return appleHost && /\.(jpg|jpeg|png|webp)$/i.test(u.pathname);
-}
-const MAX_ONLINE_PLAYLIST = 100; // músicas online salvas por conta
-// Playlist online 🎧 (ideia do wilton, 2026-12-10): a pessoa ouve no
-// modo online, se interessa e adiciona na playlist dela do app. Fica
-// salva NA CONTA (nome/artista/capa/URL da prévia oficial) — nada de
-// música inteira hospedada aqui, toca a prévia oficial de 30s.
-function onlinePlaylistOf(u) {
-  if (!u || !Array.isArray(u.onlinePlaylist)) return [];
-  const seen = new Set();
-  return u.onlinePlaylist.filter((t) => {
-    if (!t || typeof t !== 'object' || !validOnlinePreviewUrl(t.previewUrl)) return false;
-    if (seen.has(t.previewUrl)) return false;
-    seen.add(t.previewUrl);
-    return true;
-  }).slice(0, MAX_ONLINE_PLAYLIST).map((t) => ({
-    id: typeof t.id === 'string' && t.id ? t.id : t.previewUrl,
-    title: clean(t.title, 120) || 'Música',
-    artist: clean(t.artist, 120),
-    artwork: validOnlineArtworkUrl(t.artwork) ? (t.artwork || '') : '',
-    previewUrl: t.previewUrl,
-    addedAt: typeof t.addedAt === 'string' ? t.addedAt : '',
-  }));
 }
 function parsePhotoMusic(raw) {
   if (raw == null) return { music: null };
   if (typeof raw !== 'object' || Array.isArray(raw)) {
     return { error: 'Música da foto inválida.' };
-  }
-  if (raw.source === 'online' || raw.previewUrl !== undefined) {
-    if (!validOnlinePreviewUrl(raw.previewUrl)) {
-      return { error: 'Prévia online inválida. Busque a música de novo. 🌐' };
-    }
-    const start = Number(raw.start) || 0;
-    const secs = Number(raw.seconds);
-    if (!Number.isFinite(start) || start < 0 || start > 29 ||
-        !Number.isFinite(secs) || secs <= 0 ||
-        secs > MAX_PHOTO_MUSIC_SECONDS + 0.5 || start + secs > 30.5) {
-      return { error: `O trecho da prévia pode ter até ${MAX_PHOTO_MUSIC_SECONDS} segundos.` };
-    }
-    return {
-      music: {
-        source: 'online',
-        title: clean(raw.title, 120) || 'Música',
-        artist: clean(raw.artist, 120),
-        previewUrl: raw.previewUrl,
-        start: Math.round(start * 10) / 10,
-        seconds: Math.round(secs * 10) / 10,
-      },
-    };
   }
   const clip = typeof raw.clip === 'string' ? raw.clip : '';
   if (!/^data:audio\/(wav|mpeg|mp4|ogg|webm|x-m4a|aac);base64,/.test(clip)) {
@@ -1733,8 +1664,6 @@ function ownProfile(u) {
     // Cliente usa para não mostrar cadeado nenhum (dono e Ana).
     fullAccessUnlocked: hasFullAccess(u),
     invite: invitePayload(u),
-    // Playlist online 🎧: privada, só no próprio perfil.
-    onlinePlaylist: onlinePlaylistOf(u),
     // Data de nascimento é PRIVADA: só no próprio perfil, nunca no público.
     birthDay: u.birthDay || null,
     birthMonth: u.birthMonth || null,
@@ -2084,7 +2013,7 @@ app.post('/api/register', async (req, res) => {
     welcomeBonus: true, missions: null, chosenBorder: null,
     background: DEFAULT_BACKGROUND, ownedBackgrounds: [], ownedPremiumEmojis: [], ownedStickerKits: [], ownedSignos: [], ownedPhotoEffects: [],
     coverPhoto: '', coverBackground: '', ownedCovers: [], flamesSpent: 0,
-    musicTheme: DEFAULT_MUSIC_THEME, ownedMusicThemes: [], onlinePlaylist: [],
+    musicTheme: DEFAULT_MUSIC_THEME, ownedMusicThemes: [],
     cardFrame: DEFAULT_CARD_FRAME, ownedCardFrames: [],
     nameBar: DEFAULT_NAME_BAR, ownedNameBars: [],
     birthDay: birth ? birth.day : null, birthMonth: birth ? birth.month : null,
@@ -2350,6 +2279,50 @@ app.get('/api/radar', auth, (req, res) => {
   people.sort((a, b) => a._km - b._km);
   for (const p of people) delete p._km; // nunca expor distância/coordenada exata
   res.json({ people: people.slice(0, 50) });
+});
+
+// Procurar pessoas por nome/apelido (pedido do wilton, 2026-12-10):
+// além de adicionar por e-mail, dá pra achar a pessoa pelo apelido
+// (busca parcial, sem diferenciar maiúsculas/acentos). Resultado é
+// perfil público básico: foto, nível, cidade se a pessoa mostrar,
+// botões ➕/🔥 no cliente — NUNCA e-mail, pontos, ouvindo agora ou
+// signo. Bloqueado (qualquer lado) não aparece; limite de 20.
+const PEOPLE_SEARCH_LIMIT = 20;
+function normalizeSearchText(v) {
+  return (typeof v === 'string' ? v : '')
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase().replace(/\s+/g, ' ').trim();
+}
+app.get('/api/people/search', auth, (req, res) => {
+  const me = req.user;
+  const q = normalizeSearchText(clean(req.query.q, 60));
+  if (q.length < 2) {
+    return res.json({ people: [], query: q, minLength: 2,
+      message: 'Digite pelo menos 2 letras do nome ou apelido. 🔎' });
+  }
+  const matches = [];
+  for (const u of db.users) {
+    if (!u || u.id === me.id) continue;
+    if (isBlocked(me.id, u.id)) continue; // bloqueado não aparece
+    const nick = normalizeSearchText(u.nickname);
+    if (!nick || !nick.includes(q)) continue;
+    // Relevância: igual > começa com > contém; online e mais
+    // seguidores desempatam. Nunca ordena/expõe e-mail.
+    const rank = nick === q ? 0 : nick.startsWith(q) ? 1 : 2;
+    matches.push({ u, rank, onlineNow: online.has(u.id) ? 0 : 1,
+      followers: followersCountOf(u.id), nick });
+  }
+  matches.sort((a, b) => a.rank - b.rank
+    || a.onlineNow - b.onlineNow
+    || b.followers - a.followers
+    || a.nick.localeCompare(b.nick, 'pt-BR'));
+  const people = matches.slice(0, PEOPLE_SEARCH_LIMIT)
+    .map(({ u }) => {
+      const { nowPlaying, zodiac, ...profile } = publicProfile(u, false, me.id);
+      return profile; // busca nem carrega música/signo (só contato)
+    });
+  res.json({ people, query: q, limit: PEOPLE_SEARCH_LIMIT,
+    total: matches.length, truncated: matches.length > people.length });
 });
 
 // ---------- Contatos ----------
@@ -2924,12 +2897,8 @@ app.get('/api/photos/:photoId/music', auth, (req, res) => {
   }
   const meta = photoMusicMeta(photo);
   res.json({
-    music: meta.source === 'online'
-      ? { title: meta.title, artist: meta.artist, source: 'online',
-          seconds: meta.seconds, start: Number(photo.music.start) || 0,
-          previewUrl: photo.music.previewUrl }
-      : { title: meta.title, artist: meta.artist, source: 'device',
-          seconds: meta.seconds, clip: photo.music.clip },
+    music: { title: meta.title, artist: meta.artist, source: 'device',
+      seconds: meta.seconds, clip: photo.music.clip },
   });
 });
 
@@ -3163,53 +3132,6 @@ app.post('/api/covers/exchange', auth, (req, res) => {
     flameBalance: flameBalanceOf(me), flames: flamesReceivedCount(me.id),
     ownedCovers: ownedCoversOf(me), user: ownProfile(me),
   });
-});
-
-// ---------- Playlist online 🎧 ----------
-// Adicionar/remover prévia oficial na playlist da conta. A URL é
-// validada igual à música online da foto (só Apple, https).
-app.get('/api/music/playlist', auth, (req, res) => {
-  res.json({ playlist: onlinePlaylistOf(req.user) });
-});
-app.post('/api/music/playlist', auth, (req, res) => {
-  const me = req.user;
-  const b = req.body || {};
-  if (!validOnlinePreviewUrl(b.previewUrl)) {
-    return res.status(400).json({ error: 'Prévia online inválida. Busque a música de novo. 🌐' });
-  }
-  if (!validOnlineArtworkUrl(b.artwork || '')) {
-    return res.status(400).json({ error: 'Capa da música inválida. Busque de novo. 🎧' });
-  }
-  const playlist = onlinePlaylistOf(me);
-  const existing = playlist.find((t) => t.previewUrl === b.previewUrl);
-  if (existing) {
-    return res.json({ ok: true, already: true, track: existing, playlist });
-  }
-  if (playlist.length >= MAX_ONLINE_PLAYLIST) {
-    return res.status(400).json({ error: `Sua playlist online já tem ${MAX_ONLINE_PLAYLIST} músicas. Remova alguma pra adicionar outra. 🎧` });
-  }
-  const track = {
-    id: id(),
-    title: clean(b.title, 120) || 'Música',
-    artist: clean(b.artist, 120),
-    artwork: b.artwork || '',
-    previewUrl: b.previewUrl,
-    addedAt: now(),
-  };
-  me.onlinePlaylist = [...playlist, track];
-  saveDb();
-  res.status(201).json({ ok: true, already: false, track, playlist: onlinePlaylistOf(me) });
-});
-app.delete('/api/music/playlist/:trackId', auth, (req, res) => {
-  const me = req.user;
-  const playlist = onlinePlaylistOf(me);
-  const next = playlist.filter((t) => t.id !== req.params.trackId);
-  if (next.length === playlist.length) {
-    return res.status(404).json({ error: 'Essa música não está na sua playlist. 🎧' });
-  }
-  me.onlinePlaylist = next;
-  saveDb();
-  res.json({ ok: true, playlist: onlinePlaylistOf(me) });
 });
 
 // ---------- Bloquear / denunciar ----------

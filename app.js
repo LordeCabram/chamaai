@@ -41,15 +41,9 @@ const state = {
   contactProfile: null,   // { user, photos } do perfil de contato aberto
   missions: null,         // missões de hoje / nível (GET /api/missions)
   flames: null,           // minhas chamas 🔥 (GET /api/flames/me)
-  music: {                // músicas DO APARELHO (IndexedDB, nada sobe) + prévias online 🌐
+  music: {                // músicas DO APARELHO (IndexedDB, nada sobe)
     tracks: [],           // { id, title, name, size, type, addedAt, blob }
     index: -1,            // faixa atual na lista do aparelho
-    onlineResults: [],    // prévias oficiais achadas na busca online (fila)
-    onlineIndex: -1,      // prévia atual na fila online
-    playlist: [],         // playlist online salva na conta 🎧
-    playlistIndex: -1,    // prévia atual na fila da playlist
-    playlistLoaded: false,
-    source: 'device',     // 'device' | 'online' | 'playlist' — o que o player está tocando
     loaded: false,        // lista já lida do IndexedDB
     objectUrl: '',        // URL temporária da faixa tocando
     shuffle: false,
@@ -3397,7 +3391,7 @@ async function loadContacts() {
       `<button class="btn small primary" data-call="${p.id}" ${p.online ? '' : 'disabled'}>🎥 Chamar</button>
        <button class="btn small" data-message="${p.id}">💬 Mensagem${p.unreadCount ? ` <span class="badge">${p.unreadCount > 99 ? '99+' : p.unreadCount}</span>` : ''}</button>
        <button class="btn small" data-remove="${p.friendshipId}">Remover</button>`, '', true, true, true)).join('')
-      : '<li class="muted">Nenhum contato ainda. Adicione alguém pelo e-mail aqui em cima. 👆</li>';
+      : '<li class="muted">Nenhum contato ainda. Procure pelo nome aqui em cima ou adicione pelo e-mail. 👆</li>';
     $('outgoing-list').innerHTML = data.outgoing.map((p) => personHtmlSafe(p,
       `<button class="btn small" data-remove="${p.friendshipId}">Cancelar</button>`, ' · aguardando')).join('');
     state.contacts = data.contacts;
@@ -3470,8 +3464,12 @@ document.addEventListener('click', async (e) => {
   const delPhoto = e.target.closest('[data-delete-photo]');
   const flame = e.target.closest('[data-flame]');
   const followBtn = e.target.closest('[data-follow]');
+  const searchAdd = e.target.closest('[data-search-add]');
+  const searchAccept = e.target.closest('[data-search-accept]');
   try {
     if (followBtn) { await toggleFollow(followBtn.dataset.follow, followBtn); return; }
+    if (searchAdd) { await addContactFromSearch(searchAdd.dataset.searchAdd, searchAdd); return; }
+    if (searchAccept) { await acceptContactFromSearch(searchAccept.dataset.searchAccept, searchAccept); return; }
     if (flame) { await giveFlame(flame.dataset.flame, flame); return; }
     if (accept) { await api(`/api/contacts/${accept.dataset.accept}/respond`, { method: 'POST', body: { accept: true } }); loadContacts(); loadMissions(); }
     if (decline) { await api(`/api/contacts/${decline.dataset.decline}/respond`, { method: 'POST', body: { accept: false } }); loadContacts(); }
@@ -3488,6 +3486,124 @@ document.addEventListener('click', async (e) => {
     }
   } catch (ex) { toast(ex.message); }
 });
+
+// Procurar pessoas por nome/apelido (pedido do wilton, 2026-12-10):
+// além de adicionar por e-mail, a pessoa acha pelo apelido nos
+// Contatos e no Radar. Resultado mostra foto, nível e cidade (se a
+// pessoa mostrar), com ➕ Adicionar e 🔥 Seguir — sem expor e-mail.
+let peopleSearchSeq = 0;
+let peopleSearchTimer = null;
+let peopleSearchQuery = '';
+function peopleSearchEls() {
+  return [
+    { input: $('people-search-input'), msg: $('people-search-msg'), list: $('people-search-results') },
+    { input: $('radar-people-search-input'), msg: $('radar-people-search-msg'), list: $('radar-people-search-results') },
+  ].filter((x) => x.input && x.msg && x.list);
+}
+function searchAddButtonHtml(p) {
+  const title = '➕ Adicionar contato: se a pessoa aceitar, você vê status, música e signo, e pode mandar mensagem e chamar.';
+  if (p.contactStatus === 'accepted' || p.isContact) {
+    return `<button type="button" class="btn small" disabled title="${title}">➕ Já é contato</button>`;
+  }
+  if (p.contactStatus === 'pending-out') {
+    return `<button type="button" class="btn small" disabled title="${title}">➕ Pedido enviado</button>`;
+  }
+  if (p.contactStatus === 'pending-in' && p.contactFriendshipId) {
+    return `<button type="button" class="btn small primary" data-search-accept="${esc(p.contactFriendshipId)}" title="${title}">➕ Aceitar pedido</button>`;
+  }
+  return `<button type="button" class="btn small primary" data-search-add="${esc(p.id)}" title="${title}" aria-label="Adicionar ${esc(p.nickname)} como contato">➕ Adicionar</button>`;
+}
+function renderPeopleSearch(data) {
+  const people = Array.isArray(data.people) ? data.people : [];
+  const html = people.map((p) => personHtmlSafe(p,
+    searchAddButtonHtml(p) + followButtonHtml(p, true),
+    `${p.city ? ` · 📍 ${esc(p.city)}` : ''} · 👥 ${p.followersCount || 0} ${p.followersCount === 1 ? 'seguidor' : 'seguidores'}`,
+    false, true, true)).join('');
+  for (const els of peopleSearchEls()) {
+    els.list.innerHTML = html;
+    els.msg.textContent = people.length
+      ? `${people.length} pessoa(s) encontrada(s)${data.truncated ? ` — mostrando as primeiras ${data.limit || people.length}, refine o nome pra achar mais` : ''}:`
+      : 'Ninguém com esse nome ou apelido por aqui. Confira a escrita ou adicione por e-mail. 🔎';
+  }
+}
+async function searchPeople(rawQuery) {
+  const query = String(rawQuery || '').trim().slice(0, 60);
+  peopleSearchQuery = query;
+  const seq = ++peopleSearchSeq;
+  for (const els of peopleSearchEls()) {
+    if (els.input.value !== query) els.input.value = query;
+  }
+  if (query.length < 2) {
+    for (const els of peopleSearchEls()) {
+      els.list.innerHTML = '';
+      els.msg.textContent = query
+        ? 'Digite pelo menos 2 letras do nome ou apelido. 🔎'
+        : 'Digite pelo menos 2 letras. ➕ adiciona como contato; 🔥 segue e vê as fotos públicas.';
+    }
+    return;
+  }
+  for (const els of peopleSearchEls()) els.msg.textContent = 'Procurando… 🔎';
+  try {
+    const data = await api(`/api/people/search?q=${encodeURIComponent(query)}`);
+    if (seq !== peopleSearchSeq) return; // resposta velha não sobrescreve
+    renderPeopleSearch(data || {});
+  } catch (ex) {
+    if (seq !== peopleSearchSeq) return;
+    for (const els of peopleSearchEls()) {
+      els.list.innerHTML = '';
+      els.msg.textContent = ex.message;
+    }
+  }
+}
+function refreshPeopleSearchIfActive() {
+  if (peopleSearchQuery.trim().length >= 2) searchPeople(peopleSearchQuery);
+}
+async function addContactFromSearch(userId, btn) {
+  if (!userId) return;
+  if (btn) btn.disabled = true;
+  try {
+    const data = await api('/api/contacts/request-user', { method: 'POST', body: { userId } });
+    toast(data.status === 'accepted' ? 'Vocês já são contatos! 👥'
+      : data.status === 'pending-in' ? 'Essa pessoa já te mandou pedido — aceita aí no ➕! 👥'
+      : 'Pedido enviado! A pessoa precisa aceitar. 📣');
+    refreshPeopleSearchIfActive();
+    loadContacts();
+  } catch (ex) {
+    toast(ex.message);
+    if (btn) btn.disabled = false;
+  }
+}
+async function acceptContactFromSearch(friendshipId, btn) {
+  if (!friendshipId) return;
+  if (btn) btn.disabled = true;
+  try {
+    await api(`/api/contacts/${friendshipId}/respond`, { method: 'POST', body: { accept: true } });
+    toast('Contato aceito! 👥');
+    refreshPeopleSearchIfActive();
+    loadContacts();
+    loadMissions();
+  } catch (ex) {
+    toast(ex.message);
+    if (btn) btn.disabled = false;
+  }
+}
+for (const els of peopleSearchEls()) {
+  const form = els.input.closest('form');
+  if (form) form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (peopleSearchTimer) clearTimeout(peopleSearchTimer);
+    searchPeople(els.input.value);
+  });
+  els.input.addEventListener('input', () => {
+    if (peopleSearchTimer) clearTimeout(peopleSearchTimer);
+    const value = els.input.value;
+    // Sincroniza Contatos/Radar e espera a pessoa parar de digitar.
+    for (const other of peopleSearchEls()) {
+      if (other.input !== els.input) other.input.value = value;
+    }
+    peopleSearchTimer = setTimeout(() => searchPeople(value), 300);
+  });
+}
 
 // ---------- Seguidores 👥 ----------
 // Seguir sem ser contato: vê as fotos públicas (galeria) da pessoa.
@@ -3509,6 +3625,7 @@ async function toggleFollow(userId, btn) {
       await openContactProfile(userId);
     }
     if (state.me && state.me.radarOptIn) refreshRadar();
+    refreshPeopleSearchIfActive();
     loadContacts();
   } catch (ex) { toast(ex.message); }
 }
@@ -5811,14 +5928,7 @@ $('btn-photo-publish').addEventListener('click', async () => {
     // junto; quem vê a foto ouve. Se não der pra preparar, avisa e
     // não publica sem a pessoa saber — ela pode tirar a música.
     let music = null;
-    if (state.pendingPhotoMusic && state.pendingPhotoMusic.source === 'online') {
-      // Prévia oficial online: a foto guarda nome/artista e a URL da
-      // prévia de 30s da Apple/iTunes — nada é baixado nem hospedado aqui.
-      const c = state.pendingPhotoMusic;
-      music = { source: 'online', title: c.title, artist: c.artist || '',
-        previewUrl: c.previewUrl, start: c.start || 0,
-        seconds: Math.round(photoMusicClipSeconds(c.duration, c.start) * 10) / 10 };
-    } else if (state.pendingPhotoMusic) {
+    if (state.pendingPhotoMusic) {
       try {
         music = await encodePhotoMusicClip(state.pendingPhotoMusic);
       } catch {
@@ -5848,10 +5958,8 @@ $('btn-photo-publish').addEventListener('click', async () => {
   }
 });
 // ---------- Música na foto 🎵 (ideia do wilton, 2026-12-10) ----------
-// Online (wilton, 2026-12-10): quem não tem a música no aparelho busca
-// a PRÉVIA OFICIAL de 30s na iTunes Search API (pública, sem chave) e
-// a foto guarda só nome/artista + URL da prévia pra tocar ao abrir.
-// Sem baixar música pirata nem hospedar música inteira.
+// Decisão do wilton (2026-12-10): sem busca/prévia online — só música
+// do aparelho, que toca inteira na aba Músicas.
 // A pessoa posta a foto e junto coloca uma música das que já estão na
 // aba Músicas (aparelho dela). Como a música inteira só existe no
 // aparelho de quem postou, vai junto da foto um TRECHO curto
@@ -5917,9 +6025,6 @@ function resetPhotoMusicChoice() {
   state.pendingPhotoMusic = null;
   const list = $('photo-music-list');
   if (list) list.classList.add('hidden');
-  const results = $('photo-music-online-results');
-  if (results) results.innerHTML = '';
-  photoMusicOnlineResults = [];
   renderPhotoMusicChosen();
 }
 function renderPhotoMusicChosen() {
@@ -5931,8 +6036,7 @@ function renderPhotoMusicChosen() {
   if (addBtn) addBtn.textContent = chosen ? '🎵 Trocar música' : '🎵 Adicionar música';
   if (!chosen) return;
   $('photo-music-title').textContent = '🎵 ' + chosen.title +
-    (chosen.artist ? ' — ' + chosen.artist : '') +
-    (chosen.source === 'online' ? ' 🌐 prévia oficial' : '');
+    (chosen.artist ? ' — ' + chosen.artist : '');
   const slider = $('photo-music-start');
   const maxStart = Math.max(0, Math.floor((chosen.duration || 0) - 1));
   slider.max = String(maxStart);
@@ -5948,92 +6052,13 @@ async function renderPhotoMusicPicker() {
   list.innerHTML = '<p class="muted">Carregando suas músicas… 🎵</p>';
   await loadMusicLibrary();
   if (!state.music.tracks.length) {
-    list.innerHTML = `<p class="muted">Nenhuma música no aparelho ainda — busque online aqui em cima 🌐 ou adicione na aba Músicas. 🎵</p>
+    list.innerHTML = `<p class="muted">Nenhuma música no aparelho ainda — adicione na aba Músicas. 🎵</p>
       <button type="button" class="btn small" data-photo-music-go>🎵 Ir pra aba Músicas</button>`;
     return;
   }
   list.innerHTML = state.music.tracks.map((t) =>
     `<button type="button" class="btn small photo-music-option" data-photo-music-track="${esc(t.id)}">🎵 ${esc(t.title)}</button>`).join('');
 }
-// --- Buscar prévia oficial online (iTunes Search API, sem chave) ---
-let photoMusicOnlineResults = [];
-function onlinePreviewFromResult(r) {
-  if (!r || typeof r.previewUrl !== 'string' || !r.previewUrl) return null;
-  return { title: r.trackName || 'Música', artist: r.artistName || '',
-    previewUrl: r.previewUrl, artwork: r.artworkUrl60 || r.artworkUrl100 || '' };
-}
-async function searchOnlinePhotoMusic() {
-  const input = $('photo-music-search');
-  const box = $('photo-music-online-results');
-  const term = (input.value || '').trim();
-  if (!term) { toast('Escreva o nome da música ou do artista. 🔎'); input.focus(); return; }
-  stopPhotoMusicPreview();
-  box.innerHTML = '<p class="muted">Buscando online… 🌐🎵</p>';
-  try {
-    const url = 'https://itunes.apple.com/search?term=' + encodeURIComponent(term) +
-      '&media=music&entity=song&limit=15&country=BR';
-    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    const timer = ctrl ? setTimeout(() => ctrl.abort(), 10000) : null;
-    const res = await fetch(url, ctrl ? { signal: ctrl.signal } : undefined);
-    if (timer) clearTimeout(timer);
-    if (!res.ok) throw new Error('busca falhou');
-    const data = await res.json();
-    photoMusicOnlineResults = (data.results || []).map(onlinePreviewFromResult).filter(Boolean);
-    if (!photoMusicOnlineResults.length) {
-      box.innerHTML = '<p class="muted">Não achei prévia dessa música. Tente outro nome ou escolha do aparelho. 📱</p>';
-      return;
-    }
-    box.innerHTML = photoMusicOnlineResults.map((r, i) => `
-      <div class="photo-music-online-item">
-        ${r.artwork ? `<img src="${esc(r.artwork)}" alt="" loading="lazy">` : ''}
-        <div class="photo-music-online-meta"><b>🎵 ${esc(r.title)}</b><span class="muted">${esc(r.artist)} · prévia oficial 30s</span></div>
-        <button type="button" class="btn small" data-online-preview="${i}">▶️</button>
-        <button type="button" class="btn small" data-online-playlist-add="${i}">${playlistHasTrack(state.music.playlist, r) ? '✅ Playlist' : '➕ Playlist'}</button>
-        <button type="button" class="btn small primary" data-online-choose="${i}">Escolher</button>
-      </div>`).join('');
-  } catch {
-    photoMusicOnlineResults = [];
-    box.innerHTML = '<p class="muted">Não consegui buscar online agora (sem internet ou serviço fora do ar). Tente de novo ou escolha uma música do aparelho aqui embaixo. 📱</p>';
-  }
-}
-function chooseOnlinePhotoMusic(result) {
-  stopPhotoMusicPreview();
-  state.pendingPhotoMusic = { source: 'online', title: result.title,
-    artist: result.artist, previewUrl: result.previewUrl, start: 0, duration: 30 };
-  $('photo-music-list').classList.add('hidden');
-  renderPhotoMusicChosen();
-  toast('🌐🎵 Prévia oficial escolhida! Ajuste o começo do trecho se quiser.');
-}
-$('btn-photo-music-search').addEventListener('click', searchOnlinePhotoMusic);
-$('photo-music-search').addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') { e.preventDefault(); searchOnlinePhotoMusic(); }
-});
-$('photo-music-online-results').addEventListener('click', async (e) => {
-  const addBtn = e.target.closest('[data-online-playlist-add]');
-  if (addBtn) {
-    const r = photoMusicOnlineResults[Number(addBtn.dataset.onlinePlaylistAdd)];
-    if (r) { await addToOnlinePlaylist(r); addBtn.textContent = '✅ Playlist'; }
-    return;
-  }
-  const choose = e.target.closest('[data-online-choose]');
-  if (choose) {
-    const r = photoMusicOnlineResults[Number(choose.dataset.onlineChoose)];
-    if (r) chooseOnlinePhotoMusic(r);
-    return;
-  }
-  const prev = e.target.closest('[data-online-preview]');
-  if (!prev) return;
-  const r = photoMusicOnlineResults[Number(prev.dataset.onlinePreview)];
-  if (!r) return;
-  if (!photoMusicPreviewAudio.paused && photoMusicPreviewAudio.src === r.previewUrl) {
-    stopPhotoMusicPreview(); prev.textContent = '▶️'; return;
-  }
-  stopPhotoMusicPreview();
-  photoMusicPreviewAudio.src = r.previewUrl;
-  photoMusicPreviewAudio.currentTime = 0;
-  photoMusicPreviewAudio.play().then(() => { prev.textContent = '⏹️'; })
-    .catch(() => toast('Não consegui tocar a prévia agora.'));
-});
 function trackDurationSeconds(track) {
   return new Promise((resolve) => {
     const url = URL.createObjectURL(track.blob);
@@ -6078,15 +6103,11 @@ $('btn-photo-music-preview').addEventListener('click', () => {
   const chosen = state.pendingPhotoMusic;
   if (!chosen) return;
   if (!photoMusicPreviewAudio.paused) { stopPhotoMusicPreview(); return; }
-  if (chosen.source === 'online') {
-    photoMusicPreviewAudio.src = chosen.previewUrl;
-  } else {
-    const track = state.music.tracks.find((t) => t.id === chosen.trackId);
-    if (!track) { toast('Essa música não está mais na lista.'); return; }
-    if (photoMusicPreviewUrl) URL.revokeObjectURL(photoMusicPreviewUrl);
-    photoMusicPreviewUrl = URL.createObjectURL(track.blob);
-    photoMusicPreviewAudio.src = photoMusicPreviewUrl;
-  }
+  const track = state.music.tracks.find((t) => t.id === chosen.trackId);
+  if (!track) { toast('Essa música não está mais na lista.'); return; }
+  if (photoMusicPreviewUrl) URL.revokeObjectURL(photoMusicPreviewUrl);
+  photoMusicPreviewUrl = URL.createObjectURL(track.blob);
+  photoMusicPreviewAudio.src = photoMusicPreviewUrl;
   photoMusicPreviewAudio.currentTime = chosen.start || 0;
   const seconds = photoMusicClipSeconds(chosen.duration, chosen.start) || PHOTO_MUSIC_MAX_SECONDS;
   photoMusicPreviewAudio.play().then(() => {
@@ -6146,7 +6167,6 @@ const photoMusicClipCache = new Map();
 let photoMusicSeq = 0;       // invalida busca de áudio de foto já trocada
 let photoMusicCurrentId = null;
 let photoMusicStoppedId = null; // pessoa apertou parar nesta foto
-let photoMusicStopTimer = null; // corta a prévia online no fim do trecho
 function updatePhotoMusicBtn() {
   const btn = $('photos-viewer-music-btn');
   if (!btn) return;
@@ -6155,8 +6175,6 @@ function updatePhotoMusicBtn() {
 }
 function stopPhotoMusic() {
   photoMusicSeq += 1;
-  clearTimeout(photoMusicStopTimer);
-  photoMusicStopTimer = null;
   photoMusicAudio.pause();
   photoMusicCurrentId = null;
   updatePhotoMusicBtn();
@@ -6172,23 +6190,16 @@ async function playPhotoMusic(photo) {
     let clip = photoMusicClipCache.get(photo.id);
     if (!clip) {
       const data = await api(`/api/photos/${photo.id}/music`);
-      clip = data.music && (data.music.clip || data.music.previewUrl)
-        ? data.music : null;
+      clip = data.music && data.music.clip ? data.music : null;
       if (clip) photoMusicClipCache.set(photo.id, clip);
     }
     if (seq !== photoMusicSeq || !clip) return; // já trocou de foto
     // Não tocar duas músicas juntas: pausa a do aparelho (aba Músicas).
     if (!musicAudio.paused && !musicAudio.ended) pauseMusicForCall('');
     stopPhotoMusicPreview();
-    const src = clip.clip || clip.previewUrl;
-    if (photoMusicAudio.src !== src) photoMusicAudio.src = src;
-    // Prévia online: começa no trecho escolhido e para no fim dele.
-    photoMusicAudio.currentTime = clip.source === 'online' ? (clip.start || 0) : 0;
+    if (photoMusicAudio.src !== clip.clip) photoMusicAudio.src = clip.clip;
+    photoMusicAudio.currentTime = 0;
     await photoMusicAudio.play();
-    clearTimeout(photoMusicStopTimer);
-    if (clip.source === 'online' && clip.seconds > 0) {
-      photoMusicStopTimer = setTimeout(stopPhotoMusic, clip.seconds * 1000);
-    }
   } catch { /* autoplay barrado ou sem rede: botão ▶️ fica pra pessoa tocar */ }
   updatePhotoMusicBtn();
 }
@@ -6773,7 +6784,7 @@ function renderPhotosViewer() {
   const musicBar = $('photos-viewer-music');
   if (p.music) {
     musicBar.classList.remove('hidden');
-    $('photos-viewer-music-title').textContent = `🎵 ${p.music.title}${p.music.artist ? ' — ' + p.music.artist : ''}${p.music.source === 'online' ? ' 🌐' : ''}`;
+    $('photos-viewer-music-title').textContent = `🎵 ${p.music.title}${p.music.artist ? ' — ' + p.music.artist : ''}`;
     const jaTocando = photoMusicCurrentId === p.id && !photoMusicAudio.paused && !photoMusicAudio.ended;
     if (!jaTocando && photoMusicStoppedId !== p.id) playPhotoMusic(p);
     else updatePhotoMusicBtn();
@@ -7897,18 +7908,6 @@ function nextTrackIndex(current, count, shuffle, repeat, random) {
   if (current + 1 < count) return current + 1;
   return repeat === 'all' ? 0 : -1;
 }
-// Título do "ouvindo agora" pra prévia online: música — artista 🌐
-// (só o nome vai pro servidor, igual à música do aparelho).
-function onlineNowPlayingTitle(result) {
-  if (!result) return '';
-  const base = result.artist ? result.title + ' — ' + result.artist : result.title;
-  return (base + ' 🌐').slice(0, 120);
-}
-// Já está na playlist online? (mesma prévia oficial = mesma música)
-function playlistHasTrack(playlist, result) {
-  return !!(result && Array.isArray(playlist) &&
-    playlist.some((t) => t && t.previewUrl === result.previewUrl));
-}
 // MUSIC-PURE-END
 
 // --- IndexedDB: guarda os arquivos no aparelho entre aberturas ---
@@ -7941,7 +7940,6 @@ const musicDbPut = (track) => musicStore('readwrite', (st) => st.put(track));
 const musicDbDelete = (id) => musicStore('readwrite', (st) => st.delete(id));
 
 async function loadMusicLibrary() {
-  loadOnlinePlaylist();
   if (state.music.loaded) { renderMusicList(); return; }
   try {
     const tracks = await musicDbAll();
@@ -8022,7 +8020,7 @@ function renderMusicList() {
     return;
   }
   list.innerHTML = state.music.tracks.map((t, i) => {
-    const isCurrent = state.music.source === 'device' && i === state.music.index;
+    const isCurrent = i === state.music.index;
     const playing = isCurrent && !musicAudio.paused && !musicAudio.ended;
     return `<li class="music-item${isCurrent ? ' playing' : ''}">
       <button type="button" class="btn small" data-music-play="${i}" aria-label="${playing ? 'Pausar' : 'Tocar'} ${esc(t.title)}">${playing ? '⏸️' : '▶️'}</button>
@@ -8039,7 +8037,7 @@ $('music-list').addEventListener('click', async (e) => {
   const removeBtn = e.target.closest('[data-music-remove]');
   if (playBtn) {
     const i = Number(playBtn.dataset.musicPlay);
-    if (state.music.source === 'device' && i === state.music.index && musicAudio.src) toggleMusic();
+    if (i === state.music.index && musicAudio.src) toggleMusic();
     else playTrack(i);
     return;
   }
@@ -8064,25 +8062,11 @@ function renderMusicPlayer() {
   // Arte do tema só se mexe tocando (vinil gira, ondas/equalizador dançam).
   $('music-player').classList.toggle('playing', !musicAudio.paused && !musicAudio.ended);
   applyMusicThemeVisual();
-  const online = state.music.source === 'online'
-    ? state.music.onlineResults[state.music.onlineIndex]
-    : state.music.source === 'playlist'
-      ? state.music.playlist[state.music.playlistIndex] : null;
-  const track = state.music.source === 'device'
-    ? state.music.tracks[state.music.index] : null;
-  const addBtn = $('music-add-playlist');
-  if (addBtn) {
-    addBtn.classList.toggle('hidden', !online);
-    if (online) addBtn.textContent = playlistHasTrack(state.music.playlist, online)
-      ? '✅ Na playlist' : '➕ Playlist';
-  }
-  $('music-now-title').textContent = online
-    ? (musicAudio.paused ? '⏸️ ' : '🌐🎵 ') + online.title +
-      (online.artist ? ' — ' + online.artist : '') + ' · prévia oficial 30s'
-    : track
-      ? (musicAudio.paused ? '⏸️ ' : '🎵 ') + track.title
-      : (state.music.tracks.length || state.music.onlineResults.length || state.music.playlist.length
-        ? 'Escolha uma música da lista ▶️' : 'Busque online ou adicione suas músicas 🎵');
+  const track = state.music.tracks[state.music.index];
+  $('music-now-title').textContent = track
+    ? (musicAudio.paused ? '⏸️ ' : '🎵 ') + track.title
+    : (state.music.tracks.length
+        ? 'Escolha uma música da lista ▶️' : 'Adicione suas músicas do aparelho 🎵');
   $('music-play').textContent = (!musicAudio.paused && !musicAudio.ended) ? '⏸️' : '▶️';
   const sh = $('music-shuffle');
   sh.setAttribute('aria-pressed', state.music.shuffle ? 'true' : 'false');
@@ -8129,9 +8113,6 @@ function playTrack(index) {
   const track = state.music.tracks[index];
   if (!track) return;
   stopPhotoMusic(); // uma música de cada vez
-  state.music.source = 'device';
-  state.music.onlineIndex = -1;
-  state.music.playlistIndex = -1;
   state.music.index = index;
   if (state.music.objectUrl) URL.revokeObjectURL(state.music.objectUrl);
   state.music.objectUrl = URL.createObjectURL(track.blob);
@@ -8145,271 +8126,30 @@ function playTrack(index) {
     } catch { /* ok */ }
   }
   renderMusicList();
-  renderOnlineMusicResults();
   renderMusicPlayer();
 }
-// --- Ouvir online 🌐 (ideia do wilton, 2026-12-10) ---
-// Escreve o nome, ouve e reproduz: prévia OFICIAL de 30s da Apple/
-// iTunes (mesma busca da música na foto). Nada é baixado nem
-// hospedado aqui; a fila é a lista de resultados da busca e, quando
-// a prévia acaba, toca a próxima (respeita aleatório/repetir).
-function renderOnlineMusicResults() {
-  renderOnlinePlaylist();
-  const box = $('music-online-results');
-  if (!box) return;
-  if (!state.music.onlineResults.length) { box.innerHTML = ''; return; }
-  box.innerHTML = state.music.onlineResults.map((r, i) => {
-    const isCurrent = state.music.source === 'online' && i === state.music.onlineIndex;
-    const playing = isCurrent && !musicAudio.paused && !musicAudio.ended;
-    return `<div class="photo-music-online-item music-online-item${isCurrent ? ' playing' : ''}">
-      ${r.artwork ? `<img src="${esc(r.artwork)}" alt="" loading="lazy">` : ''}
-      <div class="photo-music-online-meta"><b>${isCurrent ? '🌐🎵 ' : '🎵 '}${esc(r.title)}</b><span class="muted">${esc(r.artist)} · prévia oficial 30s</span></div>
-      <button type="button" class="btn small" data-music-playlist-add="${i}" aria-label="Adicionar ${esc(r.title)} na playlist">${playlistHasTrack(state.music.playlist, r) ? '✅ Playlist' : '➕ Playlist'}</button>
-      <button type="button" class="btn small${isCurrent ? ' primary' : ''}" data-music-online-play="${i}" aria-label="${playing ? 'Pausar' : 'Tocar prévia de'} ${esc(r.title)}">${playing ? '⏸️' : '▶️'}</button>
-    </div>`;
-  }).join('');
-}
-async function searchOnlineMusic() {
-  const input = $('music-online-search');
-  const box = $('music-online-results');
-  const term = (input.value || '').trim();
-  if (!term) { toast('Escreva o nome da música ou do artista. 🔎'); input.focus(); return; }
-  box.innerHTML = '<p class="muted">Buscando online… 🌐🎵</p>';
-  try {
-    const url = 'https://itunes.apple.com/search?term=' + encodeURIComponent(term) +
-      '&media=music&entity=song&limit=15&country=BR';
-    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    const timer = ctrl ? setTimeout(() => ctrl.abort(), 10000) : null;
-    const res = await fetch(url, ctrl ? { signal: ctrl.signal } : undefined);
-    if (timer) clearTimeout(timer);
-    if (!res.ok) throw new Error('busca falhou');
-    const data = await res.json();
-    const results = (data.results || []).map(onlinePreviewFromResult).filter(Boolean);
-    if (!results.length) {
-      state.music.onlineResults = [];
-      if (state.music.source === 'online') state.music.onlineIndex = -1;
-      box.innerHTML = '<p class="muted">Não achei prévia dessa música. Tente outro nome ou ouça uma do aparelho aqui embaixo. 📱</p>';
-      return;
-    }
-    // Nova busca = nova fila; se estava tocando online, a faixa atual
-    // sai da fila (a prévia continua até acabar ou a pessoa trocar).
-    state.music.onlineResults = results;
-    if (state.music.source === 'online') state.music.onlineIndex = -1;
-    renderOnlineMusicResults();
-    renderMusicPlayer();
-    toast('🌐🎵 Achei! Toque em ▶️ pra ouvir a prévia oficial de 30s.');
-  } catch {
-    box.innerHTML = '<p class="muted">Não consegui buscar online agora (sem internet ou serviço fora do ar). Tente de novo ou ouça uma música do aparelho aqui embaixo. 📱</p>';
-  }
-}
-function playOnlineTrack(index) {
-  const result = state.music.onlineResults[index];
-  if (!result) return;
-  stopPhotoMusic(); // uma música de cada vez
-  stopPhotoMusicPreview();
-  state.music.source = 'online';
-  state.music.onlineIndex = index;
-  state.music.playlistIndex = -1;
-  state.music.index = -1;
-  if (state.music.objectUrl) URL.revokeObjectURL(state.music.objectUrl);
-  state.music.objectUrl = '';
-  musicAudio.src = result.previewUrl;
-  musicAudio.currentTime = 0;
-  musicAudio.play().then(() => {
-    setNowPlayingTitle(onlineNowPlayingTitle(result));
-  }).catch(() => toast('Não consegui tocar a prévia agora (confira a internet). 🌐'));
-  if ('mediaSession' in navigator) {
-    try {
-      navigator.mediaSession.metadata = new MediaMetadata({
-        title: result.title, artist: result.artist || 'ChamaAí 📣',
-        artwork: result.artwork ? [{ src: result.artwork }] : [],
-      });
-    } catch { /* ok */ }
-  }
-  renderMusicList();
-  renderOnlineMusicResults();
-  renderMusicPlayer();
-}
-
-// --- Playlist online 🎧 (ideia do wilton, 2026-12-10) ---
-// Ouviu no modo online e se interessou? ➕ Playlist salva na conta
-// (nome/artista/capa/prévia oficial) e aparece aqui na aba Músicas,
-// tocando em fila. Remover tira da conta. Nada de música inteira.
-async function loadOnlinePlaylist() {
-  if (!state.token) return;
-  if (state.me && Array.isArray(state.me.onlinePlaylist) && !state.music.playlistLoaded) {
-    state.music.playlist = state.me.onlinePlaylist;
-    renderOnlinePlaylist();
-  }
-  try {
-    const data = await api('/api/music/playlist');
-    if (Array.isArray(data.playlist)) {
-      state.music.playlist = data.playlist;
-      state.music.playlistLoaded = true;
-      if (state.me) state.me.onlinePlaylist = data.playlist;
-      renderOnlinePlaylist();
-      renderOnlineMusicResults();
-      renderMusicPlayer();
-    }
-  } catch { /* playlist é bônus: busca/aparelho seguem */ }
-}
-async function addToOnlinePlaylist(result) {
-  if (!result) return false;
-  if (playlistHasTrack(state.music.playlist, result)) {
-    toast('🎧 Essa já está na sua playlist online.');
-    return true;
-  }
-  try {
-    const data = await api('/api/music/playlist', {
-      method: 'POST',
-      body: { title: result.title, artist: result.artist || '',
-        artwork: result.artwork || '', previewUrl: result.previewUrl },
-    });
-    if (Array.isArray(data.playlist)) state.music.playlist = data.playlist;
-    state.music.playlistLoaded = true;
-    if (state.me) state.me.onlinePlaylist = state.music.playlist;
-    renderOnlinePlaylist();
-    renderOnlineMusicResults();
-    renderMusicPlayer();
-    toast(data.already ? '🎧 Essa já estava na sua playlist online.'
-      : `🎧 "${result.title}" entrou na sua playlist online!`);
-    return true;
-  } catch (ex) {
-    toast(ex.message || 'Não consegui salvar na playlist agora. 🎧');
-    return false;
-  }
-}
-async function removeFromOnlinePlaylist(trackId) {
-  const i = state.music.playlist.findIndex((t) => t.id === trackId);
-  if (i < 0) return;
-  const wasCurrent = state.music.source === 'playlist' && i === state.music.playlistIndex;
-  try {
-    const data = await api('/api/music/playlist/' + encodeURIComponent(trackId),
-      { method: 'DELETE' });
-    if (Array.isArray(data.playlist)) state.music.playlist = data.playlist;
-    if (state.me) state.me.onlinePlaylist = state.music.playlist;
-    if (wasCurrent) stopMusic();
-    else if (state.music.playlistIndex > i) state.music.playlistIndex -= 1;
-    renderOnlinePlaylist();
-    renderOnlineMusicResults();
-    renderMusicPlayer();
-    toast('🎧 Música removida da playlist online.');
-  } catch (ex) {
-    toast(ex.message || 'Não consegui remover agora. 🎧');
-  }
-}
-function renderOnlinePlaylist() {
-  const box = $('music-playlist');
-  if (!box) return;
-  if (!state.music.playlist.length) {
-    box.innerHTML = '<p class="muted">Nenhuma música na playlist ainda. Busque online aqui em cima, ouça e toque em <strong>➕ Playlist</strong> pra salvar na sua conta. 🎧</p>';
-    return;
-  }
-  box.innerHTML = state.music.playlist.map((r, i) => {
-    const isCurrent = state.music.source === 'playlist' && i === state.music.playlistIndex;
-    const playing = isCurrent && !musicAudio.paused && !musicAudio.ended;
-    return `<div class="photo-music-online-item music-online-item${isCurrent ? ' playing' : ''}">
-      ${r.artwork ? `<img src="${esc(r.artwork)}" alt="" loading="lazy">` : ''}
-      <div class="photo-music-online-meta"><b>${isCurrent ? '🎧🎵 ' : '🎵 '}${esc(r.title)}</b><span class="muted">${esc(r.artist)} · prévia oficial 30s · na sua conta</span></div>
-      <button type="button" class="btn small danger" data-music-playlist-remove="${esc(r.id)}" aria-label="Remover ${esc(r.title)} da playlist">Remover</button>
-      <button type="button" class="btn small${isCurrent ? ' primary' : ''}" data-music-playlist-play="${i}" aria-label="${playing ? 'Pausar' : 'Tocar prévia de'} ${esc(r.title)}">${playing ? '⏸️' : '▶️'}</button>
-    </div>`;
-  }).join('');
-}
-function playPlaylistTrack(index) {
-  const result = state.music.playlist[index];
-  if (!result) return;
-  stopPhotoMusic();
-  stopPhotoMusicPreview();
-  state.music.source = 'playlist';
-  state.music.playlistIndex = index;
-  state.music.onlineIndex = -1;
-  state.music.index = -1;
-  if (state.music.objectUrl) URL.revokeObjectURL(state.music.objectUrl);
-  state.music.objectUrl = '';
-  musicAudio.src = result.previewUrl;
-  musicAudio.currentTime = 0;
-  musicAudio.play().then(() => {
-    setNowPlayingTitle(onlineNowPlayingTitle(result));
-  }).catch(() => toast('Não consegui tocar a prévia agora (confira a internet). 🌐'));
-  if ('mediaSession' in navigator) {
-    try {
-      navigator.mediaSession.metadata = new MediaMetadata({
-        title: result.title, artist: result.artist || 'ChamaAí 📣',
-        artwork: result.artwork ? [{ src: result.artwork }] : [],
-      });
-    } catch { /* ok */ }
-  }
-  renderMusicList();
-  renderOnlineMusicResults();
-  renderMusicPlayer();
-}
-function currentOnlineLike() {
-  if (state.music.source === 'online') return state.music.onlineResults[state.music.onlineIndex] || null;
-  if (state.music.source === 'playlist') return state.music.playlist[state.music.playlistIndex] || null;
-  return null;
-}
-$('btn-music-online-search').addEventListener('click', searchOnlineMusic);
-$('music-online-search').addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') { e.preventDefault(); searchOnlineMusic(); }
-});
-$('music-online-results').addEventListener('click', (e) => {
-  const addBtn = e.target.closest('[data-music-playlist-add]');
-  if (addBtn) {
-    const r = state.music.onlineResults[Number(addBtn.dataset.musicPlaylistAdd)];
-    if (r) addToOnlinePlaylist(r);
-    return;
-  }
-  const btn = e.target.closest('[data-music-online-play]');
-  if (!btn) return;
-  const i = Number(btn.dataset.musicOnlinePlay);
-  if (state.music.source === 'online' && i === state.music.onlineIndex && musicAudio.src) toggleMusic();
-  else playOnlineTrack(i);
-});
-$('music-playlist').addEventListener('click', (e) => {
-  const removeBtn = e.target.closest('[data-music-playlist-remove]');
-  if (removeBtn) { removeFromOnlinePlaylist(removeBtn.dataset.musicPlaylistRemove); return; }
-  const btn = e.target.closest('[data-music-playlist-play]');
-  if (!btn) return;
-  const i = Number(btn.dataset.musicPlaylistPlay);
-  if (state.music.source === 'playlist' && i === state.music.playlistIndex && musicAudio.src) toggleMusic();
-  else playPlaylistTrack(i);
-});
-$('music-add-playlist').addEventListener('click', () => {
-  const current = currentOnlineLike();
-  if (current) addToOnlinePlaylist(current);
-});
 function toggleMusic() {
-  const online = currentOnlineLike();
-  const track = state.music.source === 'device'
-    ? state.music.tracks[state.music.index] : null;
-  if ((!online && !track) || !musicAudio.src) {
-    if (state.music.playlist.length) playPlaylistTrack(0);
-    else if (state.music.onlineResults.length) playOnlineTrack(0);
-    else if (state.music.tracks.length) playTrack(0);
+  const track = state.music.tracks[state.music.index];
+  if (!track || !musicAudio.src) {
+    if (state.music.tracks.length) playTrack(0);
     return;
   }
   if (musicAudio.paused || musicAudio.ended) {
     if (musicAudio.ended) musicAudio.currentTime = 0;
     musicAudio.play().then(() => {
-      setNowPlayingTitle(online ? onlineNowPlayingTitle(online) : track.title);
+      setNowPlayingTitle(track.title);
     }).catch(() => {});
   } else {
     musicAudio.pause();
     clearNowPlayingTitle();
   }
   renderMusicList();
-  renderOnlineMusicResults();
   renderMusicPlayer();
 }
 function stepMusic(dir) {
-  const online = state.music.source === 'online';
-  const playlist = state.music.source === 'playlist';
-  const count = playlist ? state.music.playlist.length
-    : online ? state.music.onlineResults.length : state.music.tracks.length;
+  const count = state.music.tracks.length;
   if (!count) return;
-  const current = playlist ? state.music.playlistIndex
-    : online ? state.music.onlineIndex : state.music.index;
+  const current = state.music.index;
   let next;
   if (dir > 0) {
     next = state.music.shuffle
@@ -8421,8 +8161,7 @@ function stepMusic(dir) {
   } else {
     next = (current - 1 + count) % count;
   }
-  if (playlist) playPlaylistTrack(next);
-  else if (online) playOnlineTrack(next); else playTrack(next);
+  playTrack(next);
 }
 function stopMusic() {
   musicAudio.pause();
@@ -8431,13 +8170,10 @@ function stopMusic() {
   if (state.music.objectUrl) URL.revokeObjectURL(state.music.objectUrl);
   state.music.objectUrl = '';
   state.music.index = -1;
-  state.music.onlineIndex = -1;
-  state.music.playlistIndex = -1;
-  state.music.source = 'device';
   clearNowPlayingTitle();
 }
 // Pausa ao entrar em videochamada (e ao sair da conta): a música do
-// aparelho e a prévia online nunca interferem no áudio da conversa.
+// aparelho nunca interfere no áudio da conversa.
 // Não volta sozinha depois — a pessoa toca em ▶️ quando quiser.
 function pauseMusicForCall(message) {
   stopPhotoMusic(); // música da foto nunca interfere na chamada
@@ -8446,8 +8182,7 @@ function pauseMusicForCall(message) {
     musicAudio.pause();
     clearNowPlayingTitle();
     renderMusicList();
-    renderOnlineMusicResults();
-    renderMusicPlayer();
+      renderMusicPlayer();
     if (message) toast(message);
   }
 }
@@ -8481,40 +8216,21 @@ $('music-progress').addEventListener('input', (e) => {
 });
 musicAudio.addEventListener('timeupdate', updateMusicProgress);
 musicAudio.addEventListener('loadedmetadata', updateMusicProgress);
-musicAudio.addEventListener('play', () => { renderMusicList(); renderOnlineMusicResults(); renderMusicPlayer(); });
-musicAudio.addEventListener('pause', () => { renderMusicList(); renderOnlineMusicResults(); renderMusicPlayer(); });
+musicAudio.addEventListener('play', () => { renderMusicList(); renderMusicPlayer(); });
+musicAudio.addEventListener('pause', () => { renderMusicList(); renderMusicPlayer(); });
 musicAudio.addEventListener('ended', () => {
-  const online = state.music.source === 'online';
-  const playlist = state.music.source === 'playlist';
-  const next = nextTrackIndex(
-    playlist ? state.music.playlistIndex : online ? state.music.onlineIndex : state.music.index,
-    playlist ? state.music.playlist.length : online ? state.music.onlineResults.length : state.music.tracks.length,
+  const next = nextTrackIndex(state.music.index, state.music.tracks.length,
     state.music.shuffle, state.music.repeat);
-  if (next >= 0) {
-    if (playlist) playPlaylistTrack(next);
-    else if (online) playOnlineTrack(next); else playTrack(next);
-  }
-  else { clearNowPlayingTitle(); renderMusicList(); renderOnlineMusicResults(); renderMusicPlayer(); }
+  if (next >= 0) playTrack(next);
+  else { clearNowPlayingTitle(); renderMusicList(); renderMusicPlayer(); }
 });
 musicAudio.addEventListener('error', () => {
-  const online = state.music.source === 'online' || state.music.source === 'playlist';
-  const playlist = state.music.source === 'playlist';
-  const current = playlist ? state.music.playlistIndex
-    : online ? state.music.onlineIndex : state.music.index;
-  if (current >= 0) {
-    toast(online
-      ? 'Essa prévia não tocou agora (confira a internet). Pulando… 🌐'
-      : 'Essa música não tocou neste aparelho. Pulando…');
-  }
-  const next = nextTrackIndex(current,
-    playlist ? state.music.playlist.length
-      : online ? state.music.onlineResults.length : state.music.tracks.length,
+  const current = state.music.index;
+  if (current >= 0) toast('Essa música não tocou neste aparelho. Pulando…');
+  const next = nextTrackIndex(current, state.music.tracks.length,
     state.music.shuffle, 'all');
-  if (next >= 0 && next !== current) {
-    if (playlist) playPlaylistTrack(next);
-    else if (online) playOnlineTrack(next); else playTrack(next);
-  }
-  else { stopMusic(); renderMusicList(); renderOnlineMusicResults(); renderMusicPlayer(); }
+  if (next >= 0 && next !== current) playTrack(next);
+  else { stopMusic(); renderMusicList(); renderMusicPlayer(); }
 });
 if ('mediaSession' in navigator) {
   try {
