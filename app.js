@@ -2504,17 +2504,21 @@ function renderCameraEffects() {
     const level = levelOf(state.me);
     const unlockedAll = cameraEffectsUnlocked();
     const ownedEffects = (state.me && state.me.ownedPhotoEffects) || [];
-    const ball = (id, icon, label, locked, lockText) =>
+    const ball = (id, icon, label, locked, lockText, badge = '') =>
       `<button type="button" class="camera-effect-ball${cameraState.effect === id ? ' selected' : ''}${locked ? ' locked' : ''}" ` +
       `data-camera-effect="${id}" aria-pressed="${cameraState.effect === id}" ` +
       `aria-label="Efeito ${label}${locked ? `, bloqueado, ${lockText}` : ''}">` +
       `<span class="ball-icon">${icon}</span>` +
       (locked ? '<span class="ball-lock">🔒</span>' : '') +
-      `<span class="ball-label">${label}${locked && lockText.startsWith('Premium') ? ' 👑' : ''}</span></button>`;
-    box.innerHTML = ball('none', '🚫', 'Sem', false, '') + PHOTO_EFFECTS.map((e) =>
-      ball(e.id, e.icon, e.short || e.label,
+      `<span class="ball-label">${label}${locked && lockText.startsWith('Premium') ? ' 👑' : ''}${locked && badge ? ` ${badge}` : ''}</span></button>`;
+    box.innerHTML = ball('none', '🚫', 'Sem', false, '') + PHOTO_EFFECTS.map((e) => {
+      const win = (typeof seasonalPhotoEffectWindow === 'function') ? seasonalPhotoEffectWindow(e) : null;
+      return ball(e.id, e.icon, e.short || e.label,
         !canUsePhotoEffect(level, e.id, unlockedAll, ownedEffects),
-        e.premium ? `Premium ${e.price} na Loja` : `desbloqueia no nível ${e.minLevel || 1}`)).join('');
+        win ? `libera dia ${win.opensLabel} (grátis de ${win.seasonLabel})`
+          : (e.premium ? `Premium ${e.price} na Loja` : `desbloqueia no nível ${e.minLevel || 1}`),
+        win ? win.shortLabel : '');
+    }).join('');
     const sel = box.querySelector('.camera-effect-ball.selected');
     if (sel && sel.scrollIntoView) sel.scrollIntoView({ block: 'nearest', inline: 'center' });
   }
@@ -2560,7 +2564,8 @@ async function setCameraEffect(effectId) {
   if (!canUsePhotoEffect(levelOf(state.me), effectId, cameraEffectsUnlocked(),
     (state.me && state.me.ownedPhotoEffects) || [])) {
     const e = photoEffectById(effectId);
-    if (e && e.premium) toast(`👑 O efeito ${e.label} é Premium: ${e.price} na 🛒 Loja, por unidade. Compra pelo app em breve — nada é cobrado agora.`);
+    if (e && e.seasonal) toast(seasonalPhotoEffectLockedNote(e));
+    else if (e && e.premium) toast(`👑 O efeito ${e.label} é Premium: ${e.price} na 🛒 Loja, por unidade. Compra pelo app em breve — nada é cobrado agora.`);
     else if (e) toast(`🔒 O efeito ${e.label} desbloqueia no nível ${e.minLevel} (${LEVEL_NAMES[e.minLevel]}). Faça missões pra subir! 🎯`);
     return;
   }
@@ -3189,6 +3194,21 @@ function renderShop() {
   const effectsUnlocked = !!(me && (me.photoEffectsUnlocked || me.fullAccessUnlocked));
   const ownedEffects = (me && me.ownedPhotoEffects) || [];
   $('shop-effects').innerHTML = PHOTO_EFFECTS.map((e) => {
+    if (e.seasonal) {
+      const win = seasonalPhotoEffectWindow(e);
+      const liberado = effectsUnlocked || seasonalPhotoEffectOpen(e);
+      return `<article class="shop-card">
+      <div class="shop-big-icon" aria-hidden="true">${e.icon}</div>
+      <div class="shop-name">${esc(e.label)}</div>
+      <span class="shop-sub">Efeito sazonal · grátis de ${esc(win.seasonLabel)}</span>
+      ${liberado
+        ? '<span class="shop-badge liberado">✅ Liberado na época</span>'
+        : `<span class="shop-badge preco">🔒 Libera ${esc(win.opensLabel)}</span>`}
+      ${liberado
+        ? `<button type="button" class="btn primary shop-buy" data-shop-photos="1">📷 Usar em Fotos</button>`
+        : `<button type="button" class="btn shop-buy" disabled>🔒 ${esc(win.shortLabel)}</button>`}
+    </article>`;
+    }
     if (e.premium) {
       const owned = ownedEffects.includes(e.id);
       const liberado = effectsUnlocked || owned;
@@ -4240,7 +4260,42 @@ const PHOTO_EFFECTS = [
   { id: 'premium-neon-cyber', label: 'Neon cyber Premium', short: 'Neon cyber', icon: '🤖', premium: true, price: 'R$ 4,99' },
   { id: 'premium-cristal-gelo', label: 'Cristal gelo Premium', short: 'Cristal', icon: '🧊', premium: true, price: 'R$ 4,99' },
   { id: 'premium-brasil-luxo', label: 'Brasil luxo Premium', short: 'Brasil luxo', icon: '🇧🇷', premium: true, price: 'R$ 4,99' },
+  // Efeitos SAZONAIS (wilton, 2026-12-10): mesmo pique das figurinhas
+  // sazonais, gratis so nos dias do evento, sem misturar as janelas:
+  // Natal 24-28 dez; Ano Novo 26 dez-2 jan. Fora da janela, cadeado
+  // com a data. Dono/Ana/Jo: sempre aberto.
+  { id: 'natal-neve', label: 'Natal Neve', short: 'Neve', icon: '❄️', minLevel: 1, seasonal: 'natal' },
+  { id: 'natal-arvore', label: 'Natal Árvore', short: 'Árvore', icon: '🎄', minLevel: 1, seasonal: 'natal' },
+  { id: 'natal-gorro', label: 'Natal Gorro', short: 'Gorro', icon: '🎅', minLevel: 1, seasonal: 'natal' },
+  { id: 'natal-luzinhas', label: 'Natal Luzinhas', short: 'Luzinhas', icon: '🌟', minLevel: 1, seasonal: 'natal' },
+  { id: 'ano-novo-fogos', label: 'Ano Novo Fogos', short: 'Fogos', icon: '🎆', minLevel: 1, seasonal: 'ano-novo' },
+  { id: 'ano-novo-confete-dourado', label: 'Ano Novo Confete dourado', short: 'Confete ouro', icon: '🎊', minLevel: 1, seasonal: 'ano-novo' },
+  { id: 'ano-novo-champanhe', label: 'Ano Novo Champanhe', short: 'Champanhe', icon: '🥂', minLevel: 1, seasonal: 'ano-novo' },
 ];
+// Janelas dos efeitos sazonais (mesmas das figurinhas, America/Sao_Paulo).
+const SEASONAL_PHOTO_EFFECT_WINDOWS = {
+  natal: { label: '🎄 Natal', start: [12, 24], end: [12, 28], seasonLabel: '24 a 28 de dezembro', shortLabel: '24–28 dez', opensLabel: '24 de dezembro' },
+  'ano-novo': { label: '🥂 Ano Novo', start: [12, 26], end: [1, 2], seasonLabel: '26 de dezembro a 2 de janeiro', shortLabel: '26 dez–2 jan', opensLabel: '26 de dezembro' },
+};
+function seasonalPhotoEffectWindow(effect) {
+  return (effect && effect.seasonal && SEASONAL_PHOTO_EFFECT_WINDOWS[effect.seasonal]) || null;
+}
+function seasonalPhotoEffectOpen(effect, at = new Date()) {
+  const win = seasonalPhotoEffectWindow(effect);
+  if (!win) return false;
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Sao_Paulo', month: '2-digit', day: '2-digit',
+  }).formatToParts(at);
+  const get = (t) => Number(parts.find((p) => p.type === t).value);
+  const today = get('month') * 100 + get('day');
+  const start = win.start[0] * 100 + win.start[1];
+  const end = win.end[0] * 100 + win.end[1];
+  return start <= end ? (today >= start && today <= end) : (today >= start || today <= end);
+}
+function seasonalPhotoEffectLockedNote(effect) {
+  const win = seasonalPhotoEffectWindow(effect);
+  return win ? `🔒 O efeito ${effect.label} é de época: libera dia ${win.opensLabel} (grátis de ${win.seasonLabel})!` : '';
+}
 function photoEffectById(id) { return PHOTO_EFFECTS.find((e) => e.id === id) || null; }
 // Alguns efeitos mexem na base da foto (filtro CSS do canvas), combinável
 // com o filtro escolhido; os outros são camada desenhada por cima.
@@ -4273,6 +4328,13 @@ const PHOTO_EFFECT_BASE = {
   'premium-neon-cyber': 'saturate(1.75) contrast(1.28) brightness(0.96) hue-rotate(-10deg)',
   'premium-cristal-gelo': 'saturate(0.9) hue-rotate(16deg) brightness(1.14) contrast(1.04)',
   'premium-brasil-luxo': 'saturate(1.55) contrast(1.14) brightness(1.05)',
+  'natal-neve': 'saturate(0.95) hue-rotate(10deg) brightness(1.1) contrast(1.03)',
+  'natal-arvore': 'saturate(1.35) brightness(1.05) contrast(1.08)',
+  'natal-gorro': 'saturate(1.4) brightness(1.07) contrast(1.06)',
+  'natal-luzinhas': 'saturate(1.3) brightness(1.04) contrast(1.1)',
+  'ano-novo-fogos': 'saturate(1.45) contrast(1.18) brightness(0.97)',
+  'ano-novo-confete-dourado': 'sepia(0.2) saturate(1.45) brightness(1.08) contrast(1.08)',
+  'ano-novo-champanhe': 'sepia(0.16) saturate(1.3) brightness(1.09) contrast(1.05)',
 };
 function photoBaseFilter(filter, effectId) {
   const parts = [];
@@ -4938,6 +5000,270 @@ function drawPhotoEffect(ctx, w, h, effectId, opts = {}) {
         ctx.restore();
       }
       ctx.globalAlpha = 1;
+    } else if (effectId.startsWith('natal-') || effectId.startsWith('ano-novo-')) {
+      // Efeitos SAZONAIS (desenho original animado, wilton 2026-12-10):
+      // Natal = neve/arvore/gorro/luzinhas; Ano Novo = fogos/confete
+      // dourado/champanhe. Mesmo desenho na previa ao vivo e na foto.
+      const frame = (c1, c2, glow, lw = 0.034) => {
+        const g = ctx.createLinearGradient(0, 0, w, h);
+        g.addColorStop(0, c1); g.addColorStop(0.5, c2); g.addColorStop(1, c1);
+        ctx.strokeStyle = g; ctx.lineWidth = u * lw;
+        ctx.shadowColor = glow; ctx.shadowBlur = u * 0.04;
+        roundRectPath(ctx, u * 0.03, u * 0.03, w - u * 0.06, h - u * 0.06, u * 0.05);
+        ctx.stroke(); ctx.shadowBlur = 0;
+      };
+      const sparkles = (n, color) => {
+        for (let i = 0; i < n; i++) {
+          drawSparkle(ctx, rnd() * w, rnd() * h,
+            u * (0.013 + rnd() * 0.03) * (1 + Math.sin(t * 2 + i * 2.1) * 0.3),
+            color, 0.6 + rnd() * 0.4);
+        }
+      };
+      const snow = (n, big = false) => {
+        ctx.strokeStyle = 'rgba(255,255,255,.96)'; ctx.lineCap = 'round';
+        for (let i = 0; i < n; i++) {
+          const x = rnd() * w + Math.sin(t * 1.6 + i * 2.3) * u * 0.02;
+          const y = ((rnd() + phase * (0.1 + rnd() * 0.2)) % 1) * h;
+          const s = u * ((big ? 0.02 : 0.012) + rnd() * 0.024);
+          ctx.globalAlpha = 0.55 + rnd() * 0.45;
+          ctx.lineWidth = Math.max(1.3, s * 0.16);
+          for (let k = 0; k < 3; k++) {
+            const a = (Math.PI / 3) * k + t * 0.12;
+            ctx.beginPath();
+            ctx.moveTo(x - Math.cos(a) * s, y - Math.sin(a) * s);
+            ctx.lineTo(x + Math.cos(a) * s, y + Math.sin(a) * s);
+            ctx.stroke();
+          }
+        }
+        ctx.globalAlpha = 1;
+      };
+      const snowGround = () => {
+        ctx.fillStyle = 'rgba(255,255,255,.94)';
+        ctx.beginPath();
+        ctx.moveTo(0, h);
+        ctx.quadraticCurveTo(w * 0.22, h - u * 0.13, w * 0.48, h - u * 0.055);
+        ctx.quadraticCurveTo(w * 0.74, h - u * 0.14, w, h - u * 0.05);
+        ctx.lineTo(w, h); ctx.closePath(); ctx.fill();
+        sparkles(8, '#ffffff');
+      };
+      const tree = (cx, baseY, s, flip = 1) => {
+        ctx.save(); ctx.translate(cx, baseY); ctx.scale(flip, 1);
+        ctx.fillStyle = '#6d4c41';
+        ctx.fillRect(-s * 0.07, -s * 0.16, s * 0.14, s * 0.17);
+        const greens = ['#1b5e20', '#2e7d32', '#43a047'];
+        for (let i = 0; i < 3; i++) {
+          const tw = s * (0.62 - i * 0.15), ty = -s * (0.14 + i * 0.3);
+          ctx.fillStyle = greens[i];
+          ctx.beginPath();
+          ctx.moveTo(-tw / 2, ty); ctx.lineTo(0, ty - s * 0.42); ctx.lineTo(tw / 2, ty);
+          ctx.quadraticCurveTo(0, ty + s * 0.07, -tw / 2, ty);
+          ctx.fill();
+          ctx.fillStyle = 'rgba(255,255,255,.85)';
+          ctx.beginPath();
+          ctx.ellipse(0, ty - s * 0.3, tw * 0.18, s * 0.035, 0, 0, Math.PI * 2); ctx.fill();
+        }
+        const orns = ['#e53935', '#ffd700', '#29b6f6', '#ff8fab', '#ab47bc'];
+        for (let i = 0; i < 13; i++) {
+          const yy = -s * (0.2 + rnd() * 0.72);
+          const spread = s * 0.3 * (1 - Math.abs(yy) / s);
+          ctx.globalAlpha = 0.65 + Math.abs(Math.sin(t * 2.4 + i * 1.8)) * 0.35;
+          ctx.fillStyle = orns[i % orns.length];
+          ctx.shadowColor = orns[i % orns.length]; ctx.shadowBlur = u * 0.018;
+          ctx.beginPath();
+          ctx.arc((rnd() - 0.5) * 2 * Math.max(spread, s * 0.05), yy, s * 0.035, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1; ctx.shadowBlur = 0;
+        drawStar5(ctx, 0, -s * 1.08 + Math.sin(t * 2) * u * 0.005, s * 0.11, '#ffd700', 1, t * 0.08);
+        ctx.restore();
+      };
+      const lightsRow = (y0, sag, n, offset = 0) => {
+        const cols = ['#ff5252', '#ffd740', '#69f0ae', '#40c4ff', '#ff8fab', '#b388ff'];
+        ctx.strokeStyle = 'rgba(20,60,30,.9)'; ctx.lineWidth = Math.max(1.6, u * 0.006);
+        ctx.beginPath();
+        for (let i = 0; i <= 40; i++) {
+          const fx = i / 40, x = w * fx;
+          const y = y0 + Math.sin(fx * Math.PI * 3 + offset) * sag + sag;
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+        for (let i = 0; i < n; i++) {
+          const fx = (i + 0.5) / n, x = w * fx;
+          const y = y0 + Math.sin(fx * Math.PI * 3 + offset) * sag + sag;
+          const c = cols[(i + offset) % cols.length];
+          const glow = 0.55 + Math.abs(Math.sin(t * 2.6 + i * 1.35)) * 0.45;
+          ctx.strokeStyle = 'rgba(20,60,30,.9)'; ctx.lineWidth = Math.max(1.4, u * 0.005);
+          ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + u * 0.028); ctx.stroke();
+          ctx.globalAlpha = glow; ctx.fillStyle = c;
+          ctx.shadowColor = c; ctx.shadowBlur = u * 0.035 * glow;
+          ctx.beginPath();
+          ctx.ellipse(x, y + u * 0.052, u * 0.018, u * 0.026, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1; ctx.shadowBlur = 0;
+      };
+      const goldConfetti = (n) => {
+        const cols = ['#ffd700', '#fff3b0', '#d4af37', '#ffffff', '#ffb300'];
+        for (let i = 0; i < n; i++) {
+          const y = ((rnd() + phase * (0.16 + rnd() * 0.26)) % 1) * (h + u * 0.08) - u * 0.04;
+          ctx.save();
+          ctx.translate(rnd() * w + Math.sin(t * 2.2 + i * 2.1) * u * 0.025, y);
+          ctx.rotate(rnd() * Math.PI + t * (0.7 + rnd()));
+          ctx.globalAlpha = 0.75 + rnd() * 0.25; ctx.fillStyle = cols[i % cols.length];
+          if (i % 4 === 0) { ctx.beginPath(); ctx.arc(0, 0, u * 0.011, 0, Math.PI * 2); ctx.fill(); }
+          else ctx.fillRect(-u * 0.018, -u * 0.007, u * 0.036, u * 0.014);
+          ctx.restore();
+        }
+        ctx.globalAlpha = 1;
+      };
+      if (effectId === 'natal-neve') {
+        const frost = ctx.createRadialGradient(w / 2, h / 2, u * 0.3, w / 2, h / 2, Math.max(w, h) * 0.74);
+        frost.addColorStop(0, 'rgba(190,235,255,0)'); frost.addColorStop(1, 'rgba(170,225,255,.45)');
+        ctx.fillStyle = frost; ctx.fillRect(0, 0, w, h);
+        frame('#b3e5fc', '#ffffff', 'rgba(170,225,255,.95)', 0.03);
+        snow(42, true); snowGround();
+      } else if (effectId === 'natal-arvore') {
+        frame('#1b5e20', '#e53935', 'rgba(255,215,0,.8)', 0.032);
+        snow(22); snowGround();
+        tree(w * 0.14, h - u * 0.045, u * 0.52, 1);
+        tree(w * 0.87, h - u * 0.045, u * 0.42, -1);
+        lightsRow(h * 0.015, u * 0.035, 11, 0);
+      } else if (effectId === 'natal-gorro') {
+        frame('#c62828', '#ffffff', 'rgba(255,120,120,.9)', 0.032);
+        snow(28);
+        // gorro desenhado no topo, inclinado, com barra e pompom brancos
+        const cx = w / 2, cy = h * 0.17 + Math.sin(t * 2) * u * 0.008, s = u * 0.34;
+        ctx.save(); ctx.translate(cx, cy); ctx.rotate(-0.16 + Math.sin(t * 1.6) * 0.02);
+        const g = ctx.createLinearGradient(-s, -s, s, s * 0.4);
+        g.addColorStop(0, '#ef5350'); g.addColorStop(0.55, '#c62828'); g.addColorStop(1, '#8e1414');
+        ctx.fillStyle = g; ctx.strokeStyle = 'rgba(120,10,10,.85)';
+        ctx.lineWidth = Math.max(1.6, u * 0.007);
+        ctx.shadowColor = 'rgba(198,40,40,.65)'; ctx.shadowBlur = u * 0.03;
+        ctx.beginPath();
+        ctx.moveTo(-s * 0.92, s * 0.28);
+        ctx.quadraticCurveTo(-s * 0.55, -s * 0.95, s * 0.42, -s * 0.72);
+        ctx.quadraticCurveTo(s * 1.02, -s * 0.52, s * 0.88, s * 0.02);
+        ctx.quadraticCurveTo(s * 0.55, s * 0.28, s * 0.92, s * 0.28);
+        ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.shadowBlur = 0;
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.ellipse(s * 0.94, -s * 0.02, s * 0.2, s * 0.2, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = 'rgba(190,220,235,.9)'; ctx.stroke();
+        roundRectPath(ctx, -s * 1.02, s * 0.2, s * 2.04, s * 0.34, s * 0.17);
+        ctx.fillStyle = '#ffffff'; ctx.fill(); ctx.stroke();
+        for (let i = 0; i < 7; i++) { // pelinhos da barra
+          ctx.beginPath();
+          ctx.arc(-s * 0.85 + i * s * 0.28, s * 0.37, s * 0.13, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+        sparkles(12, '#fff3e0');
+      } else if (effectId === 'natal-luzinhas') {
+        const vig = ctx.createRadialGradient(w / 2, h / 2, u * 0.3, w / 2, h / 2, Math.max(w, h) * 0.74);
+        vig.addColorStop(0, 'rgba(0,30,20,0)'); vig.addColorStop(1, 'rgba(0,35,25,.5)');
+        ctx.fillStyle = vig; ctx.fillRect(0, 0, w, h);
+        frame('#1b5e20', '#ffd740', 'rgba(255,215,64,.85)', 0.028);
+        lightsRow(h * 0.01, u * 0.045, 13, 0);
+        lightsRow(h * 0.1, u * 0.04, 11, 2);
+        lightsRow(h * 0.86, u * 0.035, 12, 4);
+        snow(16); sparkles(10, '#fff9c4');
+      } else if (effectId === 'ano-novo-fogos') {
+        const vig = ctx.createRadialGradient(w / 2, h / 2, u * 0.26, w / 2, h / 2, Math.max(w, h) * 0.76);
+        vig.addColorStop(0, 'rgba(5,0,35,0)'); vig.addColorStop(1, 'rgba(5,0,45,.62)');
+        ctx.fillStyle = vig; ctx.fillRect(0, 0, w, h);
+        frame('#ffd700', '#7c4dff', 'rgba(255,215,0,.85)', 0.026);
+        const bursts = [
+          [0.22, 0.2, '#ffd740', 0], [0.78, 0.16, '#ff5c8a', 0.35],
+          [0.55, 0.34, '#40c4ff', 0.65], [0.14, 0.52, '#69f0ae', 0.18],
+          [0.88, 0.5, '#b388ff', 0.82],
+        ];
+        bursts.forEach(([fx, fy, color, off]) => {
+          const p = (phase + off) % 1;
+          const cx = w * fx, cy = h * fy, R = u * (0.06 + p * 0.2);
+          ctx.strokeStyle = color; ctx.lineCap = 'round';
+          ctx.shadowColor = color; ctx.shadowBlur = u * 0.03;
+          for (let i = 0; i < 18; i++) {
+            const a = (i / 18) * Math.PI * 2 + off * 3;
+            const r1 = R * 0.45, r2 = R * (0.85 + (i % 3) * 0.12);
+            ctx.globalAlpha = Math.max(0.12, 1 - p * 0.85);
+            ctx.lineWidth = Math.max(1.6, u * 0.008 * (1 - p * 0.5));
+            ctx.beginPath();
+            ctx.moveTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1);
+            ctx.lineTo(cx + Math.cos(a) * r2, cy + Math.sin(a) * r2);
+            ctx.stroke();
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(cx + Math.cos(a) * r2, cy + Math.sin(a) * r2, u * 0.008, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.globalAlpha = Math.max(0.15, 1 - p);
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath(); ctx.arc(cx, cy, u * 0.014, 0, Math.PI * 2); ctx.fill();
+        });
+        ctx.globalAlpha = 1; ctx.shadowBlur = 0;
+        sparkles(16, '#fff9c4');
+      } else if (effectId === 'ano-novo-confete-dourado') {
+        frame('#8a5a00', '#ffe082', 'rgba(255,200,0,.95)', 0.038);
+        // serpentinas douradas ondulando
+        ctx.lineCap = 'round';
+        for (let i = 0; i < 6; i++) {
+          ctx.strokeStyle = i % 2 ? '#d4af37' : '#fff3b0';
+          ctx.globalAlpha = 0.85; ctx.lineWidth = Math.max(2, u * 0.01);
+          ctx.shadowColor = 'rgba(255,200,0,.8)'; ctx.shadowBlur = u * 0.016;
+          ctx.beginPath();
+          const x0 = w * (0.08 + i * 0.17);
+          for (let k = 0; k <= 24; k++) {
+            const yy = (k / 24) * h * 0.62;
+            const xx = x0 + Math.sin(k * 0.85 + t * 2 + i * 1.7) * u * 0.035;
+            if (k === 0) ctx.moveTo(xx, yy); else ctx.lineTo(xx, yy);
+          }
+          ctx.stroke();
+        }
+        ctx.globalAlpha = 1; ctx.shadowBlur = 0;
+        goldConfetti(85); sparkles(14, '#ffe082');
+      } else if (effectId === 'ano-novo-champanhe') {
+        frame('#8a5a00', '#fff3b0', 'rgba(255,215,0,.9)', 0.034);
+        goldConfetti(34);
+        const glass = (cx, baseY, s, tilt) => {
+          ctx.save(); ctx.translate(cx, baseY); ctx.rotate(tilt);
+          // taca desenhada: bojo, haste e pe
+          const g = ctx.createLinearGradient(0, -s * 1.5, 0, -s * 0.55);
+          g.addColorStop(0, 'rgba(255,248,225,.95)');
+          g.addColorStop(0.45, 'rgba(255,213,79,.9)');
+          g.addColorStop(1, 'rgba(255,160,0,.92)');
+          ctx.fillStyle = g; ctx.strokeStyle = 'rgba(255,255,255,.95)';
+          ctx.lineWidth = Math.max(1.6, u * 0.007);
+          ctx.shadowColor = 'rgba(255,200,0,.75)'; ctx.shadowBlur = u * 0.025;
+          ctx.beginPath();
+          ctx.moveTo(-s * 0.34, -s * 1.5);
+          ctx.quadraticCurveTo(-s * 0.3, -s * 0.72, 0, -s * 0.62);
+          ctx.quadraticCurveTo(s * 0.3, -s * 0.72, s * 0.34, -s * 1.5);
+          ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.shadowBlur = 0;
+          ctx.fillStyle = 'rgba(255,255,255,.96)';
+          ctx.beginPath();
+          ctx.ellipse(0, -s * 1.5, s * 0.34, s * 0.07, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineWidth = Math.max(2, s * 0.055);
+          ctx.beginPath(); ctx.moveTo(0, -s * 0.62); ctx.lineTo(0, -s * 0.1); ctx.stroke();
+          ctx.lineWidth = Math.max(2, s * 0.07);
+          ctx.beginPath(); ctx.moveTo(-s * 0.3, 0); ctx.lineTo(s * 0.3, 0); ctx.stroke();
+          // bolhas subindo no bojo e saindo da taca
+          for (let i = 0; i < 12; i++) {
+            const p = (rnd() + phase * (0.35 + rnd() * 0.4)) % 1;
+            ctx.globalAlpha = 0.45 + rnd() * 0.5; ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc((rnd() - 0.5) * s * 0.42, -s * (0.72 + p * 1.05),
+              s * (0.018 + rnd() * 0.03), 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.globalAlpha = 1;
+          ctx.restore();
+        };
+        const bob = Math.sin(t * 2) * u * 0.008;
+        glass(w * 0.16, h - u * 0.055 + bob, u * 0.34, 0.14);
+        glass(w * 0.84, h - u * 0.055 - bob, u * 0.34, -0.14);
+        drawSparkle(ctx, w / 2, h * 0.82 + Math.sin(t * 3) * u * 0.01, u * 0.05, '#ffe082', 0.95);
+        sparkles(14, '#fff3b0');
+      }
     } else if (effectId.startsWith('premium-')) {
       // Efeitos PREMIUM (desenho original animado, wilton 2026-12-10).
       const frame = (c1, c2, glow, lw = 0.038) => {
@@ -5310,16 +5636,20 @@ function photoEffectsHtml(level, selectedId, unlockedAll = false, attr = 'data-e
   // compact: carrossel da câmera do álbum (rótulo curto, rolagem lateral).
   return btn('none', '🚫', compact ? 'Sem' : 'Sem efeito', false, '', '') + PHOTO_EFFECTS.map((e) => {
     const locked = !canUsePhotoEffect(level, e.id, unlockedAll, ownedEffects);
+    const win = seasonalPhotoEffectWindow(e);
     return btn(e.id, e.icon, compact ? (e.short || e.label) : e.label, locked,
-      e.premium
-        ? `Efeito Premium: ${e.price} na Loja, por unidade (compra pelo app em breve) 👑`
-        : `Desbloqueia no nível ${e.minLevel || 1} (${names[e.minLevel || 1]}) fazendo missões 🎯`,
-      e.premium ? ` 🔒 👑 ${e.price}` : ` 🔒 Nv ${e.minLevel || 1}${compact ? '' : ' ' + names[e.minLevel || 1]}`);
+      win
+        ? `Efeito de época: libera dia ${win.opensLabel} (grátis de ${win.seasonLabel})`
+        : (e.premium
+          ? `Efeito Premium: ${e.price} na Loja, por unidade (compra pelo app em breve) 👑`
+          : `Desbloqueia no nível ${e.minLevel || 1} (${names[e.minLevel || 1]}) fazendo missões 🎯`),
+      win ? ` 🔒 ${win.shortLabel}` : (e.premium ? ` 🔒 👑 ${e.price}` : ` 🔒 Nv ${e.minLevel || 1}${compact ? '' : ' ' + names[e.minLevel || 1]}`));
   }).join('');
 }
 function canUsePhotoEffect(level, effectId, unlockedAll = false, ownedEffects = []) {
   const e = photoEffectById(effectId);
-  if (!e || unlockedAll) return true;
+  if (!e || unlockedAll) return true; // dono/Ana/Jo: sazonal sempre aberto
+  if (e.seasonal) return seasonalPhotoEffectOpen(e);
   if (e.premium) return Array.isArray(ownedEffects) && ownedEffects.includes(e.id);
   return level >= (e.minLevel || 1);
 }
@@ -5447,9 +5777,11 @@ $('btn-photo-publish').addEventListener('click', async () => {
     !!(state.me && (state.me.photoEffectsUnlocked || state.me.fullAccessUnlocked)),
     (state.me && state.me.ownedPhotoEffects) || [])) {
     const e = photoEffectById(effectiveEffect);
-    err.textContent = e.premium
-      ? `O efeito ${e.label} é Premium (${e.price} na Loja, por unidade). Compra pelo app em breve — nada é cobrado agora. 🛒`
-      : `O efeito ${e.label} desbloqueia no nível ${e.minLevel} (${LEVEL_NAMES[e.minLevel]}). Faça missões pra subir! 🎯`;
+    err.textContent = e.seasonal
+      ? seasonalPhotoEffectLockedNote(e)
+      : (e.premium
+        ? `O efeito ${e.label} é Premium (${e.price} na Loja, por unidade). Compra pelo app em breve — nada é cobrado agora. 🛒`
+        : `O efeito ${e.label} desbloqueia no nível ${e.minLevel} (${LEVEL_NAMES[e.minLevel]}). Faça missões pra subir! 🎯`);
     err.classList.remove('hidden');
     return;
   }

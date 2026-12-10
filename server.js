@@ -643,6 +643,18 @@ const PHOTO_EFFECTS = [
   { id: 'premium-neon-cyber', label: 'Neon cyber Premium', premium: true, price: 'R$ 4,99' },
   { id: 'premium-cristal-gelo', label: 'Cristal gelo Premium', premium: true, price: 'R$ 4,99' },
   { id: 'premium-brasil-luxo', label: 'Brasil luxo Premium', premium: true, price: 'R$ 4,99' },
+  // Efeitos SAZONAIS de camera/foto (wilton, 2026-12-10): mesmo pique
+  // das figurinhas sazonais, gratis so nos dias do evento, sem misturar
+  // as janelas: Natal 24 a 28 de dezembro; Ano Novo 26 de dezembro a
+  // 2 de janeiro (janelas SEASONAL_STICKER_KITS, America/Sao_Paulo).
+  // Fora da janela, 403 com a data. Dono/Ana/Jo: sempre aberto.
+  { id: 'natal-neve', label: 'Natal Neve', minLevel: 1, seasonal: 'natal' },
+  { id: 'natal-arvore', label: 'Natal Árvore', minLevel: 1, seasonal: 'natal' },
+  { id: 'natal-gorro', label: 'Natal Gorro', minLevel: 1, seasonal: 'natal' },
+  { id: 'natal-luzinhas', label: 'Natal Luzinhas', minLevel: 1, seasonal: 'natal' },
+  { id: 'ano-novo-fogos', label: 'Ano Novo Fogos', minLevel: 1, seasonal: 'ano-novo' },
+  { id: 'ano-novo-confete-dourado', label: 'Ano Novo Confete dourado', minLevel: 1, seasonal: 'ano-novo' },
+  { id: 'ano-novo-champanhe', label: 'Ano Novo Champanhe', minLevel: 1, seasonal: 'ano-novo' },
 ];
 function photoEffectById(id) { return PHOTO_EFFECTS.find((e) => e.id === id) || null; }
 // Liberação temporária a pedido do dono (wilton, 2026-12-10): TODOS os
@@ -726,7 +738,10 @@ function ownedPhotoEffectsOf(u) {
 }
 function canUsePhotoEffect(user, effect) {
   if (!user || !effect) return false;
-  if (hasAllPhotoEffects(user)) return true; // dono, Ana e Jó: tudo liberado
+  if (hasAllPhotoEffects(user)) return true; // dono, Ana e Jó: tudo liberado, sempre
+  // Sazonal: gratis so na janela do evento (Natal no dia dele, Ano
+  // Novo no dia dele, sem misturar); nivel/premium nao antecipa.
+  if (effect.seasonal) return seasonalKitOpen(effect.seasonal);
   // Premium e por unidade comprada: nivel/missao NAO libera.
   if (effect.premium) return ownedPhotoEffectsOf(user).includes(effect.id);
   ensureOwnerLevel(user);
@@ -2705,9 +2720,11 @@ app.post('/api/photos', auth, (req, res) => {
   const effect = typeof b.effect === 'string' ? photoEffectById(b.effect) : null;
   if (effect && !canUsePhotoEffect(me, effect)) {
     return res.status(403).json({
-      error: effect.premium
-        ? `O efeito ${effect.label} é Premium (${effect.price} na Loja, por unidade). Compra pelo app em breve — nada é cobrado agora. 🛒`
-        : `O efeito ${effect.label} desbloqueia no nível ${effect.minLevel} (${LEVELS[effect.minLevel - 1].name}). Faça missões pra subir! 🎯`,
+      error: effect.seasonal
+        ? `🔒 O efeito ${effect.label} é de época: libera dia ${SEASONAL_STICKER_KITS[effect.seasonal].opensLabel} (grátis de ${SEASONAL_STICKER_KITS[effect.seasonal].seasonLabel})!`
+        : (effect.premium
+          ? `O efeito ${effect.label} é Premium (${effect.price} na Loja, por unidade). Compra pelo app em breve — nada é cobrado agora. 🛒`
+          : `O efeito ${effect.label} desbloqueia no nível ${effect.minLevel} (${LEVELS[effect.minLevel - 1].name}). Faça missões pra subir! 🎯`),
     });
   }
   const mine = db.photos.filter((p) => p.ownerId === me.id && photoVisible(p));
