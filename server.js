@@ -1782,6 +1782,10 @@ function ownProfile(u) {
     nameBarsUnlocked: hasFullAccess(u),
     // Cliente usa para não mostrar cadeado nenhum (dono e Ana).
     fullAccessUnlocked: hasFullAccess(u),
+    // Painel do dono 👑 (wilton, 2026-12-10): SÓ a conta do dono,
+    // nem a Ana. Cliente só mostra a seção com isto true; o
+    // servidor nega o endpoint pra qualquer outra conta.
+    isOwner: isOwnerAccount(u),
     animalEffects: animalEffectsPayload(u), // 🐾 só no próprio perfil
     invite: invitePayload(u),
     // Data de nascimento é PRIVADA: só no próprio perfil, nunca no público.
@@ -2173,6 +2177,45 @@ app.post('/api/login', async (req, res) => {
 app.get('/api/me', auth, (req, res) => {
   touchLogin(req.user); // sessão restaurada também é entrar hoje
   res.json({ user: ownProfile(req.user) });
+});
+
+// Painel do dono 👑 (pedido do wilton, 2026-12-10): só a conta do
+// dono vê quais perfis já foram criados no ChamaAí — apelido, foto,
+// nível, online e data de criação. SEM e-mail, senha/hash, data de
+// nascimento, pontos (privados) nem localização. Ana NÃO entra:
+// liberação total dela é de itens, não de painel. Outra conta = 403,
+// sem login = 401 (auth). Ordem: conta mais antiga primeiro.
+app.get('/api/owner/profiles', auth, (req, res) => {
+  if (!isOwnerAccount(req.user)) {
+    return res.status(403).json({ error: 'Painel só do dono do ChamaAí. 👑' });
+  }
+  const profiles = db.users
+    .filter((u) => u && typeof u.id === 'string')
+    .slice()
+    .sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')))
+    .map((u) => {
+      ensureOwnerLevel(u);
+      const lvl = levelForPoints(u.points);
+      const created = typeof u.createdAt === 'string' && !Number.isNaN(Date.parse(u.createdAt))
+        ? u.createdAt : null;
+      return {
+        id: u.id,
+        nickname: typeof u.nickname === 'string' ? u.nickname.slice(0, 80) : '',
+        avatar: cleanAvatar(u),
+        level: lvl.level,
+        levelName: lvl.name,
+        border: borderLevelOf(u),
+        online: online.has(u.id),
+        status: online.has(u.id) ? (u.status || 'online') : 'offline',
+        createdAt: created,
+        followersCount: followersCountOf(u.id),
+      };
+    });
+  res.json({
+    total: profiles.length,
+    onlineCount: profiles.filter((p) => p.online).length,
+    profiles,
+  });
 });
 
 // Missões de hoje, nível e pontos. Entrega (e limpa) os avisos guardados

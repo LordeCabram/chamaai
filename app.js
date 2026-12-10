@@ -2065,6 +2065,57 @@ function renderInviteBox() {
   });
 }
 
+// ---------- Painel do dono 👑 (wilton, 2026-12-10) ----------
+// Só a conta do dono (state.me.isOwner, vindo do servidor) vê a
+// lista de perfis criados; nem a Ana. O servidor nega o endpoint
+// pra qualquer outra conta (403) — esconder aqui é só visual.
+// Mostra apelido, foto, nível, online e data de criação.
+// Nunca e-mail/senha: o servidor nem manda.
+function ownerProfileDateLabel(createdAt) {
+  const t = createdAt ? Date.parse(createdAt) : NaN;
+  if (Number.isNaN(t)) return 'data não registrada';
+  return new Date(t).toLocaleDateString('pt-BR', {
+    timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric',
+  });
+}
+function ownerProfileRowHtml(p) {
+  const online = !!(p && p.online);
+  return `<li class="owner-profile">
+    <span class="avatar owner-avatar ${levelClass(p)}">${avatarHtml(p)}</span>
+    <span class="owner-profile-main">
+      <strong>${esc(p && p.nickname ? p.nickname : '(sem apelido)')}</strong>
+      <span class="muted">Nv ${Number(p && p.level) || 1} ${esc(p && p.levelName ? p.levelName : '')} · 👥 ${Number(p && p.followersCount) || 0} seguidores</span>
+      <span class="muted">Criado em ${esc(ownerProfileDateLabel(p && p.createdAt))}</span>
+    </span>
+    <span class="owner-online ${online ? 'on' : 'off'}">${online ? '🟢 online' : '⚪ offline'}</span>
+  </li>`;
+}
+async function loadOwnerProfiles() {
+  const box = $('owner-profiles');
+  if (!box || !(state.me && state.me.isOwner)) return;
+  box.innerHTML = '<p class="muted">Carregando perfis… 👑</p>';
+  try {
+    const data = await api('/api/owner/profiles');
+    const profiles = Array.isArray(data.profiles) ? data.profiles : [];
+    box.innerHTML = `
+      <div class="invite-count">👑 ${data.total ?? profiles.length} ${(data.total ?? profiles.length) === 1 ? 'perfil criado' : 'perfis criados'} · 🟢 ${data.onlineCount || 0} online agora</div>
+      ${profiles.length
+        ? `<ul class="owner-profiles">${profiles.map(ownerProfileRowHtml).join('')}</ul>`
+        : '<p class="muted">Nenhum perfil criado ainda.</p>'}`;
+  } catch (e) {
+    box.innerHTML = `<p class="muted">Não deu pra carregar a lista agora. ${esc(e && e.message ? e.message : '')}</p>`;
+  }
+}
+function renderOwnerPanel() {
+  const panel = $('owner-panel');
+  if (!panel) return;
+  const isOwner = !!(state.me && state.me.isOwner);
+  panel.classList.toggle('hidden', !isOwner);
+  if (isOwner) loadOwnerProfiles();
+}
+const btnOwnerRefresh = $('btn-owner-refresh');
+if (btnOwnerRefresh) btnOwnerRefresh.addEventListener('click', loadOwnerProfiles);
+
 // ---------- Tela de entrada (splash) ----------
 // Sem login: fica até tocar em Entrar/Criar conta (vai para a tela de
 // login/cadastro no modo certo; quem ainda não confirmou 18+ passa antes
@@ -2362,6 +2413,7 @@ function openProfileEditor(targetId) {
   $('profile-birth').value = me.birthDay ? String(me.birthDay).padStart(2, '0') + '/' + String(me.birthMonth).padStart(2, '0') : '';
   renderZodiacBox();
   renderInviteBox();
+  renderOwnerPanel();
   renderCoverPicker();
   renderCardFramePicker();
   renderNameBarPicker();
