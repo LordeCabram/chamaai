@@ -170,6 +170,7 @@ const WINKS = [
   { id: 'coracao', label: 'Coração', icon: '❤️', minLevel: 1 },
   { id: 'chama', label: 'Chama', icon: '🔥', minLevel: 1 },
   { id: 'confete', label: 'Confete', icon: '🎉', minLevel: 1 },
+  { id: 'cartao-vermelho', label: 'Cartão vermelho', icon: '🟥', minLevel: 1 },
 ];
 // Cliente antigo mandava o emoji como kind; traduz para o id novo.
 const LEGACY_WINK_KINDS = { '❤️': 'coracao', '😘': 'beijo', '🥳': 'confete', '🔥': 'chama', '⭐': 'confete', '💃': 'confete' };

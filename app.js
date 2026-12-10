@@ -59,6 +59,7 @@ const WINKS = [
   { id: 'coracao', label: 'Coração', icon: '❤️', minLevel: 1 },
   { id: 'chama', label: 'Chama', icon: '🔥', minLevel: 1 },
   { id: 'confete', label: 'Confete', icon: '🎉', minLevel: 1 },
+  { id: 'cartao-vermelho', label: 'Cartão vermelho', icon: '🟥', minLevel: 1 },
 ];
 const LEGACY_WINK_KINDS = { '❤️': 'coracao', '😘': 'beijo', '🥳': 'confete', '🔥': 'chama', '⭐': 'confete', '💃': 'confete' };
 function winkById(id) {
@@ -116,6 +117,8 @@ const sounds = {
   winkCoracao: () => { tone(1047, 0, .16, 'triangle', .12); tone(1319, .16, .22, 'triangle', .12); },
   winkChama: () => { tone(392, 0, .3, 'sawtooth', .05); tone(587, .12, .3, 'sawtooth', .05); },
   winkConfete: () => { [784, 988, 1175, 1568].forEach((f, i) => tone(f, i * .09, .18, 'triangle', .1)); },
+  // Apito de juiz: dois apitos curtos e agudos, com tremidinha.
+  winkCartao: () => { [0, .34].forEach((start) => { for (let i = 0; i < 6; i++) tone(i % 2 ? 2637 : 2217, start + i * .035, .045, 'square', .045); }); },
 };
 
 // ---------- Utilidades ----------
@@ -2041,16 +2044,25 @@ $('call-winks').addEventListener('click', (e) => {
 const WINK_SOUNDS = {
   mao: 'winkMao', beijo: 'winkBeijo', chamanego: 'winkChamanego',
   coracao: 'winkCoracao', chama: 'winkChama', confete: 'winkConfete',
+  'cartao-vermelho': 'winkCartao',
 };
 const WINK_VIBRATE = {
   mao: [90, 40, 140], beijo: [60], chamanego: [70, 60, 70, 60, 120],
   coracao: [50, 60, 50], chama: [80], confete: [40, 40, 40, 40, 90],
+  'cartao-vermelho': [130, 60, 130],
 };
 function winkOverlayHtml(wink) {
   if (wink.id === 'chamanego') {
     return `<div class="wink-stage wink-anim-chamanego">` +
       `<img class="wink-mascot" src="sticker-ououou.webp" alt="">` +
       `<div class="wink-shout">OU, OU, OU!</div></div>`;
+  }
+  if (wink.id === 'cartao-vermelho') {
+    // Mão de juiz levantando o cartão vermelho: PARA AÍ!
+    return `<div class="wink-stage wink-anim-cartao-vermelho">` +
+      `<div class="wink-referee"><span class="wink-hand">✋</span>` +
+      `<span class="wink-redcard"></span></div>` +
+      `<div class="wink-stop">PARA AÍ! 🟥</div></div>`;
   }
   if (wink.id === 'confete') {
     const cores = ['#ffd500', '#1a9e4b', '#ff5b8f', '#29b6f6', '#ab47bc', '#ff7043'];
@@ -2084,7 +2096,7 @@ function showWink(id) {
   overlay.classList.remove('play');
   void overlay.offsetWidth;
   overlay.classList.add('play');
-  if (wink.id === 'mao') { // a batida treme a tela, igual no MSN
+  if (wink.id === 'mao' || wink.id === 'cartao-vermelho') { // a batida/cartão treme a tela
     document.body.classList.remove('wink-shake');
     void document.body.offsetWidth;
     document.body.classList.add('wink-shake');
