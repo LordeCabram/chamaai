@@ -564,7 +564,7 @@ function appendDmEmoji(text, emoji, maxLen) {
 // Tailândia, Vietnã, Coreia, China) são PAGAS: R$ 4,99 a pasta,
 // Halloween é de missão (Nv4 Ouro), não paga. Natal e Ano Novo são
 // SAZONAIS: liberados de acordo com os dias deles, grátis na época
-// (Natal 24–28/dez, libera só dia 24; Ano Novo 26/dez–2/jan). Fora da
+// (Natal 24–28/dez, libera só dia 24; Ano Novo 31/dez–2/jan). Fora da
 // época, 🔒 com a data de liberação. Servidor valida igual.
 // Signos ✨ realistas/adultos: NÃO é pasta — cada signo é vendido
 // pela UNIDADE na Loja (R$ 1,99 cada, mesmo valor pra todos); o signo
@@ -601,7 +601,7 @@ const STICKER_KITS = [
   { id: 'china-menino', label: '🇨🇳 China 🧢', minLevel: 1, paid: true, price: 'R$ 4,99' },
   { id: 'halloween', label: '🎃 Halloween', minLevel: 4 },
   { id: 'natal', label: '🎄 Natal', minLevel: 1, seasonal: { start: [12, 24], end: [12, 28], seasonLabel: '24 a 28 de dezembro', shortLabel: '24–28 dez', opensLabel: '24 de dezembro' } },
-  { id: 'ano-novo', label: '🥂 Ano Novo', minLevel: 1, seasonal: { start: [12, 26], end: [1, 2], seasonLabel: '26 de dezembro a 2 de janeiro', shortLabel: '26 dez–2 jan', opensLabel: '26 de dezembro' } },
+  { id: 'ano-novo', label: '🥂 Ano Novo', minLevel: 1, seasonal: { start: [12, 31], end: [1, 2], seasonLabel: '31 de dezembro a 2 de janeiro', shortLabel: '31 dez–2 jan', opensLabel: '31 de dezembro' } },
   { id: 'herois', label: '🦸 Heróis', minLevel: 1, paid: true, price: 'R$ 4,99', animated: true },
   { id: 'meus-signos', label: '✨ Meus signos', minLevel: 1, signos: true },
 ];
@@ -4262,7 +4262,7 @@ const PHOTO_EFFECTS = [
   { id: 'premium-brasil-luxo', label: 'Brasil luxo Premium', short: 'Brasil luxo', icon: '🇧🇷', premium: true, price: 'R$ 4,99' },
   // Efeitos SAZONAIS (wilton, 2026-12-10): mesmo pique das figurinhas
   // sazonais, gratis so nos dias do evento, sem misturar as janelas:
-  // Natal 24-28 dez; Ano Novo 26 dez-2 jan. Fora da janela, cadeado
+  // Natal 24-28 dez; Ano Novo 31 dez-2 jan. Fora da janela, cadeado
   // com a data. Dono/Ana/Jo: sempre aberto.
   { id: 'natal-neve', label: 'Natal Neve', short: 'Neve', icon: '❄️', minLevel: 1, seasonal: 'natal' },
   { id: 'natal-arvore', label: 'Natal Árvore', short: 'Árvore', icon: '🎄', minLevel: 1, seasonal: 'natal' },
@@ -4275,7 +4275,7 @@ const PHOTO_EFFECTS = [
 // Janelas dos efeitos sazonais (mesmas das figurinhas, America/Sao_Paulo).
 const SEASONAL_PHOTO_EFFECT_WINDOWS = {
   natal: { label: '🎄 Natal', start: [12, 24], end: [12, 28], seasonLabel: '24 a 28 de dezembro', shortLabel: '24–28 dez', opensLabel: '24 de dezembro' },
-  'ano-novo': { label: '🥂 Ano Novo', start: [12, 26], end: [1, 2], seasonLabel: '26 de dezembro a 2 de janeiro', shortLabel: '26 dez–2 jan', opensLabel: '26 de dezembro' },
+  'ano-novo': { label: '🥂 Ano Novo', start: [12, 31], end: [1, 2], seasonLabel: '31 de dezembro a 2 de janeiro', shortLabel: '31 dez–2 jan', opensLabel: '31 de dezembro' },
 };
 function seasonalPhotoEffectWindow(effect) {
   return (effect && effect.seasonal && SEASONAL_PHOTO_EFFECT_WINDOWS[effect.seasonal]) || null;

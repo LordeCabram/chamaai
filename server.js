@@ -183,7 +183,7 @@ function publicMessage(m) {
 // Natal e Ano Novo são SAZONAIS (wilton, 2026-12-10): liberados de
 // acordo com os dias deles, grátis na época — Natal de
 // 24 a 28 de dezembro (libera só dia 24, fecha dia 28); Ano Novo de
-// 26 de dezembro a 2 de janeiro (fecha dia 2, dia 3 já bloqueado).
+// 31 de dezembro a 2 de janeiro (fecha dia 2, dia 3 já bloqueado).
 // Fora da época, 403 com a data de liberação.
 // Heróis (wilton, 2026-12-10): pasta paga ANIMADA, sem os nomes na
 // arte; o herói do megafone é amostra grátis para todos, os outros
@@ -474,8 +474,8 @@ const SEASONAL_STICKER_KITS = {
     seasonLabel: '24 a 28 de dezembro', opensLabel: '24 de dezembro',
   },
   'ano-novo': {
-    label: '🥂 Ano Novo', start: { month: 12, day: 26 }, end: { month: 1, day: 2 },
-    seasonLabel: '26 de dezembro a 2 de janeiro', opensLabel: '26 de dezembro',
+    label: '🥂 Ano Novo', start: { month: 12, day: 31 }, end: { month: 1, day: 2 },
+    seasonLabel: '31 de dezembro a 2 de janeiro', opensLabel: '31 de dezembro',
   },
 };
 function seasonalKitOf(sticker) {
@@ -645,7 +645,7 @@ const PHOTO_EFFECTS = [
   { id: 'premium-brasil-luxo', label: 'Brasil luxo Premium', premium: true, price: 'R$ 4,99' },
   // Efeitos SAZONAIS de camera/foto (wilton, 2026-12-10): mesmo pique
   // das figurinhas sazonais, gratis so nos dias do evento, sem misturar
-  // as janelas: Natal 24 a 28 de dezembro; Ano Novo 26 de dezembro a
+  // as janelas: Natal 24 a 28 de dezembro; Ano Novo 31 de dezembro a
   // 2 de janeiro (janelas SEASONAL_STICKER_KITS, America/Sao_Paulo).
   // Fora da janela, 403 com a data. Dono/Ana/Jo: sempre aberto.
   { id: 'natal-neve', label: 'Natal Neve', minLevel: 1, seasonal: 'natal' },
