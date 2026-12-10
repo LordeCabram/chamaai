@@ -190,6 +190,7 @@
         <button type="button" class="btn small" data-filter="vivo">Vivo</button>
       </div>
       <div class="muted">Efeito pra chamar atenção: 📣</div>
+      <p id="photo-baked-effect" class="muted hidden"></p>
       <div class="row wrap" id="photo-effects"></div>
       <label>Legenda (opcional)<input id="photo-caption" type="text" maxlength="200" placeholder="Escreva uma legenda…"></label>
       <label class="check"><input type="checkbox" id="photo-to-gallery" checked> Galeria do perfil</label>
@@ -649,8 +650,10 @@
     <p id="camera-hint" class="muted">Enquadre e toque em 📸 Tirar foto.</p>
     <div class="camera-stage">
       <video id="camera-video" autoplay playsinline muted aria-label="Prévia da câmera"></video>
+      <canvas id="camera-effect-overlay" aria-hidden="true"></canvas>
       <img id="camera-shot" class="hidden" alt="Foto tirada, aguardando confirmação">
     </div>
+    <div id="camera-effects" class="camera-effects hidden" role="group" aria-label="Efeitos da câmera do álbum"></div>
     <p id="camera-error" class="error hidden" role="alert"></p>
     <div class="row wrap camera-actions">
       <button id="btn-camera-flip" class="btn" type="button">🔄 Virar câmera</button>

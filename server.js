@@ -594,8 +594,8 @@ function winkTooSoon(userId) {
   }
   return false;
 }
-// Efeitos de foto (regra do wilton, 2026-12-10): os 6 primeiros livres
-// para todos; anime/borboleta/neon/preto e branco desbloqueiam por nível
+// Efeitos de foto (regra do wilton, 2026-12-10): os primeiros livres
+// para todos (incl. confete); os demais desbloqueiam por nível
 // (missões). O efeito vai gravado na imagem no cliente, mas o cliente
 // manda o id junto e o servidor valida o nível aqui. Dono: tudo liberado.
 const PHOTO_EFFECTS = [
@@ -605,10 +605,15 @@ const PHOTO_EFFECTS = [
   { id: 'estrela', label: 'Brilho de estrela', minLevel: 1 },
   { id: 'megafone', label: 'Megafone OU OU OU', minLevel: 1 },
   { id: 'retro', label: 'Retrô anos 2000', minLevel: 1 },
-  { id: 'anime', label: 'Anime', minLevel: 5 },
-  { id: 'borboleta', label: 'Borboletas', minLevel: 4 },
-  { id: 'neon', label: 'Neon', minLevel: 3 },
+  { id: 'confete', label: 'Confete de festa', minLevel: 1 },
   { id: 'pb', label: 'Preto e branco', minLevel: 2 },
+  { id: 'gelo', label: 'Gelo e neve', minLevel: 2 },
+  { id: 'neon', label: 'Neon', minLevel: 3 },
+  { id: 'borboleta', label: 'Borboletas', minLevel: 4 },
+  { id: 'ouro', label: 'Ouro luxo', minLevel: 4 },
+  { id: 'anime', label: 'Anime', minLevel: 5 },
+  { id: 'galaxia', label: 'Galáxia', minLevel: 5 },
+  { id: 'diamante', label: 'Diamante Lenda', minLevel: 6 },
 ];
 function photoEffectById(id) { return PHOTO_EFFECTS.find((e) => e.id === id) || null; }
 // Liberação temporária a pedido do dono (wilton, 2026-12-10): TODOS os

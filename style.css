@@ -2971,11 +2971,25 @@ button.profile-status-card { cursor: pointer; font: inherit; }
   background: #04161d; border-radius: 16px; overflow: hidden;
   aspect-ratio: 3 / 4; max-height: 58dvh; margin: 0 auto;
   display: flex; align-items: center; justify-content: center;
+  position: relative;
 }
 #camera-video, #camera-shot {
   width: 100%; height: 100%; object-fit: cover; display: block;
 }
 #camera-video.camera-mirror { transform: scaleX(-1); }
+/* Camada do efeito ao vivo sobre a prévia da câmera do álbum ✨ */
+#camera-effect-overlay {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  pointer-events: none;
+}
+/* Carrossel de efeitos da câmera: rolagem lateral, chip por efeito */
+.camera-effects {
+  display: flex; gap: 8px; overflow-x: auto; padding: 10px 2px 4px;
+  scrollbar-width: thin; -webkit-overflow-scrolling: touch;
+}
+.camera-effects.hidden { display: none; }
+.camera-effect-chip { flex: 0 0 auto; white-space: nowrap; border-radius: 999px; }
+.camera-effect-chip:disabled { opacity: .55; }
 .camera-actions { justify-content: center; }
 .camera-actions .btn { flex: 1 1 auto; }
 .photo-source-row { margin: 10px 0; }
