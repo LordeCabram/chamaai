@@ -2487,8 +2487,24 @@ function renderCameraEffects() {
     && cameraState.mode !== 'shot' && cameraState.mode !== 'error';
   box.classList.toggle('hidden', !show);
   if (cameraState.target === 'post') {
-    box.innerHTML = photoEffectsHtml(levelOf(state.me), cameraState.effect,
-      cameraEffectsUnlocked(), 'data-camera-effect', true);
+    // Bolinhas de efeito embaixo da câmera tela cheia (design do
+    // wilton): círculo com o ícone, nome curtinho embaixo, cadeado
+    // no cantinho do bloqueado (toque explica o nível) e anel no
+    // escolhido. Rolagem lateral, escolher a dedo.
+    const level = levelOf(state.me);
+    const unlockedAll = cameraEffectsUnlocked();
+    const ball = (id, icon, label, locked, minLevel) =>
+      `<button type="button" class="camera-effect-ball${cameraState.effect === id ? ' selected' : ''}${locked ? ' locked' : ''}" ` +
+      `data-camera-effect="${id}" aria-pressed="${cameraState.effect === id}" ` +
+      `aria-label="Efeito ${label}${locked ? `, bloqueado, desbloqueia no nível ${minLevel}` : ''}">` +
+      `<span class="ball-icon">${icon}</span>` +
+      (locked ? '<span class="ball-lock">🔒</span>' : '') +
+      `<span class="ball-label">${label}</span></button>`;
+    box.innerHTML = ball('none', '🚫', 'Sem', false, 1) + PHOTO_EFFECTS.map((e) =>
+      ball(e.id, e.icon, e.short || e.label,
+        !unlockedAll && level < (e.minLevel || 1), e.minLevel || 1)).join('');
+    const sel = box.querySelector('.camera-effect-ball.selected');
+    if (sel && sel.scrollIntoView) sel.scrollIntoView({ block: 'nearest', inline: 'center' });
   }
 }
 function drawCameraEffectOverlay(now) {
@@ -2640,6 +2656,9 @@ function openCamera(target, galleryInput) {
   cameraState.effect = 'none'; // cada abertura começa sem efeito
   if (target === 'post') loadMegaphoneSticker(); // pronto pro efeito 📣
   $('camera-title').textContent = CAMERA_TITLES[target];
+  // Álbum: câmera tela cheia, selfie cobrindo o celular e bolinhas
+  // de efeito embaixo (design do wilton, 2026-12-10).
+  $('camera-modal').classList.toggle('camera-fullscreen', target === 'post');
   $('camera-modal').classList.remove('hidden');
   startCamera();
 }
@@ -2652,6 +2671,7 @@ function closeCamera() {
   cameraState.shotBlob = null;
   if (cameraState.shotUrl) { URL.revokeObjectURL(cameraState.shotUrl); cameraState.shotUrl = ''; }
   $('camera-modal').classList.add('hidden');
+  $('camera-modal').classList.remove('camera-fullscreen');
 }
 function snapCameraPhoto() {
   const video = $('camera-video');
@@ -2717,7 +2737,7 @@ document.addEventListener('click', (ev) => {
 });
 $('camera-effects').addEventListener('click', (ev) => {
   const btn = ev.target.closest('[data-camera-effect]');
-  if (!btn || btn.disabled) return;
+  if (!btn) return;
   setCameraEffect(btn.dataset.cameraEffect);
 });
 $('btn-camera-snap').addEventListener('click', snapCameraPhoto);

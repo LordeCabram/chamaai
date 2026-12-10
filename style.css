@@ -2993,3 +2993,113 @@ button.profile-status-card { cursor: pointer; font: inherit; }
 .camera-actions { justify-content: center; }
 .camera-actions .btn { flex: 1 1 auto; }
 .photo-source-row { margin: 10px 0; }
+
+/* Câmera do álbum em TELA CHEIA 📷 (design do wilton, 2026-12-10):
+   selfie cobrindo o celular inteiro, embaixo só as bolinhas de
+   efeito pra escolher a dedo, tirar grande no meio e virar/fechar
+   discretos nos cantos. Perfil/capa/grupo seguem no cartão. */
+#camera-modal.camera-fullscreen { padding: 0; background: #000; }
+#camera-modal.camera-fullscreen .camera-card {
+  width: 100vw; max-width: none; height: 100dvh; max-height: none;
+  margin: 0; padding: 0; border-radius: 0; overflow: hidden;
+  position: relative; background: #000;
+}
+#camera-modal.camera-fullscreen .camera-stage {
+  position: absolute; inset: 0; aspect-ratio: auto; max-height: none;
+  border-radius: 0; margin: 0;
+}
+#camera-modal.camera-fullscreen #camera-title,
+#camera-modal.camera-fullscreen #camera-hint {
+  position: absolute; left: 0; right: 0; z-index: 3; text-align: center;
+  color: #fff; text-shadow: 0 1px 8px rgba(0,0,0,.8); pointer-events: none;
+}
+#camera-modal.camera-fullscreen #camera-title {
+  top: calc(10px + env(safe-area-inset-top)); margin: 0; font-size: 17px;
+}
+#camera-modal.camera-fullscreen #camera-hint {
+  top: calc(38px + env(safe-area-inset-top)); margin: 0; font-size: 13px; opacity: .92;
+}
+#camera-modal.camera-fullscreen #camera-error {
+  position: absolute; left: 16px; right: 16px; top: 30%; z-index: 4;
+  background: rgba(4,22,29,.88); color: #fff; border-radius: 14px;
+  padding: 14px; text-align: center;
+}
+/* Bolinhas de efeito: fileira rolável colada embaixo, sobre o vídeo */
+#camera-modal.camera-fullscreen .camera-effects {
+  position: absolute; left: 0; right: 0; z-index: 3;
+  bottom: calc(118px + env(safe-area-inset-bottom));
+  padding: 6px 14px; gap: 12px; scrollbar-width: none;
+  background: linear-gradient(transparent, rgba(0,0,0,.45));
+}
+#camera-modal.camera-fullscreen .camera-effects::-webkit-scrollbar { display: none; }
+.camera-effect-ball {
+  flex: 0 0 auto; width: 58px; padding: 0; border: none; background: none;
+  display: flex; flex-direction: column; align-items: center; gap: 3px;
+  cursor: pointer; position: relative; color: #fff;
+  -webkit-tap-highlight-color: transparent;
+}
+.camera-effect-ball .ball-icon {
+  width: 52px; height: 52px; border-radius: 50%; font-size: 25px;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(4,22,29,.55); border: 2px solid rgba(255,255,255,.55);
+  backdrop-filter: blur(2px);
+}
+.camera-effect-ball.selected .ball-icon {
+  border-color: #ffd60a; border-width: 3px;
+  box-shadow: 0 0 0 2px rgba(0,0,0,.35), 0 0 14px rgba(255,214,10,.75);
+  transform: scale(1.08);
+}
+.camera-effect-ball .ball-label {
+  font-size: 10.5px; font-weight: 700; line-height: 1.1; max-width: 60px;
+  text-align: center; text-shadow: 0 1px 5px rgba(0,0,0,.9);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.camera-effect-ball.selected .ball-label { color: #ffd60a; }
+.camera-effect-ball.locked .ball-icon { filter: saturate(.45) brightness(.8); }
+.camera-effect-ball .ball-lock {
+  position: absolute; top: -2px; right: 1px; font-size: 13px;
+  text-shadow: 0 1px 4px rgba(0,0,0,.9);
+}
+/* Barra de baixo: galeria | TIRAR grande | virar; fechar no canto */
+#camera-modal.camera-fullscreen .camera-actions {
+  position: absolute; left: 0; right: 0; z-index: 3;
+  bottom: calc(14px + env(safe-area-inset-bottom));
+  display: flex; align-items: center; justify-content: center; gap: 34px;
+  padding: 0 20px;
+}
+#camera-modal.camera-fullscreen .camera-actions .btn { flex: 0 0 auto; }
+#camera-modal.camera-fullscreen .camera-actions .btn-label { display: none; }
+#camera-modal.camera-fullscreen #btn-camera-snap {
+  order: 2; width: 78px; height: 78px; border-radius: 50%; font-size: 34px;
+  border: 4px solid #fff; box-shadow: 0 4px 18px rgba(0,0,0,.55);
+  display: flex; align-items: center; justify-content: center; padding: 0;
+}
+#camera-modal.camera-fullscreen #btn-camera-snap:disabled { opacity: .45; }
+#camera-modal.camera-fullscreen #btn-camera-gallery { order: 1; }
+#camera-modal.camera-fullscreen #btn-camera-flip { order: 3; }
+#camera-modal.camera-fullscreen #btn-camera-gallery,
+#camera-modal.camera-fullscreen #btn-camera-flip {
+  width: 52px; height: 52px; border-radius: 50%; font-size: 23px; padding: 0;
+  background: rgba(4,22,29,.55); color: #fff;
+  border: 2px solid rgba(255,255,255,.5);
+  display: flex; align-items: center; justify-content: center;
+}
+#camera-modal.camera-fullscreen #btn-camera-flip:disabled { opacity: .4; }
+#camera-modal.camera-fullscreen #btn-camera-cancel {
+  position: fixed; z-index: 4;
+  top: calc(10px + env(safe-area-inset-top)); right: 12px;
+  width: 42px; height: 42px; border-radius: 50%; font-size: 17px; padding: 0;
+  background: rgba(4,22,29,.55); color: #fff;
+  border: 2px solid rgba(255,255,255,.45);
+  display: flex; align-items: center; justify-content: center;
+}
+/* Foto tirada: usar/refazer grandes embaixo, sem bolinhas */
+#camera-modal.camera-fullscreen #btn-camera-use,
+#camera-modal.camera-fullscreen #btn-camera-retake {
+  order: 2; border-radius: 999px; padding: 15px 26px; font-size: 16px;
+}
+#camera-modal.camera-fullscreen #btn-camera-retake {
+  order: 1; background: rgba(4,22,29,.65); color: #fff;
+  border: 2px solid rgba(255,255,255,.5);
+}
+#camera-modal.camera-fullscreen .hidden { display: none !important; }
