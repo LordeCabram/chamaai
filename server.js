@@ -1981,8 +1981,8 @@ function ownProfile(u) {
     nameBarsUnlocked: hasFullAccess(u),
     // Cliente usa para não mostrar cadeado nenhum (dono e Ana).
     fullAccessUnlocked: hasFullAccess(u),
-    // Painel do dono 👑 (wilton, 2026-12-10): SÓ a conta do dono,
-    // nem a Ana. Cliente só mostra a seção com isto true; o
+    // Base do dono 👑 (wilton, 2026-12-10): SÓ a conta do dono,
+    // nem a Ana. Cliente só mostra a aba 👑 Base com isto true; o
     // servidor nega o endpoint pra qualquer outra conta.
     isOwner: isOwnerAccount(u),
     animalEffects: animalEffectsPayload(u), // 🐾 só no próprio perfil
@@ -2379,43 +2379,100 @@ app.get('/api/me', auth, (req, res) => {
   res.json({ user: ownProfile(req.user) });
 });
 
-// Painel do dono 👑 (pedido do wilton, 2026-12-10): só a conta do
-// dono vê quais perfis já foram criados no ChamaAí — apelido, foto,
-// nível, online e data de criação. SEM e-mail, senha/hash, data de
-// nascimento, pontos (privados) nem localização. Ana NÃO entra:
-// liberação total dela é de itens, não de painel. Outra conta = 403,
-// sem login = 401 (auth). Ordem: conta mais antiga primeiro.
+// Base do dono 👑 (pedido do wilton, 2026-12-10): aba diferenciada
+// no canto, só a conta do dono — nem a Ana (liberação total dela é
+// de itens, não de base). Mostra quantas contas/perfis já entraram,
+// quem está online, por quem cada conta foi encaminhada (convite 🎁)
+// ou se entrou direto, e o ranking de quem divulga mais (convidados
+// pelo link). SEM e-mail, senha/hash, data de nascimento, pontos
+// (privados) nem localização — só apelido/foto/nível/online/data e
+// o apelido de quem encaminhou. Outra conta = 403, sem login = 401.
+// Perfis em ordem de criação (mais antigo primeiro); ranking por
+// convidados (mais primeiro).
 app.get('/api/owner/profiles', auth, (req, res) => {
   if (!isOwnerAccount(req.user)) {
-    return res.status(403).json({ error: 'Painel só do dono do ChamaAí. 👑' });
+    return res.status(403).json({ error: 'Base só do dono do ChamaAí. 👑' });
   }
-  const profiles = db.users
+  const users = db.users
     .filter((u) => u && typeof u.id === 'string')
     .slice()
-    .sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')))
-    .map((u) => {
-      ensureOwnerLevel(u);
-      const lvl = levelForPoints(u.points);
-      const created = typeof u.createdAt === 'string' && !Number.isNaN(Date.parse(u.createdAt))
-        ? u.createdAt : null;
-      return {
-        id: u.id,
-        nickname: typeof u.nickname === 'string' ? u.nickname.slice(0, 80) : '',
-        avatar: cleanAvatar(u),
-        level: lvl.level,
-        levelName: lvl.name,
-        border: borderLevelOf(u),
-        stateBorder: stateBorderOf(u),
-        online: online.has(u.id),
-        status: online.has(u.id) ? (STATUSES.includes(u.status) ? u.status : 'online') : 'offline',
-        createdAt: created,
-        followersCount: followersCountOf(u.id),
-      };
-    });
+    .sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')));
+  const byId = new Map(users.map((u) => [u.id, u]));
+  // Encaminhamento válido = convite confirmado no cadastro
+  // (invitedById + inviteRewarded, como no contador de convidados),
+  // de outra conta que ainda existe. O resto entrou direto.
+  const inviterOf = (u) => {
+    if (!u || u.inviteRewarded !== true || !u.invitedById || u.invitedById === u.id) return null;
+    return byId.get(u.invitedById) || null;
+  };
+  const invitedCount = new Map();
+  const lastInvitedAt = new Map();
+  for (const u of users) {
+    const inviter = inviterOf(u);
+    if (!inviter) continue;
+    invitedCount.set(inviter.id, (invitedCount.get(inviter.id) || 0) + 1);
+    const created = typeof u.createdAt === 'string' && !Number.isNaN(Date.parse(u.createdAt))
+      ? u.createdAt : null;
+    if (created && (!lastInvitedAt.has(inviter.id) || created > lastInvitedAt.get(inviter.id))) {
+      lastInvitedAt.set(inviter.id, created);
+    }
+  }
+  const profiles = users.map((u) => {
+    ensureOwnerLevel(u);
+    const lvl = levelForPoints(u.points);
+    const created = typeof u.createdAt === 'string' && !Number.isNaN(Date.parse(u.createdAt))
+      ? u.createdAt : null;
+    const inviter = inviterOf(u);
+    return {
+      id: u.id,
+      nickname: typeof u.nickname === 'string' ? u.nickname.slice(0, 80) : '',
+      avatar: cleanAvatar(u),
+      level: lvl.level,
+      levelName: lvl.name,
+      border: borderLevelOf(u),
+      stateBorder: stateBorderOf(u),
+      online: online.has(u.id),
+      status: online.has(u.id) ? (STATUSES.includes(u.status) ? u.status : 'online') : 'offline',
+      createdAt: created,
+      followersCount: followersCountOf(u.id),
+      invitedCount: invitedCount.get(u.id) || 0,
+      // Por quem foi encaminhada 🎁 — só apelido/foto, sem dado pessoal.
+      invitedBy: inviter ? {
+        id: inviter.id,
+        nickname: typeof inviter.nickname === 'string' ? inviter.nickname.slice(0, 80) : '',
+        avatar: cleanAvatar(inviter),
+      } : null,
+      source: inviter ? 'convite' : 'direto',
+    };
+  });
+  // Ranking de divulgadores 📣: quem trouxe mais gente pelo convite.
+  // Empate: quem fechou o último convite antes vem primeiro.
+  const ranking = profiles
+    .filter((p) => p.invitedCount > 0)
+    .slice()
+    .sort((a, b) => (b.invitedCount - a.invitedCount)
+      || String(lastInvitedAt.get(a.id) || '').localeCompare(String(lastInvitedAt.get(b.id) || ''))
+      || a.nickname.localeCompare(b.nickname))
+    .map((p, i) => ({
+      rank: i + 1,
+      id: p.id,
+      nickname: p.nickname,
+      avatar: p.avatar,
+      level: p.level,
+      levelName: p.levelName,
+      online: p.online,
+      followersCount: p.followersCount,
+      invitedCount: p.invitedCount,
+      lastInvitedAt: lastInvitedAt.get(p.id) || null,
+    }));
+  const referredCount = profiles.filter((p) => p.source === 'convite').length;
   res.json({
     total: profiles.length,
     onlineCount: profiles.filter((p) => p.online).length,
+    referredCount,
+    directCount: profiles.length - referredCount,
     profiles,
+    ranking,
   });
 });
 

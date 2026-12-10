@@ -83,6 +83,7 @@
        topo, cartão do perfil grande e opções na barra inferior. -->
   <div class="app-brand" aria-label="ChamaAí"><span id="brand-flame" class="brand-flame" aria-hidden="true">🔥</span>Chama<span class="brand-ai">Aí</span>
     <button id="flame-alert" class="flame-alert hidden" type="button" aria-label="Aviso novo: tocar para abrir"></button>
+    <button id="btn-base" class="hidden" type="button" aria-label="Base do dono: perfis criados, encaminhamentos e ranking de divulgação">👑<span class="base-btn-label">Base</span></button>
     <button id="btn-shop" type="button" aria-label="Loja do ChamaAí: figurinhas, fundos, emojis premium, bordas e efeitos">🛒<span class="shop-btn-label">Loja</span></button>
     <button id="btn-bell" type="button" aria-label="Notificações: mensagens não lidas e pedidos de contato">🔔<span id="bell-badge" class="bell-badge hidden"></span></button>
   </div>
@@ -411,6 +412,24 @@
     <div id="shop-effects" class="shop-grid"></div>
   </div>
 
+  <!-- Base do dono 👑 (wilton, 2026-12-10): aba diferenciada no
+       canto (topo), só a conta do dono vê o botão. Perfis que
+       entraram, total/online, por quem cada conta foi encaminhada
+       (convite) ou se entrou direto, e ranking de quem divulga
+       mais. Sem e-mail nem dado pessoal de ninguém. -->
+  <div id="tab-base" class="tab-page hidden">
+    <h3 class="base-title">👑 Base do ChamaAí</h3>
+    <p class="muted">Só você vê esta aba, dono. Quem já entrou, por quem foi encaminhado e quem está divulgando mais — sem e-mail nem dado pessoal de ninguém. 🔒</p>
+    <div id="base-stats"><p class="muted">Carregando a base… 👑</p></div>
+    <h3>📣 Ranking de divulgação</h3>
+    <p class="muted">Quem trouxe mais gente pelo link de convite 🎁. Quem divulga mais, ganha mais moral.</p>
+    <div id="base-ranking"><p class="muted">Carregando ranking… 📣</p></div>
+    <h3>👥 Perfis que entraram</h3>
+    <p class="muted">Do mais antigo pro mais novo, com quem encaminhou cada conta.</p>
+    <div id="owner-profiles"><p class="muted">Carregando perfis… 👑</p></div>
+    <button id="btn-owner-refresh" class="btn" type="button">🔄 Atualizar base</button>
+  </div>
+
   <!-- Radar -->
   <div id="tab-radar" class="tab-page hidden">
     <!-- Procurar por nome/apelido também no radar (wilton, 2026-12-10) -->
@@ -582,12 +601,6 @@
     </label>
     <h3>🎁 Convidar e ganhar</h3>
     <div id="invite-box"></div>
-    <div id="owner-panel" class="hidden">
-      <h3>👑 Painel do dono</h3>
-      <p class="muted">Perfis já criados no ChamaAí — só você vê esta lista. Sem e-mail nem senha de ninguém.</p>
-      <div id="owner-profiles"><p class="muted">Carregando perfis… 👑</p></div>
-      <button id="btn-owner-refresh" class="btn" type="button">🔄 Atualizar lista</button>
-    </div>
     <h3>🖼️ Moldura do cartão</h3>
     <p class="muted">Moldura com efeito no cartão grande do seu perfil. Tabela de recompensas: destrava por seguidores 👥 — Fogo 10, Gelo 25, Raio 50, Ouro 100, Diamante 250, Brasil 500 — ou na 🛒 Loja. Seus pontos são privados: só você vê.</p>
     <div id="card-frame-picker" class="background-picker"></div>

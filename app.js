@@ -2131,12 +2131,14 @@ function renderInviteBox() {
   });
 }
 
-// ---------- Painel do dono 👑 (wilton, 2026-12-10) ----------
-// Só a conta do dono (state.me.isOwner, vindo do servidor) vê a
-// lista de perfis criados; nem a Ana. O servidor nega o endpoint
-// pra qualquer outra conta (403) — esconder aqui é só visual.
-// Mostra apelido, foto, nível, online e data de criação.
-// Nunca e-mail/senha: o servidor nem manda.
+// ---------- Base do dono 👑 (wilton, 2026-12-10) ----------
+// Aba diferenciada no canto (botão 👑 Base no topo), fora do perfil
+// pra não bagunçar. Só a conta do dono (state.me.isOwner, vindo do
+// servidor) vê o botão; nem a Ana. O servidor nega o endpoint pra
+// qualquer outra conta (403) — esconder aqui é só visual.
+// Mostra total/online, perfis que entraram com quem encaminhou cada
+// conta (convite 🎁) ou "entrou direto", e o ranking de quem
+// divulga mais. Nunca e-mail/senha: o servidor nem manda.
 function ownerProfileDateLabel(createdAt) {
   const t = createdAt ? Date.parse(createdAt) : NaN;
   if (Number.isNaN(t)) return 'data não registrada';
@@ -2144,40 +2146,85 @@ function ownerProfileDateLabel(createdAt) {
     timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric',
   });
 }
+function ownerSourceLabel(p) {
+  const by = p && p.invitedBy;
+  if (by && (p.source === 'convite' || by.nickname)) {
+    return `🎁 Encaminhado por ${by.nickname ? by.nickname : '(sem apelido)'}`;
+  }
+  return '📣 Entrou direto';
+}
 function ownerProfileRowHtml(p) {
   const online = !!(p && p.online);
+  const invited = Number(p && p.invitedCount) || 0;
   return `<li class="owner-profile">
     <span class="avatar owner-avatar ${levelClass(p)}">${avatarHtml(p)}</span>
     <span class="owner-profile-main">
       <strong>${esc(p && p.nickname ? p.nickname : '(sem apelido)')}</strong>
-      <span class="muted">Nv ${Number(p && p.level) || 1} ${esc(p && p.levelName ? p.levelName : '')} · 👥 ${Number(p && p.followersCount) || 0} seguidores</span>
+      <span class="muted">Nv ${Number(p && p.level) || 1} ${esc(p && p.levelName ? p.levelName : '')} · 👥 ${Number(p && p.followersCount) || 0} seguidores${invited ? ` · 🎁 ${invited} ${invited === 1 ? 'convidado' : 'convidados'}` : ''}</span>
+      <span class="owner-source">${esc(ownerSourceLabel(p))}</span>
       <span class="muted">Criado em ${esc(ownerProfileDateLabel(p && p.createdAt))}</span>
+    </span>
+    <span class="owner-online ${online ? 'on' : 'off'}">${online ? '🟢 online' : '⚪ offline'}</span>
+  </li>`;
+}
+function ownerRankingRowHtml(r) {
+  const online = !!(r && r.online);
+  const invited = Number(r && r.invitedCount) || 0;
+  const medal = ['🥇', '🥈', '🥉'][(Number(r && r.rank) || 1) - 1] || '📣';
+  return `<li class="owner-profile owner-rank">
+    <span class="owner-rank-pos">${medal} ${Number(r && r.rank) || ''}º</span>
+    <span class="avatar owner-avatar ${levelClass(r)}">${avatarHtml(r)}</span>
+    <span class="owner-profile-main">
+      <strong>${esc(r && r.nickname ? r.nickname : '(sem apelido)')}</strong>
+      <span class="muted">🎁 ${invited} ${invited === 1 ? 'pessoa encaminhada' : 'pessoas encaminhadas'} · 👥 ${Number(r && r.followersCount) || 0} seguidores</span>
+      <span class="muted">Último convite em ${esc(ownerProfileDateLabel(r && r.lastInvitedAt))}</span>
     </span>
     <span class="owner-online ${online ? 'on' : 'off'}">${online ? '🟢 online' : '⚪ offline'}</span>
   </li>`;
 }
 async function loadOwnerProfiles() {
   const box = $('owner-profiles');
+  const stats = $('base-stats');
+  const rankingBox = $('base-ranking');
   if (!box || !(state.me && state.me.isOwner)) return;
   box.innerHTML = '<p class="muted">Carregando perfis… 👑</p>';
+  if (stats) stats.innerHTML = '<p class="muted">Carregando a base… 👑</p>';
+  if (rankingBox) rankingBox.innerHTML = '<p class="muted">Carregando ranking… 📣</p>';
   try {
     const data = await api('/api/owner/profiles');
     const profiles = Array.isArray(data.profiles) ? data.profiles : [];
-    box.innerHTML = `
-      <div class="invite-count">👑 ${data.total ?? profiles.length} ${(data.total ?? profiles.length) === 1 ? 'perfil criado' : 'perfis criados'} · 🟢 ${data.onlineCount || 0} online agora</div>
-      ${profiles.length
-        ? `<ul class="owner-profiles">${profiles.map(ownerProfileRowHtml).join('')}</ul>`
-        : '<p class="muted">Nenhum perfil criado ainda.</p>'}`;
+    const ranking = Array.isArray(data.ranking) ? data.ranking : [];
+    const total = data.total ?? profiles.length;
+    const referred = data.referredCount ?? profiles.filter((p) => p.source === 'convite').length;
+    const direct = data.directCount ?? (total - referred);
+    if (stats) {
+      stats.innerHTML = `<div class="base-stats">
+        <div class="base-stat"><strong>${total}</strong><span>${total === 1 ? 'conta criada' : 'contas criadas'}</span></div>
+        <div class="base-stat"><strong>🟢 ${data.onlineCount || 0}</strong><span>online agora</span></div>
+        <div class="base-stat"><strong>🎁 ${referred}</strong><span>por convite</span></div>
+        <div class="base-stat"><strong>📣 ${direct}</strong><span>entraram direto</span></div>
+      </div>`;
+    }
+    if (rankingBox) {
+      rankingBox.innerHTML = ranking.length
+        ? `<ul class="owner-profiles">${ranking.map(ownerRankingRowHtml).join('')}</ul>`
+        : '<p class="muted">Ninguém encaminhou ninguém ainda. Quando o pessoal divulgar pelo link de convite, o ranking aparece aqui. 📣</p>';
+    }
+    box.innerHTML = profiles.length
+      ? `<ul class="owner-profiles">${profiles.map(ownerProfileRowHtml).join('')}</ul>`
+      : '<p class="muted">Nenhum perfil criado ainda.</p>';
   } catch (e) {
-    box.innerHTML = `<p class="muted">Não deu pra carregar a lista agora. ${esc(e && e.message ? e.message : '')}</p>`;
+    const msg = `<p class="muted">Não deu pra carregar a base agora. ${esc(e && e.message ? e.message : '')}</p>`;
+    box.innerHTML = msg;
+    if (stats) stats.innerHTML = msg;
+    if (rankingBox) rankingBox.innerHTML = '';
   }
 }
-function renderOwnerPanel() {
-  const panel = $('owner-panel');
-  if (!panel) return;
-  const isOwner = !!(state.me && state.me.isOwner);
-  panel.classList.toggle('hidden', !isOwner);
-  if (isOwner) loadOwnerProfiles();
+// Botão 👑 Base no canto: só aparece pra conta do dono.
+function renderOwnerBase() {
+  const btn = $('btn-base');
+  if (!btn) return;
+  btn.classList.toggle('hidden', !(state.me && state.me.isOwner));
 }
 const btnOwnerRefresh = $('btn-owner-refresh');
 if (btnOwnerRefresh) btnOwnerRefresh.addEventListener('click', loadOwnerProfiles);
@@ -2258,6 +2305,7 @@ $('btn-logout').addEventListener('click', () => {
   bellUnread = 0; bellDmUnread = 0; bellGroupUnread = 0; bellIncoming = 0;
   bellFirstUnreadId = null; bellFirstUnreadGroupId = null; knownIncomingIds = null;
   renderBell();
+  renderOwnerBase(); // state.me já é null: botão da Base some
   localStorage.removeItem('chamaai_token');
   applyBackground('azul-classico');
   $('app').classList.add('hidden');
@@ -2336,6 +2384,7 @@ function renderMe() {
   renderCardFramePicker();
   renderNameBarPicker();
   renderShop(); // selos da Loja 🛒 acompanham o que já está liberado
+  renderOwnerBase(); // botão 👑 Base só pro dono
 }
 
 // ---------- Minha borda (escolher entre as desbloqueadas) ----------
@@ -2515,7 +2564,6 @@ function openProfileEditor(targetId) {
   $('profile-birth').value = me.birthDay ? String(me.birthDay).padStart(2, '0') + '/' + String(me.birthMonth).padStart(2, '0') : '';
   renderZodiacBox();
   renderInviteBox();
-  renderOwnerPanel();
   renderCoverPicker();
   renderCardFramePicker();
   renderNameBarPicker();
@@ -2565,6 +2613,8 @@ $('flame-alert').addEventListener('click', () => {
 // Carrinho 🛒 no topo, do lado do sininho: abre a Loja. Fica em cima
 // pra não apertar a barra de baixo (5 itens com o fogo no meio).
 $('btn-shop').addEventListener('click', () => switchTab('shop'));
+// Botão 👑 Base no canto (só o dono vê): abre a base do aplicativo.
+$('btn-base').addEventListener('click', () => switchTab('base'));
 // Atalho no painel de figurinhas: pasta paga mora na Loja.
 $('dm-shop-shortcut').addEventListener('click', () => switchTab('shop'));
 // Sininho: leva pra conversa não lida ou pros pedidos pendentes.
@@ -3241,13 +3291,17 @@ document.addEventListener('click', (e) => {
 });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeFireMenu(); });
 function switchTab(name) {
+  // Base 👑 é só do dono: sem ser dono, nem a aba abre.
+  if (name === 'base' && !(state.me && state.me.isOwner)) name = 'contacts';
   closeFireMenu();
   document.querySelectorAll('#main-tabs .tab').forEach((t) => t.classList.toggle('active', t.dataset.tab === name));
   // Vídeo e Radar moram no botão de fogo: ele acende quando estão abertos.
   $('btn-fire').classList.toggle('active', name === 'video' || name === 'radar');
   // Loja mora no carrinho do topo: ele acende quando ela está aberta.
   $('btn-shop').classList.toggle('active', name === 'shop');
-  for (const page of ['contacts', 'radar', 'video', 'conversation', 'photos', 'missions', 'music', 'shop']) {
+  const btnBase = $('btn-base');
+  if (btnBase) btnBase.classList.toggle('active', name === 'base');
+  for (const page of ['contacts', 'radar', 'video', 'conversation', 'photos', 'missions', 'music', 'shop', 'base']) {
     $('tab-' + page).classList.toggle('hidden', page !== name);
   }
   // Saiu da conversa de texto: mensagem nova volta a contar como não lida.
@@ -3257,6 +3311,7 @@ function switchTab(name) {
   if (name === 'missions' && state.me) { loadMissions(); loadFlames(); }
   if (name === 'music' && state.me) loadMusicLibrary();
   if (name === 'shop') renderShop();
+  if (name === 'base') loadOwnerProfiles();
 }
 
 // ---------- Loja 🛒 ----------
