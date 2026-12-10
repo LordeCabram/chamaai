@@ -38,7 +38,7 @@ const STATUSES = ['online', 'ausente', 'ocupado'];
 const NAME_COLORS = ['', 'verde', 'amarelo', 'azul', 'vermelho', 'roxo', 'rosa', 'laranja'];
 
 // ---------- Banco em arquivo JSON (escrita atômica) ----------
-let db = { users: [], friendships: [], blocks: [], reports: [], messages: [], photos: [], flames: [], scoredFriendPairs: [], photoEffectGrants: {} };
+let db = { users: [], friendships: [], blocks: [], reports: [], messages: [], photos: [], flames: [], scoredFriendPairs: [], photoEffectGrants: {}, fullAccessGrants: {} };
 function loadDb() {
   try {
     fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -65,6 +65,12 @@ function loadDb() {
         photoEffectGrants: (parsed.photoEffectGrants && typeof parsed.photoEffectGrants === 'object'
           && !Array.isArray(parsed.photoEffectGrants))
           ? Object.fromEntries(Object.entries(parsed.photoEffectGrants)
+            .filter(([k, v]) => typeof k === 'string' && typeof v === 'string'))
+          : {},
+        // Liberação total amarrada ao id da conta (ver abaixo).
+        fullAccessGrants: (parsed.fullAccessGrants && typeof parsed.fullAccessGrants === 'object'
+          && !Array.isArray(parsed.fullAccessGrants))
+          ? Object.fromEntries(Object.entries(parsed.fullAccessGrants)
             .filter(([k, v]) => typeof k === 'string' && typeof v === 'string'))
           : {},
       };
@@ -153,7 +159,7 @@ const STICKERS = [
 function stickerById(id) { return STICKERS.find((s) => s.id === id) || null; }
 function canUseSticker(user, sticker) {
   if (!user || !sticker) return false;
-  if (isOwnerAccount(user)) return true; // dono: tudo liberado
+  if (hasFullAccess(user)) return true; // dono e Ana: tudo liberado
   ensureOwnerLevel(user);
   return levelForPoints(user.points || 0).level >= (sticker.minLevel || 1);
 }
@@ -181,7 +187,7 @@ function winkById(id) {
 }
 function canUseWink(user, wink) {
   if (!user || !wink) return false;
-  if (isOwnerAccount(user)) return true; // dono: tudo liberado
+  if (hasFullAccess(user)) return true; // dono e Ana: tudo liberado
   ensureOwnerLevel(user);
   return levelForPoints(user.points || 0).level >= (wink.minLevel || 1);
 }
@@ -257,8 +263,43 @@ function ensurePhotoEffectsUnlocked(u) {
   saveDb();
   return true;
 }
+// Liberação TOTAL (regra do wilton, 2026-12-10): tudo que for liberado
+// para ele (dono) também é liberado para a esposa dele, conta "Ana" —
+// nível Lenda permanente, bordas, fundos premium, efeitos, figurinhas,
+// winks e benefícios futuros desbloqueáveis. Mesmo mecanismo de
+// reivindicação por apelido dos efeitos: amarrado ao ID da conta na
+// primeira vez que ela entra como "Ana" (db.fullAccessGrants), só a
+// conta mais antiga com o apelido reivindica, xará futura não herda e
+// trocar de apelido depois não perde. Se a Ana já reivindicou os
+// efeitos de foto, aquela reivindicação vale aqui também. O Jó NÃO
+// entra nesta regra: continua só com os efeitos de foto liberados.
+const FULL_ACCESS_NICKNAMES = ['ana'];
+function ensureFullAccess(u) {
+  if (!u || typeof u.id !== 'string') return false;
+  if (u.fullAccessUnlocked === true) return true;
+  const key = normalizeNickname(u.nickname);
+  if (!FULL_ACCESS_NICKNAMES.includes(key)) return false;
+  if (!db.fullAccessGrants || typeof db.fullAccessGrants !== 'object'
+    || Array.isArray(db.fullAccessGrants)) db.fullAccessGrants = {};
+  const photoClaim = (db.photoEffectGrants && typeof db.photoEffectGrants === 'object')
+    ? db.photoEffectGrants[key] : null;
+  const claimedBy = db.fullAccessGrants[key] || photoClaim;
+  if (claimedBy && claimedBy !== u.id) return false; // já é de outra conta
+  const olderSameNickname = db.users.some((other) => other && other.id !== u.id
+    && normalizeNickname(other.nickname) === key
+    && String(other.createdAt || '') < String(u.createdAt || ''));
+  if (olderSameNickname) return false;
+  db.fullAccessGrants[key] = u.id;
+  u.fullAccessUnlocked = true;
+  u.photoEffectsUnlocked = true; // efeitos já eram dela; mantém coerente
+  saveDb();
+  return true;
+}
+function hasFullAccess(u) {
+  return isOwnerAccount(u) || ensureFullAccess(u);
+}
 function hasAllPhotoEffects(u) {
-  return isOwnerAccount(u) || ensurePhotoEffectsUnlocked(u);
+  return hasFullAccess(u) || ensurePhotoEffectsUnlocked(u);
 }
 function canUsePhotoEffect(user, effect) {
   if (!user || !effect) return false;
@@ -317,7 +358,7 @@ function ownedBackgroundsOf(u) {
 function canUseBackground(u, bg) {
   if (!u || !bg) return false;
   if (!bg.premium) return true; // grátis para todos
-  if (isOwnerAccount(u)) return true; // dono: tudo liberado
+  if (hasFullAccess(u)) return true; // dono e Ana: tudo liberado
   return ownedBackgroundsOf(u).includes(bg.id);
 }
 // Fundo em uso: o guardado, se válido e liberado; senão o clássico.
@@ -402,12 +443,12 @@ function isOwnerAccount(u) {
   const hash = crypto.createHash('sha256').update(u.email.trim().toLowerCase()).digest('hex');
   return hash === OWNER_EMAIL_SHA256;
 }
-// Garante o dono no nível máximo de forma persistente e idempotente.
-// Missões continuam valendo normalmente para ele (pontos só sobem).
+// Garante dono e Ana no nível máximo (Lenda) de forma persistente e
+// idempotente. Missões continuam valendo normalmente (pontos só sobem).
 function ensureOwnerLevel(u) {
   if (!u) return false;
   if (typeof u.points !== 'number' || u.points < 0) u.points = 0;
-  if (isOwnerAccount(u) && u.points < OWNER_MIN_POINTS) {
+  if (hasFullAccess(u) && u.points < OWNER_MIN_POINTS) {
     u.points = OWNER_MIN_POINTS;
     saveDb();
     return true;
@@ -428,7 +469,7 @@ function levelForPoints(points) {
 // dono tem todas as bordas liberadas (regra do dono).
 function unlockedBorderLevel(u) {
   ensureOwnerLevel(u);
-  return isOwnerAccount(u) ? LEVELS.length : levelForPoints(u.points).level;
+  return hasFullAccess(u) ? LEVELS.length : levelForPoints(u.points).level;
 }
 function chosenBorderOf(u) {
   const c = u ? u.chosenBorder : null;
@@ -489,7 +530,8 @@ function missionsPayload(u) {
     photoEffectsUnlocked: hasAllPhotoEffects(u),
     background: backgroundOf(u),
     ownedBackgrounds: ownedBackgroundsOf(u),
-    backgroundsUnlocked: isOwnerAccount(u),
+    backgroundsUnlocked: hasFullAccess(u),
+    fullAccessUnlocked: hasFullAccess(u),
     pointsToday: d.pointsToday,
     maxPointsToday: MAX_POINTS_PER_DAY,
     missions: MISSIONS.map((m) => ({
@@ -595,7 +637,9 @@ function ownProfile(u) {
     photoEffectsUnlocked: hasAllPhotoEffects(u),
     background: backgroundOf(u),
     ownedBackgrounds: ownedBackgroundsOf(u),
-    backgroundsUnlocked: isOwnerAccount(u),
+    backgroundsUnlocked: hasFullAccess(u),
+    // Cliente usa para não mostrar cadeado nenhum (dono e Ana).
+    fullAccessUnlocked: hasFullAccess(u),
   };
 }
 // Arredonda para ~1 km: guardamos só o suficiente para faixas de distância.

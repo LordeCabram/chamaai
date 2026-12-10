@@ -95,12 +95,14 @@ const BACKGROUNDS = [
   { id: 'ouro-lenda', label: 'Ouro Lenda', icon: '👑', premium: true, price: 'R$ 9,99' },
 ];
 function backgroundById(id) { return BACKGROUNDS.find((b) => b.id === id) || null; }
+// Liberação total (dono e Ana, regra do wilton): nada bloqueado.
+function hasFullAccess() { return !!(state.me && state.me.fullAccessUnlocked); }
 function canUseBackground(bg) {
   if (!bg) return false;
   if (!bg.premium) return true;
   const me = state.me;
   if (!me) return false;
-  return !!me.backgroundsUnlocked
+  return hasFullAccess() || !!me.backgroundsUnlocked
     || (Array.isArray(me.ownedBackgrounds) && me.ownedBackgrounds.includes(bg.id));
 }
 function applyBackground(id) {
@@ -431,7 +433,7 @@ function renderBorderPicker() {
       <span class="border-sub">segue seu nível</span>
     </button>`;
   const options = [1, 2, 3, 4, 5, 6].map((n) => {
-    const locked = n > myLevel;
+    const locked = !hasFullAccess() && n > myLevel;
     return `
     <button type="button" class="border-option${chosen === n ? ' selected' : ''}${locked ? ' locked' : ''}"
       data-border="${n}" ${locked ? 'disabled' : ''}>
@@ -639,6 +641,7 @@ async function loadMissions() {
     if (data.background) state.me.background = data.background;
     if (Array.isArray(data.ownedBackgrounds)) state.me.ownedBackgrounds = data.ownedBackgrounds;
     state.me.backgroundsUnlocked = !!data.backgroundsUnlocked;
+    state.me.fullAccessUnlocked = !!data.fullAccessUnlocked;
     renderPhotoEffects();
     renderMe();
     renderBorderPicker();
@@ -986,7 +989,7 @@ function renderDmEmojis() {
 renderDmEmojis();
 function renderDmStickers() {
   $('dm-stickers').innerHTML = STICKERS.map((s) => {
-  const locked = levelOf(state.me) < (s.minLevel || 1);
+  const locked = !hasFullAccess() && levelOf(state.me) < (s.minLevel || 1);
   return `<button type="button" data-dm-sticker="${s.id}" ${locked ? 'disabled' : ''} ` +
     `aria-label="Figurinha ${esc(s.label)}${locked ? ' (bloqueada)' : ''}">` +
     `<img src="${s.file}" alt="">${locked ? '<span class="sticker-lock">🔒</span>' : ''}</button>`;
@@ -995,7 +998,7 @@ function renderDmStickers() {
 renderDmStickers();
 function renderDmWinks() {
   $('dm-winks').innerHTML = WINKS.map((w) => {
-    const locked = levelOf(state.me) < (w.minLevel || 1);
+    const locked = !hasFullAccess() && levelOf(state.me) < (w.minLevel || 1);
     return `<button type="button" data-dm-wink="${w.id}" ${locked ? 'disabled' : ''} ` +
       `aria-label="Wink ${esc(w.label)}${locked ? ' (bloqueado)' : ''}">` +
       `<span class="wink-icon">${w.icon}</span><span class="wink-label">${esc(w.label)}</span>` +
@@ -1409,7 +1412,7 @@ function renderPhotoPreview() {
 }
 function renderPhotoEffects() {
   $('photo-effects').innerHTML = photoEffectsHtml(levelOf(state.me), state.photoEffect,
-    !!(state.me && state.me.photoEffectsUnlocked));
+    !!(state.me && (state.me.photoEffectsUnlocked || state.me.fullAccessUnlocked)));
 }
 $('input-post-photo').addEventListener('change', async (e) => {
   const file = e.target.files[0];
@@ -1471,7 +1474,7 @@ $('btn-photo-publish').addEventListener('click', async () => {
     return;
   }
   if (!canUsePhotoEffect(levelOf(state.me), state.photoEffect,
-    !!(state.me && state.me.photoEffectsUnlocked))) {
+    !!(state.me && (state.me.photoEffectsUnlocked || state.me.fullAccessUnlocked)))) {
     const e = photoEffectById(state.photoEffect);
     err.textContent = `O efeito ${e.label} desbloqueia no nível ${e.minLevel} (${LEVEL_NAMES[e.minLevel]}). Faça missões pra subir! 🎯`;
     err.classList.remove('hidden');
@@ -2146,7 +2149,7 @@ $('btn-nudge').addEventListener('click', () => {
 // Seletor de winks da chamada: toca em 😉 Wink, escolhe e manda.
 function renderCallWinks() {
   $('call-winks').innerHTML = WINKS.map((w) => {
-    const locked = levelOf(state.me) < (w.minLevel || 1);
+    const locked = !hasFullAccess() && levelOf(state.me) < (w.minLevel || 1);
     return `<button type="button" class="btn small" data-call-wink="${w.id}" ${locked ? 'disabled' : ''} ` +
       `aria-label="Wink ${esc(w.label)}${locked ? ' (bloqueado)' : ''}">${w.icon} ${esc(w.label)}${locked ? ' 🔒' : ''}</button>`;
   }).join('');
