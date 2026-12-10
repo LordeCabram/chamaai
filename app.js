@@ -1029,6 +1029,16 @@ const sounds = {
     });
   },
   ring: () => { tone(784, 0, .25, 'triangle'); tone(988, .3, .25, 'triangle'); },
+  // Tric da câmera 📷🔥 (pedido do wilton, 2026-12-10): obturador
+  // próprio em dois estalinhos — abre e fecha — com um soprinho de
+  // chama no meio. WebAudio gerado na hora, sem arquivo.
+  cameraSnap: () => {
+    noiseBurst(0, .05, 5200, 2400, .16); // tric: obturador abrindo
+    tone(2637, 0, .05, 'square', .05);
+    noiseBurst(.07, .12, 700, 1800, .07); // soprinho da chama
+    noiseBurst(.14, .06, 3800, 1600, .14); // trac: obturador fechando
+    tone(1760, .14, .06, 'square', .045);
+  },
   wink: () => { tone(1568, 0, .15); tone(2093, .12, .25); },
   // Som próprio curto de cada wink (WebAudio, sem arquivo).
   // Mão na tela: as mesmas três batidas do chamar atenção.
@@ -2605,8 +2615,8 @@ function setCameraUi(mode, errorText) {
     : mode === 'error'
       ? 'Sem câmera por aqui — a galeria resolve. 🖼️'
       : cameraState.target === 'post'
-        ? 'Escolha um efeito ✨, enquadre e toque em 📸 Tirar foto.'
-        : 'Enquadre e toque em 📸 Tirar foto.';
+        ? 'Escolha um efeito ✨, enquadre e aperte no fogo 🔥 pra tirar a foto.'
+        : 'Enquadre e aperte no fogo 🔥 pra tirar a foto.';
   renderCameraEffects();
   if (mode === 'shot' || mode === 'error') stopCameraEffectLoop();
   else startCameraEffectLoop();
@@ -2673,12 +2683,32 @@ function closeCamera() {
   $('camera-modal').classList.add('hidden');
   $('camera-modal').classList.remove('camera-fullscreen');
 }
+// Apertei no fogo 🔥: flash na tela + tric + vibração, tudo junto
+// no instante da foto (pedido do wilton, 2026-12-10). Reduced-motion:
+// sem flash forte, vibração só no toque leve do vibratePattern.
+function playCameraSnapFx() {
+  const flash = $('camera-flash');
+  if (flash && !reducedMotion()) {
+    flash.classList.remove('flashing');
+    void flash.offsetWidth; // reinicia a animação a cada foto
+    flash.classList.add('flashing');
+  }
+  const btn = $('btn-camera-snap');
+  if (btn && !reducedMotion()) {
+    btn.classList.remove('snapped');
+    void btn.offsetWidth;
+    btn.classList.add('snapped');
+  }
+  sounds.cameraSnap();
+  vibratePattern([45, 40, 70]);
+}
 function snapCameraPhoto() {
   const video = $('camera-video');
   if (!cameraState.stream || !video.videoWidth || !video.videoHeight) {
     toast('A câmera ainda está abrindo. Espera um pouquinho e tenta de novo. 📷');
     return;
   }
+  playCameraSnapFx();
   const canvas = document.createElement('canvas');
   canvas.width = video.videoWidth;
   canvas.height = video.videoHeight;

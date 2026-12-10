@@ -2992,6 +2992,53 @@ button.profile-status-card { cursor: pointer; font: inherit; }
 .camera-effect-chip:disabled { opacity: .55; }
 .camera-actions { justify-content: center; }
 .camera-actions .btn { flex: 1 1 auto; }
+/* Botão de fogo 🔥 pra tirar foto (pedido do wilton, 2026-12-10):
+   a chama do ChamaAí é o botão de confirmação da câmera, igual ao
+   design aprovado — círculo laranja, anel branco, chama branca
+   tremendo. Vale também fora da tela cheia, menorzinho. */
+#btn-camera-snap {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  background: radial-gradient(circle at 50% 32%, #ffb703, #fb8500 55%, #e5383b);
+  border: 2px solid #fff; color: #fff; font-weight: 800;
+  box-shadow: 0 0 0 2px rgba(229,56,59,.55), 0 4px 16px rgba(251,133,0,.55);
+}
+#btn-camera-snap .camera-flame {
+  display: inline-flex; width: 24px; height: 24px; pointer-events: none;
+  transform-origin: 50% 88%;
+  animation: camera-flame-flicker 1.15s ease-in-out infinite;
+}
+#btn-camera-snap .camera-flame svg { width: 100%; height: 100%; display: block; }
+#btn-camera-snap .flame-outer { fill: #fff; }
+#btn-camera-snap .flame-inner { fill: #ffd60a; }
+#btn-camera-snap:active { transform: scale(.94); }
+#btn-camera-snap.snapped { animation: camera-snap-pop .38s ease-out; }
+@keyframes camera-flame-flicker {
+  0%, 100% { transform: scale(1) rotate(-2deg); }
+  30% { transform: scale(1.09, 1.14) rotate(2.5deg); }
+  55% { transform: scale(.96, 1.05) rotate(-3.5deg); }
+  78% { transform: scale(1.05, 1.1) rotate(1.5deg); }
+}
+@keyframes camera-snap-pop {
+  0% { transform: scale(1); }
+  35% { transform: scale(.88); }
+  100% { transform: scale(1); }
+}
+/* Flash da foto: clarão branco rápido sobre a prévia */
+#camera-flash {
+  position: absolute; inset: 0; background: #fff; opacity: 0;
+  pointer-events: none; z-index: 2;
+}
+#camera-flash.flashing { animation: camera-flash-pop .34s ease-out; }
+@keyframes camera-flash-pop {
+  0% { opacity: 0; }
+  18% { opacity: .92; }
+  100% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #btn-camera-snap .camera-flame,
+  #btn-camera-snap.snapped,
+  #camera-flash.flashing { animation: none; }
+}
 .photo-source-row { margin: 10px 0; }
 
 /* Câmera do álbum em TELA CHEIA 📷 (design do wilton, 2026-12-10):
@@ -3070,9 +3117,23 @@ button.profile-status-card { cursor: pointer; font: inherit; }
 #camera-modal.camera-fullscreen .camera-actions .btn { flex: 0 0 auto; }
 #camera-modal.camera-fullscreen .camera-actions .btn-label { display: none; }
 #camera-modal.camera-fullscreen #btn-camera-snap {
-  order: 2; width: 78px; height: 78px; border-radius: 50%; font-size: 34px;
-  border: 4px solid #fff; box-shadow: 0 4px 18px rgba(0,0,0,.55);
-  display: flex; align-items: center; justify-content: center; padding: 0;
+  order: 2; width: 84px; height: 84px; border-radius: 50%; padding: 0;
+  border: 5px solid #fff;
+  display: flex; align-items: center; justify-content: center;
+  animation: camera-fire-glow 1.6s ease-in-out infinite;
+}
+#camera-modal.camera-fullscreen #btn-camera-snap .camera-flame {
+  width: 46px; height: 46px;
+}
+#camera-modal.camera-fullscreen #btn-camera-snap.snapped {
+  animation: camera-snap-pop .38s ease-out;
+}
+@keyframes camera-fire-glow {
+  0%, 100% { box-shadow: 0 0 0 3px rgba(229,56,59,.5), 0 0 22px rgba(251,133,0,.75), 0 4px 18px rgba(0,0,0,.55); }
+  50% { box-shadow: 0 0 0 5px rgba(229,56,59,.35), 0 0 38px rgba(255,183,3,.95), 0 4px 18px rgba(0,0,0,.55); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #camera-modal.camera-fullscreen #btn-camera-snap { animation: none; }
 }
 #camera-modal.camera-fullscreen #btn-camera-snap:disabled { opacity: .45; }
 #camera-modal.camera-fullscreen #btn-camera-gallery { order: 1; }
