@@ -151,6 +151,7 @@ function canUseSticker(user, sticker) {
 }
 
 function unreadFrom(meId, otherId) {
+  if (!Array.isArray(db.messages)) return 0;
   return db.messages.filter((m) => m && m.fromId === otherId && m.toId === meId && !m.read).length;
 }
 // ---------- Fotos postadas (galeria do perfil e/ou status de 24h) ----------
@@ -171,6 +172,7 @@ function publicPhoto(p) {
   };
 }
 function visiblePhotosOf(ownerId) {
+  if (!Array.isArray(db.photos)) return [];
   return db.photos
     .filter((p) => p && p.ownerId === ownerId && photoVisible(p))
     .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
@@ -235,10 +237,11 @@ function ensureOwnerLevel(u) {
   return false;
 }
 function levelForPoints(points) {
+  const pts = (typeof points === 'number' && Number.isFinite(points) && points > 0) ? points : 0;
   let current = LEVELS[0];
-  for (const l of LEVELS) if ((points || 0) >= l.points) current = l;
+  for (const l of LEVELS) if (pts >= l.points) current = l;
   const next = LEVELS.find((l) => l.level === current.level + 1) || null;
-  return { ...current, next, pointsToNext: next ? next.points - (points || 0) : 0 };
+  return { ...current, next, pointsToNext: next ? next.points - pts : 0 };
 }
 // Borda escolhida: quem desbloqueou várias bordas (subiu de nível) pode
 // escolher qual usar, em vez de ficar sempre com a do nível atual.
@@ -352,6 +355,7 @@ function touchLogin(u) {
 // a lista de quem curtiu. Anti-spam: a mesma pessoa não conta duas
 // vezes para a mesma música da mesma pessoa no mesmo dia.
 function flamesReceivedCount(uid) {
+  if (!Array.isArray(db.flames)) return 0;
   return db.flames.filter((x) => x && x.toId === uid).length;
 }
 function flameSongKey(song) {
@@ -375,14 +379,16 @@ function publicProfile(u, includeNowPlaying = false) {
   if (!u) return null;
   ensureOwnerLevel(u);
   return {
-    id: u.id,
-    nickname: typeof u.nickname === 'string' ? u.nickname : '',
+    id: typeof u.id === 'string' ? u.id : String(u.id ?? ''),
+    nickname: typeof u.nickname === 'string' ? u.nickname.slice(0, 80) : '',
     nameColor: NAME_COLORS.includes(u.nameColor) ? u.nameColor : '',
-    phrase: typeof u.phrase === 'string' ? u.phrase : '',
-    avatar: typeof u.avatar === 'string' ? u.avatar : '',
+    phrase: typeof u.phrase === 'string' ? u.phrase.slice(0, 200) : '',
+    // Foto antiga acima do teto nao entra: resposta gigante pode falhar
+    // no celular/proxy e esvaziar a lista inteira por causa de um contato.
+    avatar: (typeof u.avatar === 'string' && u.avatar.length <= MAX_AVATAR_CHARS) ? u.avatar : '',
     status: online.has(u.id) ? (u.status || 'online') : 'offline',
     online: online.has(u.id),
-    points: typeof u.points === 'number' ? u.points : 0,
+    points: (typeof u.points === 'number' && Number.isFinite(u.points)) ? u.points : 0,
     level: levelForPoints(u.points).level,
     levelName: levelForPoints(u.points).name,
     // Borda em uso (escolhida ou automática), separada do nível real:
@@ -391,7 +397,7 @@ function publicProfile(u, includeNowPlaying = false) {
     borderName: LEVELS[borderLevelOf(u) - 1].name,
     flames: flamesReceivedCount(u.id),
     nowPlaying: includeNowPlaying && u.showNowPlaying && typeof u.nowPlaying === 'string'
-      ? u.nowPlaying : '',
+      ? u.nowPlaying.slice(0, 200) : '',
   };
 }
 function ownProfile(u) {
@@ -460,6 +466,10 @@ function notifyContactsChanged(a, b) {
 // ---------- Express ----------
 const app = express();
 app.use(express.json({ limit: '2mb' }));
+app.use('/api', (req, res, next) => {
+  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+  next();
+});
 // Pacote plano (sem subpasta public/): servir SOMENTE os arquivos do
 // frontend da mesma pasta. Nunca usar express.static(__dirname), que
 // exporia server.js, package.json e data/db.json.
@@ -676,7 +686,8 @@ app.get('/api/contacts', auth, (req, res) => {
   const contacts = [];
   const incoming = [];
   const outgoing = [];
-  for (const f of db.friendships) {
+  const friendships = Array.isArray(db.friendships) ? db.friendships : [];
+  for (const f of friendships) {
     // Um registro antigo/malformado não pode esvaziar a lista inteira:
     // pula o que estiver quebrado e entrega o resto dos contatos.
     try {
@@ -684,7 +695,16 @@ app.get('/api/contacts', auth, (req, res) => {
       const otherId = f.fromId === me.id ? f.toId : f.fromId;
       const other = userById(otherId);
       if (!other) continue;
-      const entry = { friendshipId: f.id, ...publicProfile(other, f.status === 'accepted'), email: other.email };
+      let profile;
+      try {
+        profile = publicProfile(other, f.status === 'accepted');
+      } catch {
+        profile = { id: other.id, nickname: 'Contato', avatar: '', status: 'offline',
+          online: false, points: 0, level: 1, levelName: 'Iniciante',
+          border: 1, borderName: 'Iniciante', flames: 0, nowPlaying: '' };
+      }
+      const entry = { friendshipId: f.id, ...profile,
+        email: typeof other.email === 'string' ? other.email : '' };
       if (f.status === 'accepted') {
         entry.unreadCount = unreadFrom(me.id, other.id);
         const fotos = visiblePhotosOf(other.id);

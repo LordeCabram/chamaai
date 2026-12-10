@@ -106,21 +106,31 @@ async function api(path, opts = {}) {
   const method = opts.method || 'GET';
   // Leitura (GET) tenta de novo em falha passageira — servidor
   // reiniciando numa atualização ou rede oscilando não pode esvaziar
-  // a tela. Erro 4xx (sessão, validação) não repete.
-  const attempts = method === 'GET' ? 3 : 1;
+  // a tela. Erro 4xx (sessão, validação) não repete. Cada tentativa
+  // tem prazo: requisição pendurada (servidor acordando/reiniciando)
+  // não pode deixar a tela vazia para sempre.
+  const attempts = method === 'GET' ? 4 : 1;
   let lastError = null;
   for (let attempt = 0; attempt < attempts; attempt++) {
-    if (attempt > 0) await new Promise((r) => setTimeout(r, attempt * 900));
+    if (attempt > 0) await new Promise((r) => setTimeout(r, attempt * 1200));
     let res;
     try {
-      res = await fetch(path, {
-        method,
-        headers: {
-          'Content-Type': 'application/json',
-          ...(state.token ? { Authorization: 'Bearer ' + state.token } : {}),
-        },
-        body: opts.body ? JSON.stringify(opts.body) : undefined,
-      });
+      const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timer = ctrl ? setTimeout(() => ctrl.abort(), 8000) : null;
+      try {
+        res = await fetch(path, {
+          method,
+          cache: 'no-store', // nunca servir resposta velha da API
+          signal: ctrl ? ctrl.signal : undefined,
+          headers: {
+            'Content-Type': 'application/json',
+            ...(state.token ? { Authorization: 'Bearer ' + state.token } : {}),
+          },
+          body: opts.body ? JSON.stringify(opts.body) : undefined,
+        });
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
     } catch (ex) {
       lastError = new Error('Sem conexão com o ChamaAí. Confira sua internet e tente de novo.');
       continue;
@@ -128,6 +138,7 @@ async function api(path, opts = {}) {
     const data = await res.json().catch(() => ({}));
     if (res.ok) return data;
     lastError = new Error(data.error || 'Algo deu errado. Tente de novo.');
+    lastError.status = res.status;
     if (res.status < 500) break;
   }
   throw lastError;
@@ -251,23 +262,35 @@ async function showAuthOrApp() {
     const data = await api('/api/me');
     state.me = data.user;
     enterApp();
-  } catch {
-    state.token = '';
-    localStorage.removeItem('chamaai_token');
-    $('auth').classList.remove('hidden');
+  } catch (ex) {
+    // Só apaga a sessão se o servidor disser que ela é inválida (401).
+    // Falha de rede/servidor reiniciando numa atualização NÃO pode
+    // deslogar a pessoa nem deixar a tela vazia: tenta de novo sozinho.
+    if (ex && ex.status === 401) {
+      state.token = '';
+      localStorage.removeItem('chamaai_token');
+      $('auth').classList.remove('hidden');
+    } else {
+      toast('Conectando ao ChamaAí… 📣');
+      setTimeout(showAuthOrApp, 3000);
+    }
   }
 }
 
 async function enterApp() {
   $('auth').classList.add('hidden');
   $('app').classList.remove('hidden');
-  try { state.iceServers = (await api('/api/config')).iceServers; } catch { /* mantém STUN */ }
-  renderMe();
-  connectWs();
+  // Contatos primeiro e sem depender de mais nada: erro em qualquer
+  // outra parte (config, perfil, música) não pode deixar a lista vazia.
   loadContacts();
+  try { renderMe(); } catch { /* perfil redesenha na próxima atualização */ }
+  try { connectWs(); } catch { /* reconecta sozinho */ }
   loadMissions();
   loadFlames();
-  loadMusicLibrary(); // músicas guardadas no aparelho (IndexedDB)
+  try { loadMusicLibrary(); } catch { /* músicas são bônus */ }
+  api('/api/config')
+    .then((cfg) => { if (cfg && cfg.iceServers) state.iceServers = cfg.iceServers; })
+    .catch(() => { /* mantém STUN */ });
   $('radar-toggle').checked = !!state.me.radarOptIn;
   if (state.me.radarOptIn) refreshRadar();
 }
@@ -597,31 +620,62 @@ async function loadFlames() {
       : '<li class="muted">Nenhuma chama ainda. Coloque uma música pra tocar e seus contatos podem curtir com a chamazinha. 🔥</li>';
   } catch { /* chamas são bônus: se falhar, o app segue normal */ }
 }
+// Um contato com dado estranho não pode esvaziar a lista inteira:
+// cada item renderiza isolado e, se quebrar, vira um item simples.
+function personHtmlSafe(p, actionsHtml, subExtra, showNowPlaying, compactActions, showPhotos) {
+  try {
+    return personHtml(p, actionsHtml, subExtra, showNowPlaying, compactActions, showPhotos);
+  } catch {
+    return `<li class="person"><div class="avatar">📣</div>`
+      + `<div class="info"><div class="name">${esc(p && p.nickname ? p.nickname : 'Contato')}</div></div>`
+      + `<div class="actions${compactActions ? ' compact' : ''}">${actionsHtml}</div></li>`;
+  }
+}
+let contactsSeq = 0;        // só a resposta mais recente desenha a lista
+let contactsRetryTimer = null;
+let contactsFailures = 0;
 async function loadContacts() {
+  const seq = ++contactsSeq;
   try {
     const data = await api('/api/contacts');
+    if (seq !== contactsSeq) return; // resposta velha não sobrescreve
+    if (!data || !Array.isArray(data.contacts)
+        || !Array.isArray(data.incoming) || !Array.isArray(data.outgoing)) {
+      throw new Error('Algo deu errado. Tente de novo.');
+    }
+    contactsFailures = 0;
+    if (contactsRetryTimer) { clearTimeout(contactsRetryTimer); contactsRetryTimer = null; }
     $('incoming-title').classList.toggle('hidden', !data.incoming.length);
     $('outgoing-title').classList.toggle('hidden', !data.outgoing.length);
-    $('incoming-list').innerHTML = data.incoming.map((p) => personHtml(p,
+    $('incoming-list').innerHTML = data.incoming.map((p) => personHtmlSafe(p,
       `<button class="btn small primary" data-accept="${p.friendshipId}">Aceitar</button>
        <button class="btn small" data-decline="${p.friendshipId}">Recusar</button>`,
       ` · ${esc(p.email)}`)).join('');
-    state.contacts = data.contacts;
     // 3 opções compactas por contato: Chamar (só online), Mensagem
     // (funciona mesmo offline) e Remover.
-    $('contacts-list').innerHTML = data.contacts.length ? data.contacts.map((p) => personHtml(p,
+    $('contacts-list').innerHTML = data.contacts.length ? data.contacts.map((p) => personHtmlSafe(p,
       `<button class="btn small primary" data-call="${p.id}" ${p.online ? '' : 'disabled'}>🎥 Chamar</button>
        <button class="btn small" data-message="${p.id}">💬 Mensagem${p.unreadCount ? ` <span class="badge">${p.unreadCount > 99 ? '99+' : p.unreadCount}</span>` : ''}</button>
        <button class="btn small" data-remove="${p.friendshipId}">Remover</button>`, '', true, true, true)).join('')
       : '<li class="muted">Nenhum contato ainda. Adicione alguém pelo e-mail aqui em cima. 👆</li>';
-    $('outgoing-list').innerHTML = data.outgoing.map((p) => personHtml(p,
+    $('outgoing-list').innerHTML = data.outgoing.map((p) => personHtmlSafe(p,
       `<button class="btn small" data-remove="${p.friendshipId}">Cancelar</button>`, ' · aguardando')).join('');
+    state.contacts = data.contacts;
   } catch (ex) {
+    if (seq !== contactsSeq) return;
     toast(ex.message);
+    // Sem lista na tela: mostra o botão E tenta de novo sozinho com
+    // espera crescente (servidor reiniciando numa atualização volta
+    // em segundos; a pessoa não precisa ficar apertando nada).
     if (!state.contacts.length) {
-      $('contacts-list').innerHTML = `<li class="muted">Não consegui carregar seus contatos agora. `
+      const code = ex && ex.status ? ` (erro ${ex.status})` : '';
+      $('contacts-list').innerHTML = `<li class="muted">Não consegui carregar seus contatos agora${code}. `
         + `<button class="btn small primary" data-reload-contacts="1">Tentar de novo</button></li>`;
     }
+    contactsFailures += 1;
+    if (contactsRetryTimer) clearTimeout(contactsRetryTimer);
+    const wait = Math.min(30000, 3000 * contactsFailures);
+    contactsRetryTimer = setTimeout(() => { if (state.token) loadContacts(); }, wait);
   }
 }
 $('add-contact-form').addEventListener('submit', async (e) => {
@@ -1000,6 +1054,7 @@ function connectWs() {
   const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
   const ws = new WebSocket(`${proto}//${location.host}/ws?token=${encodeURIComponent(state.token)}`);
   state.ws = ws;
+  ws.onopen = () => { loadContacts(); }; // servidor voltou: lista em dia
   ws.onmessage = (ev) => {
     let msg;
     try { msg = JSON.parse(ev.data); } catch { return; }
@@ -2015,9 +2070,15 @@ async function checkForUpdate() {
 setTimeout(checkForUpdate, 4000);
 setInterval(checkForUpdate, 2 * 60 * 1000);
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) checkForUpdate();
+  if (!document.hidden) {
+    checkForUpdate();
+    if (state.token && state.me && !state.contacts.length) loadContacts();
+  }
 });
-window.addEventListener('online', checkForUpdate);
+window.addEventListener('online', () => {
+  checkForUpdate();
+  if (state.token && state.me) loadContacts();
+});
 
 // ---------- Início ----------
 // Já logado e 18+ confirmado: splash rapidinha e direto para o app.
