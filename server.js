@@ -580,6 +580,123 @@ const WINK_MIN_INTERVAL_MS = 3000;
 const lastCallWinkAt = new Map(); // userId -> timestamp
 // Chamar atenção também tem trava: vibração forte não pode virar spam.
 const lastNudgeAt = new Map(); // userId -> timestamp
+
+// Efeitos da VIDEOCHAMADA 🎥✨ (wilton, 2026-12-10): o cliente manda só
+// o id escolhido e o desenho é local dos dois lados. Grátis e desenho
+// pra todos; animal só com a missão própria do bicho completa
+// (progresso vitalício, desbloqueio permanente). Dono/Ana: tudo
+// liberado. Servidor valida o id e a missão aqui.
+const CALL_EFFECTS = [
+  { id: 'coracoes', kind: 'free' }, { id: 'chamas', kind: 'free' },
+  { id: 'confete', kind: 'free' }, { id: 'neve', kind: 'free' },
+  { id: 'brilho', kind: 'free' }, { id: 'moldura-brasil', kind: 'free' },
+  { id: 'raio', kind: 'free' }, { id: 'arco-iris', kind: 'free' },
+  { id: 'desenho-anime', kind: 'drawing' }, { id: 'desenho-animado', kind: 'drawing' },
+  { id: 'quadrinhos', kind: 'drawing' }, { id: 'aquarela', kind: 'drawing' },
+  { id: 'lapis', kind: 'drawing' }, { id: 'pixel', kind: 'drawing' },
+  { id: 'tinta', kind: 'drawing' }, { id: 'neon-desenho', kind: 'drawing' },
+  { id: 'animal-cachorro', kind: 'animal', label: 'Cachorro', icon: '🐶', stat: 'calls', goal: 3, mission: 'Fazer 3 chamadas de vídeo' },
+  { id: 'animal-gato', kind: 'animal', label: 'Gato', icon: '🐱', stat: 'chatPeople', goal: 5, mission: 'Conversar com 5 pessoas diferentes' },
+  { id: 'animal-coelho', kind: 'animal', label: 'Coelho', icon: '🐰', stat: 'photos', goal: 5, mission: 'Postar 5 fotos' },
+  { id: 'animal-urso', kind: 'animal', label: 'Urso', icon: '🐻', stat: 'friends', goal: 3, mission: 'Adicionar 3 amigos novos' },
+  { id: 'animal-raposa', kind: 'animal', label: 'Raposa', icon: '🦊', stat: 'statuses', goal: 3, mission: 'Colocar status 3 vezes' },
+  { id: 'animal-leao', kind: 'animal', label: 'Leão', icon: '🦁', stat: 'calls', goal: 10, mission: 'Fazer 10 chamadas de vídeo' },
+  { id: 'animal-sapo', kind: 'animal', label: 'Sapo', icon: '🐸', stat: 'chatPeople', goal: 10, mission: 'Conversar com 10 pessoas diferentes' },
+  { id: 'animal-panda', kind: 'animal', label: 'Panda', icon: '🐼', stat: 'loginDays', goal: 5, mission: 'Entrar no ChamaAí em 5 dias diferentes' },
+];
+const lastCallEffectAt = new Map(); // userId -> timestamp (anti-spam leve)
+function callEffectById(id) {
+  return typeof id === 'string' ? (CALL_EFFECTS.find((e) => e.id === id) || null) : null;
+}
+// Contadores vitalícios das missões de animal. Conta antiga ganha o
+// progresso que dá pra recuperar do banco (fotos, status, amigos e
+// pessoas com quem já conversou); chamadas/dias começam a contar agora.
+function ensureAnimalStats(u) {
+  if (!u.animalStats || typeof u.animalStats !== 'object' || Array.isArray(u.animalStats)) {
+    const mine = (Array.isArray(db.photos) ? db.photos : []).filter((p) => p.ownerId === u.id);
+    const people = new Set();
+    for (const m of (Array.isArray(db.messages) ? db.messages : [])) {
+      if (m.fromId === u.id && m.toId) people.add(m.toId);
+      if (m.toId === u.id && m.fromId) people.add(m.fromId);
+    }
+    u.animalStats = {
+      calls: 0,
+      photos: mine.length,
+      statuses: mine.filter((p) => p.isStatus).length,
+      friends: (Array.isArray(db.friendships) ? db.friendships : [])
+        .filter((f) => f.status === 'accepted' && (f.fromId === u.id || f.toId === u.id)).length,
+      chatPeople: [...people],
+      loginDays: [],
+    };
+  }
+  const s = u.animalStats;
+  for (const k of ['calls', 'photos', 'statuses', 'friends']) {
+    if (typeof s[k] !== 'number' || !(s[k] >= 0)) s[k] = 0;
+  }
+  for (const k of ['chatPeople', 'loginDays']) {
+    if (!Array.isArray(s[k])) s[k] = [];
+    s[k] = [...new Set(s[k].filter((x) => typeof x === 'string'))];
+  }
+  if (!Array.isArray(u.unlockedAnimalEffects)) u.unlockedAnimalEffects = [];
+  u.unlockedAnimalEffects = [...new Set(u.unlockedAnimalEffects
+    .filter((id) => { const e = callEffectById(id); return !!e && e.kind === 'animal'; }))];
+  return s;
+}
+function animalProgress(u, effect) {
+  const s = ensureAnimalStats(u);
+  const raw = Array.isArray(s[effect.stat]) ? s[effect.stat].length : (s[effect.stat] || 0);
+  return Math.min(raw, effect.goal);
+}
+function animalEffectUnlocked(u, effect) {
+  if (hasFullAccess(u)) return true; // dono e Ana: tudo liberado
+  ensureAnimalStats(u);
+  return u.unlockedAnimalEffects.includes(effect.id)
+    || animalProgress(u, effect) >= effect.goal;
+}
+function animalEffectsPayload(u) {
+  return CALL_EFFECTS.filter((e) => e.kind === 'animal').map((e) => ({
+    id: e.id, label: e.label, icon: e.icon, mission: e.mission, goal: e.goal,
+    progress: hasFullAccess(u) ? e.goal : animalProgress(u, e),
+    unlocked: animalEffectUnlocked(u, e),
+  }));
+}
+function canUseCallEffect(u, effect) {
+  if (!u || !effect) return false;
+  if (effect.kind !== 'animal') return true; // grátis e desenho pra todos
+  return animalEffectUnlocked(u, effect);
+}
+// Registra progresso vitalício e, ao cruzar a meta de um bicho, grava
+// o desbloqueio permanente e avisa (toast na hora ou guardado).
+function recordAnimalStat(u, stat, key) {
+  if (!u) return;
+  const s = ensureAnimalStats(u);
+  let changed = false;
+  if (Array.isArray(s[stat])) {
+    if (key && !s[stat].includes(key)) { s[stat].push(key); changed = true; }
+  } else if (typeof s[stat] === 'number') {
+    s[stat] += 1; changed = true;
+  }
+  if (!changed) return;
+  const newly = [];
+  for (const e of CALL_EFFECTS) {
+    if (e.kind !== 'animal' || e.stat !== stat) continue;
+    if (!u.unlockedAnimalEffects.includes(e.id) && animalProgress(u, e) >= e.goal) {
+      u.unlockedAnimalEffects.push(e.id);
+      newly.push(e);
+    }
+  }
+  saveDb();
+  for (const e of newly) {
+    const notice = { animalUnlocked: { id: e.id, label: e.label, icon: e.icon } };
+    if (online.has(u.id)) {
+      sendTo(u.id, { type: 'missions:update', ...notice, missions: missionsPayload(u) });
+    } else {
+      if (!Array.isArray(u.pendingToasts)) u.pendingToasts = [];
+      u.pendingToasts.push(notice);
+      saveDb();
+    }
+  }
+}
 function winkTooSoon(userId) {
   const nowMs = Date.now();
   const lastCall = lastCallWinkAt.get(userId) || 0;
@@ -1290,6 +1407,7 @@ function missionsPayload(u) {
     nameBarsUnlocked: hasFullAccess(u),
     fullAccessUnlocked: hasFullAccess(u),
     invite: invitePayload(u),
+    animalEffects: animalEffectsPayload(u), // 🐾 progresso dos bichos
     pointsToday: d.pointsToday,
     maxPointsToday: MAX_POINTS_PER_DAY,
     missions: MISSIONS.map((m) => ({
@@ -1330,6 +1448,7 @@ function completeMission(u, missionId) {
 function touchLogin(u) {
   ensureDaily(u);
   completeMission(u, 'login');
+  recordAnimalStat(u, 'loginDays', todayKey()); // 🐼 panda
 }
 
 // ---------- Convite / bonificação por divulgação 🎁 ----------
@@ -1663,6 +1782,7 @@ function ownProfile(u) {
     nameBarsUnlocked: hasFullAccess(u),
     // Cliente usa para não mostrar cadeado nenhum (dono e Ana).
     fullAccessUnlocked: hasFullAccess(u),
+    animalEffects: animalEffectsPayload(u), // 🐾 só no próprio perfil
     invite: invitePayload(u),
     // Data de nascimento é PRIVADA: só no próprio perfil, nunca no público.
     birthDay: u.birthDay || null,
@@ -1835,6 +1955,9 @@ function touchGroupRead(g, uid) {
 // Missão de conversa: 1 conversa conta uma vez por dia, não por
 // mensagem. Grupo conta como uma conversa ('group:<id>').
 function recordChatMission(me, key) {
+  if (key && !String(key).startsWith('group:')) {
+    recordAnimalStat(me, 'chatPeople', String(key)); // 🐱 gato / 🐸 sapo
+  }
   const daily = ensureDaily(me);
   if (!daily.chatContacts.includes(key)) {
     daily.chatContacts.push(key);
@@ -2018,6 +2141,8 @@ app.post('/api/register', async (req, res) => {
     nameBar: DEFAULT_NAME_BAR, ownedNameBars: [],
     birthDay: birth ? birth.day : null, birthMonth: birth ? birth.month : null,
     inviteCode: '', invitedById: null, inviteRewarded: false,
+    animalStats: { calls: 0, photos: 0, statuses: 0, friends: 0, chatPeople: [], loginDays: [] },
+    unlockedAnimalEffects: [],
     pendingToasts: [{ welcomeBonus: { points: WELCOME_POINTS } }],
   };
   if (inviter) {
@@ -2464,6 +2589,7 @@ app.post('/api/contacts/:friendshipId/respond', auth, (req, res) => {
         if (!u) continue;
         const d = ensureDaily(u);
         d.friends += 1;
+        recordAnimalStat(u, 'friends'); // 🐻 urso
         if (d.friends >= 2) completeMission(u, 'friends');
       }
     }
@@ -2838,6 +2964,8 @@ app.post('/api/photos', auth, (req, res) => {
   db.photos.push(photo);
   const daily = ensureDaily(me);
   daily.photos += 1;
+  recordAnimalStat(me, 'photos'); // 🐰 coelho
+  if (isStatus) recordAnimalStat(me, 'statuses'); // 🦊 raposa
   if (daily.photos >= 3) completeMission(me, 'photos');
   if (isStatus) {
     daily.status += 1;
@@ -3206,6 +3334,7 @@ function pairUp(a, b, mode) {
     if (!u) continue;
     ensureDaily(u).call += 1;
     completeMission(u, 'call');
+    recordAnimalStat(u, 'calls'); // 🐶 cachorro / 🦁 leão
   }
   // Perfil do parceiro já com a relação (contato/pedido/seguindo)
   // para o cartão da chamada mostrar Adicionar/Seguir certos.
@@ -3322,6 +3451,22 @@ wss.on('connection', (ws, req) => {
     if (!partnerId) return;
     if (type === 'signal') {
       sendTo(partnerId, { type: 'signal', data: msg.data });
+    } else if (type === 'call-effect') {
+      // Efeito da videochamada: só o id viaja; desenho é local dos
+      // dois lados. Grátis/desenho pra todos; animal valida a missão.
+      const effectId = clean(msg.effect, 40);
+      if (effectId === 'none') {
+        sendTo(partnerId, { type: 'call-effect', effect: 'none', from: publicProfile(me) });
+      } else {
+        const effect = callEffectById(effectId);
+        if (!effect) return send(ws, { type: 'error', message: 'Efeito inválido.' });
+        if (!canUseCallEffect(me, effect)) {
+          return send(ws, { type: 'error', message: `🔒 ${effect.icon} ${effect.label} desbloqueia na missão: ${effect.mission} (${animalProgress(me, effect)}/${effect.goal}).` });
+        }
+        if (Date.now() - (lastCallEffectAt.get(me.id) || 0) < 200) return; // troca rápida demais: ignora
+        lastCallEffectAt.set(me.id, Date.now());
+        sendTo(partnerId, { type: 'call-effect', effect: effect.id, from: publicProfile(me) });
+      }
     } else if (type === 'chat') {
       const text = clean(msg.text, 1000);
       if (text) sendTo(partnerId, { type: 'chat', text, from: publicProfile(me) });

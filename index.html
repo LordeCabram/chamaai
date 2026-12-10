@@ -262,6 +262,9 @@
     <p class="muted">Missões iguais para todo mundo, renovam todo dia. Máximo de 60 pontos por dia. Subindo de nível, você desbloqueia bordas novas e escolhe qual usar aqui em cima. 📣</p>
     <ul id="missions-list" class="missions"></ul>
     <p id="missions-total" class="missions-total"></p>
+    <h3>🐾 Efeitos de animal na videochamada</h3>
+    <p class="muted">Cada bicho tem a própria missão. O progresso não zera: completou, o efeito fica liberado pra sempre na videochamada. 🎥</p>
+    <ul id="animal-missions-list" class="missions"></ul>
     <div class="level-legend">
       <span class="level-chip lvl-1">Nv 1 Iniciante</span>
       <span class="level-chip lvl-2">Nv 2 Bronze · 50</span>
@@ -433,11 +436,15 @@
   <div id="tab-video" class="tab-page hidden">
     <div id="stage">
       <video id="remote-video" autoplay playsinline></video>
+      <!-- Efeito da outra pessoa, desenhado aqui sobre o vídeo dela -->
+      <canvas id="remote-effect-overlay" class="hidden" aria-hidden="true"></canvas>
       <div id="stage-placeholder">
         <div class="mascot" aria-hidden="true"></div>
         <p id="stage-text">Toque em <strong>Chamar alguém</strong> para entrar na roleta, ou chame um contato / pessoa do radar.</p>
       </div>
       <video id="local-video" class="hidden" autoplay playsinline muted></video>
+      <!-- Meu efeito sobre a minha prévia (a outra pessoa vê igual) -->
+      <canvas id="local-effect-overlay" class="hidden" aria-hidden="true"></canvas>
       <div id="partner-bar" class="hidden">
         <span id="partner-name"></span>
         <span id="call-timer"></span>
@@ -459,11 +466,14 @@
     <div class="row wrap" id="call-tools">
       <button id="btn-nudge" class="btn" disabled>📣 Chamar atenção</button>
       <button id="btn-wink" class="btn" disabled>😉 Wink</button>
+      <button id="btn-call-effects" class="btn" disabled aria-haspopup="true">✨ Efeitos</button>
       <label class="btn file-btn">🖼️ Foto<input id="input-photo" type="file" accept="image/*" hidden></label>
       <button id="btn-report" class="btn" disabled>🚩 Denunciar</button>
       <button id="btn-block" class="btn danger" disabled>⛔ Bloquear</button>
     </div>
     <div id="call-winks" class="row wrap hidden" aria-label="Escolher wink"></div>
+    <!-- Bolinhas de efeito da videochamada: grátis, desenho e animal por missão -->
+    <div id="call-effects" class="camera-effects hidden" aria-label="Efeitos da videochamada"></div>
 
     <div id="chat-box"></div>
     <div id="emoticons" class="hidden"></div>

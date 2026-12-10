@@ -3201,3 +3201,32 @@ button.profile-status-card { cursor: pointer; font: inherit; }
 }
 #photos-viewer-music.hidden { display: none; }
 #photos-viewer-music-title { flex: 1; font-weight: 800; word-break: break-word; }
+
+/* Efeitos da videochamada 🎥✨ (wilton, 2026-12-10): camada animada
+   sobre o vídeo da outra pessoa e sobre a minha prévia; bolinhas de
+   efeito embaixo do palco, escolher a dedo. */
+#remote-effect-overlay {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  pointer-events: none; z-index: 1;
+}
+#local-effect-overlay {
+  position: absolute; right: 10px; bottom: 10px; width: 28%; aspect-ratio: 3/4;
+  border-radius: 12px; pointer-events: none; z-index: 3;
+}
+#remote-effect-overlay.hidden, #local-effect-overlay.hidden { display: none; }
+#call-effects {
+  display: flex; gap: 12px; overflow-x: auto; padding: 10px 14px 6px;
+  scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  background: rgba(2, 24, 28, .72); border-radius: var(--radius);
+  margin-top: 8px;
+}
+#call-effects::-webkit-scrollbar { display: none; }
+#call-effects.hidden { display: none; }
+#call-effects .camera-effect-ball .ball-label {
+  color: #d9fff5; max-width: 68px;
+}
+#call-effects .camera-effect-ball.selected .ball-label { color: #ffd60a; }
+@media (max-width: 420px) {
+  #local-effect-overlay { bottom: 168px; }
+}
+

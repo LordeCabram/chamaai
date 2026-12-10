@@ -24,6 +24,11 @@ const state = {
   pendingSignals: [], // oferta/ICE que chegam antes do RTCPeerConnection existir
   pendingIce: [],
   remoteConnected: false,
+  callEffectMine: 'none',    // efeito que EU escolhi na videochamada
+  callEffectPartner: 'none', // efeito que a outra pessoa escolheu
+  callEffectsOpen: false,    // bolinhas de efeito abertas na chamada
+  callEffectRaf: 0,          // requestAnimationFrame das camadas
+  callEffectStarted: 0,      // início da animação (fase do desenho)
   incomingCallId: null,
   pendingAvatar: null,
   contacts: [],          // contatos aceitos (para abrir conversa por mensagem)
@@ -68,6 +73,60 @@ const WINKS = [
   { id: 'cartao-vermelho', label: 'Cartão vermelho', icon: '🟥', minLevel: 1 },
 ];
 const LEGACY_WINK_KINDS = { '❤️': 'coracao', '😘': 'beijo', '🥳': 'confete', '🔥': 'chama', '⭐': 'confete', '💃': 'confete' };
+
+// Efeitos da VIDEOCHAMADA 🎥✨ (wilton, 2026-12-10): bolinhas na
+// chamada, camada animada sobre o próprio vídeo e a outra pessoa vê
+// o mesmo efeito sobre o meu vídeo do lado dela (só o id vai pela
+// sinalização; o desenho é local dos dois lados, reaproveitando
+// drawPhotoEffect). Três levas:
+//  - grátis pra todos: corações, chamas, confete, neve, brilho,
+//    moldura Brasil, raio, arco-íris;
+//  - desenho, também grátis: anime, desenho animado, quadrinhos,
+//    aquarela, lápis, pixel, tinta, neon desenho;
+//  - animal por MISSÃO própria de cada bicho (progresso vitalício,
+//    desbloqueio permanente; dono/Ana tudo liberado): cachorro,
+//    gato, coelho, urso, raposa, leão, sapo, panda.
+// draw = id do desenho em drawPhotoEffect (reaproveita os de foto).
+const CALL_EFFECTS = [
+  { id: 'coracoes', label: 'Corações', short: 'Corações', icon: '💖', draw: 'coracoes', group: 'free' },
+  { id: 'chamas', label: 'Chamas', short: 'Chamas', icon: '🔥', draw: 'chamas', group: 'free' },
+  { id: 'confete', label: 'Confete', short: 'Confete', icon: '🎉', draw: 'confete', group: 'free' },
+  { id: 'neve', label: 'Neve', short: 'Neve', icon: '❄️', draw: 'natal-neve', group: 'free' },
+  { id: 'brilho', label: 'Brilho', short: 'Brilho', icon: '⭐', draw: 'estrela', group: 'free' },
+  { id: 'moldura-brasil', label: 'Moldura Brasil', short: 'Brasil', icon: '🇧🇷', draw: 'moldura', group: 'free' },
+  { id: 'raio', label: 'Raio', short: 'Raio', icon: '⚡', draw: 'raio', group: 'free' },
+  { id: 'arco-iris', label: 'Arco-íris', short: 'Arco-íris', icon: '🌈', draw: 'arco-iris', group: 'free' },
+  { id: 'desenho-anime', label: 'Anime', short: 'Anime', icon: '🎌', draw: 'anime', group: 'drawing' },
+  { id: 'desenho-animado', label: 'Desenho animado', short: 'Animado', icon: '🎨', draw: 'desenho-animado', group: 'drawing' },
+  { id: 'quadrinhos', label: 'Quadrinhos', short: 'Quadrinhos', icon: '💥', draw: 'quadrinhos', group: 'drawing' },
+  { id: 'aquarela', label: 'Aquarela', short: 'Aquarela', icon: '🖌️', draw: 'aquarela', group: 'drawing' },
+  { id: 'lapis', label: 'Lápis', short: 'Lápis', icon: '✏️', draw: 'lapis', group: 'drawing' },
+  { id: 'pixel', label: 'Pixel', short: 'Pixel', icon: '👾', draw: 'pixel', group: 'drawing' },
+  { id: 'tinta', label: 'Tinta', short: 'Tinta', icon: '🖋️', draw: 'tinta', group: 'drawing' },
+  { id: 'neon-desenho', label: 'Neon desenho', short: 'Neon', icon: '🌃', draw: 'neon-desenho', group: 'drawing' },
+  { id: 'animal-cachorro', label: 'Cachorro', short: 'Cachorro', icon: '🐶', draw: 'animal-cachorro', group: 'animal', mission: 'Fazer 3 chamadas de vídeo', goal: 3 },
+  { id: 'animal-gato', label: 'Gato', short: 'Gato', icon: '🐱', draw: 'animal-gato', group: 'animal', mission: 'Conversar com 5 pessoas diferentes', goal: 5 },
+  { id: 'animal-coelho', label: 'Coelho', short: 'Coelho', icon: '🐰', draw: 'animal-coelho', group: 'animal', mission: 'Postar 5 fotos', goal: 5 },
+  { id: 'animal-urso', label: 'Urso', short: 'Urso', icon: '🐻', draw: 'animal-urso', group: 'animal', mission: 'Adicionar 3 amigos novos', goal: 3 },
+  { id: 'animal-raposa', label: 'Raposa', short: 'Raposa', icon: '🦊', draw: 'animal-raposa', group: 'animal', mission: 'Colocar status 3 vezes', goal: 3 },
+  { id: 'animal-leao', label: 'Leão', short: 'Leão', icon: '🦁', draw: 'animal-leao', group: 'animal', mission: 'Fazer 10 chamadas de vídeo', goal: 10 },
+  { id: 'animal-sapo', label: 'Sapo', short: 'Sapo', icon: '🐸', draw: 'animal-sapo', group: 'animal', mission: 'Conversar com 10 pessoas diferentes', goal: 10 },
+  { id: 'animal-panda', label: 'Panda', short: 'Panda', icon: '🐼', draw: 'animal-panda', group: 'animal', mission: 'Entrar no ChamaAí em 5 dias diferentes', goal: 5 },
+];
+function callEffectById(id) { return CALL_EFFECTS.find((e) => e.id === id) || null; }
+// Progresso/missão de cada bicho vem do servidor (state.me.animalEffects,
+// atualizado nas missões); dono/Ana (fullAccess) têm tudo liberado.
+function animalEffectInfo(id) {
+  const list = (state.me && state.me.animalEffects) || [];
+  return list.find((a) => a.id === id) || null;
+}
+function canUseCallEffect(effect) {
+  if (!effect) return false;
+  if (effect.group !== 'animal') return true; // grátis e desenho: pra todos
+  if (state.me && state.me.fullAccessUnlocked) return true; // dono e Ana
+  const info = animalEffectInfo(effect.id);
+  return !!(info && info.unlocked);
+}
 // Planos de fundo (pedido do wilton, 2026-12-10): a pessoa escolhe o
 // fundo do app (hoje é tudo azul). Temas ORIGINAIS em CSS/gradientes
 // nossos, inspirados em estilos — nunca imagem/nome/logo de obra com
@@ -2861,6 +2920,13 @@ function missionNoticeToasts(notice) {
     notifyIfBackground('ChamaAí 📣', `🎯 Missão completa: ${m.icon} ${m.title} (+${m.points} pontos)`,
       { tag: 'chamaai-missao', data: { kind: 'mission' } });
   }
+  if (notice.animalUnlocked) {
+    const a = notice.animalUnlocked;
+    queueToast(`🐾 Efeito de animal liberado: ${a.icon} ${a.label}! Use na videochamada 🎥`);
+    sounds.wink();
+    notifyIfBackground('ChamaAí 📣', `🐾 Efeito ${a.icon} ${a.label} liberado na videochamada!`,
+      { tag: 'chamaai-animal', data: { kind: 'mission' } });
+  }
   if (notice.leveledUp) {
     queueToast(`🎉 Você subiu para o nível ${notice.leveledUp.name}!`);
     sounds.wink();
@@ -2903,6 +2969,7 @@ async function loadMissions() {
     state.me.nameBarsUnlocked = !!data.nameBarsUnlocked;
     state.me.premiumEmojisUnlocked = !!data.premiumEmojisUnlocked;
     if (data.invite) state.me.invite = data.invite;
+    if (Array.isArray(data.animalEffects)) state.me.animalEffects = data.animalEffects;
     renderInviteBox();
     renderPhotoEffects();
     renderMe();
@@ -2935,6 +3002,21 @@ async function loadMissions() {
       </li>`).join('');
     $('missions-total').textContent =
       `Hoje: ${data.pointsToday} de ${data.maxPointsToday} pontos. As missões renovam todo dia. 🎯`;
+    // Efeitos de animal 🐾: missão própria de cada bicho, progresso
+    // vitalício e desbloqueio permanente pra videochamada.
+    const animalList = $('animal-missions-list');
+    if (animalList) {
+      animalList.innerHTML = (data.animalEffects || []).map((a) => `
+        <li class="mission${a.unlocked ? ' done' : ''}">
+          <span class="mission-icon">${a.unlocked ? '✅' : a.icon}</span>
+          <span class="mission-info">
+            <span class="mission-title">${a.icon} ${esc(a.label)} — ${esc(a.mission)}</span>
+            <span class="mission-progress">${a.unlocked ? 'Liberado pra sempre! 🎥' : `${a.progress}/${a.goal}`}</span>
+          </span>
+          <span class="mission-points">${a.unlocked ? '🎥' : '🔒'}</span>
+        </li>`).join('');
+    }
+    renderCallEffects(); // cadeados/progresso das bolinhas em dia
     // Avisos guardados enquanto estava offline (missão/nível).
     for (const notice of data.pendingToasts || []) missionNoticeToasts(notice);
     if ((data.pendingToasts || []).length) loadContacts();
@@ -4459,6 +4541,22 @@ const PHOTO_EFFECT_BASE = {
   'ano-novo-fogos': 'saturate(1.45) contrast(1.18) brightness(0.97)',
   'ano-novo-confete-dourado': 'sepia(0.2) saturate(1.45) brightness(1.08) contrast(1.08)',
   'ano-novo-champanhe': 'sepia(0.16) saturate(1.3) brightness(1.09) contrast(1.05)',
+  // Bases dos efeitos de desenho/animal da videochamada (grátis/missão).
+  'desenho-animado': 'saturate(1.7) contrast(1.2) brightness(1.05)',
+  quadrinhos: 'saturate(1.5) contrast(1.35) brightness(1.03)',
+  aquarela: 'saturate(1.25) brightness(1.08) contrast(0.92)',
+  lapis: 'grayscale(1) contrast(1.15) brightness(1.05)',
+  pixel: 'saturate(1.4) contrast(1.25) brightness(1.03)',
+  tinta: 'saturate(1.2) contrast(1.3) brightness(1.02)',
+  'neon-desenho': 'saturate(1.6) contrast(1.2) brightness(0.98)',
+  'animal-cachorro': 'saturate(1.25) brightness(1.05)',
+  'animal-gato': 'saturate(1.25) brightness(1.05)',
+  'animal-coelho': 'saturate(1.2) brightness(1.08)',
+  'animal-urso': 'sepia(0.2) saturate(1.25) brightness(1.04)',
+  'animal-raposa': 'sepia(0.18) saturate(1.4) brightness(1.04)',
+  'animal-leao': 'sepia(0.24) saturate(1.4) brightness(1.05)',
+  'animal-sapo': 'saturate(1.35) hue-rotate(8deg) brightness(1.05)',
+  'animal-panda': 'saturate(1.15) brightness(1.07) contrast(1.05)',
 };
 function photoBaseFilter(filter, effectId) {
   const parts = [];
@@ -5712,10 +5810,318 @@ function drawPhotoEffect(ctx, w, h, effectId, opts = {}) {
         ctx.globalAlpha = 1;
         sparkles(12, '#fff9c4');
       }
+    } else if (effectId === 'desenho-animado' || effectId === 'quadrinhos'
+        || effectId === 'aquarela' || effectId === 'lapis' || effectId === 'pixel'
+        || effectId === 'tinta' || effectId === 'neon-desenho') {
+      // Efeitos de DESENHO da videochamada (grátis, wilton 2026-12-10):
+      // a base (filtro) dá o clima e a camada desenha por cima.
+      if (effectId === 'desenho-animado') {
+        ctx.strokeStyle = '#111'; ctx.lineWidth = u * 0.03; ctx.lineJoin = 'round';
+        roundRectPath(ctx, u * 0.035, u * 0.035, w - u * 0.07, h - u * 0.07, u * 0.06); ctx.stroke();
+        ctx.strokeStyle = '#ffd60a'; ctx.lineWidth = u * 0.012;
+        roundRectPath(ctx, u * 0.07, u * 0.07, w - u * 0.14, h - u * 0.14, u * 0.045); ctx.stroke();
+        for (let i = 0; i < 10; i++) {
+          drawStar5(ctx, rnd() * w, rnd() * h * 0.6,
+            u * (0.025 + rnd() * 0.04) * (1 + Math.sin(t * 2 + i * 2) * 0.2),
+            ['#ffd60a', '#ff5c8a', '#29b6f6'][i % 3], 0.95, rnd() + t * 0.1);
+        }
+      } else if (effectId === 'quadrinhos') {
+        // Pontinhos de retícula (halftone) nos cantos + balão POW!
+        ctx.fillStyle = 'rgba(255,214,10,.85)';
+        const step = u * 0.055;
+        for (let x = step; x < w; x += step) {
+          for (let y = step; y < h * 0.34; y += step) {
+            const r = u * 0.016 * (1 - y / (h * 0.4));
+            if (r <= 0) continue;
+            ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+          }
+        }
+        const bx = w * 0.8, by = h * 0.16 + Math.sin(t * 2) * u * 0.01, bs = u * 0.17;
+        ctx.fillStyle = '#ffd60a'; ctx.strokeStyle = '#111'; ctx.lineWidth = u * 0.012;
+        ctx.beginPath();
+        for (let i = 0; i < 16; i++) {
+          const a = (i * Math.PI) / 8, r = bs * (i % 2 ? 0.62 : 1);
+          const px = bx + Math.cos(a) * r, py = by + Math.sin(a) * r * 0.78;
+          if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#d32f2f'; ctx.textAlign = 'center';
+        ctx.font = `900 ${Math.max(14, u * 0.075)}px sans-serif`;
+        ctx.fillText('POW!', bx, by + u * 0.028);
+      } else if (effectId === 'aquarela') {
+        const washes = ['rgba(255,138,171,.34)', 'rgba(129,212,250,.34)',
+          'rgba(255,213,79,.3)', 'rgba(167,255,235,.3)', 'rgba(206,147,216,.3)'];
+        for (let i = 0; i < 14; i++) {
+          const edge = rnd();
+          const x = edge < 0.5 ? rnd() * w : (rnd() < 0.5 ? rnd() * w * 0.22 : w - rnd() * w * 0.22);
+          const y = edge < 0.5 ? (rnd() < 0.5 ? rnd() * h * 0.25 : h - rnd() * h * 0.25) : rnd() * h;
+          const r = u * (0.09 + rnd() * 0.17);
+          const g = ctx.createRadialGradient(x, y, r * 0.1, x, y, r);
+          g.addColorStop(0, washes[i % washes.length]);
+          g.addColorStop(1, 'rgba(255,255,255,0)');
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.ellipse(x + Math.sin(t + i * 2.2) * u * 0.012, y, r, r * 0.72, rnd(), 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (effectId === 'lapis') {
+        // Hachuras de lápis nas bordas + moldura rabiscada.
+        ctx.strokeStyle = 'rgba(40,40,40,.55)'; ctx.lineCap = 'round';
+        for (let i = 0; i < 90; i++) {
+          const side = i % 4;
+          const along = rnd();
+          const x = side === 0 ? along * w : side === 1 ? along * w : side === 2 ? rnd() * w * 0.14 : w - rnd() * w * 0.14;
+          const y = side === 0 ? rnd() * h * 0.14 : side === 1 ? h - rnd() * h * 0.14 : along * h;
+          const len = u * (0.03 + rnd() * 0.05), a = -0.7 + rnd() * 0.3;
+          ctx.lineWidth = Math.max(1, u * 0.004);
+          ctx.beginPath(); ctx.moveTo(x, y);
+          ctx.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len); ctx.stroke();
+        }
+        ctx.strokeStyle = 'rgba(30,30,30,.8)'; ctx.lineWidth = u * 0.014;
+        for (let k = 0; k < 2; k++) {
+          const o = u * (0.03 + k * 0.018);
+          ctx.beginPath();
+          ctx.moveTo(o, o + Math.sin(t + k) * u * 0.004);
+          ctx.lineTo(w - o, o); ctx.lineTo(w - o, h - o); ctx.lineTo(o, h - o);
+          ctx.closePath(); ctx.stroke();
+        }
+      } else if (effectId === 'pixel') {
+        // Blocos pixel nas bordas, piscando de leve (arcade nosso).
+        const colors = ['#00e676', '#00b0ff', '#ffea00', '#ff4081', '#7c4dff', '#ff9100'];
+        const cell = u * 0.055;
+        for (let x = 0; x < w; x += cell) {
+          for (const y of [0, h - cell]) {
+            if (rnd() < 0.35) continue;
+            ctx.globalAlpha = 0.55 + Math.abs(Math.sin(t * 2 + x * 0.05)) * 0.45;
+            ctx.fillStyle = colors[Math.floor(rnd() * colors.length)];
+            ctx.fillRect(x + 1, y + 1, cell - 2, cell - 2);
+          }
+        }
+        for (let y = cell; y < h - cell; y += cell) {
+          for (const x of [0, w - cell]) {
+            if (rnd() < 0.35) continue;
+            ctx.globalAlpha = 0.55 + Math.abs(Math.cos(t * 2 + y * 0.05)) * 0.45;
+            ctx.fillStyle = colors[Math.floor(rnd() * colors.length)];
+            ctx.fillRect(x + 1, y + 1, cell - 2, cell - 2);
+          }
+        }
+        ctx.globalAlpha = 1;
+      } else if (effectId === 'tinta') {
+        // Respingos e pinceladas de tinta nas bordas.
+        const inks = ['#263238', '#6a1b9a', '#ad1457', '#00695c', '#283593'];
+        for (let i = 0; i < 22; i++) {
+          const edge = rnd();
+          const x = edge < 0.5 ? rnd() * w : (rnd() < 0.5 ? rnd() * w * 0.16 : w - rnd() * w * 0.16);
+          const y = edge < 0.5 ? (rnd() < 0.5 ? rnd() * h * 0.18 : h - rnd() * h * 0.18) : rnd() * h;
+          ctx.fillStyle = inks[i % inks.length];
+          ctx.globalAlpha = 0.75 + rnd() * 0.25;
+          ctx.beginPath();
+          ctx.arc(x, y, u * (0.012 + rnd() * 0.035), 0, Math.PI * 2); ctx.fill();
+          for (let k = 0; k < 5; k++) {
+            ctx.beginPath();
+            ctx.arc(x + (rnd() - 0.5) * u * 0.14, y + (rnd() - 0.5) * u * 0.14,
+              u * (0.004 + rnd() * 0.012), 0, Math.PI * 2); ctx.fill();
+          }
+        }
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = 'rgba(38,50,56,.85)'; ctx.lineCap = 'round';
+        ctx.lineWidth = u * 0.02;
+        ctx.beginPath();
+        ctx.moveTo(w * 0.06, h * 0.94);
+        ctx.bezierCurveTo(w * 0.35, h * (0.9 + Math.sin(t) * 0.012),
+          w * 0.65, h * 0.97, w * 0.94, h * 0.92);
+        ctx.stroke();
+      } else { // neon-desenho: contorno neon + rabiscos brilhando
+        const vig = ctx.createRadialGradient(w / 2, h / 2, u * 0.3, w / 2, h / 2, Math.max(w, h) * 0.74);
+        vig.addColorStop(0, 'rgba(0,0,30,0)'); vig.addColorStop(1, 'rgba(4,0,36,.55)');
+        ctx.fillStyle = vig; ctx.fillRect(0, 0, w, h);
+        ctx.lineWidth = u * 0.013; ctx.lineCap = 'round';
+        const glow = (color, fn) => {
+          ctx.strokeStyle = color; ctx.shadowColor = color; ctx.shadowBlur = u * 0.03;
+          ctx.beginPath(); fn(); ctx.stroke(); ctx.shadowBlur = 0;
+        };
+        glow('#00e5ff', () => roundRectPath(ctx, u * 0.035, u * 0.035, w - u * 0.07, h - u * 0.07, u * 0.05));
+        glow('#ff2ec4', () => { // coração rabiscado no canto
+          const x = w * 0.87, y = h * 0.1 + Math.sin(t * 2) * u * 0.008, s = u * 0.09;
+          ctx.moveTo(x, y + s * 0.4);
+          ctx.bezierCurveTo(x, y, x - s * 0.7, y - s * 0.1, x - s * 0.7, y + s * 0.35);
+          ctx.bezierCurveTo(x - s * 0.7, y + s * 0.8, x - s * 0.25, y + s, x, y + s * 1.25);
+          ctx.bezierCurveTo(x + s * 0.25, y + s, x + s * 0.7, y + s * 0.8, x + s * 0.7, y + s * 0.35);
+          ctx.bezierCurveTo(x + s * 0.7, y - s * 0.1, x, y, x, y + s * 0.4);
+        });
+        glow('#76ff03', () => { // estrela rabiscada
+          const x = w * 0.13, y = h * 0.12, s = u * 0.075;
+          for (let i = 0; i <= 10; i++) {
+            const r = i % 2 ? s * 0.45 : s, a = -Math.PI / 2 + (i * Math.PI) / 5 + Math.sin(t) * 0.08;
+            const px = x + Math.cos(a) * r, py = y + Math.sin(a) * r;
+            if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+          }
+        });
+        glow('#ffd600', () => { // raio rabiscado embaixo
+          const x = w * 0.88, y = h * 0.86, s = u * 0.08;
+          ctx.moveTo(x + s * 0.2, y - s); ctx.lineTo(x - s * 0.45, y + s * 0.1);
+          ctx.lineTo(x - s * 0.02, y + s * 0.1); ctx.lineTo(x - s * 0.25, y + s);
+          ctx.lineTo(x + s * 0.5, y - s * 0.2); ctx.lineTo(x + s * 0.05, y - s * 0.2);
+          ctx.closePath();
+        });
+      }
+    } else if (effectId.startsWith('animal-')) {
+      drawAnimalEffect(ctx, w, h, effectId.slice(7), u, t, rnd);
     }
     // 'pb' e 'none' não têm camada: só a base (ou nada).
   } finally {
     ctx.restore();
+  }
+}
+
+// Efeitos de ANIMAL da videochamada 🐾 (wilton, 2026-12-10): orelhas
+// no topo, focinho/nariz embaixo e detalhe de cada bicho, desenho
+// nosso animado de leve. Sem rastrear o rosto: é camada decorativa
+// sobre o vídeo, igual dos dois lados da chamada.
+function drawAnimalEffect(ctx, w, h, kind, u, t, rnd) {
+  const bob = Math.sin(t * 2) * u * 0.008;
+  const cx = w / 2;
+  const earY = h * 0.14 + bob;
+  const earX = w * 0.3;
+  const ear = (x, y, rx, ry, color, inner, angle = 0) => {
+    ctx.fillStyle = color;
+    ctx.beginPath(); ctx.ellipse(x, y, rx, ry, angle, 0, Math.PI * 2); ctx.fill();
+    if (inner) {
+      ctx.fillStyle = inner;
+      ctx.beginPath(); ctx.ellipse(x, y + ry * 0.12, rx * 0.55, ry * 0.58, angle, 0, Math.PI * 2); ctx.fill();
+    }
+  };
+  const triEar = (x, y, s, color, inner, flip) => {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(x - s * 0.62 * flip, y + s * 0.5);
+    ctx.lineTo(x + s * 0.1 * flip, y - s * 0.85);
+    ctx.lineTo(x + s * 0.68 * flip, y + s * 0.42);
+    ctx.closePath(); ctx.fill();
+    if (inner) {
+      ctx.fillStyle = inner;
+      ctx.beginPath();
+      ctx.moveTo(x - s * 0.3 * flip, y + s * 0.34);
+      ctx.lineTo(x + s * 0.1 * flip, y - s * 0.45);
+      ctx.lineTo(x + s * 0.4 * flip, y + s * 0.28);
+      ctx.closePath(); ctx.fill();
+    }
+  };
+  const muzzle = (color, noseColor, noseW = 0.075) => {
+    const my = h * 0.8 + bob;
+    ctx.fillStyle = color;
+    ctx.beginPath(); ctx.ellipse(cx, my, u * 0.17, u * 0.11, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = noseColor;
+    ctx.beginPath(); ctx.ellipse(cx, my - u * 0.045, u * noseW, u * 0.05, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(60,40,30,.75)'; ctx.lineWidth = Math.max(1.6, u * 0.008);
+    ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(cx, my + u * 0.005); ctx.lineTo(cx, my + u * 0.045); ctx.stroke();
+    ctx.beginPath(); ctx.arc(cx - u * 0.045, my + u * 0.035, u * 0.045, 0.15, Math.PI * 0.85); ctx.stroke();
+    ctx.beginPath(); ctx.arc(cx + u * 0.045, my + u * 0.035, u * 0.045, Math.PI * 0.15, Math.PI * 0.85, true); ctx.stroke();
+    return my;
+  };
+  const whiskers = (color = 'rgba(255,255,255,.9)') => {
+    ctx.strokeStyle = color; ctx.lineWidth = Math.max(1.4, u * 0.006); ctx.lineCap = 'round';
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 3; i++) {
+        const y = h * 0.79 + bob + (i - 1) * u * 0.035;
+        ctx.beginPath();
+        ctx.moveTo(cx + side * u * 0.1, y);
+        ctx.quadraticCurveTo(cx + side * u * 0.24, y - u * 0.02,
+          cx + side * u * 0.38, y + (i - 1) * u * 0.045);
+        ctx.stroke();
+      }
+    }
+  };
+  if (kind === 'cachorro') {
+    ear(cx - earX, earY + u * 0.1, u * 0.11, u * 0.24, '#8d5a2b', '#c68b4e', 0.35);
+    ear(cx + earX, earY + u * 0.1, u * 0.11, u * 0.24, '#8d5a2b', '#c68b4e', -0.35);
+    const my = muzzle('#f3e2c7', '#3e2723', 0.085);
+    ctx.fillStyle = '#ff8fab'; // linguinha
+    ctx.beginPath(); ctx.ellipse(cx, my + u * 0.13, u * 0.055, u * 0.085, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(194,24,91,.6)'; ctx.lineWidth = Math.max(1.2, u * 0.005);
+    ctx.beginPath(); ctx.moveTo(cx, my + u * 0.07); ctx.lineTo(cx, my + u * 0.19); ctx.stroke();
+  } else if (kind === 'gato') {
+    triEar(cx - earX, earY, u * 0.17, '#616161', '#f8bbd0', 1);
+    triEar(cx + earX, earY, u * 0.17, '#616161', '#f8bbd0', -1);
+    muzzle('rgba(255,255,255,.92)', '#ff5c8a', 0.05);
+    whiskers();
+  } else if (kind === 'coelho') {
+    ear(cx - earX * 0.72, earY - u * 0.1, u * 0.085, u * 0.3, '#f5f5f5', '#f8bbd0', -0.14);
+    ear(cx + earX * 0.72, earY - u * 0.1, u * 0.085, u * 0.3, '#f5f5f5', '#f8bbd0', 0.14);
+    const my = muzzle('rgba(255,255,255,.95)', '#ff8fab', 0.045);
+    ctx.fillStyle = '#fff'; ctx.strokeStyle = 'rgba(120,120,120,.7)';
+    ctx.lineWidth = Math.max(1.2, u * 0.005);
+    for (const dx of [-0.032, 0.032]) {
+      ctx.beginPath(); ctx.rect(cx + u * dx - u * 0.028, my + u * 0.07, u * 0.056, u * 0.085);
+      ctx.fill(); ctx.stroke();
+    }
+    whiskers('rgba(200,200,200,.95)');
+  } else if (kind === 'urso') {
+    ear(cx - earX, earY, u * 0.13, u * 0.13, '#6d4c41', '#d7a679');
+    ear(cx + earX, earY, u * 0.13, u * 0.13, '#6d4c41', '#d7a679');
+    muzzle('#d7a679', '#3e2723', 0.09);
+  } else if (kind === 'raposa') {
+    triEar(cx - earX, earY, u * 0.19, '#e65100', '#fff3e0', 1);
+    triEar(cx + earX, earY, u * 0.19, '#e65100', '#fff3e0', -1);
+    muzzle('#fff3e0', '#263238', 0.065);
+    ctx.fillStyle = 'rgba(230,81,0,.85)'; // bochechas laranja
+    for (const side of [-1, 1]) {
+      ctx.beginPath();
+      ctx.ellipse(cx + side * u * 0.24, h * 0.72 + bob, u * 0.1, u * 0.16, side * 0.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (kind === 'leao') {
+    // Juba em volta do topo/laterais, orelhinhas e focinho.
+    for (let i = 0; i < 26; i++) {
+      const a = Math.PI * (0.95 + (1.1 * i) / 25);
+      const x = cx + Math.cos(a) * w * 0.42;
+      const y = h * 0.46 + Math.sin(a) * h * 0.42 + bob;
+      ctx.fillStyle = i % 2 ? '#e65100' : '#fb8c00';
+      ctx.beginPath();
+      ctx.ellipse(x, y, u * 0.13, u * 0.19, a + Math.PI / 2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ear(cx - earX, earY + u * 0.04, u * 0.1, u * 0.1, '#f9a825', '#ffe082');
+    ear(cx + earX, earY + u * 0.04, u * 0.1, u * 0.1, '#f9a825', '#ffe082');
+    muzzle('#ffe0b2', '#6d4c41', 0.08);
+  } else if (kind === 'sapo') {
+    for (const side of [-1, 1]) { // olhinhos saltados
+      const x = cx + side * earX * 0.8, y = earY + bob;
+      ctx.fillStyle = '#43a047';
+      ctx.beginPath(); ctx.arc(x, y, u * 0.11, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fff';
+      ctx.beginPath(); ctx.arc(x, y - u * 0.015, u * 0.075, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#212121';
+      ctx.beginPath(); ctx.arc(x + Math.sin(t * 1.5) * u * 0.018, y - u * 0.015, u * 0.038, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fff';
+      ctx.beginPath(); ctx.arc(x - u * 0.014, y - u * 0.04, u * 0.013, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.fillStyle = 'rgba(129,199,132,.9)'; // bochechas verdes
+    for (const side of [-1, 1]) {
+      ctx.beginPath();
+      ctx.ellipse(cx + side * u * 0.26, h * 0.74 + bob, u * 0.11, u * 0.075, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.strokeStyle = '#2e7d32'; ctx.lineWidth = Math.max(2.5, u * 0.014); ctx.lineCap = 'round';
+    ctx.beginPath(); // sorrisão de sapo
+    ctx.arc(cx, h * 0.72 + bob, u * 0.2, Math.PI * 0.18, Math.PI * 0.82);
+    ctx.stroke();
+  } else if (kind === 'panda') {
+    ear(cx - earX, earY, u * 0.14, u * 0.14, '#212121', '#424242');
+    ear(cx + earX, earY, u * 0.14, u * 0.14, '#212121', '#424242');
+    ctx.fillStyle = 'rgba(33,33,33,.92)'; // manchinhas dos olhos
+    for (const side of [-1, 1]) {
+      ctx.beginPath();
+      ctx.ellipse(cx + side * u * 0.17, h * 0.4 + bob, u * 0.085, u * 0.13, side * -0.35, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    muzzle('rgba(255,255,255,.95)', '#212121', 0.07);
+  }
+  for (let i = 0; i < 8; i++) {
+    drawSparkle(ctx, rnd() * w, rnd() * h * 0.7,
+      u * (0.012 + rnd() * 0.022) * (1 + Math.sin(t * 2 + i * 2.1) * 0.3),
+      '#ffffff', 0.8);
   }
 }
 // Anime: achata as cores em faixas (posterização) direto nos pixels.
@@ -7088,6 +7494,11 @@ function handleWs(msg) {
       showNudgeOverlay(msg.from.nickname);
       playNudgeFx(); // tela treme + tof, tof, tof + aparelho vibrando
       break;
+    case 'call-effect':
+      // Efeito que a outra pessoa escolheu: desenho local sobre o
+      // vídeo dela aqui (só o id viajou pela sinalização).
+      if (state.inCall) applyPartnerCallEffect(msg.effect);
+      break;
     case 'wink': {
       const wink = winkById(msg.wink || msg.kind);
       if (wink) {
@@ -7216,7 +7627,8 @@ function setCallButtons() {
   $('btn-end').classList.toggle('hidden', !(state.inCall || state.searching));
   $('btn-mute').classList.toggle('hidden', !state.inCall);
   $('btn-camera').classList.toggle('hidden', !state.inCall);
-  for (const id of ['btn-nudge', 'btn-wink', 'btn-report', 'btn-block']) $(id).disabled = !state.inCall;
+  for (const id of ['btn-nudge', 'btn-wink', 'btn-call-effects', 'btn-report', 'btn-block']) $(id).disabled = !state.inCall;
+  if (!state.inCall) { state.callEffectsOpen = false; renderCallEffects(); }
   updateToggleButtons();
 }
 function clearRingTimer() {
@@ -7230,6 +7642,7 @@ function clearConnectTimers() {
   state.disconnectTimer = null;
 }
 function resetCallUi(goToContacts) {
+  clearCallEffects();
   state.inCall = false;
   state.searching = false;
   state.partner = null;
@@ -7258,6 +7671,7 @@ function teardownPeer() {
   state.pendingSignals = [];
   state.pendingIce = [];
   state.remoteConnected = false;
+  clearCallEffects();
   stopTimer();
   state.inCall = false;
   state.partner = null;
@@ -7370,6 +7784,9 @@ async function startPeer(partner, initiator) {
   renderCallPartnerCard();
   setStageText(`Conectando vídeo com ${partner.nickname}… 📡`);
   setCallButtons();
+  renderCallEffects();
+  loadMissions(); // progresso dos efeitos de animal em dia nas bolinhas
+  if (state.callEffectMine !== 'none') sendWs({ type: 'call-effect', effect: state.callEffectMine });
   try {
     const stream = await ensureLocalStream();
     if (mySeq !== state.callSeq || !state.inCall) {
@@ -7597,6 +8014,127 @@ $('btn-nudge').addEventListener('click', () => {
   sendWs({ type: 'nudge' });
   addSystemMsg('📣 Você chamou a atenção da pessoa!');
   playNudgeFx(); // quem manda também sente as batidas no aparelho
+});
+
+// ---------- Efeitos da videochamada 🎥✨ ----------
+// Bolinhas na chamada; a camada animada vai sobre o MEU vídeo
+// (prévia local) e, pela sinalização do id escolhido, a outra
+// pessoa desenha o mesmo efeito sobre o meu vídeo do lado dela
+// (e vice-versa). Grátis e desenho pra todos; animal só com a
+// missão do bicho completa (dono/Ana tudo liberado).
+function renderCallEffects() {
+  const box = $('call-effects');
+  if (!box) return;
+  const show = state.inCall && state.callEffectsOpen;
+  box.classList.toggle('hidden', !show);
+  if (!state.inCall) { box.innerHTML = ''; return; }
+  const ball = (id, icon, label, locked, lockText) =>
+    `<button type="button" class="camera-effect-ball${state.callEffectMine === id ? ' selected' : ''}${locked ? ' locked' : ''}" ` +
+    `data-call-effect="${id}" aria-pressed="${state.callEffectMine === id}" ` +
+    `aria-label="Efeito ${label}${locked ? `, bloqueado, ${lockText}` : ''}"${locked ? ` title="${esc(lockText)}"` : ''}>` +
+    `<span class="ball-icon">${icon}</span>` +
+    (locked ? '<span class="ball-lock">🔒</span>' : '') +
+    `<span class="ball-label">${label}</span></button>`;
+  box.innerHTML = ball('none', '🚫', 'Sem', false, '') + CALL_EFFECTS.map((e) => {
+    const locked = !canUseCallEffect(e);
+    const info = locked ? animalEffectInfo(e.id) : null;
+    const progress = info ? `${info.progress}/${info.goal}` : `0/${e.goal || 0}`;
+    return ball(e.id, e.icon, locked ? `${e.short} ${progress}` : e.short, locked,
+      locked ? `missão: ${e.mission} (${progress})` : '');
+  }).join('');
+  const sel = box.querySelector('.camera-effect-ball.selected');
+  if (sel && sel.scrollIntoView) sel.scrollIntoView({ block: 'nearest', inline: 'center' });
+}
+function applyCallEffectFilters() {
+  const mine = callEffectById(state.callEffectMine);
+  const partner = callEffectById(state.callEffectPartner);
+  const local = $('local-video');
+  const remote = $('remote-video');
+  if (local) local.style.filter = mine ? photoBaseFilter('normal', mine.draw) : '';
+  if (remote) remote.style.filter = partner ? photoBaseFilter('normal', partner.draw) : '';
+}
+function drawCallEffectOverlay(canvas, video, effectId, phase) {
+  if (!canvas || !video) return;
+  const effect = callEffectById(effectId);
+  const w = video.clientWidth, h = video.clientHeight;
+  canvas.classList.toggle('hidden', !effect || video.classList.contains('hidden') || !w || !h);
+  if (!effect || !w || !h) return;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const cw = Math.round(w * dpr), ch = Math.round(h * dpr);
+  if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; }
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, cw, ch);
+  drawPhotoEffect(ctx, cw, ch, effect.draw, { phase });
+}
+function drawCallEffectOverlays(now) {
+  const phase = (((now || performance.now()) - state.callEffectStarted) / 2400) % 1;
+  drawCallEffectOverlay($('local-effect-overlay'), $('local-video'), state.callEffectMine, phase);
+  drawCallEffectOverlay($('remote-effect-overlay'), $('remote-video'), state.callEffectPartner, phase);
+}
+function stopCallEffectLoop() {
+  if (state.callEffectRaf) cancelAnimationFrame(state.callEffectRaf);
+  state.callEffectRaf = 0;
+  for (const id of ['local-effect-overlay', 'remote-effect-overlay']) {
+    const canvas = $(id);
+    if (canvas) {
+      canvas.classList.add('hidden');
+      if (canvas.width) canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
+    }
+  }
+}
+function startCallEffectLoop() {
+  stopCallEffectLoop();
+  if (!state.inCall) return;
+  if (state.callEffectMine === 'none' && state.callEffectPartner === 'none') return;
+  state.callEffectStarted = performance.now();
+  drawCallEffectOverlays(state.callEffectStarted);
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const tick = (now) => {
+    if (!state.inCall) { state.callEffectRaf = 0; return; }
+    drawCallEffectOverlays(now);
+    state.callEffectRaf = requestAnimationFrame(tick);
+  };
+  state.callEffectRaf = requestAnimationFrame(tick);
+}
+function setCallEffect(effectId) {
+  if (!state.inCall) return;
+  const effect = callEffectById(effectId);
+  if (effectId !== 'none' && !effect) return;
+  if (effect && !canUseCallEffect(effect)) {
+    const info = animalEffectInfo(effect.id);
+    const progress = info ? `${info.progress}/${info.goal}` : `0/${effect.goal}`;
+    toast(`🔒 ${effect.icon} ${effect.label} desbloqueia na missão: ${effect.mission} (${progress}). Progresso na aba Missões 🐾`);
+    return;
+  }
+  state.callEffectMine = effect ? effect.id : 'none';
+  applyCallEffectFilters();
+  renderCallEffects();
+  startCallEffectLoop();
+  sendWs({ type: 'call-effect', effect: state.callEffectMine });
+}
+function applyPartnerCallEffect(effectId) {
+  const effect = callEffectById(effectId);
+  state.callEffectPartner = effect ? effect.id : 'none';
+  applyCallEffectFilters();
+  startCallEffectLoop();
+}
+function clearCallEffects() {
+  state.callEffectMine = 'none';
+  state.callEffectPartner = 'none';
+  state.callEffectsOpen = false;
+  stopCallEffectLoop();
+  applyCallEffectFilters();
+  renderCallEffects();
+}
+$('btn-call-effects').addEventListener('click', () => {
+  if (!state.inCall) return;
+  state.callEffectsOpen = !state.callEffectsOpen;
+  if (state.callEffectsOpen) loadMissions(); // progresso dos bichos em dia
+  renderCallEffects();
+});
+$('call-effects').addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-call-effect]');
+  if (btn) setCallEffect(btn.dataset.callEffect);
 });
 // Seletor de winks da chamada: toca em 😉 Wink, escolhe e manda.
 function renderCallWinks() {
