@@ -2276,3 +2276,21 @@ body[data-background="signo-peixes"]::before, .bg-swatch.bg-signo-peixes::after 
 @media (prefers-reduced-motion: reduce) {
   .paid-replay-img { animation: none; }
 }
+
+/* Fallback de arte (signo/figurinha/premium): se a imagem falhar,
+   aparece o nome da figura — nunca quadrado quebrado. */
+.art-fallback {
+  display: flex; align-items: center; justify-content: center;
+  min-height: 52px; padding: 6px; box-sizing: border-box;
+  text-align: center; font-weight: 800; color: #bff3e8;
+  background: rgba(45, 212, 191, .12);
+  border: 1px dashed rgba(45, 212, 191, .45); border-radius: 14px;
+}
+#dm-sticker-grid .art-fallback { height: 92px; }
+#dm-premium-grid .art-fallback { height: 76px; }
+.shop-preview .art-fallback { height: 52px; }
+.shop-card > .art-fallback { min-height: 112px; }
+#dm-box .msg .art-fallback { min-width: 150px; min-height: 120px; }
+#paid-replay-overlay .art-fallback { font-size: 32px; padding: 40px; }
+.zodiac-row .art-fallback { width: 72px; height: 96px; flex: none; }
+.art-fallback.big { font-size: 28px; min-height: 160px; max-width: 70vw; margin: 10px auto; }

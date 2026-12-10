@@ -1009,6 +1009,24 @@ function toast(text) {
 function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
+// Arte do app (figurinha, signo, emoji premium): sempre com ?v=<versão>
+// pra furar qualquer 404/cache velho guardado no aparelho (foi assim que
+// as figurinhas de signo apareceram quebradas no painel em 2026-12-10:
+// sem a versão, o celular reusava a resposta antiga). Se mesmo assim a
+// imagem falhar, entra o nome da figura no lugar — nunca quadrado quebrado.
+function assetUrl(file) {
+  return `${file}?v=${window.CHAMAAI_VERSION || '1'}`;
+}
+function artImgFallback(img) {
+  const s = document.createElement('span');
+  s.className = 'art-fallback';
+  s.textContent = img.dataset.artLabel || '📣';
+  img.replaceWith(s);
+}
+function artImg(file, label, cls) {
+  return `<img${cls ? ` class="${cls}"` : ''} src="${assetUrl(file)}" alt="" draggable="false" ` +
+    `data-art-label="${esc(label || '📣')}" onerror="artImgFallback(this)">`;
+}
 
 // ---------- Notificações 🔔 (pedido do wilton em 2026-12-10) ----------
 // Notificação do navegador com o app aberto ou em segundo plano:
@@ -1506,7 +1524,12 @@ setupBirthMask($('profile-birth'));
 function showZodiacGift(z) {
   if (!z) return;
   $('zodiac-gift-title').textContent = `🎂 Seu signo é ${z.name}!`;
-  $('zodiac-gift-img').src = z.file;
+  const giftImg = $('zodiac-gift-img');
+  const giftFallback = $('zodiac-gift-fallback');
+  if (giftFallback) { giftFallback.textContent = `${z.emoji} ${z.name}`; giftFallback.classList.add('hidden'); }
+  giftImg.classList.remove('hidden');
+  giftImg.onerror = () => { giftImg.classList.add('hidden'); if (giftFallback) giftFallback.classList.remove('hidden'); };
+  giftImg.src = assetUrl(z.file);
   $('zodiac-gift-text').textContent = `Você ganhou a foto de perfil do ${z.name} ${z.emoji} de presente! Nem tudo bonito é pago. ✨`;
   $('zodiac-gift').classList.remove('hidden');
 }
@@ -1525,7 +1548,7 @@ function renderZodiacBox() {
   const box = $('zodiac-box'); if (!box || !state.me) return;
   const z = state.me.zodiac;
   box.innerHTML = z
-    ? `<div class="zodiac-row"><img class="zodiac-art small" src="${z.file}" alt="">
+    ? `<div class="zodiac-row">${artImg(z.file, `${z.emoji} ${z.name}`, 'zodiac-art small')} 
        <div><strong>${z.emoji} ${esc(z.name)}</strong><div class="muted">Sua foto de presente ✨</div>
        <button type="button" class="btn small" id="btn-zodiac-use">${state.me.avatar === 'signo:' + z.id ? '✅ Foto em uso' : 'Usar como foto de perfil'}</button></div></div>`
     : '<p class="muted">Informe seu dia/mês de nascimento aqui embaixo e ganhe a foto do seu signo de presente! 🎂 Fica privado, ninguém vê a data.</p>';
@@ -1544,7 +1567,7 @@ function avatarHtml(user) {
   const isPhoto = /^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=\s]+$/.test(a) && a.length > 100;
   const emoji = a.startsWith('emoji:') ? a.slice(6).trim() : '';
   const inner = isPhoto ? img(a)
-    : ZODIAC_IDS.includes(signoId) ? img(`sticker-signo-${signoId}.webp?v=${window.CHAMAAI_VERSION || '1'}`)
+    : ZODIAC_IDS.includes(signoId) ? img(assetUrl(`sticker-signo-${signoId}.webp`))
     : emoji ? esc(emoji.slice(0, 8)) : fallback;
   // Borda Lenda em uso ganha a coroa sobre a foto.
   return inner + (borderOf(user) === 6 ? '<span class="crown" aria-hidden="true">👑</span>' : '');
@@ -2103,7 +2126,7 @@ function renderShop() {
     const owned = ownsStickerKit(kit);
     const liberado = canUseStickerKit(kit);
     const preview = items.slice(0, 4).map((s) =>
-      `<img${s.animation ? ` class="sticker-anim sticker-anim-${s.animation}"` : ''} src="${s.file}" alt="">`).join('');
+      artImg(s.file, s.label, s.animation ? `sticker-anim sticker-anim-${s.animation}` : '')).join('');
     const sample = items.some((s) => s.sample)
       ? '<span class="shop-sub">🎁 1 figurinha grátis de amostra</span>' : '';
     return `<article class="shop-card">
@@ -2125,7 +2148,7 @@ function renderShop() {
     const gift = isGiftSigno(s);
     const liberado = canUseSignoSticker(s);
     return `<article class="shop-card">
-      <img class="shop-signo-img" src="${s.file}" alt="">
+      ${artImg(s.file, s.label, 'shop-signo-img')}
       <div class="shop-name">${esc(s.label)}</div>
       <span class="shop-sub">Figurinha de signo · unidade${gift ? ' · 🎂 presente do seu aniversário' : ''}</span>
       ${hasFullAccess()
@@ -2184,7 +2207,7 @@ function renderShop() {
     const owned = !!(me && Array.isArray(me.ownedPremiumEmojis) && me.ownedPremiumEmojis.includes(e.id));
     const liberado = canUsePremiumEmoji(e);
     return `<article class="shop-card shop-card-premium">
-      <img class="shop-premium-img premium-anim-${e.animation}" src="${e.file}" alt="">
+      ${artImg(e.file, e.label, `shop-premium-img premium-anim-${e.animation}`)}
       <div class="shop-name">${esc(e.label)}</div>
       <span class="shop-sub">Emoji Premium animado</span>
       ${shopBadge(owned, e.price)}
@@ -2485,8 +2508,8 @@ function addDmMsg(m) {
     div.innerHTML = senderHead +
       `<button type="button" class="paid-replay" data-paid-replay="premium:${premiumEmoji.id}" ` +
       `aria-label="Ver o Emoji Premium ${esc(premiumEmoji.label)} de novo">` +
-      `<img class="premium-emoji-img premium-anim-${premiumEmoji.animation}" src="${premiumEmoji.file}" ` +
-      `alt="Emoji Premium ${esc(premiumEmoji.label)}" draggable="false"></button>` +
+      artImg(premiumEmoji.file, premiumEmoji.label, `premium-emoji-img premium-anim-${premiumEmoji.animation}`) +
+      `</button>` +
       `<span class="time">${esc(dmTime(m.createdAt))}${status}</span>`;
   } else if (wink) {
     div.classList.add('wink-msg');
@@ -2496,7 +2519,7 @@ function addDmMsg(m) {
       `<span class="time">${esc(dmTime(m.createdAt))}${status}</span>`;
   } else if (sticker) {
     div.classList.add('sticker-msg');
-    const img = `<img class="sticker-img${sticker.animation ? ` sticker-anim sticker-anim-${sticker.animation}` : ''}" src="${sticker.file}" alt="Figurinha ${esc(sticker.label)}" draggable="false">`;
+    const img = artImg(sticker.file, sticker.label, `sticker-img${sticker.animation ? ` sticker-anim sticker-anim-${sticker.animation}` : ''}`);
     // Tocar na figurinha mostra ela de novo na tela (herói lança o
     // poder). Figurinha paga: ver pode, salvar/copiar/reenviar não —
     // pra usar, tem que comprar (servidor exige na hora de enviar).
@@ -2658,7 +2681,8 @@ function renderDmStickers() {
     const locked = !canUseStickerItem(s, kit);
     return `<button type="button" data-dm-sticker="${s.id}" ${locked && !s.paid && !s.seasonal ? 'disabled' : ''} ` +
       `aria-label="Figurinha ${esc(s.label)}${s.sample ? ' (amostra grátis)' : ''}${locked ? ' (bloqueada)' : ''}">` +
-      `<img${s.animation ? ` class="sticker-anim sticker-anim-${s.animation}"` : ''} src="${s.file}" alt="">${locked ? '<span class="sticker-lock">🔒</span>' : ''}</button>`;
+      artImg(s.file, s.label, s.animation ? `sticker-anim sticker-anim-${s.animation}` : '') +
+      `${locked ? '<span class="sticker-lock">🔒</span>' : ''}</button>`;
   }).join('');
   $('dm-sticker-grid').scrollTop = 0;
 }
@@ -2679,7 +2703,7 @@ function renderDmPremium() {
     const locked = !canUsePremiumEmoji(e);
     return `<button type="button" data-dm-premium="${e.id}" ` +
       `aria-label="Emoji Premium ${esc(e.label)}, ${esc(e.price)}${locked ? ' (bloqueado)' : ''}">` +
-      `<img class="premium-anim-${e.animation}" src="${e.file}" alt="">` +
+      artImg(e.file, e.label, `premium-anim-${e.animation}`) +
       `<span class="premium-label">${esc(e.label)}</span>` +
       `<span class="premium-price">${locked ? '🔒 ' : '👑 '}${esc(e.price)}</span></button>`;
   }).join('');
@@ -2805,7 +2829,7 @@ function showPaidReplay(spec) {
   const anim = item.animation
     ? (kind === 'premium' ? ` premium-anim-${item.animation}` : ` sticker-anim sticker-anim-${item.animation}`) : '';
   // Só ver de novo: nenhum botão de salvar, copiar ou reenviar.
-  overlay.innerHTML = `<img class="paid-replay-img${anim}" src="${item.file}" alt="${esc(item.label)}" draggable="false">`;
+  overlay.innerHTML = artImg(item.file, item.label, `paid-replay-img${anim}`);
   overlay.classList.remove('hidden');
   clearTimeout(overlay._t);
   overlay._t = setTimeout(() => overlay.classList.add('hidden'), 2600);
@@ -3472,7 +3496,7 @@ function loadMegaphoneSticker() {
     const img = new Image();
     img.onload = () => { megaphoneStickerImg = img; resolve(img); };
     img.onerror = () => resolve(null); // sem figurinha, cai no 📣 desenhado
-    img.src = 'sticker-ououou.webp';
+    img.src = assetUrl('sticker-ououou.webp');
   });
 }
 function renderPhotoPreview() {
@@ -3606,7 +3630,7 @@ function renderContactProfile() {
   const z = p.zodiac;
   const hasStatus = cp.photos.some((ph) => ph.isStatus);
   const zodiacLine = z
-    ? `<div class="contact-profile-zodiac"><img src="${esc(z.file)}?v=${window.CHAMAAI_VERSION || '1'}" alt="" onerror="this.remove()">
+    ? `<div class="contact-profile-zodiac">${artImg(z.file, `${z.emoji} ${z.name}`)}
        <span>${esc(z.emoji)} ${esc(z.name)}</span></div>` : '';
   const musicLine = p.nowPlaying
     ? `<div class="contact-profile-music">🎵 ouvindo: ${esc(p.nowPlaying)}
@@ -4430,7 +4454,7 @@ const WINK_VIBRATE = {
 function winkOverlayHtml(wink) {
   if (wink.id === 'chamanego') {
     return `<div class="wink-stage wink-anim-chamanego">` +
-      `<img class="wink-mascot" src="sticker-ououou.webp" alt="">` +
+      `${artImg('sticker-ououou.webp', '📣 OU, OU, OU!', 'wink-mascot')}` +
       `<div class="wink-shout">OU, OU, OU!</div></div>`;
   }
   if (wink.id === 'cartao-vermelho') {
@@ -4528,7 +4552,7 @@ function showHeroEffect(stickerId) {
   overlay.innerHTML = `<div class="hero-stage hero-fx-${sticker.animation}${reduced ? ' hero-reduced' : ''}">` +
     `<div class="hero-fx-bg" aria-hidden="true"></div>` +
     (reduced ? '' : heroParticlesHtml(fx)) +
-    `<img class="hero-fx-hero" src="${sticker.file}" alt="">${extra}</div>`;
+    `${artImg(sticker.file, sticker.label, 'hero-fx-hero')}${extra}</div>`;
   overlay.classList.remove('hidden');
   overlay.classList.remove('play');
   void overlay.offsetWidth;
