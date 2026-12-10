@@ -2236,3 +2236,39 @@ body[data-background="signo-peixes"]::before, .bg-swatch.bg-signo-peixes::after 
   position: absolute; left: 5px; bottom: 5px; background: rgba(2, 24, 28, .82);
   color: #5eead4; font-size: 11px; font-weight: 800; border-radius: 999px; padding: 2px 8px;
 }
+
+/* Grupos de conversa 👥 */
+.groups-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.groups-head h3 { margin: 14px 0 8px; }
+.group-person .avatar { font-size: 26px; }
+.avatar.mini { width: 26px; height: 26px; font-size: 14px; flex: none; }
+.avatar.mini .crown { display: none; }
+.group-member-picker { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; max-height: 240px; overflow-y: auto; }
+.group-member-check { display: flex; align-items: center; gap: 8px; }
+#dm-box .msg .msg-sender {
+  display: flex; align-items: center; gap: 6px;
+  font-size: 12px; font-weight: 800; color: #0f766e; margin-bottom: 4px;
+}
+#dm-box .msg.sticker-msg .msg-sender, #dm-box .msg.premium-emoji-msg .msg-sender { justify-content: flex-start; }
+/* Figurinha/emoji pago: tocar mostra de novo, sem salvar/copiar/reenviar */
+.paid-replay { background: none; border: none; padding: 0; cursor: pointer; display: block; }
+.paid-replay img { -webkit-user-drag: none; user-select: none; -webkit-touch-callout: none; }
+#paid-replay-overlay {
+  position: fixed; inset: 0; z-index: 90; display: flex;
+  align-items: center; justify-content: center;
+  background: rgba(2, 24, 28, .72); cursor: pointer;
+}
+#paid-replay-overlay.hidden { display: none !important; }
+.paid-replay-img {
+  width: min(78vw, 340px); max-height: 78dvh; object-fit: contain;
+  filter: drop-shadow(0 10px 24px rgba(0,0,0,.5));
+  -webkit-user-drag: none; user-select: none; -webkit-touch-callout: none;
+  animation: paid-replay-pop .35s ease-out;
+}
+@keyframes paid-replay-pop {
+  from { transform: scale(.4); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .paid-replay-img { animation: none; }
+}

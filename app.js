@@ -27,7 +27,10 @@ const state = {
   incomingCallId: null,
   pendingAvatar: null,
   contacts: [],          // contatos aceitos (para abrir conversa por mensagem)
+  groups: [],            // meus grupos de conversa 👥
   openConversation: null, // { id, nickname, ... } da conversa de texto aberta
+  openGroup: null,        // grupo aberto na tela de conversa (exclui openConversation)
+  pendingGroupAvatar: null, // foto escolhida pro grupo novo
   pendingPhoto: null,     // dataURL da foto escolhida, aguardando publicar
   pendingPhotoImg: null,  // Image decodificada da foto (prévia no canvas)
   photoFilter: 'normal',  // filtro escolhido na prévia
@@ -820,7 +823,8 @@ async function closeAppNotification(tag) {
 // Toque na notificação: traz o app pra frente e abre o lugar certo.
 function handleNotifyClick(data) {
   if (!data || !state.me) return;
-  if (data.kind === 'message' && data.userId) openConversation(data.userId);
+  if (data.kind === 'group' && data.groupId) openGroup(data.groupId);
+  else if (data.kind === 'message' && data.userId) openConversation(data.userId);
   else if (data.kind === 'request') {
     switchTab('contacts');
     const el = $('incoming-title');
@@ -1013,8 +1017,12 @@ if (navigator.permissions && navigator.permissions.query) {
 }
 // Sininho do topo: não lidas + pedidos pendentes, sempre em dia.
 let bellUnread = 0;
+let bellDmUnread = 0;
+let bellGroupUnread = 0;
 let bellIncoming = 0;
 let bellFirstUnreadId = null;
+let bellFirstUnreadGroupId = null;
+function updateBellUnread() { bellUnread = bellDmUnread + bellGroupUnread; renderBell(); }
 function renderBell() {
   const total = bellUnread + bellIncoming;
   const badge = $('bell-badge');
@@ -1321,8 +1329,9 @@ $('btn-logout').addEventListener('click', () => {
   endCall(true, false); // libera câmera/microfone antes de sair
   if (state.ws) state.ws.close();
   state.token = ''; state.me = null;
-  state.contacts = []; state.openConversation = null; state.missions = null;
-  bellUnread = 0; bellIncoming = 0; bellFirstUnreadId = null; knownIncomingIds = null;
+  state.contacts = []; state.groups = []; state.openConversation = null; state.openGroup = null; state.missions = null;
+  bellUnread = 0; bellDmUnread = 0; bellGroupUnread = 0; bellIncoming = 0;
+  bellFirstUnreadId = null; bellFirstUnreadGroupId = null; knownIncomingIds = null;
   renderBell();
   localStorage.removeItem('chamaai_token');
   applyBackground('azul-classico');
@@ -1359,6 +1368,7 @@ async function enterApp() {
   // Contatos primeiro e sem depender de mais nada: erro em qualquer
   // outra parte (config, perfil, música) não pode deixar a lista vazia.
   loadContacts();
+  loadGroups();
   try { renderMe(); } catch { /* perfil redesenha na próxima atualização */ }
   try { connectWs(); } catch { /* reconecta sozinho */ }
   loadMissions();
@@ -1521,6 +1531,7 @@ $('dm-shop-shortcut').addEventListener('click', () => switchTab('shop'));
 // Sininho: leva pra conversa não lida ou pros pedidos pendentes.
 $('btn-bell').addEventListener('click', () => {
   if (bellFirstUnreadId) openConversation(bellFirstUnreadId);
+  else if (bellFirstUnreadGroupId) openGroup(bellFirstUnreadGroupId);
   else if (bellIncoming > 0) handleNotifyClick({ kind: 'request' });
   else if (!notifyPrefOn() || notifyPermission() !== 'granted') {
     toast('🔔 Nenhuma novidade agora. Ative as notificações em Perfil para ser avisado fora do app.');
@@ -1748,7 +1759,7 @@ function switchTab(name) {
     $('tab-' + page).classList.toggle('hidden', page !== name);
   }
   // Saiu da conversa de texto: mensagem nova volta a contar como não lida.
-  if (name !== 'conversation') state.openConversation = null;
+  if (name !== 'conversation') { state.openConversation = null; state.openGroup = null; }
   if (name === 'radar' && state.me && state.me.radarOptIn) refreshRadar();
   if (name === 'photos' && state.me) loadMyPhotos();
   if (name === 'missions' && state.me) { loadMissions(); loadFlames(); }
@@ -2074,11 +2085,12 @@ async function loadContacts() {
       `<button class="btn small" data-remove="${p.friendshipId}">Cancelar</button>`, ' · aguardando')).join('');
     state.contacts = data.contacts;
     // Sininho em dia + aviso de pedido de contato novo (fora do app).
-    bellUnread = data.contacts.reduce((sum, p) => sum + (p.unreadCount || 0), 0);
+    bellDmUnread = data.contacts.reduce((sum, p) => sum + (p.unreadCount || 0), 0);
     bellIncoming = data.incoming.length;
     const firstUnread = data.contacts.find((p) => p.unreadCount > 0);
     bellFirstUnreadId = firstUnread ? firstUnread.id : null;
-    renderBell();
+    updateBellUnread();
+    loadGroups(); // membros online / não lidas dos grupos em dia
     const incomingIds = new Set(data.incoming.map((p) => p.friendshipId));
     if (knownIncomingIds) {
       for (const p of data.incoming) {
@@ -2159,33 +2171,44 @@ function addDmMsg(m) {
   const div = document.createElement('div');
   div.className = 'msg ' + (mine ? 'me' : 'them');
   div.dataset.msgId = m.id;
-  const status = mine
+  const status = mine && !m.groupId
     ? ` <span class="read-status">${m.read ? '✓✓ lida' : '✓ enviada'}</span>` : '';
+  // No grupo, quem mandou aparece com foto e nome (regra do wilton).
+  const senderHead = m.groupId && !mine && m.from
+    ? `<span class="msg-sender"><span class="avatar mini ${levelClass(m.from)}">${avatarHtml(m.from)}</span>${nameHtml(m.from)}</span>` : '';
   const sticker = m.type === 'sticker' ? stickerById(m.sticker) : null;
   const wink = m.type === 'wink' ? winkById(m.wink) : null;
   const premiumEmoji = m.type === 'premium-emoji' ? premiumEmojiById(m.premiumEmoji) : null;
   if (premiumEmoji) {
     div.classList.add('premium-emoji-msg');
-    div.innerHTML = `<img class="premium-emoji-img premium-anim-${premiumEmoji.animation}" src="${premiumEmoji.file}" ` +
-      `alt="Emoji Premium ${esc(premiumEmoji.label)}">` +
+    // Pago: todo mundo VÊ e pode tocar pra ver de novo na tela, mas
+    // sem salvar/copiar/reenviar — usar continua exigindo compra.
+    div.innerHTML = senderHead +
+      `<button type="button" class="paid-replay" data-paid-replay="premium:${premiumEmoji.id}" ` +
+      `aria-label="Ver o Emoji Premium ${esc(premiumEmoji.label)} de novo">` +
+      `<img class="premium-emoji-img premium-anim-${premiumEmoji.animation}" src="${premiumEmoji.file}" ` +
+      `alt="Emoji Premium ${esc(premiumEmoji.label)}" draggable="false"></button>` +
       `<span class="time">${esc(dmTime(m.createdAt))}${status}</span>`;
   } else if (wink) {
     div.classList.add('wink-msg');
-    div.innerHTML = `<button type="button" class="wink-replay" data-wink-replay="${wink.id}" ` +
+    div.innerHTML = senderHead + `<button type="button" class="wink-replay" data-wink-replay="${wink.id}" ` +
       `aria-label="Ver o wink ${esc(wink.label)} de novo">${wink.icon} Wink — ${esc(wink.label)}` +
       `<span class="wink-replay-hint">toque pra ver de novo</span></button>` +
       `<span class="time">${esc(dmTime(m.createdAt))}${status}</span>`;
   } else if (sticker) {
     div.classList.add('sticker-msg');
-    const img = `<img class="sticker-img${sticker.animation ? ` sticker-anim sticker-anim-${sticker.animation}` : ''}" src="${sticker.file}" alt="Figurinha ${esc(sticker.label)}">`;
-    // Herói no histórico: tocar na figurinha lança o poder de novo.
-    div.innerHTML = (sticker.kit === 'herois'
+    const img = `<img class="sticker-img${sticker.animation ? ` sticker-anim sticker-anim-${sticker.animation}` : ''}" src="${sticker.file}" alt="Figurinha ${esc(sticker.label)}" draggable="false">`;
+    // Tocar na figurinha mostra ela de novo na tela (herói lança o
+    // poder). Figurinha paga: ver pode, salvar/copiar/reenviar não —
+    // pra usar, tem que comprar (servidor exige na hora de enviar).
+    div.innerHTML = senderHead + (sticker.kit === 'herois'
       ? `<button type="button" class="hero-sticker-replay" data-hero-replay="${sticker.id}" ` +
         `aria-label="Ver o poder de ${esc(sticker.label)} de novo">${img}</button>`
-      : img) +
+      : `<button type="button" class="paid-replay" data-paid-replay="sticker:${sticker.id}" ` +
+        `aria-label="Ver a figurinha ${esc(sticker.label)} de novo">${img}</button>`) +
       `<span class="time">${esc(dmTime(m.createdAt))}${status}</span>`;
   } else {
-    div.innerHTML = `${esc(m.text)}<span class="time">${esc(dmTime(m.createdAt))}${status}</span>`;
+    div.innerHTML = `${senderHead}${esc(m.text)}<span class="time">${esc(dmTime(m.createdAt))}${status}</span>`;
   }
   $('dm-box').appendChild(div);
   $('dm-box').scrollTop = $('dm-box').scrollHeight;
@@ -2195,6 +2218,9 @@ async function markConversationRead(userId) {
 }
 function renderDmHead(contact) {
   if (!contact) return;
+  $('dm-group-video').classList.add('hidden');
+  $('dm-group-info').classList.add('hidden');
+  $('dm-note').textContent = 'Mensagem normal, sem videochamada: se a pessoa estiver offline, ela vê quando entrar. 💬';
   paintAvatar($('dm-avatar'), contact);
   $('dm-name').innerHTML = nameHtml(contact) +
     ` <span class="flame-count" data-flame-count="${contact.id}">🔥 ${contact.flames || 0}</span>`;
@@ -2214,6 +2240,7 @@ function renderDmHead(contact) {
 }
 async function openConversation(userId) {
   const contact = state.contacts.find((c) => c.id === userId) || { id: userId, nickname: 'Contato', status: 'offline' };
+  state.openGroup = null;
   state.openConversation = contact;
   renderDmHead(contact);
   $('dm-box').innerHTML = '<div class="msg system">Carregando conversa…</div>';
@@ -2236,6 +2263,8 @@ async function openConversation(userId) {
   }
 }
 $('dm-box').addEventListener('click', (e) => {
+  const paidReplay = e.target.closest('[data-paid-replay]');
+  if (paidReplay) { showPaidReplay(paidReplay.dataset.paidReplay); return; }
   const heroReplay = e.target.closest('[data-hero-replay]');
   if (heroReplay) { showHeroEffect(heroReplay.dataset.heroReplay); return; }
   const replay = e.target.closest('[data-wink-replay]');
@@ -2247,16 +2276,27 @@ $('dm-flame').addEventListener('click', (e) => {
 $('dm-back').addEventListener('click', () => {
   switchTab('contacts');
   loadContacts();
+  loadGroups();
 });
+// Enviar na conversa aberta, seja individual ou grupo (mesmo painel).
+// Figurinha/emoji pago: o servidor exige compra pra enviar, sempre —
+// ver no grupo não libera usar.
+async function sendChatMessage(payload) {
+  if (state.openGroup) {
+    return api(`/api/groups/${state.openGroup.id}/messages`, { method: 'POST', body: payload });
+  }
+  return api('/api/messages', { method: 'POST', body: { toUserId: state.openConversation.id, ...payload } });
+}
+function chatOpen() { return state.openGroup || state.openConversation; }
 // Enter envia (o form cuida disso também no teclado do celular).
 $('dm-form').addEventListener('submit', async (e) => {
   e.preventDefault();
-  const conv = state.openConversation;
+  const conv = chatOpen();
   const text = $('dm-input').value.trim();
   if (!conv || !text) return;
   $('dm-input').value = '';
   try {
-    const data = await api('/api/messages', { method: 'POST', body: { toUserId: conv.id, text } });
+    const data = await sendChatMessage({ text });
     const empty = $('dm-box').querySelector('.msg.system');
     if (empty) empty.remove();
     addDmMsg(data.message);
@@ -2376,7 +2416,7 @@ $('dm-stickers').addEventListener('click', async (e) => {
   const kitBtn = e.target.closest('[data-sticker-kit]');
   if (kitBtn) { dmStickerKit = kitBtn.dataset.stickerKit; renderDmStickers(); return; }
   const btn = e.target.closest('[data-dm-sticker]');
-  const conv = state.openConversation;
+  const conv = chatOpen();
   if (!btn || btn.disabled || !conv) return;
   const sticker = stickerById(btn.dataset.dmSticker);
   if (sticker && sticker.seasonal && !canUseStickerKit(STICKER_KITS.find((k) => k.id === sticker.kit))) {
@@ -2393,9 +2433,7 @@ $('dm-stickers').addEventListener('click', async (e) => {
   }
   btn.disabled = true;
   try {
-    const data = await api('/api/messages', {
-      method: 'POST', body: { toUserId: conv.id, type: 'sticker', sticker: btn.dataset.dmSticker },
-    });
+    const data = await sendChatMessage({ type: 'sticker', sticker: btn.dataset.dmSticker });
     const empty = $('dm-box').querySelector('.msg.system');
     if (empty) empty.remove();
     addDmMsg(data.message);
@@ -2407,13 +2445,11 @@ $('dm-stickers').addEventListener('click', async (e) => {
 });
 $('dm-winks').addEventListener('click', async (e) => {
   const btn = e.target.closest('[data-dm-wink]');
-  const conv = state.openConversation;
+  const conv = chatOpen();
   if (!btn || btn.disabled || !conv) return;
   btn.disabled = true;
   try {
-    const data = await api('/api/messages', {
-      method: 'POST', body: { toUserId: conv.id, type: 'wink', wink: btn.dataset.dmWink },
-    });
+    const data = await sendChatMessage({ type: 'wink', wink: btn.dataset.dmWink });
     const empty = $('dm-box').querySelector('.msg.system');
     if (empty) empty.remove();
     addDmMsg(data.message);
@@ -2424,7 +2460,7 @@ $('dm-winks').addEventListener('click', async (e) => {
 });
 $('dm-premium').addEventListener('click', async (e) => {
   const btn = e.target.closest('[data-dm-premium]');
-  const conv = state.openConversation;
+  const conv = chatOpen();
   if (!btn || btn.disabled || !conv) return;
   const emoji = premiumEmojiById(btn.dataset.dmPremium);
   if (!emoji) return;
@@ -2434,15 +2470,363 @@ $('dm-premium').addEventListener('click', async (e) => {
   }
   btn.disabled = true;
   try {
-    const data = await api('/api/messages', {
-      method: 'POST', body: { toUserId: conv.id, type: 'premium-emoji', premiumEmoji: emoji.id },
-    });
+    const data = await sendChatMessage({ type: 'premium-emoji', premiumEmoji: emoji.id });
     const empty = $('dm-box').querySelector('.msg.system');
     if (empty) empty.remove();
     addDmMsg(data.message);
     loadMissions(); // emoji premium conta na missão de conversar
   } catch (ex) { toast(ex.message); }
   btn.disabled = false;
+});
+
+
+// ---------- Grupos de conversa 👥 (pedido do wilton, 2026-12-10) ----------
+// Criar grupo com nome, foto/emoji e contatos aceitos; quem criou é
+// o admin. Mesmo painel da conversa (emojis, figurinhas, winks).
+// Figurinha/emoji PAGO no grupo: todo mundo VÊ e pode tocar pra ver
+// de novo na tela, mas ninguém salva/copia/reenvia sem comprar —
+// pra usar, o servidor continua exigindo a compra. Vale também na
+// conversa individual. Chamada de vídeo em grupo: em breve.
+function showPaidReplay(spec) {
+  const [kind, itemId] = String(spec || '').split(':');
+  const item = kind === 'premium' ? premiumEmojiById(itemId) : stickerById(itemId);
+  if (!item) return;
+  let overlay = $('paid-replay-overlay');
+  if (!overlay) {
+    overlay = document.createElement('div');
+    overlay.id = 'paid-replay-overlay';
+    overlay.setAttribute('role', 'button');
+    overlay.setAttribute('aria-label', 'Fechar');
+    overlay.addEventListener('click', () => overlay.classList.add('hidden'));
+    document.body.appendChild(overlay);
+  }
+  const anim = item.animation
+    ? (kind === 'premium' ? ` premium-anim-${item.animation}` : ` sticker-anim sticker-anim-${item.animation}`) : '';
+  // Só ver de novo: nenhum botão de salvar, copiar ou reenviar.
+  overlay.innerHTML = `<img class="paid-replay-img${anim}" src="${item.file}" alt="${esc(item.label)}" draggable="false">`;
+  overlay.classList.remove('hidden');
+  clearTimeout(overlay._t);
+  overlay._t = setTimeout(() => overlay.classList.add('hidden'), 2600);
+  if (item.kit === 'herois') showHeroEffect(item.id);
+}
+function groupAvatarHtml(g) {
+  const fallback = `<span class="avatar-fallback" aria-hidden="true">${esc((g && g.emoji) || '👥')}</span>`;
+  const a = g && typeof g.avatar === 'string' ? g.avatar.trim() : '';
+  if (/^data:image\/(png|jpe?g|webp|gif);base64,/.test(a) && a.length > 100) {
+    return `${fallback}<img src="${a}" alt="" onerror="this.remove()" draggable="false">`;
+  }
+  if (a.startsWith('emoji:') && a.slice(6).trim()) return esc(a.slice(6).trim().slice(0, 8));
+  return fallback;
+}
+function paintGroupAvatar(el, g) {
+  if (!el) return;
+  el.className = el.className.replace(/\blvl-\d\b/g, '').trim();
+  el.innerHTML = groupAvatarHtml(g);
+}
+function groupSubText(g) {
+  const members = `${g.memberCount} ${g.memberCount === 1 ? 'membro' : 'membros'} · ${g.onlineCount} online`;
+  if (!g.lastMessage) return members;
+  const who = state.me && g.lastMessage.fromId === state.me.id
+    ? 'Você' : (g.lastMessage.fromNickname || 'Alguém');
+  return `${who}: ${g.lastMessage.preview || ''}`;
+}
+function renderGroups() {
+  const list = $('groups-list');
+  if (!list) return;
+  list.innerHTML = state.groups.length ? state.groups.map((g) => `
+    <li class="person group-person">
+      <div class="avatar clickable" data-group-open="${g.id}" title="Abrir grupo" role="button">${groupAvatarHtml(g)}</div>
+      <div class="info clickable" data-group-open="${g.id}">
+        <div class="name">👥 ${esc(g.name)}${g.isAdmin ? ' <span class="level-chip lvl-4">👑 admin</span>' : ''}</div>
+        <div class="sub">${esc(groupSubText(g))}</div>
+        <div class="sub">${g.memberCount} ${g.memberCount === 1 ? 'membro' : 'membros'} · ${g.onlineCount} online</div>
+      </div>
+      <div class="actions compact">
+        <button class="btn small primary" data-group-open="${g.id}">💬 Abrir${g.unreadCount ? ` <span class="badge">${g.unreadCount > 99 ? '99+' : g.unreadCount}</span>` : ''}</button>
+      </div>
+    </li>`).join('')
+    : '<li class="muted">Nenhum grupo ainda. Toque em ➕ Novo grupo e chama a galera! 👥</li>';
+}
+let groupsSeq = 0;
+async function loadGroups() {
+  if (!state.token) return;
+  const seq = ++groupsSeq;
+  try {
+    const data = await api('/api/groups');
+    if (seq !== groupsSeq || !data || !Array.isArray(data.groups)) return;
+    state.groups = data.groups;
+    bellGroupUnread = data.groups.reduce((sum, g) => sum + (g.unreadCount || 0), 0);
+    const firstUnread = data.groups.find((g) => g.unreadCount > 0);
+    bellFirstUnreadGroupId = firstUnread ? firstUnread.id : null;
+    updateBellUnread();
+    renderGroups();
+    // Grupo aberto acompanha membros online/nome sem perder a conversa.
+    if (state.openGroup) {
+      const fresh = data.groups.find((g) => g.id === state.openGroup.id);
+      if (fresh) { state.openGroup = fresh; renderGroupHead(fresh); }
+    }
+  } catch { /* grupos são bônus na lista: se falhar, tenta na próxima */ }
+}
+function renderGroupHead(g) {
+  if (!g) return;
+  paintGroupAvatar($('dm-avatar'), g);
+  $('dm-name').textContent = '👥 ' + g.name;
+  $('dm-dot').className = 'dot ' + (g.onlineCount > 1 ? 'online' : 'offline');
+  $('dm-status').textContent = `${g.memberCount} ${g.memberCount === 1 ? 'membro' : 'membros'} · ${g.onlineCount} online`;
+  $('dm-nowplaying').classList.add('hidden');
+  $('dm-flame').classList.add('hidden');
+  $('dm-group-video').classList.remove('hidden');
+  $('dm-group-info').classList.remove('hidden');
+  $('dm-note').textContent = 'Grupo 👥: quem está offline vê as mensagens quando entrar.';
+}
+async function markGroupRead(groupId) {
+  try { await api(`/api/groups/${groupId}/read`, { method: 'POST', body: {} }); } catch { /* segue */ }
+}
+async function openGroup(groupId) {
+  const known = state.groups.find((g) => g.id === groupId)
+    || { id: groupId, name: 'Grupo', emoji: '👥', memberCount: 0, onlineCount: 0, members: [] };
+  state.openConversation = null;
+  state.openGroup = known;
+  renderGroupHead(known);
+  $('dm-box').innerHTML = '<div class="msg system">Carregando grupo…</div>';
+  switchTab('conversation');
+  state.openGroup = known; // switchTab limpa ao sair; aqui estamos entrando
+  try {
+    const data = await api(`/api/groups/${groupId}`);
+    if (!state.openGroup || state.openGroup.id !== groupId) return;
+    state.openGroup = data.group;
+    renderGroupHead(data.group);
+    $('dm-box').innerHTML = data.messages.length ? '' :
+      '<div class="msg system">Nenhuma mensagem ainda. Manda a primeira pro grupo! 👥</div>';
+    for (const m of data.messages) addDmMsg(m);
+    await markGroupRead(groupId);
+    loadGroups(); // zera o selo de não lidas na lista e no sininho
+    $('dm-input').focus();
+  } catch (ex) {
+    toast(ex.message);
+    state.openGroup = null;
+    switchTab('contacts');
+    loadGroups();
+  }
+}
+$('dm-group-video').addEventListener('click', () => {
+  toast('🎥 Chamada de vídeo em grupo em breve! Por enquanto, o grupo é de conversa. 👥');
+});
+$('dm-group-info').addEventListener('click', () => openGroupInfo());
+document.addEventListener('click', (e) => {
+  const open = e.target.closest('[data-group-open]');
+  if (open) openGroup(open.dataset.groupOpen);
+});
+
+// Criar grupo: nome, foto/emoji opcional, contatos aceitos.
+const GROUP_EMOJIS = ['👥', '🔥', '📣', '⚽', '🎮', '🎵', '❤️', '😎', '🦁', '🌟'];
+$('group-create-emojis').innerHTML = GROUP_EMOJIS.map((e) =>
+  `<button type="button" class="btn avatar-choice" data-group-emoji="${e}">${e}</button>`).join('');
+function renderGroupCreateMembers() {
+  const box = $('group-create-members');
+  box.innerHTML = state.contacts.length ? state.contacts.map((p) => `
+    <label class="check group-member-check">
+      <input type="checkbox" data-group-member="${p.id}">
+      <span class="avatar mini ${levelClass(p)}">${avatarHtml(p)}</span>
+      <span>${nameHtml(p)} <span class="muted">${p.online ? '🟢 online' : 'offline'}</span></span>
+    </label>`).join('')
+    : '<p class="muted">Você ainda não tem contatos aceitos. Adicione alguém pelo e-mail primeiro. 👆</p>';
+}
+function openCreateGroup() {
+  state.pendingGroupAvatar = null;
+  $('group-create-name').value = '';
+  $('group-create-emoji').value = '👥';
+  $('group-create-avatar').textContent = '👥';
+  $('group-create-error').classList.add('hidden');
+  renderGroupCreateMembers();
+  $('group-create').classList.remove('hidden');
+  $('group-create-name').focus();
+}
+$('btn-new-group').addEventListener('click', openCreateGroup);
+$('btn-group-create-close').addEventListener('click', () => $('group-create').classList.add('hidden'));
+$('group-create-emojis').addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-group-emoji]');
+  if (!btn) return;
+  $('group-create-emoji').value = btn.dataset.groupEmoji;
+  if (!state.pendingGroupAvatar) $('group-create-avatar').textContent = btn.dataset.groupEmoji;
+});
+$('input-group-avatar').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  try {
+    state.pendingGroupAvatar = await resizeImage(file, 256);
+    $('group-create-avatar').innerHTML =
+      `<span class="avatar-fallback" aria-hidden="true">👥</span><img src="${state.pendingGroupAvatar}" alt="" onerror="this.remove()">`;
+  } catch { toast('Não consegui ler essa foto.'); }
+});
+$('btn-group-create').addEventListener('click', async () => {
+  const err = $('group-create-error');
+  const name = $('group-create-name').value.trim();
+  if (!name) {
+    err.textContent = 'Dê um nome pro grupo. 👥';
+    err.classList.remove('hidden');
+    return;
+  }
+  const memberIds = [...document.querySelectorAll('[data-group-member]:checked')]
+    .map((el) => el.dataset.groupMember);
+  try {
+    const data = await api('/api/groups', {
+      method: 'POST',
+      body: {
+        name,
+        emoji: $('group-create-emoji').value.trim() || '👥',
+        avatar: state.pendingGroupAvatar || '',
+        memberIds,
+      },
+    });
+    $('group-create').classList.add('hidden');
+    toast(`Grupo “${data.group.name}” criado! 👥`);
+    await loadGroups();
+    openGroup(data.group.id);
+  } catch (ex) {
+    err.textContent = ex.message;
+    err.classList.remove('hidden');
+  }
+});
+
+// Informações do grupo: membros, admin adiciona/remove/renomeia/
+// apaga; membro pode sair.
+async function openGroupInfo() {
+  if (!state.openGroup) return;
+  $('group-info').classList.remove('hidden');
+  $('group-info-body').innerHTML = '<p class="muted">Carregando grupo… 👥</p>';
+  try {
+    const data = await api(`/api/groups/${state.openGroup.id}`);
+    state.openGroup = data.group;
+    renderGroupHead(data.group);
+    renderGroupInfo();
+  } catch (ex) {
+    toast(ex.message);
+    $('group-info').classList.add('hidden');
+  }
+}
+function renderGroupInfo() {
+  const g = state.openGroup;
+  if (!g) return;
+  const meId = state.me && state.me.id;
+  const memberIds = new Set((g.members || []).map((m) => m.id));
+  const addable = state.contacts.filter((p) => !memberIds.has(p.id));
+  $('group-info-body').innerHTML = `
+    <div class="contact-profile-head">
+      <div class="avatar big contact-profile-avatar">${groupAvatarHtml(g)}</div>
+      <div class="contact-profile-name">👥 ${esc(g.name)}</div>
+      <div class="sub">${g.memberCount} ${g.memberCount === 1 ? 'membro' : 'membros'} · ${g.onlineCount} online</div>
+    </div>
+    ${g.isAdmin ? `
+    <h3>⚙️ Admin do grupo</h3>
+    <label>Nome do grupo<input id="group-info-name" type="text" maxlength="60" value="${esc(g.name)}"></label>
+    <label>Emoji do grupo<input id="group-info-emoji" type="text" maxlength="8" value="${esc(g.emoji || '👥')}"></label>
+    <button id="btn-group-rename" class="btn primary" type="button">Salvar nome/emoji</button>
+    <h3>➕ Adicionar membros</h3>
+    <div class="group-member-picker">${addable.length ? addable.map((p) => `
+      <label class="check group-member-check">
+        <input type="checkbox" data-group-add="${p.id}">
+        <span class="avatar mini ${levelClass(p)}">${avatarHtml(p)}</span>
+        <span>${nameHtml(p)}</span>
+      </label>`).join('')
+      : '<p class="muted">Todos os seus contatos aceitos já estão no grupo.</p>'}</div>
+    ${addable.length ? '<button id="btn-group-add" class="btn primary" type="button">Adicionar ao grupo</button>' : ''}
+    ` : ''}
+    <h3>👥 Membros</h3>
+    <ul class="people">${(g.members || []).map((m) => `
+      <li class="person">
+        <div class="avatar ${levelClass(m)}">${avatarHtml(m)}</div>
+        <div class="info">
+          <div class="name"><span class="dot ${esc(m.status)}"></span>${nameHtml(m)}${m.isAdmin ? ' <span class="level-chip lvl-4">👑 admin</span>' : ''}${m.id === meId ? ' <span class="muted">(você)</span>' : ''}</div>
+          <div class="sub">${esc(statusLabel(m.status))}</div>
+        </div>
+        <div class="actions compact">${g.isAdmin && m.id !== meId
+          ? `<button class="btn small danger" data-group-remove="${m.id}">Remover</button>` : ''}</div>
+      </li>`).join('')}</ul>
+    <div class="row wrap">
+      <button id="btn-group-video-info" class="btn" type="button">🎥 Vídeo em grupo (em breve)</button>
+      <button id="btn-group-leave" class="btn danger" type="button">🚪 Sair do grupo</button>
+      ${g.isAdmin ? '<button id="btn-group-delete" class="btn danger" type="button">🗑️ Apagar grupo</button>' : ''}
+    </div>`;
+  const renameBtn = $('btn-group-rename');
+  if (renameBtn) renameBtn.addEventListener('click', async () => {
+    try {
+      const data = await api(`/api/groups/${g.id}`, {
+        method: 'PATCH',
+        body: { name: $('group-info-name').value.trim(), emoji: $('group-info-emoji').value.trim() },
+      });
+      state.openGroup = data.group;
+      renderGroupHead(data.group);
+      renderGroupInfo();
+      loadGroups();
+      toast('Grupo atualizado! 👥');
+    } catch (ex) { toast(ex.message); }
+  });
+  const addBtn = $('btn-group-add');
+  if (addBtn) addBtn.addEventListener('click', async () => {
+    const memberIds = [...document.querySelectorAll('[data-group-add]:checked')]
+      .map((el) => el.dataset.groupAdd);
+    if (!memberIds.length) { toast('Escolha quem vai entrar no grupo. 👥'); return; }
+    try {
+      const data = await api(`/api/groups/${g.id}/members`, { method: 'POST', body: { memberIds } });
+      state.openGroup = data.group;
+      renderGroupHead(data.group);
+      renderGroupInfo();
+      loadGroups();
+      toast('Membro adicionado ao grupo! 👥');
+    } catch (ex) { toast(ex.message); }
+  });
+  $('group-info-body').querySelectorAll('[data-group-remove]').forEach((btn) =>
+    btn.addEventListener('click', async () => {
+      try {
+        const data = await api(`/api/groups/${g.id}/members/${btn.dataset.groupRemove}`, { method: 'DELETE' });
+        if (data.group) state.openGroup = data.group;
+        renderGroupHead(state.openGroup);
+        renderGroupInfo();
+        loadGroups();
+        toast('Membro removido do grupo.');
+      } catch (ex) { toast(ex.message); }
+    }));
+  $('btn-group-video-info').addEventListener('click', () =>
+    toast('🎥 Chamada de vídeo em grupo em breve! Por enquanto, o grupo é de conversa. 👥'));
+  $('btn-group-leave').addEventListener('click', async (e) => {
+    if (!e.currentTarget.dataset.armed) {
+      e.currentTarget.dataset.armed = '1';
+      e.currentTarget.textContent = 'Tem certeza? Toque de novo pra sair';
+      return;
+    }
+    try {
+      await api(`/api/groups/${g.id}/leave`, { method: 'POST', body: {} });
+      $('group-info').classList.add('hidden');
+      state.openGroup = null;
+      switchTab('contacts');
+      loadGroups();
+      toast('Você saiu do grupo. 👥');
+    } catch (ex) { toast(ex.message); }
+  });
+  const delBtn = $('btn-group-delete');
+  if (delBtn) delBtn.addEventListener('click', async (e) => {
+    if (!e.currentTarget.dataset.armed) {
+      e.currentTarget.dataset.armed = '1';
+      e.currentTarget.textContent = 'Tem certeza? Toque de novo pra apagar';
+      return;
+    }
+    try {
+      await api(`/api/groups/${g.id}`, { method: 'DELETE' });
+      $('group-info').classList.add('hidden');
+      state.openGroup = null;
+      switchTab('contacts');
+      loadGroups();
+      toast('Grupo apagado. 👥');
+    } catch (ex) { toast(ex.message); }
+  });
+}
+$('group-info-back').addEventListener('click', () => $('group-info').classList.add('hidden'));
+$('group-info').addEventListener('click', (e) => {
+  if (e.target === $('group-info')) $('group-info').classList.add('hidden');
+});
+$('group-create').addEventListener('click', (e) => {
+  if (e.target === $('group-create')) $('group-create').classList.add('hidden');
 });
 
 // ---------- Fotos: galeria do perfil e status de 24h ----------
@@ -3050,7 +3434,7 @@ function connectWs() {
   const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
   const ws = new WebSocket(`${proto}//${location.host}/ws?token=${encodeURIComponent(state.token)}`);
   state.ws = ws;
-  ws.onopen = () => { loadContacts(); }; // servidor voltou: lista em dia
+  ws.onopen = () => { loadContacts(); loadGroups(); }; // servidor voltou: listas em dia
   ws.onmessage = (ev) => {
     let msg;
     try { msg = JSON.parse(ev.data); } catch { return; }
@@ -3212,6 +3596,57 @@ function handleWs(msg) {
       if (liveWink) showWink(liveWink.id);
       else if (liveHero) { if (!showHeroEffect(liveHero.id)) sounds.message(); }
       else sounds.message();
+      break;
+    }
+    case 'group:message': {
+      // Mensagem de grupo: aberta, entra ao vivo e marca lida; senão
+      // avisa (notificação/foguinho/sininho) e atualiza a lista.
+      const g = msg.group || {};
+      const senderName = msg.from ? msg.from.nickname : 'Alguém';
+      const liveWink = msg.message && msg.message.type === 'wink'
+        ? winkById(msg.message.wink) : null;
+      const liveSticker = msg.message && msg.message.type === 'sticker'
+        ? stickerById(msg.message.sticker) : null;
+      const liveHero = liveSticker && liveSticker.kit === 'herois' ? liveSticker : null;
+      const preview = liveWink ? `${liveWink.icon} Wink: ${liveWink.label}`
+        : (msg.message && msg.message.type === 'sticker' ? '📣 Figurinha'
+          : (msg.message && msg.message.type === 'premium-emoji' ? '👑 Emoji Premium'
+            : String((msg.message && msg.message.text) || 'Nova mensagem').slice(0, 120)));
+      notifyIfBackground(`👥 ${g.name || 'Grupo'}`, `💬 ${senderName}: ${preview}`,
+        { tag: 'chamaai-grupo-' + g.id, data: { kind: 'group', groupId: g.id } });
+      const groupOpen = state.openGroup && state.openGroup.id === g.id;
+      if (!(groupOpen && !appInBackground())) {
+        showFlameAlert(`👥 ${senderName} no grupo ${g.name || ''}`, { kind: 'group', groupId: g.id });
+      }
+      if (groupOpen) {
+        const empty = $('dm-box').querySelector('.msg.system');
+        if (empty) empty.remove();
+        addDmMsg(msg.message);
+        markGroupRead(g.id);
+      } else {
+        toast(`👥 ${senderName} no grupo ${g.name || ''}: ${preview}`);
+      }
+      // Wink/herói ao vivo no grupo: efeito grande na tela, igual à
+      // conversa individual. Pago continua só pra ver, sem copiar.
+      if (liveWink) showWink(liveWink.id);
+      else if (liveHero) { if (!showHeroEffect(liveHero.id)) sounds.message(); }
+      else sounds.message();
+      loadGroups();
+      break;
+    }
+    case 'group:changed': {
+      loadGroups();
+      if (state.openGroup && state.openGroup.id === msg.groupId) {
+        const removedMe = msg.removedUserId && state.me && msg.removedUserId === state.me.id;
+        if (msg.deleted || removedMe) {
+          $('group-info').classList.add('hidden');
+          state.openGroup = null;
+          switchTab('contacts');
+          toast(msg.deleted ? 'O grupo foi apagado pelo admin. 👥' : 'Você foi removido do grupo. 👥');
+        } else if (!$('group-info').classList.contains('hidden')) {
+          openGroupInfo(); // membros/admin em dia na tela aberta
+        }
+      }
       break;
     }
     case 'message:read':

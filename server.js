@@ -38,7 +38,7 @@ const STATUSES = ['online', 'ausente', 'ocupado'];
 const NAME_COLORS = ['', 'verde', 'amarelo', 'azul', 'vermelho', 'roxo', 'rosa', 'laranja'];
 
 // ---------- Banco em arquivo JSON (escrita atômica) ----------
-let db = { users: [], friendships: [], blocks: [], reports: [], messages: [], photos: [], flames: [], scoredFriendPairs: [], photoEffectGrants: {}, fullAccessGrants: {} };
+let db = { users: [], friendships: [], blocks: [], reports: [], messages: [], groups: [], groupMessages: [], photos: [], flames: [], scoredFriendPairs: [], photoEffectGrants: {}, fullAccessGrants: {} };
 function loadDb() {
   try {
     fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -56,6 +56,8 @@ function loadDb() {
         blocks: listOf(parsed.blocks),
         reports: listOf(parsed.reports),
         messages: listOf(parsed.messages),
+        groups: listOf(parsed.groups),
+        groupMessages: listOf(parsed.groupMessages),
         photos: listOf(parsed.photos),
         flames: listOf(parsed.flames),
         scoredFriendPairs: Array.isArray(parsed.scoredFriendPairs)
@@ -1194,6 +1196,154 @@ function notifyContactsChanged(a, b) {
   if (b) sendTo(b, { type: 'contacts:changed' });
 }
 
+// ---------- Grupos de conversa 👥 (pedido do wilton, 2026-12-10) ----------
+// Criar grupo com nome, foto/emoji opcional e contatos aceitos; quem
+// criou é o dono/admin. Conversa de grupo com texto, emojis,
+// figurinhas e winks (mesmo painel da conversa normal), tempo real
+// para membros online e histórico guardado: quem está offline vê ao
+// entrar. Só membro vê mensagens; estranho recebe 403 e bloqueado
+// não entra. Chamada de vídeo em grupo fica para depois.
+const MAX_GROUPS_PER_USER = 50;
+const MAX_GROUP_MEMBERS = 100;
+function groupById(gid) {
+  return (Array.isArray(db.groups) ? db.groups : []).find((g) => g && g.id === gid) || null;
+}
+function groupMemberIds(g) {
+  if (!g || !Array.isArray(g.memberIds)) return [];
+  return [...new Set(g.memberIds.filter((x) => typeof x === 'string' && x))];
+}
+function isGroupMember(g, uid) { return groupMemberIds(g).includes(uid); }
+function cleanGroupEmoji(v) { return clean(v, 16); }
+function groupUnreadCount(g, meId) {
+  const since = g && g.reads && typeof g.reads === 'object' ? g.reads[meId] : null;
+  const sinceMs = since ? new Date(since).getTime() : 0;
+  return (Array.isArray(db.groupMessages) ? db.groupMessages : [])
+    .filter((m) => m && m.groupId === g.id && m.fromId !== meId
+      && new Date(m.createdAt).getTime() > sinceMs).length;
+}
+function lastGroupMessage(g) {
+  const list = (Array.isArray(db.groupMessages) ? db.groupMessages : [])
+    .filter((m) => m && m.groupId === g.id);
+  return list.length ? list[list.length - 1] : null;
+}
+function publicGroupMessage(m) {
+  const sender = userById(m.fromId);
+  return {
+    ...publicMessage({ ...m, toId: null }),
+    groupId: m.groupId,
+    from: sender ? publicProfile(sender) : null,
+  };
+}
+function publicGroup(g, meId) {
+  const members = groupMemberIds(g).map((uid) => userById(uid)).filter(Boolean)
+    .map((u) => ({ ...publicProfile(u), isAdmin: u.id === g.ownerId }));
+  const last = lastGroupMessage(g);
+  const lastSender = last ? userById(last.fromId) : null;
+  return {
+    id: g.id,
+    name: typeof g.name === 'string' ? g.name.slice(0, 60) : 'Grupo',
+    emoji: typeof g.emoji === 'string' ? g.emoji.slice(0, 16) : '',
+    avatar: cleanAvatar({ avatar: typeof g.avatar === 'string' ? g.avatar : '' }),
+    ownerId: g.ownerId,
+    isAdmin: g.ownerId === meId,
+    memberCount: members.length,
+    onlineCount: members.filter((m) => m.online).length,
+    members,
+    unreadCount: groupUnreadCount(g, meId),
+    lastMessage: last ? {
+      preview: publicGroupMessage(last).preview,
+      fromId: last.fromId,
+      fromNickname: lastSender ? lastSender.nickname : '',
+      createdAt: last.createdAt,
+    } : null,
+    createdAt: g.createdAt,
+    updatedAt: g.updatedAt || g.createdAt,
+  };
+}
+function notifyGroupChanged(g, extraIds = [], payload = {}) {
+  const ids = new Set([...groupMemberIds(g), ...extraIds]);
+  for (const uid of ids) sendTo(uid, { type: 'group:changed', groupId: g.id, ...payload });
+}
+// Só contato mútuo aceito entra, e bloqueado não entra. Devolve
+// { ids } ou { status, error } — nada é adicionado pela metade.
+function validateGroupMembers(me, rawIds, existingIds = []) {
+  if (rawIds === undefined || rawIds === null) return { ids: [] };
+  if (!Array.isArray(rawIds)) return { status: 400, error: 'Lista de membros inválida.' };
+  const ids = [...new Set(rawIds.filter((x) => typeof x === 'string').map((x) => x.trim()))]
+    .filter((x) => x && x !== me.id && !existingIds.includes(x));
+  for (const uid of ids) {
+    const other = userById(uid);
+    if (!other) return { status: 400, error: 'Um dos membros não foi encontrado.' };
+    if (isBlocked(me.id, other.id) || !areContacts(me.id, other.id)) {
+      return { status: 403, error: 'Só dá para adicionar contatos aceitos ao grupo. Bloqueado não entra.' };
+    }
+  }
+  return { ids };
+}
+function touchGroupRead(g, uid) {
+  if (!g.reads || typeof g.reads !== 'object' || Array.isArray(g.reads)) g.reads = {};
+  g.reads[uid] = now();
+}
+// Missão de conversa: 1 conversa conta uma vez por dia, não por
+// mensagem. Grupo conta como uma conversa ('group:<id>').
+function recordChatMission(me, key) {
+  const daily = ensureDaily(me);
+  if (!daily.chatContacts.includes(key)) {
+    daily.chatContacts.push(key);
+    if (daily.chatContacts.length >= 3) completeMission(me, 'chat');
+  }
+}
+// Conteúdo de uma mensagem (texto, figurinha, wink ou Emoji Premium),
+// validado do mesmo jeito na conversa normal e no grupo.
+function parseMessageContent(me, body) {
+  const b = body || {};
+  const wantsPremiumEmoji = !!(b.type === 'premium-emoji' || b.premiumEmoji);
+  const wantsWink = !wantsPremiumEmoji && !!(b.type === 'wink' || b.wink);
+  const wantsSticker = !wantsPremiumEmoji && !wantsWink && !!(b.type === 'sticker' || b.sticker);
+  let text = '';
+  let sticker = null;
+  let wink = null;
+  let premiumEmoji = null;
+  if (wantsPremiumEmoji) {
+    premiumEmoji = premiumEmojiById(clean(b.premiumEmoji, 40));
+    if (!premiumEmoji) return { status: 400, error: 'Emoji Premium inválido.' };
+    if (!canUsePremiumEmoji(me, premiumEmoji)) {
+      return { status: 403, error: `🔒 ${premiumEmoji.label} é Emoji Premium (${premiumEmoji.price}). Em breve, compra pelo app!` };
+    }
+  } else if (wantsWink) {
+    wink = winkById(clean(b.wink, 40));
+    if (!wink) return { status: 400, error: 'Wink inválido.' };
+    if (!canUseWink(me, wink)) {
+      return { status: 403, error: 'Esse wink ainda está bloqueado para o seu nível.' };
+    }
+    if (winkTooSoon(me.id)) {
+      return { status: 429, error: 'Calma aí! Espera um pouquinho entre um wink e outro. 😉' };
+    }
+  } else if (wantsSticker) {
+    sticker = stickerById(clean(b.sticker, 40));
+    if (!sticker) return { status: 400, error: 'Figurinha inválida.' };
+    if (!canUseSticker(me, sticker)) {
+      return { status: 403, error: sticker.seasonal
+        ? seasonalLockedError(sticker)
+        : (sticker.signo
+          ? `🔒 ${sticker.label} é vendido por unidade (${SIGNO_PRICE} cada signo) e fica na 🛒 Loja. Em breve, compra pelo app! O signo do seu aniversário é presente 🎂`
+          : (sticker.paid
+            ? `🔒 Essa pasta de figurinhas é Premium (${sticker.price} a pasta). Em breve, compra pelo app!`
+            : 'Essa figurinha ainda está bloqueada para o seu nível.')) };
+    }
+  } else {
+    text = cleanMessageText(b.text);
+    if (!text) return { status: 400, error: 'Escreva uma mensagem.' };
+  }
+  return {
+    type: premiumEmoji ? 'premium-emoji' : (wink ? 'wink' : (sticker ? 'sticker' : 'text')),
+    text,
+    sticker: sticker ? sticker.id : null,
+    wink: wink ? wink.id : null,
+    premiumEmoji: premiumEmoji ? premiumEmoji.id : null,
+  };
+}
+
 // ---------- Express ----------
 const app = express();
 app.use(express.json({ limit: '2mb' }));
@@ -1599,7 +1749,15 @@ app.get('/api/messages/unread', auth, (req, res) => {
       total += 1;
     }
   }
-  res.json({ total, byContact });
+  // Não lidas de grupo entram no total (sininho) e vêm separadas também.
+  const byGroup = {};
+  let groupTotal = 0;
+  for (const g of (Array.isArray(db.groups) ? db.groups : [])) {
+    if (!g || !isGroupMember(g, me.id)) continue;
+    const n = groupUnreadCount(g, me.id);
+    if (n) { byGroup[g.id] = n; groupTotal += n; }
+  }
+  res.json({ total: total + groupTotal, byContact, byGroup, groupTotal });
 });
 
 // Enviar mensagem: guarda no banco e, se a pessoa estiver online,
@@ -1611,62 +1769,17 @@ app.post('/api/messages', auth, (req, res) => {
   if (!canMessage(me.id, other)) {
     return res.status(403).json({ error: 'Só dá para mandar mensagem para contatos aceitos.' });
   }
-  const wantsPremiumEmoji = !!(req.body && (req.body.type === 'premium-emoji' || req.body.premiumEmoji));
-  const wantsWink = !wantsPremiumEmoji && !!(req.body && (req.body.type === 'wink' || req.body.wink));
-  const wantsSticker = !wantsPremiumEmoji && !wantsWink && !!(req.body && (req.body.type === 'sticker' || req.body.sticker));
-  let text = '';
-  let sticker = null;
-  let wink = null;
-  let premiumEmoji = null;
-  if (wantsPremiumEmoji) {
-    premiumEmoji = premiumEmojiById(clean(req.body.premiumEmoji, 40));
-    if (!premiumEmoji) return res.status(400).json({ error: 'Emoji Premium inválido.' });
-    if (!canUsePremiumEmoji(me, premiumEmoji)) {
-      return res.status(403).json({
-        error: `🔒 ${premiumEmoji.label} é Emoji Premium (${premiumEmoji.price}). Em breve, compra pelo app!`,
-      });
-    }
-  } else if (wantsWink) {
-    wink = winkById(clean(req.body.wink, 40));
-    if (!wink) return res.status(400).json({ error: 'Wink inválido.' });
-    if (!canUseWink(me, wink)) {
-      return res.status(403).json({ error: 'Esse wink ainda está bloqueado para o seu nível.' });
-    }
-    if (winkTooSoon(me.id)) {
-      return res.status(429).json({ error: 'Calma aí! Espera um pouquinho entre um wink e outro. 😉' });
-    }
-  } else if (wantsSticker) {
-    sticker = stickerById(clean(req.body.sticker, 40));
-    if (!sticker) return res.status(400).json({ error: 'Figurinha inválida.' });
-    if (!canUseSticker(me, sticker)) {
-      return res.status(403).json({
-        error: sticker.seasonal
-          ? seasonalLockedError(sticker)
-          : (sticker.signo
-            ? `🔒 ${sticker.label} é vendido por unidade (${SIGNO_PRICE} cada signo) e fica na 🛒 Loja. Em breve, compra pelo app! O signo do seu aniversário é presente 🎂`
-            : (sticker.paid
-            ? `🔒 Essa pasta de figurinhas é Premium (${sticker.price} a pasta). Em breve, compra pelo app!`
-            : 'Essa figurinha ainda está bloqueada para o seu nível.')),
-      });
-    }
-  } else {
-    text = cleanMessageText(req.body && req.body.text);
-    if (!text) return res.status(400).json({ error: 'Escreva uma mensagem.' });
-  }
+  const content = parseMessageContent(me, req.body);
+  if (content.error) return res.status(content.status).json({ error: content.error });
   const message = {
     id: id(), fromId: me.id, toId: other.id,
-    type: premiumEmoji ? 'premium-emoji' : (wink ? 'wink' : (sticker ? 'sticker' : 'text')), text,
-    sticker: sticker ? sticker.id : null, wink: wink ? wink.id : null,
-    premiumEmoji: premiumEmoji ? premiumEmoji.id : null,
+    type: content.type, text: content.text,
+    sticker: content.sticker, wink: content.wink,
+    premiumEmoji: content.premiumEmoji,
     createdAt: now(), read: false,
   };
   db.messages.push(message);
-  // Missão de conversa: 1 contato conta uma vez por dia, não por mensagem.
-  const daily = ensureDaily(me);
-  if (!daily.chatContacts.includes(other.id)) {
-    daily.chatContacts.push(other.id);
-    if (daily.chatContacts.length >= 3) completeMission(me, 'chat');
-  }
+  recordChatMission(me, other.id);
   saveDb();
   sendTo(other.id, { type: 'message:new', message: publicMessage(message), from: publicProfile(me, true) });
   res.status(201).json({ message: publicMessage(message) });
@@ -1708,6 +1821,224 @@ app.post('/api/messages/:userId/read', auth, (req, res) => {
     sendTo(other.id, { type: 'message:read', byUserId: me.id });
   }
   res.json({ ok: true, marked, unread: 0 });
+});
+
+// ---------- Grupos de conversa 👥 ----------
+// Lista dos meus grupos (última mensagem, não lidas, membros online).
+app.get('/api/groups', auth, (req, res) => {
+  const me = req.user;
+  const groups = (Array.isArray(db.groups) ? db.groups : [])
+    .filter((g) => g && isGroupMember(g, me.id))
+    .map((g) => publicGroup(g, me.id))
+    .sort((a, b) => new Date(b.lastMessage ? b.lastMessage.createdAt : b.updatedAt)
+      - new Date(a.lastMessage ? a.lastMessage.createdAt : a.updatedAt));
+  res.json({ groups });
+});
+
+// Criar grupo: nome, foto/emoji opcional, contatos aceitos. Quem
+// criou é o dono/admin.
+app.post('/api/groups', auth, (req, res) => {
+  const me = req.user;
+  const b = req.body || {};
+  const name = clean(b.name, 60);
+  if (!name) return res.status(400).json({ error: 'Dê um nome pro grupo. 👥' });
+  const mine = (Array.isArray(db.groups) ? db.groups : [])
+    .filter((g) => g && isGroupMember(g, me.id)).length;
+  if (mine >= MAX_GROUPS_PER_USER) {
+    return res.status(409).json({ error: `Limite de ${MAX_GROUPS_PER_USER} grupos por pessoa.` });
+  }
+  const checked = validateGroupMembers(me, b.memberIds);
+  if (checked.error) return res.status(checked.status).json({ error: checked.error });
+  if (checked.ids.length + 1 > MAX_GROUP_MEMBERS) {
+    return res.status(400).json({ error: `Grupo pode ter até ${MAX_GROUP_MEMBERS} pessoas.` });
+  }
+  let avatar = '';
+  if (b.avatar !== undefined && b.avatar !== null && b.avatar !== '') {
+    avatar = cleanAvatar({ avatar: typeof b.avatar === 'string' ? b.avatar.trim() : '' });
+    if (!avatar) return res.status(400).json({ error: 'Foto do grupo inválida.' });
+  }
+  if (!Array.isArray(db.groups)) db.groups = [];
+  const group = {
+    id: id(), name, emoji: cleanGroupEmoji(b.emoji), avatar,
+    ownerId: me.id, memberIds: [me.id, ...checked.ids],
+    reads: {}, createdAt: now(), updatedAt: now(),
+  };
+  for (const uid of group.memberIds) touchGroupRead(group, uid);
+  db.groups.push(group);
+  saveDb();
+  notifyGroupChanged(group, [], { created: true });
+  res.status(201).json({ group: publicGroup(group, me.id) });
+});
+
+// Abrir o grupo: dados + histórico (últimas 300). Só membro.
+app.get('/api/groups/:groupId', auth, (req, res) => {
+  const me = req.user;
+  const group = groupById(clean(req.params.groupId, 60));
+  if (!group) return res.status(404).json({ error: 'Grupo não encontrado.' });
+  if (!isGroupMember(group, me.id)) {
+    return res.status(403).json({ error: 'Só membros veem as mensagens do grupo.' });
+  }
+  const messages = (Array.isArray(db.groupMessages) ? db.groupMessages : [])
+    .filter((m) => m && m.groupId === group.id)
+    .slice(-300)
+    .map(publicGroupMessage);
+  res.json({ group: publicGroup(group, me.id), messages });
+});
+
+// Mandar mensagem no grupo: guarda no banco e entrega na hora pra
+// membros online; quem está offline vê ao entrar.
+app.post('/api/groups/:groupId/messages', auth, (req, res) => {
+  const me = req.user;
+  const group = groupById(clean(req.params.groupId, 60));
+  if (!group) return res.status(404).json({ error: 'Grupo não encontrado.' });
+  if (!isGroupMember(group, me.id)) {
+    return res.status(403).json({ error: 'Só membros mandam mensagem no grupo.' });
+  }
+  const content = parseMessageContent(me, req.body);
+  if (content.error) return res.status(content.status).json({ error: content.error });
+  if (!Array.isArray(db.groupMessages)) db.groupMessages = [];
+  const message = {
+    id: id(), groupId: group.id, fromId: me.id,
+    type: content.type, text: content.text,
+    sticker: content.sticker, wink: content.wink,
+    premiumEmoji: content.premiumEmoji, createdAt: now(),
+  };
+  db.groupMessages.push(message);
+  group.updatedAt = message.createdAt;
+  touchGroupRead(group, me.id);
+  recordChatMission(me, 'group:' + group.id);
+  saveDb();
+  const pub = publicGroupMessage(message);
+  for (const uid of groupMemberIds(group)) {
+    if (uid === me.id) continue;
+    sendTo(uid, {
+      type: 'group:message', group: publicGroup(group, uid),
+      message: pub, from: publicProfile(me),
+    });
+  }
+  res.status(201).json({ message: pub, group: publicGroup(group, me.id) });
+});
+
+// Marcar o grupo como lido (não lidas são por membro).
+app.post('/api/groups/:groupId/read', auth, (req, res) => {
+  const me = req.user;
+  const group = groupById(clean(req.params.groupId, 60));
+  if (!group) return res.status(404).json({ error: 'Grupo não encontrado.' });
+  if (!isGroupMember(group, me.id)) {
+    return res.status(403).json({ error: 'Só membros veem o grupo.' });
+  }
+  touchGroupRead(group, me.id);
+  saveDb();
+  res.json({ ok: true, unread: 0 });
+});
+
+// Admin renomeia / troca emoji ou foto do grupo.
+app.patch('/api/groups/:groupId', auth, (req, res) => {
+  const me = req.user;
+  const group = groupById(clean(req.params.groupId, 60));
+  if (!group) return res.status(404).json({ error: 'Grupo não encontrado.' });
+  if (group.ownerId !== me.id) {
+    return res.status(403).json({ error: 'Só o admin do grupo pode mudar isso.' });
+  }
+  const b = req.body || {};
+  if (b.name !== undefined) {
+    const name = clean(b.name, 60);
+    if (!name) return res.status(400).json({ error: 'Dê um nome pro grupo. 👥' });
+    group.name = name;
+  }
+  if (b.emoji !== undefined) group.emoji = cleanGroupEmoji(b.emoji);
+  if (b.avatar !== undefined) {
+    if (b.avatar === null || b.avatar === '') group.avatar = '';
+    else {
+      const avatar = cleanAvatar({ avatar: typeof b.avatar === 'string' ? b.avatar.trim() : '' });
+      if (!avatar) return res.status(400).json({ error: 'Foto do grupo inválida.' });
+      group.avatar = avatar;
+    }
+  }
+  group.updatedAt = now();
+  saveDb();
+  notifyGroupChanged(group);
+  res.json({ group: publicGroup(group, me.id) });
+});
+
+// Admin adiciona membros (só contatos aceitos dele; bloqueado não entra).
+app.post('/api/groups/:groupId/members', auth, (req, res) => {
+  const me = req.user;
+  const group = groupById(clean(req.params.groupId, 60));
+  if (!group) return res.status(404).json({ error: 'Grupo não encontrado.' });
+  if (group.ownerId !== me.id) {
+    return res.status(403).json({ error: 'Só o admin do grupo pode adicionar membros.' });
+  }
+  const raw = req.body && (req.body.memberIds !== undefined
+    ? req.body.memberIds : [req.body.userId]);
+  const checked = validateGroupMembers(me, raw, groupMemberIds(group));
+  if (checked.error) return res.status(checked.status).json({ error: checked.error });
+  if (!checked.ids.length) return res.status(400).json({ error: 'Escolha quem vai entrar no grupo.' });
+  if (groupMemberIds(group).length + checked.ids.length > MAX_GROUP_MEMBERS) {
+    return res.status(400).json({ error: `Grupo pode ter até ${MAX_GROUP_MEMBERS} pessoas.` });
+  }
+  group.memberIds = [...groupMemberIds(group), ...checked.ids];
+  // Quem entra vê o histórico, mas ele não conta como não lido.
+  for (const uid of checked.ids) touchGroupRead(group, uid);
+  group.updatedAt = now();
+  saveDb();
+  notifyGroupChanged(group);
+  res.status(201).json({ group: publicGroup(group, me.id) });
+});
+
+// Sair do grupo / admin remover membro. Se o admin sair, o grupo
+// passa pro membro mais antigo; se não sobrar ninguém, o grupo some.
+function removeGroupMember(req, res, group, targetId) {
+  const me = req.user;
+  if (!isGroupMember(group, targetId)) {
+    return res.status(404).json({ error: 'Essa pessoa não está no grupo.' });
+  }
+  if (targetId !== me.id && group.ownerId !== me.id) {
+    return res.status(403).json({ error: 'Só o admin do grupo pode remover membros.' });
+  }
+  const beforeIds = groupMemberIds(group);
+  group.memberIds = beforeIds.filter((uid) => uid !== targetId);
+  if (group.reads && typeof group.reads === 'object') delete group.reads[targetId];
+  let deleted = false;
+  if (!group.memberIds.length) {
+    db.groups = db.groups.filter((g) => g.id !== group.id);
+    db.groupMessages = (Array.isArray(db.groupMessages) ? db.groupMessages : [])
+      .filter((m) => m.groupId !== group.id);
+    deleted = true;
+  } else if (group.ownerId === targetId) {
+    group.ownerId = group.memberIds[0]; // admin novo: membro mais antigo
+  }
+  group.updatedAt = now();
+  saveDb();
+  notifyGroupChanged(group, beforeIds, { removedUserId: targetId, deleted });
+  return res.json({ ok: true, deleted, group: deleted ? null : publicGroup(group, me.id) });
+}
+app.post('/api/groups/:groupId/leave', auth, (req, res) => {
+  const group = groupById(clean(req.params.groupId, 60));
+  if (!group) return res.status(404).json({ error: 'Grupo não encontrado.' });
+  return removeGroupMember(req, res, group, req.user.id);
+});
+app.delete('/api/groups/:groupId/members/:userId', auth, (req, res) => {
+  const group = groupById(clean(req.params.groupId, 60));
+  if (!group) return res.status(404).json({ error: 'Grupo não encontrado.' });
+  return removeGroupMember(req, res, group, clean(req.params.userId, 60));
+});
+
+// Admin apaga o grupo (e as mensagens dele).
+app.delete('/api/groups/:groupId', auth, (req, res) => {
+  const me = req.user;
+  const group = groupById(clean(req.params.groupId, 60));
+  if (!group) return res.status(404).json({ error: 'Grupo não encontrado.' });
+  if (group.ownerId !== me.id) {
+    return res.status(403).json({ error: 'Só o admin do grupo pode apagar o grupo.' });
+  }
+  const beforeIds = groupMemberIds(group);
+  db.groups = db.groups.filter((g) => g.id !== group.id);
+  db.groupMessages = (Array.isArray(db.groupMessages) ? db.groupMessages : [])
+    .filter((m) => m.groupId !== group.id);
+  saveDb();
+  notifyGroupChanged(group, beforeIds, { deleted: true });
+  res.json({ ok: true });
 });
 
 // ---------- Fotos: postar, listar, apagar ----------

@@ -106,6 +106,11 @@
       <button class="btn primary" type="submit">Adicionar</button>
     </form>
     <p id="contacts-msg" class="muted"></p>
+    <div class="groups-head">
+      <h3>👥 Grupos</h3>
+      <button id="btn-new-group" class="btn small primary" type="button">➕ Novo grupo</button>
+    </div>
+    <ul id="groups-list" class="people"><li class="muted">Carregando seus grupos… 👥</li></ul>
     <h3 id="incoming-title" class="hidden">Pedidos recebidos</h3>
     <ul id="incoming-list" class="people"></ul>
     <h3>Meus contatos</h3>
@@ -125,9 +130,11 @@
         <div id="dm-nowplaying" class="sub hidden"></div>
       </div>
       <button id="dm-flame" class="btn small flame-btn hidden" type="button" aria-label="Dar chama na música">🔥</button>
+      <button id="dm-group-video" class="btn small hidden" type="button" aria-label="Chamada de vídeo em grupo (em breve)">🎥</button>
+      <button id="dm-group-info" class="btn small hidden" type="button" aria-label="Informações e membros do grupo">⚙️ Grupo</button>
     </div>
     <div id="dm-box"></div>
-    <p class="muted">Mensagem normal, sem videochamada: se a pessoa estiver offline, ela vê quando entrar. 💬</p>
+    <p id="dm-note" class="muted">Mensagem normal, sem videochamada: se a pessoa estiver offline, ela vê quando entrar. 💬</p>
     <div id="dm-picker" class="hidden">
       <div class="dm-picker-tabs">
         <button type="button" class="btn small primary" data-picker-tab="emojis">😀 Emojis</button>
@@ -548,6 +555,34 @@
   <div class="card contact-profile-card">
     <button id="contact-profile-back" class="btn small" type="button">⬅️ Voltar</button>
     <div id="contact-profile-body"></div>
+  </div>
+</div>
+
+<!-- Modal: criar grupo 👥 -->
+<div id="group-create" class="modal hidden">
+  <div class="card">
+    <h2>👥 Novo grupo</h2>
+    <div id="group-create-avatar" class="avatar big">👥</div>
+    <label>Nome do grupo<input id="group-create-name" type="text" maxlength="60" placeholder="Ex.: Família, Galera do jogo…"></label>
+    <label>Emoji do grupo (opcional)<input id="group-create-emoji" type="text" maxlength="8" placeholder="👥"></label>
+    <div class="row wrap" id="group-create-emojis" aria-label="Escolher emoji do grupo"></div>
+    <label class="btn file-btn">Foto do grupo (opcional)<input id="input-group-avatar" type="file" accept="image/*" hidden></label>
+    <h3>Quem vai entrar?</h3>
+    <p class="muted">Só contatos aceitos. Você é o admin do grupo. 👑</p>
+    <div id="group-create-members" class="group-member-picker"></div>
+    <p id="group-create-error" class="error hidden"></p>
+    <div class="row">
+      <button id="btn-group-create" class="btn primary" type="button">Criar grupo 👥</button>
+      <button id="btn-group-create-close" class="btn" type="button">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: informações do grupo (membros e admin) -->
+<div id="group-info" class="modal hidden">
+  <div class="card">
+    <button id="group-info-back" class="btn small" type="button">⬅️ Voltar</button>
+    <div id="group-info-body"></div>
   </div>
 </div>
 
