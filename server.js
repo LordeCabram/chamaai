@@ -38,7 +38,7 @@ const STATUSES = ['online', 'ausente', 'ocupado'];
 const NAME_COLORS = ['', 'verde', 'amarelo', 'azul', 'vermelho', 'roxo', 'rosa', 'laranja'];
 
 // ---------- Banco em arquivo JSON (escrita atômica) ----------
-let db = { users: [], friendships: [], blocks: [], reports: [], messages: [], photos: [], flames: [], scoredFriendPairs: [] };
+let db = { users: [], friendships: [], blocks: [], reports: [], messages: [], photos: [], flames: [], scoredFriendPairs: [], photoEffectGrants: {} };
 function loadDb() {
   try {
     fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -61,6 +61,12 @@ function loadDb() {
         scoredFriendPairs: Array.isArray(parsed.scoredFriendPairs)
           ? parsed.scoredFriendPairs.filter((x) => typeof x === 'string')
           : [],
+        // Liberações de efeitos amarradas ao id da conta (ver abaixo).
+        photoEffectGrants: (parsed.photoEffectGrants && typeof parsed.photoEffectGrants === 'object'
+          && !Array.isArray(parsed.photoEffectGrants))
+          ? Object.fromEntries(Object.entries(parsed.photoEffectGrants)
+            .filter(([k, v]) => typeof k === 'string' && typeof v === 'string'))
+          : {},
       };
     }
   } catch (err) {
@@ -166,9 +172,46 @@ const PHOTO_EFFECTS = [
   { id: 'pb', label: 'Preto e branco', minLevel: 2 },
 ];
 function photoEffectById(id) { return PHOTO_EFFECTS.find((e) => e.id === id) || null; }
+// Liberação temporária a pedido do dono (wilton, 2026-12-10): TODOS os
+// efeitos de foto liberados para a esposa dele (apelido "Ana") e para o
+// "Jó", sem mexer em nível/borda/figurinhas. Como apelido pode ser
+// trocado ou duplicado no futuro, a liberação é amarrada ao ID da conta
+// na primeira vez que ela entra com esse apelido (db.photoEffectGrants
+// guarda apelido normalizado -> id, e o usuário ganha
+// photoEffectsUnlocked). Só a conta mais antiga com o apelido reivindica:
+// um xará criado depois não herda a liberação, e trocar de apelido
+// depois não perde o que já foi liberado.
+const PHOTO_EFFECTS_UNLOCKED_NICKNAMES = ['ana', 'jo'];
+function normalizeNickname(v) {
+  return (typeof v === 'string' ? v : '')
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '') // tira acentos: Jó -> jo
+    .toLowerCase().replace(/[^a-z]/g, ''); // só letras: ignora enfeite/emoji
+}
+function ensurePhotoEffectsUnlocked(u) {
+  if (!u || typeof u.id !== 'string') return false;
+  if (u.photoEffectsUnlocked === true) return true;
+  const key = normalizeNickname(u.nickname);
+  if (!PHOTO_EFFECTS_UNLOCKED_NICKNAMES.includes(key)) return false;
+  if (!db.photoEffectGrants || typeof db.photoEffectGrants !== 'object'
+    || Array.isArray(db.photoEffectGrants)) db.photoEffectGrants = {};
+  const claimedBy = db.photoEffectGrants[key];
+  if (claimedBy && claimedBy !== u.id) return false; // já é de outra conta
+  // Conta mais antiga com esse apelido é a dona da liberação.
+  const olderSameNickname = db.users.some((other) => other && other.id !== u.id
+    && normalizeNickname(other.nickname) === key
+    && String(other.createdAt || '') < String(u.createdAt || ''));
+  if (olderSameNickname) return false;
+  db.photoEffectGrants[key] = u.id;
+  u.photoEffectsUnlocked = true;
+  saveDb();
+  return true;
+}
+function hasAllPhotoEffects(u) {
+  return isOwnerAccount(u) || ensurePhotoEffectsUnlocked(u);
+}
 function canUsePhotoEffect(user, effect) {
   if (!user || !effect) return false;
-  if (isOwnerAccount(user)) return true; // dono: tudo liberado
+  if (hasAllPhotoEffects(user)) return true; // dono, Ana e Jó: tudo liberado
   ensureOwnerLevel(user);
   return levelForPoints(user.points || 0).level >= (effect.minLevel || 1);
 }
@@ -332,6 +375,7 @@ function missionsPayload(u) {
     pointsToNext: lvl.pointsToNext,
     border: borderLevelOf(u),
     chosenBorder: chosenBorderOf(u),
+    photoEffectsUnlocked: hasAllPhotoEffects(u),
     pointsToday: d.pointsToday,
     maxPointsToday: MAX_POINTS_PER_DAY,
     missions: MISSIONS.map((m) => ({
@@ -433,6 +477,8 @@ function ownProfile(u) {
     showNowPlaying: u.showNowPlaying !== false,
     radarOptIn: !!u.radarOptIn,
     chosenBorder: chosenBorderOf(u),
+    // Cliente usa para destravar o seletor de efeitos (dono/Ana/Jó).
+    photoEffectsUnlocked: hasAllPhotoEffects(u),
   };
 }
 // Arredonda para ~1 km: guardamos só o suficiente para faixas de distância.

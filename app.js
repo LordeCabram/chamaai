@@ -500,6 +500,8 @@ async function loadMissions() {
     state.me.levelName = data.levelName;
     state.me.border = data.border;
     state.me.chosenBorder = data.chosenBorder;
+    state.me.photoEffectsUnlocked = !!data.photoEffectsUnlocked;
+    renderPhotoEffects();
     renderMe();
     renderBorderPicker();
     paintAvatar($('level-avatar'), state.me);
@@ -1157,7 +1159,7 @@ function renderPhotoToCanvas(canvas, img, filter, effectId, opts = {}) {
   return canvas;
 }
 // Botões do seletor (Sem efeito + 10 efeitos; bloqueado mostra 🔒 + nível).
-function photoEffectsHtml(level, selectedId) {
+function photoEffectsHtml(level, selectedId, unlockedAll = false) {
   const names = (typeof LEVEL_NAMES !== 'undefined')
     ? LEVEL_NAMES
     : { 1: 'Iniciante', 2: 'Bronze', 3: 'Prata', 4: 'Ouro', 5: 'Diamante', 6: 'Lenda' };
@@ -1167,12 +1169,13 @@ function photoEffectsHtml(level, selectedId) {
     (locked ? ` title="Desbloqueia no nível ${minLevel} (${names[minLevel]}) fazendo missões 🎯"` : '') +
     `><span class="effect-icon">${icon}</span>${label}` +
     (locked ? ` 🔒 Nv ${minLevel} ${names[minLevel]}` : '') + '</button>';
+  // unlockedAll: liberação do dono (conta dele, Ana e Jó) — nada bloqueado.
   return btn('none', '🚫', 'Sem efeito', false, 1) + PHOTO_EFFECTS.map((e) =>
-    btn(e.id, e.icon, e.label, level < (e.minLevel || 1), e.minLevel || 1)).join('');
+    btn(e.id, e.icon, e.label, !unlockedAll && level < (e.minLevel || 1), e.minLevel || 1)).join('');
 }
-function canUsePhotoEffect(level, effectId) {
+function canUsePhotoEffect(level, effectId, unlockedAll = false) {
   const e = photoEffectById(effectId);
-  return !e || level >= (e.minLevel || 1);
+  return !e || unlockedAll || level >= (e.minLevel || 1);
 }
 // === EFEITOS DE FOTO (fim) ===
 function photoBadges(p) {
@@ -1214,7 +1217,8 @@ function renderPhotoPreview() {
     state.photoFilter, state.photoEffect, { megaphoneImg: megaphoneStickerImg });
 }
 function renderPhotoEffects() {
-  $('photo-effects').innerHTML = photoEffectsHtml(levelOf(state.me), state.photoEffect);
+  $('photo-effects').innerHTML = photoEffectsHtml(levelOf(state.me), state.photoEffect,
+    !!(state.me && state.me.photoEffectsUnlocked));
 }
 $('input-post-photo').addEventListener('change', async (e) => {
   const file = e.target.files[0];
@@ -1275,7 +1279,8 @@ $('btn-photo-publish').addEventListener('click', async () => {
     err.classList.remove('hidden');
     return;
   }
-  if (!canUsePhotoEffect(levelOf(state.me), state.photoEffect)) {
+  if (!canUsePhotoEffect(levelOf(state.me), state.photoEffect,
+    !!(state.me && state.me.photoEffectsUnlocked))) {
     const e = photoEffectById(state.photoEffect);
     err.textContent = `O efeito ${e.label} desbloqueia no nível ${e.minLevel} (${LEVEL_NAMES[e.minLevel]}). Faça missões pra subir! 🎯`;
     err.classList.remove('hidden');
