@@ -38,7 +38,7 @@ const STATUSES = ['online', 'ausente', 'ocupado'];
 const NAME_COLORS = ['', 'verde', 'amarelo', 'azul', 'vermelho', 'roxo', 'rosa', 'laranja'];
 
 // ---------- Banco em arquivo JSON (escrita atômica) ----------
-let db = { users: [], friendships: [], blocks: [], reports: [], messages: [], groups: [], groupMessages: [], photos: [], flames: [], scoredFriendPairs: [], photoEffectGrants: {}, fullAccessGrants: {} };
+let db = { users: [], friendships: [], blocks: [], reports: [], messages: [], groups: [], groupMessages: [], photos: [], flames: [], follows: [], followRewards: [], scoredFriendPairs: [], photoEffectGrants: {}, fullAccessGrants: {} };
 function loadDb() {
   try {
     fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -60,6 +60,10 @@ function loadDb() {
         groupMessages: listOf(parsed.groupMessages),
         photos: listOf(parsed.photos),
         flames: listOf(parsed.flames),
+        follows: listOf(parsed.follows),
+        followRewards: Array.isArray(parsed.followRewards)
+          ? parsed.followRewards.filter((x) => typeof x === 'string')
+          : [],
         scoredFriendPairs: Array.isArray(parsed.scoredFriendPairs)
           ? parsed.scoredFriendPairs.filter((x) => typeof x === 'string')
           : [],
@@ -121,6 +125,26 @@ function areContacts(a, b) {
   const f = friendshipBetween(a, b);
   return !!f && f.status === 'accepted';
 }
+// ---------- Seguidores 👥 (ideia do wilton, 2026-12-10) ----------
+// Seguir NÃO precisa ser contato: seguidor vê as fotos PÚBLICAS
+// (galeria) da pessoa; status, ouvindo agora e signo continuam só
+// para contato mútuo aceito. Cada seguidor novo dá pontos de
+// seguidor para quem foi seguido (uma vez por par, anti-farm de
+// seguir/deixar de seguir) e a contagem de seguidores destrava as
+// molduras do cartão. Contador de seguidores é público; a
+// pontuação total continua PRIVADA (só o dono vê a dele).
+const FOLLOWER_POINTS_EACH = 10;
+function followsList() { return Array.isArray(db.follows) ? db.follows : []; }
+function isFollowing(followerId, followingId) {
+  return followsList().some((x) => x && x.followerId === followerId && x.followingId === followingId);
+}
+function followersCountOf(userId) {
+  return followsList().filter((x) => x && x.followingId === userId).length;
+}
+function followingCountOf(userId) {
+  return followsList().filter((x) => x && x.followerId === userId).length;
+}
+function followerPointsOf(userId) { return followersCountOf(userId) * FOLLOWER_POINTS_EACH; }
 // Mensagem normal (texto): só entre contatos mútuos aceitos, sem bloqueio.
 // Fica guardada no banco; quem está offline vê quando entrar.
 function canMessage(meId, other) {
@@ -775,6 +799,83 @@ function musicThemeOf(u) {
   return (theme && canUseMusicTheme(u, theme)) ? theme.id : DEFAULT_MUSIC_THEME;
 }
 
+// Molduras do cartão de perfil + barras de nome (wilton, 2026-12-10):
+// a barra/cartão grande do perfil (foto, nome, frase, nível, botões)
+// ganha moldura com efeito, e o apelido ganha barra personalizada
+// atrás do nome. Correção do wilton: MOLDURA destrava POR
+// SEGUIDORES (Fogo 10 ... Brasil 500; cada seguidor dá pontos de
+// seguidor); BARRA DO NOME destrava por
+// convites/divulgação. Loja premium é opção pras duas. Arte original
+// em CSS no cliente, sem custo. Dono e Ana: tudo liberado.
+const CARD_FRAMES = [
+  { id: 'padrao', label: 'Padrão', premium: false, followers: 0 },
+  { id: 'fogo', label: 'Fogo', premium: true, price: 'R$ 4,99', followers: 10 },
+  { id: 'gelo', label: 'Gelo', premium: true, price: 'R$ 4,99', followers: 25 },
+  { id: 'raio', label: 'Raio roxo', premium: true, price: 'R$ 4,99', followers: 50 },
+  { id: 'ouro', label: 'Ouro luxo', premium: true, price: 'R$ 4,99', followers: 100 },
+  { id: 'diamante', label: 'Diamante azul', premium: true, price: 'R$ 4,99', followers: 250 },
+  { id: 'brasil', label: 'Verde e amarelo Brasil', premium: true, price: 'R$ 4,99', followers: 500 },
+];
+const NAME_BARS = [
+  { id: 'padrao', label: 'Padrão', premium: false, invites: 0 },
+  { id: 'fogo', label: 'Fogo', premium: true, price: 'R$ 4,99', invites: 3 },
+  { id: 'gelo', label: 'Gelo', premium: true, price: 'R$ 4,99', invites: 5 },
+  { id: 'raio', label: 'Raio roxo', premium: true, price: 'R$ 4,99', invites: 10 },
+  { id: 'ouro', label: 'Ouro luxo', premium: true, price: 'R$ 4,99', invites: 15 },
+  { id: 'diamante', label: 'Diamante azul', premium: true, price: 'R$ 4,99', invites: 20 },
+  { id: 'brasil', label: 'Verde e amarelo Brasil', premium: true, price: 'R$ 4,99', invites: 30 },
+];
+const DEFAULT_CARD_FRAME = 'padrao';
+const DEFAULT_NAME_BAR = 'padrao';
+function cardFrameById(id) {
+  return typeof id === 'string' ? (CARD_FRAMES.find((f) => f.id === id) || null) : null;
+}
+function nameBarById(id) {
+  return typeof id === 'string' ? (NAME_BARS.find((f) => f.id === id) || null) : null;
+}
+function ownedCardFramesOf(u) {
+  if (!u || !Array.isArray(u.ownedCardFrames)) return [];
+  return [...new Set(u.ownedCardFrames.filter((id) => {
+    const f = cardFrameById(id); return !!f && f.premium;
+  }))];
+}
+function ownedNameBarsOf(u) {
+  if (!u || !Array.isArray(u.ownedNameBars)) return [];
+  return [...new Set(u.ownedNameBars.filter((id) => {
+    const f = nameBarById(id); return !!f && f.premium;
+  }))];
+}
+// Moldura libera POR SEGUIDORES, por compra futura ou dono/Ana.
+function canUseCardFrame(u, frame) {
+  if (!u || !frame) return false;
+  if (!frame.premium) return true; // padrão grátis pra todos
+  if (hasFullAccess(u)) return true;
+  if (ownedCardFramesOf(u).includes(frame.id)) return true;
+  return followersCountOf(u.id) >= (frame.followers || 0);
+}
+// Barra do nome libera por convites (divulgação), compra ou dono/Ana.
+function canUseNameBar(u, bar) {
+  if (!u || !bar) return false;
+  if (!bar.premium) return true;
+  if (hasFullAccess(u)) return true;
+  if (ownedNameBarsOf(u).includes(bar.id)) return true;
+  return invitedCountOf(u.id) >= (bar.invites || 0);
+}
+function cardFrameOf(u) {
+  const f = u ? cardFrameById(u.cardFrame) : null;
+  return (f && canUseCardFrame(u, f)) ? f.id : DEFAULT_CARD_FRAME;
+}
+function nameBarOf(u) {
+  const f = u ? nameBarById(u.nameBar) : null;
+  return (f && canUseNameBar(u, f)) ? f.id : DEFAULT_NAME_BAR;
+}
+function unlockedCardFrames(u) {
+  return CARD_FRAMES.filter((f) => f.premium && canUseCardFrame(u, f)).map((f) => f.id);
+}
+function unlockedNameBars(u) {
+  return NAME_BARS.filter((f) => f.premium && canUseNameBar(u, f)).map((f) => f.id);
+}
+
 function unreadFrom(meId, otherId) {
   if (!Array.isArray(db.messages)) return 0;
   return db.messages.filter((m) => m && m.fromId === otherId && m.toId === meId && !m.read).length;
@@ -808,9 +909,24 @@ function canViewPhotos(meId, owner) {
   if (owner.id === meId) return true;
   return !isBlocked(meId, owner.id) && areContacts(meId, owner.id);
 }
+// Fotos públicas (galeria): contato mútuo OU seguidor. Status 24h
+// continua privado, só contato mútuo (e o dono).
+function canViewPublicPhotos(meId, owner) {
+  if (!owner) return false;
+  if (owner.id === meId) return true;
+  return !isBlocked(meId, owner.id)
+    && (areContacts(meId, owner.id) || isFollowing(meId, owner.id));
+}
+function photosForViewer(meId, owner) {
+  const all = visiblePhotosOf(owner.id);
+  if (owner.id === meId || areContacts(meId, owner.id)) return all;
+  return all.filter((ph) => ph.inGallery); // seguidor: só galeria pública
+}
 function notifyPhotosChanged(ownerId) {
   sendTo(ownerId, { type: 'photos:changed', userId: ownerId });
-  for (const cid of contactIdsOf(ownerId)) {
+  const audience = new Set(contactIdsOf(ownerId));
+  for (const x of followsList()) if (x && x.followingId === ownerId) audience.add(x.followerId);
+  for (const cid of audience) {
     if (!isBlocked(ownerId, cid)) sendTo(cid, { type: 'photos:changed', userId: ownerId });
   }
 }
@@ -945,6 +1061,21 @@ function missionsPayload(u) {
     musicTheme: musicThemeOf(u),
     ownedMusicThemes: ownedMusicThemesOf(u),
     musicThemesUnlocked: hasFullAccess(u),
+    cardFrame: cardFrameOf(u),
+    ownedCardFrames: ownedCardFramesOf(u),
+    unlockedCardFrames: unlockedCardFrames(u),
+    cardFramesUnlocked: hasFullAccess(u),
+    followersCount: followersCountOf(u.id),
+    followingCount: followingCountOf(u.id),
+    followerPoints: followerPointsOf(u.id),
+    followerPointsEach: FOLLOWER_POINTS_EACH,
+    // Tabela de recompensas pública: tantos seguidores = tal moldura.
+    cardFrameMilestones: CARD_FRAMES.filter((f) => f.premium)
+      .map((f) => ({ id: f.id, label: f.label, followers: f.followers, price: f.price })),
+    nameBar: nameBarOf(u),
+    ownedNameBars: ownedNameBarsOf(u),
+    unlockedNameBars: unlockedNameBars(u),
+    nameBarsUnlocked: hasFullAccess(u),
     fullAccessUnlocked: hasFullAccess(u),
     invite: invitePayload(u),
     pointsToday: d.pointsToday,
@@ -1050,6 +1181,15 @@ function invitePayload(u) {
     pointsPerInvite: INVITE_POINTS_INVITER,
     pointsForInvited: INVITE_POINTS_INVITED,
     unlockedKits: inviteUnlockedKits(u),
+    unlockedCardFrames: unlockedCardFrames(u),
+    unlockedNameBars: unlockedNameBars(u),
+    // Tabela de recompensas (visível pra todos): barras por convites,
+    // molduras por seguidores.
+    cardFrameMilestones: CARD_FRAMES.filter((f) => f.premium)
+      .map((f) => ({ id: f.id, label: f.label, followers: f.followers, price: f.price })),
+    followersCount: followersCountOf(u.id),
+    nameBarMilestones: NAME_BARS.filter((f) => f.premium)
+      .map((f) => ({ id: f.id, label: f.label, count: f.invites, unlocked: count >= f.invites })),
     milestones: INVITE_MILESTONES.map((m) => ({ ...m, unlocked: count >= m.count })),
     nextMilestone: next ? { ...next, missing: next.count - count } : null,
   };
@@ -1065,6 +1205,7 @@ function rewardInvite(inviter, invited) {
   inviter.points += INVITE_POINTS_INVITER;
   const count = invitedCountOf(inviter.id);
   const milestone = INVITE_MILESTONES.find((m) => m.count === count) || null;
+  const frameMilestone = NAME_BARS.find((f) => f.premium && f.invites === count) || null;
   const lvl = levelForPoints(inviter.points);
   const notice = {
     inviteReward: {
@@ -1072,6 +1213,8 @@ function rewardInvite(inviter, invited) {
       points: INVITE_POINTS_INVITER,
       invitedCount: count,
       milestone: milestone ? { ...milestone } : null,
+      frameMilestone: frameMilestone
+        ? { id: frameMilestone.id, label: frameMilestone.label, count: frameMilestone.invites } : null,
     },
     leveledUp: lvl.level > beforeLevel ? { level: lvl.level, name: lvl.name } : null,
   };
@@ -1188,7 +1331,7 @@ function cleanAvatar(u) {
   if (a.startsWith('signo:') && ZODIAC.some((z) => z.id === a.slice(6))) return a;
   return '';
 }
-function publicProfile(u, includeNowPlaying = false) {
+function publicProfile(u, includeNowPlaying = false, viewerId = null) {
   if (!u) return null;
   ensureOwnerLevel(u);
   return {
@@ -1201,7 +1344,9 @@ function publicProfile(u, includeNowPlaying = false) {
     avatar: cleanAvatar(u),
     status: online.has(u.id) ? (u.status || 'online') : 'offline',
     online: online.has(u.id),
-    points: (typeof u.points === 'number' && Number.isFinite(u.points)) ? u.points : 0,
+    // Pontuação é PRIVADA (regra do wilton): público/contatos NÃO
+    // veem quantos pontos o outro tem — só nível/borda visuais.
+    // Os pontos só aparecem no próprio perfil e nas missões.
     level: levelForPoints(u.points).level,
     levelName: levelForPoints(u.points).name,
     // Borda em uso (escolhida ou automática), separada do nível real:
@@ -1210,6 +1355,14 @@ function publicProfile(u, includeNowPlaying = false) {
     borderName: LEVELS[borderLevelOf(u) - 1].name,
     flames: flamesReceivedCount(u.id),
     invitedCount: invitedCountOf(u.id), // selo/contador de convidados 🎁
+    // Moldura do cartão + barra do nome em uso: o contato vê o efeito.
+    cardFrame: cardFrameOf(u),
+    nameBar: nameBarOf(u),
+    // Seguidores 👥: contador público + se quem está vendo já segue.
+    followersCount: followersCountOf(u.id),
+    followingCount: followingCountOf(u.id),
+    isFollowing: viewerId ? isFollowing(viewerId, u.id) : false,
+    isContact: viewerId ? areContacts(viewerId, u.id) : false,
     nowPlaying: includeNowPlaying && u.showNowPlaying && typeof u.nowPlaying === 'string'
       ? u.nowPlaying.slice(0, 200) : '',
     // Signo ✨: só o signo derivado (emoji/nome/arte), NUNCA a data de
@@ -1221,6 +1374,10 @@ function publicProfile(u, includeNowPlaying = false) {
 function ownProfile(u) {
   return {
     ...publicProfile(u),
+    // Meus pontos: só eu vejo (perfil próprio/missões).
+    points: (typeof u.points === 'number' && Number.isFinite(u.points)) ? u.points : 0,
+    followerPoints: followerPointsOf(u.id),
+    followerPointsEach: FOLLOWER_POINTS_EACH,
     email: u.email,
     status: u.status || 'online',
     nowPlaying: u.nowPlaying || '',
@@ -1239,6 +1396,14 @@ function ownProfile(u) {
     musicTheme: musicThemeOf(u),
     ownedMusicThemes: ownedMusicThemesOf(u),
     musicThemesUnlocked: hasFullAccess(u),
+    cardFrame: cardFrameOf(u),
+    ownedCardFrames: ownedCardFramesOf(u),
+    unlockedCardFrames: unlockedCardFrames(u),
+    cardFramesUnlocked: hasFullAccess(u),
+    nameBar: nameBarOf(u),
+    ownedNameBars: ownedNameBarsOf(u),
+    unlockedNameBars: unlockedNameBars(u),
+    nameBarsUnlocked: hasFullAccess(u),
     // Cliente usa para não mostrar cadeado nenhum (dono e Ana).
     fullAccessUnlocked: hasFullAccess(u),
     invite: invitePayload(u),
@@ -1569,6 +1734,8 @@ app.post('/api/register', async (req, res) => {
     welcomeBonus: true, missions: null, chosenBorder: null,
     background: DEFAULT_BACKGROUND, ownedBackgrounds: [], ownedPremiumEmojis: [], ownedStickerKits: [], ownedSignos: [],
     musicTheme: DEFAULT_MUSIC_THEME, ownedMusicThemes: [],
+    cardFrame: DEFAULT_CARD_FRAME, ownedCardFrames: [],
+    nameBar: DEFAULT_NAME_BAR, ownedNameBars: [],
     birthDay: birth ? birth.day : null, birthMonth: birth ? birth.month : null,
     inviteCode: '', invitedById: null, inviteRewarded: false,
     pendingToasts: [{ welcomeBonus: { points: WELCOME_POINTS } }],
@@ -1663,6 +1830,35 @@ app.patch('/api/me', auth, (req, res) => {
     }
     pendingMusicTheme = theme.id;
   }
+  // Moldura do cartão: padrão grátis; as de efeito destravam por
+  // PONTOS, compra futura (ownedCardFrames) ou dono/Ana.
+  let pendingCardFrame;
+  if (b.cardFrame !== undefined) {
+    const frame = cardFrameById(b.cardFrame);
+    if (!frame) {
+      return res.status(400).json({ error: 'Moldura do cartão inválida.' });
+    }
+    if (!canUseCardFrame(u, frame)) {
+      return res.status(403).json({
+        error: `A moldura ${frame.label} destrava com ${frame.followers} seguidores 👥 (você tem ${followersCountOf(u.id)}) ou na Loja por ${frame.price}. 🔒`,
+      });
+    }
+    pendingCardFrame = frame.id;
+  }
+  // Barra do nome: mesma lógica da moldura.
+  let pendingNameBar;
+  if (b.nameBar !== undefined) {
+    const bar = nameBarById(b.nameBar);
+    if (!bar) {
+      return res.status(400).json({ error: 'Barra do nome inválida.' });
+    }
+    if (!canUseNameBar(u, bar)) {
+      return res.status(403).json({
+        error: `A barra ${bar.label} destrava com ${bar.invites} convidados pelo seu link 🎁 (você tem ${invitedCountOf(u.id)}) ou na Loja por ${bar.price}. 🔒`,
+      });
+    }
+    pendingNameBar = bar.id;
+  }
   if (b.nickname !== undefined) {
     const v = clean(b.nickname, 40);
     if (!v) return res.status(400).json({ error: 'Apelido não pode ficar vazio.' });
@@ -1720,6 +1916,8 @@ app.patch('/api/me', auth, (req, res) => {
   if (pendingBorder !== undefined) u.chosenBorder = pendingBorder;
   if (pendingBackground !== undefined) u.background = pendingBackground;
   if (pendingMusicTheme !== undefined) u.musicTheme = pendingMusicTheme;
+  if (pendingCardFrame !== undefined) u.cardFrame = pendingCardFrame;
+  if (pendingNameBar !== undefined) u.nameBar = pendingNameBar;
   saveDb();
   broadcastPresence(u.id); // contatos veem a borda nova na hora
   res.json({ user: ownProfile(u) });
@@ -1748,7 +1946,7 @@ app.get('/api/radar', auth, (req, res) => {
     if (u.lat === null || u.lng === null) continue;
     if (isBlocked(me.id, u.id)) continue;
     const km = distanceKm(me.lat, me.lng, u.lat, u.lng);
-    people.push({ ...publicProfile(u), distanceBand: distanceBand(km), _km: km });
+    people.push({ ...publicProfile(u, false, me.id), distanceBand: distanceBand(km), _km: km });
   }
   people.sort((a, b) => a._km - b._km);
   for (const p of people) delete p._km; // nunca expor distância/coordenada exata
@@ -1772,10 +1970,10 @@ app.get('/api/contacts', auth, (req, res) => {
       if (!other) continue;
       let profile;
       try {
-        profile = publicProfile(other, f.status === 'accepted');
+        profile = publicProfile(other, f.status === 'accepted', me.id);
       } catch {
         profile = { id: other.id, nickname: 'Contato', avatar: '', status: 'offline',
-          online: false, points: 0, level: 1, levelName: 'Iniciante',
+          online: false, level: 1, levelName: 'Iniciante',
           border: 1, borderName: 'Iniciante', flames: 0, nowPlaying: '' };
       }
       const entry = { friendshipId: f.id, ...profile,
@@ -2222,39 +2420,51 @@ app.get('/api/photos/me', auth, (req, res) => {
   });
 });
 
-// Fotos de um contato: só contato mútuo aceito (status é privado).
+// Fotos: contato mútuo vê galeria + status; seguidor (sem ser
+// contato) vê só as fotos PÚBLICAS da galeria; estranho, nada.
 app.get('/api/photos/user/:userId', auth, (req, res) => {
   const me = req.user;
   const owner = userById(clean(req.params.userId, 60));
   if (!owner) return res.status(404).json({ error: 'Usuário não encontrado.' });
-  if (!canViewPhotos(me.id, owner)) {
-    return res.status(403).json({ error: 'Só contatos aceitos veem as fotos e o status.' });
+  if (!canViewPublicPhotos(me.id, owner)) {
+    return res.status(403).json({ error: 'Siga a pessoa para ver as fotos públicas dela. 👥' });
   }
-  const photos = visiblePhotosOf(owner.id).map(publicPhoto);
+  const contact = owner.id === me.id || areContacts(me.id, owner.id);
+  const photos = photosForViewer(me.id, owner).map(publicPhoto);
   res.json({
-    user: publicProfile(owner, owner.id !== me.id),
+    user: publicProfile(owner, contact, me.id),
     photos,
     gallery: photos.filter((p) => p.inGallery),
-    status: photos.filter((p) => p.isStatus),
+    status: contact ? photos.filter((p) => p.isStatus) : [],
   });
 });
 
 // Perfil de um contato (ideia do wilton, 2026-12-10): clicar no nome/
 // foto abre o perfil — foto grande, frase, nível, status, ouvindo agora
 // com 🔥, signo (só o signo, nunca a data) e fotos galeria/status.
-// Privacidade: só contato mútuo aceito (e o dono); pendente, estranho
-// ou bloqueado recebe 403 e não vê nada disso.
+// Privacidade em camadas (seguidores, wilton 2026-12-10):
+// - contato mútuo (e o dono): perfil completo, galeria + status,
+//   ouvindo agora e signo;
+// - seguidor sem ser contato: perfil + fotos PÚBLICAS da galeria;
+// - estranho: só o básico público (foto, nome, frase, nível,
+//   moldura/barra, contador de seguidores) e o botão Seguir —
+//   sem fotos, status, música, signo, e-mail ou pontos (privados);
+// - bloqueado: 403.
 app.get('/api/profile/:userId', auth, (req, res) => {
   const me = req.user;
   const owner = userById(clean(req.params.userId, 60));
   if (!owner) return res.status(404).json({ error: 'Usuário não encontrado.' });
-  if (!canViewPhotos(me.id, owner)) {
-    return res.status(403).json({ error: 'Só contatos aceitos veem o perfil completo.' });
+  if (owner.id !== me.id && isBlocked(me.id, owner.id)) {
+    return res.status(403).json({ error: 'Perfil indisponível.' });
   }
-  const photos = visiblePhotosOf(owner.id).map(publicPhoto);
-  const status = photos.filter((p) => p.isStatus);
+  const contact = owner.id === me.id || areContacts(me.id, owner.id);
+  const follower = isFollowing(me.id, owner.id);
+  const photos = (contact || follower) ? photosForViewer(me.id, owner).map(publicPhoto) : [];
+  const status = contact ? photos.filter((p) => p.isStatus) : [];
   res.json({
-    user: publicProfile(owner, true),
+    user: publicProfile(owner, contact, me.id),
+    isContact: contact && owner.id !== me.id,
+    isFollowing: follower,
     photos,
     gallery: photos.filter((p) => p.inGallery),
     status,
@@ -2262,6 +2472,85 @@ app.get('/api/profile/:userId', auth, (req, res) => {
     statusCount: status.length,
     hasStatus: status.length > 0,
   });
+});
+
+// ---------- Seguir / deixar de seguir 👥 ----------
+// Seguir sem ser contato: vê fotos públicas e o contador sobe.
+// Cada seguidor novo dá pontos de seguidor para quem foi seguido
+// (uma vez por par — seguir/deixar/seguir não farma) e pode
+// destravar moldura do cartão (tabela pública). Bloqueio impede.
+app.post('/api/follow/:userId', auth, (req, res) => {
+  const me = req.user;
+  const other = userById(clean(req.params.userId, 60));
+  if (!other) return res.status(404).json({ error: 'Usuário não encontrado.' });
+  if (other.id === me.id) return res.status(400).json({ error: 'Você não pode seguir você mesmo. 📣' });
+  if (isBlocked(me.id, other.id)) return res.status(403).json({ error: 'Não dá para seguir essa pessoa.' });
+  if (isFollowing(me.id, other.id)) {
+    return res.json({ ok: true, already: true, following: true,
+      followersCount: followersCountOf(other.id), followingCount: followingCountOf(me.id) });
+  }
+  if (!Array.isArray(db.follows)) db.follows = [];
+  if (!Array.isArray(db.followRewards)) db.followRewards = [];
+  db.follows.push({ followerId: me.id, followingId: other.id, createdAt: now() });
+  const pairKey = `${me.id}->${other.id}`;
+  let pointsAwarded = 0;
+  let frameMilestone = null;
+  if (!db.followRewards.includes(pairKey)) {
+    db.followRewards.push(pairKey);
+    pointsAwarded = FOLLOWER_POINTS_EACH;
+    const before = followersCountOf(other.id) - 1;
+    const after = followersCountOf(other.id);
+    const frame = CARD_FRAMES.find((f) => f.premium && before < f.followers && after >= f.followers);
+    if (frame) frameMilestone = { id: frame.id, label: frame.label, followers: frame.followers };
+    if (typeof other.points !== 'number' || !(other.points >= 0)) other.points = 0;
+    const beforeLevel = levelForPoints(other.points).level;
+    other.points += pointsAwarded;
+    const lvl = levelForPoints(other.points);
+    const notice = {
+      followerReward: { nickname: me.nickname, points: pointsAwarded,
+        followersCount: after, frameMilestone },
+      leveledUp: lvl.level > beforeLevel ? { level: lvl.level, name: lvl.name } : null,
+    };
+    if (!Array.isArray(other.pendingToasts)) other.pendingToasts = [];
+    if (online.has(other.id)) {
+      sendTo(other.id, { type: 'missions:update', ...notice, missions: missionsPayload(other) });
+    } else {
+      other.pendingToasts.push(notice);
+    }
+    if (notice.leveledUp) broadcastPresence(other.id);
+  }
+  saveDb();
+  sendTo(other.id, { type: 'follow:new', from: publicProfile(me, false, other.id),
+    followersCount: followersCountOf(other.id), pointsAwarded, frameMilestone });
+  broadcastPresence(other.id);
+  res.status(201).json({ ok: true, already: false, following: true,
+    followersCount: followersCountOf(other.id), followingCount: followingCountOf(me.id) });
+});
+app.delete('/api/follow/:userId', auth, (req, res) => {
+  const me = req.user;
+  const other = userById(clean(req.params.userId, 60));
+  if (!other) return res.status(404).json({ error: 'Usuário não encontrado.' });
+  db.follows = followsList().filter(
+    (x) => !(x && x.followerId === me.id && x.followingId === other.id));
+  saveDb();
+  broadcastPresence(other.id);
+  res.json({ ok: true, following: false,
+    followersCount: followersCountOf(other.id), followingCount: followingCountOf(me.id) });
+});
+// Meus seguidores e quem eu sigo (nome/foto/moldura, sem pontos).
+app.get('/api/followers/me', auth, (req, res) => {
+  const me = req.user;
+  const followers = followsList()
+    .filter((x) => x && x.followingId === me.id)
+    .map((x) => userById(x.followerId)).filter(Boolean)
+    .map((u) => publicProfile(u, areContacts(me.id, u.id), me.id));
+  const following = followsList()
+    .filter((x) => x && x.followerId === me.id)
+    .map((x) => userById(x.followingId)).filter(Boolean)
+    .map((u) => publicProfile(u, areContacts(me.id, u.id), me.id));
+  res.json({ followers, following,
+    followersCount: followers.length, followingCount: following.length,
+    followerPoints: followerPointsOf(me.id), followerPointsEach: FOLLOWER_POINTS_EACH });
 });
 
 // Apagar uma foto minha.
@@ -2331,6 +2620,10 @@ app.post('/api/block', auth, (req, res) => {
   // Bloquear desfaz a amizade e encerra qualquer chamada entre os dois.
   db.friendships = db.friendships.filter(
     (f) => !((f.fromId === me.id && f.toId === other.id) || (f.fromId === other.id && f.toId === me.id))
+  );
+  db.follows = followsList().filter(
+    (x) => !(x && ((x.followerId === me.id && x.followingId === other.id)
+      || (x.followerId === other.id && x.followingId === me.id)))
   );
   saveDb();
   endPair(me.id, 'blocked');

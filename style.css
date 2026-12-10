@@ -2304,3 +2304,85 @@ body[data-background="signo-peixes"]::before, .bg-swatch.bg-signo-peixes::after 
   background: rgba(255,255,255,.06);
 }
 .invite-milestone.done { background: rgba(46,204,113,.16); }
+
+/* Molduras do cartão de perfil + barras de nome (wilton, 2026-12-10):
+   efeito animado original em CSS no cartão grande do perfil e atrás
+   do apelido. Destrava divulgando (convites) ou na Loja premium. */
+.card-frame { --f1: #2dd4bf; --f2: #0e7490; --f3: #99f6e4; --fglow: rgba(45,212,191,.45); }
+.frame-fogo { --f1: #ff3d00; --f2: #ff9100; --f3: #ffd54d; --fglow: rgba(255,109,0,.65); }
+.frame-gelo { --f1: #29b6f6; --f2: #b3e5fc; --f3: #ffffff; --fglow: rgba(79,195,247,.6); }
+.frame-raio { --f1: #7c3aed; --f2: #d946ef; --f3: #f5d0fe; --fglow: rgba(168,85,247,.65); }
+.frame-ouro { --f1: #b8860b; --f2: #ffd700; --f3: #fff3b0; --fglow: rgba(245,197,66,.6); }
+.frame-diamante { --f1: #1565c0; --f2: #40c4ff; --f3: #e1f5fe; --fglow: rgba(64,196,255,.65); }
+.frame-brasil { --f1: #00a651; --f2: #ffd500; --f3: #00c853; --fglow: rgba(0,200,83,.55); }
+#me-bar.card-frame:not(.frame-padrao),
+.contact-profile-head.card-frame:not(.frame-padrao) {
+  border: 3px solid transparent;
+  border-radius: var(--radius);
+  background:
+    linear-gradient(165deg, rgba(10,45,50,.97), rgba(4,26,30,.98)) padding-box,
+    linear-gradient(120deg, var(--f1), var(--f2), var(--f3), var(--f2), var(--f1)) border-box;
+  background-size: auto, 300% 300%;
+  animation: frame-flow 4.5s linear infinite, frame-glow 2.2s ease-in-out infinite alternate;
+}
+.contact-profile-head.card-frame:not(.frame-padrao) { padding: 14px 12px 16px; margin-bottom: 8px; }
+@keyframes frame-flow {
+  from { background-position: 0 0, 0% 50%; }
+  to { background-position: 0 0, 300% 50%; }
+}
+@keyframes frame-glow {
+  from { box-shadow: 0 10px 30px rgba(0,0,0,.45), 0 0 12px var(--fglow); }
+  to { box-shadow: 0 10px 34px rgba(0,0,0,.5), 0 0 30px var(--fglow); }
+}
+/* Prévia da moldura (seletor do Perfil e Loja) */
+.frame-swatch {
+  display: flex; align-items: center; justify-content: center;
+  width: 100%; height: 52px; border-radius: 12px; font-size: 28px;
+  border: 3px solid transparent;
+  background:
+    linear-gradient(165deg, rgba(10,45,50,.97), rgba(4,26,30,.98)) padding-box,
+    linear-gradient(120deg, var(--f1), var(--f2), var(--f3), var(--f2), var(--f1)) border-box;
+  background-size: auto, 300% 300%;
+  animation: frame-flow 4.5s linear infinite;
+}
+.frame-swatch.frame-padrao {
+  border-color: rgba(45,212,191,.4);
+  background: linear-gradient(165deg, rgba(16,74,79,.92), rgba(6,38,43,.94));
+  animation: none;
+}
+.frame-swatch.shop-swatch { height: 64px; }
+.card-frame-option.locked .frame-swatch { filter: saturate(.75) brightness(.92); }
+
+/* Barra do nome 🏷️: efeito atrás do apelido em todo lugar */
+.nick.name-bar {
+  display: inline-block; padding: 2px 10px 3px; border-radius: 999px;
+  border: 2px solid transparent; color: #fff; font-weight: 800;
+  text-shadow: 0 1px 6px rgba(0,0,0,.65);
+  background:
+    linear-gradient(165deg, rgba(6,32,36,.94), rgba(3,20,24,.96)) padding-box,
+    linear-gradient(120deg, var(--b1), var(--b2), var(--b3), var(--b2), var(--b1)) border-box;
+  background-size: auto, 300% 300%;
+  animation: frame-flow 4.5s linear infinite, name-bar-glow 2.2s ease-in-out infinite alternate;
+}
+.name-bar-fogo { --b1: #ff3d00; --b2: #ff9100; --b3: #ffd54d; --bglow: rgba(255,109,0,.7); }
+.name-bar-gelo { --b1: #29b6f6; --b2: #b3e5fc; --b3: #ffffff; --bglow: rgba(79,195,247,.65); }
+.name-bar-raio { --b1: #7c3aed; --b2: #d946ef; --b3: #f5d0fe; --bglow: rgba(168,85,247,.7); }
+.name-bar-ouro { --b1: #b8860b; --b2: #ffd700; --b3: #fff3b0; --bglow: rgba(245,197,66,.65); }
+.name-bar-diamante { --b1: #1565c0; --b2: #40c4ff; --b3: #e1f5fe; --bglow: rgba(64,196,255,.7); }
+.name-bar-brasil { --b1: #00a651; --b2: #ffd500; --b3: #00c853; --bglow: rgba(0,200,83,.6); }
+@keyframes name-bar-glow {
+  from { box-shadow: 0 0 6px var(--bglow); }
+  to { box-shadow: 0 0 16px var(--bglow); }
+}
+.name-bar-preview {
+  display: flex; align-items: center; justify-content: center;
+  width: 100%; min-height: 52px; padding: 6px 2px; box-sizing: border-box;
+  overflow: hidden;
+}
+.name-bar-preview .nick.name-bar { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.shop-name-bar-preview { min-height: 64px; }
+.name-bar-option.locked .nick.name-bar { filter: saturate(.75) brightness(.92); }
+@media (prefers-reduced-motion: reduce) {
+  #me-bar.card-frame, .contact-profile-head.card-frame,
+  .frame-swatch, .nick.name-bar { animation: none !important; }
+}

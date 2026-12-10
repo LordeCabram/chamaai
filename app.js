@@ -194,6 +194,143 @@ async function chooseMusicTheme(theme) {
     toast(ex.message);
   }
 }
+
+// Molduras do cartão de perfil + barras de nome (wilton, 2026-12-10):
+// o cartão grande do perfil ganha moldura com efeito e o apelido ganha
+// barra personalizada atrás do nome (cartão, contatos, conversa e
+// grupo). Ajuste do wilton: MOLDURA destrava POR PONTOS (500-3000);
+// BARRA DO NOME destrava por convites/divulgação. Loja premium é
+// opção pras duas. Arte original em CSS animado nosso, respeita
+// prefers-reduced-motion. Servidor valida; dono/Ana tudo liberado.
+const CARD_FRAMES = [
+  { id: 'padrao', label: 'Padrão', icon: '🌊', premium: false, followers: 0 },
+  { id: 'fogo', label: 'Fogo', icon: '🔥', premium: true, price: 'R$ 4,99', followers: 10 },
+  { id: 'gelo', label: 'Gelo', icon: '❄️', premium: true, price: 'R$ 4,99', followers: 25 },
+  { id: 'raio', label: 'Raio roxo', icon: '⚡', premium: true, price: 'R$ 4,99', followers: 50 },
+  { id: 'ouro', label: 'Ouro luxo', icon: '👑', premium: true, price: 'R$ 4,99', followers: 100 },
+  { id: 'diamante', label: 'Diamante azul', icon: '💎', premium: true, price: 'R$ 4,99', followers: 250 },
+  { id: 'brasil', label: 'Verde e amarelo Brasil', icon: '🇧🇷', premium: true, price: 'R$ 4,99', followers: 500 },
+];
+const NAME_BARS = [
+  { id: 'padrao', label: 'Padrão', icon: '🌊', premium: false, invites: 0 },
+  { id: 'fogo', label: 'Fogo', icon: '🔥', premium: true, price: 'R$ 4,99', invites: 3 },
+  { id: 'gelo', label: 'Gelo', icon: '❄️', premium: true, price: 'R$ 4,99', invites: 5 },
+  { id: 'raio', label: 'Raio roxo', icon: '⚡', premium: true, price: 'R$ 4,99', invites: 10 },
+  { id: 'ouro', label: 'Ouro luxo', icon: '👑', premium: true, price: 'R$ 4,99', invites: 15 },
+  { id: 'diamante', label: 'Diamante azul', icon: '💎', premium: true, price: 'R$ 4,99', invites: 20 },
+  { id: 'brasil', label: 'Verde e amarelo Brasil', icon: '🇧🇷', premium: true, price: 'R$ 4,99', invites: 30 },
+];
+function cardFrameById(id) { return CARD_FRAMES.find((f) => f.id === id) || null; }
+function nameBarById(id) { return NAME_BARS.find((f) => f.id === id) || null; }
+function myInvitedCount() {
+  const me = state.me;
+  if (!me) return 0;
+  if (me.invite && typeof me.invite.invitedCount === 'number') return me.invite.invitedCount;
+  return me.invitedCount || 0;
+}
+function canUseCardFrame(frame) {
+  if (!frame) return false;
+  if (!frame.premium) return true; // padrão grátis pra todos
+  const me = state.me;
+  if (!me) return false;
+  return hasFullAccess() || !!me.cardFramesUnlocked
+    || (Array.isArray(me.ownedCardFrames) && me.ownedCardFrames.includes(frame.id))
+    || (Array.isArray(me.unlockedCardFrames) && me.unlockedCardFrames.includes(frame.id))
+    || (me.followersCount || 0) >= (frame.followers || 0);
+}
+function canUseNameBar(bar) {
+  if (!bar) return false;
+  if (!bar.premium) return true;
+  const me = state.me;
+  if (!me) return false;
+  return hasFullAccess() || !!me.nameBarsUnlocked
+    || (Array.isArray(me.ownedNameBars) && me.ownedNameBars.includes(bar.id))
+    || (Array.isArray(me.unlockedNameBars) && me.unlockedNameBars.includes(bar.id))
+    || myInvitedCount() >= (bar.invites || 0);
+}
+function currentCardFrame() {
+  const f = state.me ? cardFrameById(state.me.cardFrame) : null;
+  return (f && canUseCardFrame(f)) ? f : CARD_FRAMES[0];
+}
+function currentNameBar() {
+  const f = state.me ? nameBarById(state.me.nameBar) : null;
+  return (f && canUseNameBar(f)) ? f : NAME_BARS[0];
+}
+// Classe da moldura de qualquer pessoa (contato vê o efeito dela).
+function cardFrameClass(user) {
+  const f = user ? cardFrameById(user.cardFrame) : null;
+  return 'card-frame frame-' + (f ? f.id : 'padrao');
+}
+function frameSub(frame, unlocked) {
+  if (!frame.premium) return 'Grátis · padrão';
+  if (unlocked) return hasFullAccess() ? 'Premium liberado' : 'Desbloqueada 👥';
+  return `🔒 ${frame.followers} seguidores ou ${frame.price}`;
+}
+function barSub(bar, unlocked) {
+  if (!bar.premium) return 'Grátis · padrão';
+  if (unlocked) return hasFullAccess() ? 'Premium liberado' : 'Desbloqueada 🎁';
+  return `🔒 ${bar.invites} convidados ou ${bar.price}`;
+}
+function renderCardFramePicker() {
+  const box = $('card-frame-picker');
+  if (!box || !state.me) return;
+  const current = currentCardFrame().id;
+  box.innerHTML = CARD_FRAMES.map((frame) => {
+    const locked = !canUseCardFrame(frame);
+    return `
+    <button type="button" class="background-option card-frame-option${current === frame.id ? ' selected' : ''}${locked ? ' locked' : ''}"
+      data-card-frame="${frame.id}" aria-pressed="${current === frame.id}">
+      <span class="frame-swatch card-frame frame-${frame.id}" aria-hidden="true">${frame.icon}</span>
+      <span class="background-name">${frame.icon} ${frame.label}</span>
+      <span class="background-sub">${frameSub(frame, !locked)}</span>
+    </button>`;
+  }).join('');
+}
+function renderNameBarPicker() {
+  const box = $('name-bar-picker');
+  if (!box || !state.me) return;
+  const current = currentNameBar().id;
+  const nick = (state.me.nickname || 'seu apelido').slice(0, 24);
+  box.innerHTML = NAME_BARS.map((bar) => {
+    const locked = !canUseNameBar(bar);
+    return `
+    <button type="button" class="background-option name-bar-option${current === bar.id ? ' selected' : ''}${locked ? ' locked' : ''}"
+      data-name-bar="${bar.id}" aria-pressed="${current === bar.id}">
+      <span class="name-bar-preview"><span class="nick name-bar name-bar-${bar.id}">${esc(nick)}</span></span>
+      <span class="background-name">${bar.icon} ${bar.label}</span>
+      <span class="background-sub">${barSub(bar, !locked)}</span>
+    </button>`;
+  }).join('');
+}
+// Trocar moldura/barra (Perfil e Loja 🛒 usam o mesmo caminho).
+async function chooseCardFrame(frame) {
+  if (!frame || !state.me) return;
+  if (!canUseCardFrame(frame)) {
+    toast(`🔒 Moldura ${frame.label}: destrava com ${frame.followers} seguidores 👥 (você tem ${state.me.followersCount || 0}) ou na 🛒 Loja por ${frame.price}. Em breve, compra pelo app!`);
+    return;
+  }
+  try {
+    const data = await api('/api/me', { method: 'PATCH', body: { cardFrame: frame.id } });
+    state.me = { ...state.me, ...data.user };
+    renderMe();
+    toast(`Moldura ${frame.label} no seu cartão! 🖼️`);
+  } catch (ex) { toast(ex.message); }
+}
+async function chooseNameBar(bar) {
+  if (!bar || !state.me) return;
+  if (!canUseNameBar(bar)) {
+    toast(`🔒 Barra ${bar.label}: destrava com ${bar.invites} convidados pelo seu link 🎁 (você tem ${myInvitedCount()}) ou na 🛒 Loja por ${bar.price}. Em breve, compra pelo app!`);
+    return;
+  }
+  try {
+    const data = await api('/api/me', { method: 'PATCH', body: { nameBar: bar.id } });
+    state.me = { ...state.me, ...data.user };
+    renderMe();
+    loadContacts(); // barra nova atrás do nome nos contatos também
+    toast(`Barra ${bar.label} atrás do seu nome! 🏷️`);
+  } catch (ex) { toast(ex.message); }
+}
+
 function winkById(id) {
   if (typeof id !== 'string') return null;
   const key = LEGACY_WINK_KINDS[id] || id;
@@ -617,7 +754,11 @@ function canUsePremiumEmoji(emoji) {
 const NAME_DECOR = ['★','♥','♫','✿','☀','☾','⚡','✚','ღ','ツ','♛','✩','~*','*~','•°','°•'];
 function nameHtml(user) {
   const cls = user && user.nameColor ? ' name-' + esc(user.nameColor) : '';
-  return `<span class="nick${cls}">${esc(user ? user.nickname : '')}</span>`;
+  // Barra do nome 🏷️: efeito atrás do apelido (cartão, contatos,
+  // conversa e grupo). Só id do catálogo entra na classe.
+  const bar = user ? nameBarById(user.nameBar) : null;
+  const barCls = bar && bar.id !== 'padrao' ? ` name-bar name-bar-${bar.id}` : '';
+  return `<span class="nick${cls}${barCls}">${esc(user ? user.nickname : '')}</span>`;
 }
 
 // ---------- Sons originais (WebAudio) ----------
@@ -1632,6 +1773,12 @@ function renderInviteBox() {
       <button id="btn-invite-whatsapp" class="btn" type="button">💬 WhatsApp</button>
     </div>
     <ul class="invite-milestones">${milestones}</ul>
+    <p class="muted">🏷️ Barra do nome destrava divulgando (a moldura do cartão é por seguidores 👥 — Fogo 10, Gelo 25, Raio 50, Ouro 100, Diamante 250, Brasil 500):</p>
+    <ul class="invite-milestones">${NAME_BARS.filter((f) => f.premium).map((f) => `
+      <li class="invite-milestone${count >= f.invites || hasFullAccess() ? ' done' : ''}">
+        <span>${count >= f.invites || hasFullAccess() ? '✅' : '🔒'} ${f.icon} ${esc(f.label)}</span>
+        <span class="muted">${count >= f.invites || hasFullAccess() ? 'liberada!' : `${Math.min(count, f.invites)}/${f.invites} convidados`}</span>
+      </li>`).join('')}</ul>
     ${inv.nextMilestone
       ? `<p class="muted">Faltam ${inv.nextMilestone.missing} ${inv.nextMilestone.missing === 1 ? 'convidado' : 'convidados'} pra liberar a pasta ${esc(inv.nextMilestone.label)}. 📣</p>`
       : '<p class="muted">👑 Todos os marcos de divulgação liberados!</p>'}`;
@@ -1788,7 +1935,8 @@ function renderMe() {
   $('me-level').innerHTML = levelChipHtml(me) +
     ` <span class="muted">${me.points || 0} pontos</span>` +
     ((me.invite && me.invite.invitedCount)
-      ? ` <span class="muted">🎁 ${me.invite.invitedCount} ${me.invite.invitedCount === 1 ? 'convidado' : 'convidados'}</span>` : '');
+      ? ` <span class="muted">🎁 ${me.invite.invitedCount} ${me.invite.invitedCount === 1 ? 'convidado' : 'convidados'}</span>` : '') +
+    ` <span class="muted">👥 ${me.followersCount || 0} ${me.followersCount === 1 ? 'seguidor' : 'seguidores'}</span>`;
   $('me-flames').textContent = `🔥 ${me.flames || 0} ${me.flames === 1 ? 'chama' : 'chamas'}`;
   const np = $('me-nowplaying');
   if (me.showNowPlaying && me.nowPlaying) {
@@ -1796,9 +1944,14 @@ function renderMe() {
     np.classList.remove('hidden');
   } else np.classList.add('hidden');
   applyBackground(me.background);
+  // Moldura do cartão grande do perfil 🖼️
+  const meBar = $('me-bar');
+  if (meBar) meBar.className = cardFrameClass(me);
   renderBorderPicker();
   renderBackgroundPicker();
   renderMusicThemePicker();
+  renderCardFramePicker();
+  renderNameBarPicker();
   renderShop(); // selos da Loja 🛒 acompanham o que já está liberado
 }
 
@@ -1891,6 +2044,16 @@ $('background-picker').addEventListener('click', (ev) => {
   if (!btn || !state.me) return;
   applyBackgroundChoice(backgroundById(btn.dataset.background));
 });
+$('card-frame-picker').addEventListener('click', (ev) => {
+  const btn = ev.target.closest('[data-card-frame]');
+  if (!btn || !state.me) return;
+  chooseCardFrame(cardFrameById(btn.dataset.cardFrame));
+});
+$('name-bar-picker').addEventListener('click', (ev) => {
+  const btn = ev.target.closest('[data-name-bar]');
+  if (!btn || !state.me) return;
+  chooseNameBar(nameBarById(btn.dataset.nameBar));
+});
 $('btn-profile').addEventListener('click', () => {
   const me = state.me;
   state.pendingAvatar = me.avatar || '';
@@ -1905,6 +2068,8 @@ $('btn-profile').addEventListener('click', () => {
   $('profile-birth').value = me.birthDay ? String(me.birthDay).padStart(2, '0') + '/' + String(me.birthMonth).padStart(2, '0') : '';
   renderZodiacBox();
   renderInviteBox();
+  renderCardFramePicker();
+  renderNameBarPicker();
   $('profile-error').classList.add('hidden');
   renderNotifySetting();
   renderInstallSetting();
@@ -2050,9 +2215,18 @@ function missionNoticeToasts(notice) {
     const r = notice.inviteReward;
     queueToast(`🎁 ${r.nickname || 'Alguém'} entrou pelo seu convite! +${r.points} pontos`);
     if (r.milestone) queueToast(`🎉 Marco de divulgação: pasta ${r.milestone.label} liberada com ${r.milestone.count} convidados!`);
+    if (r.frameMilestone) queueToast(`🏷️ Barra do nome ${r.frameMilestone.label} liberada com ${r.frameMilestone.count} convidados! Escolha no Perfil.`);
     sounds.wink();
     notifyIfBackground('ChamaAí 📣', `🎁 ${r.nickname || 'Alguém'} entrou pelo seu convite! +${r.points} pontos`,
       { tag: 'chamaai-convite', data: { kind: 'mission' } });
+  }
+  if (notice.followerReward) {
+    const r = notice.followerReward;
+    queueToast(`👥 ${r.nickname || 'Alguém'} começou a te seguir! +${r.points} pontos de seguidor (${r.followersCount} ${r.followersCount === 1 ? 'seguidor' : 'seguidores'})`);
+    if (r.frameMilestone) queueToast(`🖼️ Moldura ${r.frameMilestone.label} liberada com ${r.frameMilestone.followers} seguidores! Escolha no Perfil.`);
+    sounds.wink();
+    notifyIfBackground('ChamaAí 📣', `👥 ${r.nickname || 'Alguém'} começou a te seguir!`,
+      { tag: 'chamaai-seguidor', data: { kind: 'mission' } });
   }
   if (notice.completedMission) {
     const m = notice.completedMission;
@@ -2089,6 +2263,16 @@ async function loadMissions() {
     if (data.musicTheme) state.me.musicTheme = data.musicTheme;
     if (Array.isArray(data.ownedMusicThemes)) state.me.ownedMusicThemes = data.ownedMusicThemes;
     state.me.musicThemesUnlocked = !!data.musicThemesUnlocked;
+    if (data.cardFrame) state.me.cardFrame = data.cardFrame;
+    if (Array.isArray(data.ownedCardFrames)) state.me.ownedCardFrames = data.ownedCardFrames;
+    if (Array.isArray(data.unlockedCardFrames)) state.me.unlockedCardFrames = data.unlockedCardFrames;
+    state.me.cardFramesUnlocked = !!data.cardFramesUnlocked;
+    if (typeof data.followersCount === 'number') state.me.followersCount = data.followersCount;
+    if (typeof data.followingCount === 'number') state.me.followingCount = data.followingCount;
+    if (data.nameBar) state.me.nameBar = data.nameBar;
+    if (Array.isArray(data.ownedNameBars)) state.me.ownedNameBars = data.ownedNameBars;
+    if (Array.isArray(data.unlockedNameBars)) state.me.unlockedNameBars = data.unlockedNameBars;
+    state.me.nameBarsUnlocked = !!data.nameBarsUnlocked;
     state.me.premiumEmojisUnlocked = !!data.premiumEmojisUnlocked;
     if (data.invite) state.me.invite = data.invite;
     renderInviteBox();
@@ -2192,9 +2376,10 @@ function switchTab(name) {
 // na Loja sozinhos (hoje são por nível/missão, grátis).
 const PAID_BORDERS = []; // { id, label, icon, price } — futuras
 const PAID_PHOTO_EFFECTS = []; // { id, label, icon, price } — futuros
-function shopBadge(owned, price) {
+function shopBadge(owned, price, unlocked = false) {
   if (hasFullAccess()) return '<span class="shop-badge liberado">✅ Liberado</span>';
   if (owned) return '<span class="shop-badge comprado">✅ Comprado</span>';
+  if (unlocked) return '<span class="shop-badge liberado">✅ Desbloqueada</span>';
   return `<span class="shop-badge preco">🔒 ${esc(price)}</span>`;
 }
 function shopBuyButton(kind, label, price) {
@@ -2292,6 +2477,47 @@ function renderShop() {
     }).join('');
   }
 
+  // 🖼️ Molduras do cartão: destrava por seguidores ou compra direto.
+  const framesBox = $('shop-card-frames');
+  if (framesBox) {
+    const currentFrame = currentCardFrame().id;
+    framesBox.innerHTML = CARD_FRAMES.map((frame) => {
+      const owned = !!(me && Array.isArray(me.ownedCardFrames) && me.ownedCardFrames.includes(frame.id));
+      const liberado = canUseCardFrame(frame);
+      const emUso = currentFrame === frame.id;
+      return `<article class="shop-card">
+        <span class="frame-swatch shop-swatch card-frame frame-${frame.id}" aria-hidden="true">${frame.icon}</span>
+        <div class="shop-name">${frame.icon} ${esc(frame.label)}</div>
+        <span class="shop-sub">Moldura do cartão de perfil${frame.premium ? ` · ou ${frame.followers} seguidores 👥` : ' · padrão grátis'}</span>
+        ${frame.premium ? shopBadge(owned, frame.price, liberado) : '<span class="shop-badge liberado">✅ Grátis</span>'}
+        ${liberado
+          ? `<button type="button" class="btn${emUso ? '' : ' primary'} shop-buy" data-shop-card-frame="${frame.id}" ${emUso ? 'disabled' : ''}>${emUso ? '✅ Moldura em uso' : '🖼️ Usar moldura'}</button>`
+          : shopBuyButton(`moldura:${frame.id}`, `moldura ${frame.label}`, frame.price)}
+      </article>`;
+    }).join('');
+  }
+
+  // 🏷️ Barras de nome: efeito atrás do apelido, mesma lógica.
+  const barsBox = $('shop-name-bars');
+  if (barsBox) {
+    const currentBar = currentNameBar().id;
+    const nick = ((me && me.nickname) || 'seu apelido').slice(0, 24);
+    barsBox.innerHTML = NAME_BARS.map((bar) => {
+      const owned = !!(me && Array.isArray(me.ownedNameBars) && me.ownedNameBars.includes(bar.id));
+      const liberado = canUseNameBar(bar);
+      const emUso = currentBar === bar.id;
+      return `<article class="shop-card">
+        <span class="name-bar-preview shop-name-bar-preview"><span class="nick name-bar name-bar-${bar.id}">${esc(nick)}</span></span>
+        <div class="shop-name">${bar.icon} ${esc(bar.label)}</div>
+        <span class="shop-sub">Barra atrás do nome${bar.premium ? ` · ou ${bar.invites} convidados 🎁` : ' · padrão grátis'}</span>
+        ${bar.premium ? shopBadge(owned, bar.price, liberado) : '<span class="shop-badge liberado">✅ Grátis</span>'}
+        ${liberado
+          ? `<button type="button" class="btn${emUso ? '' : ' primary'} shop-buy" data-shop-name-bar="${bar.id}" ${emUso ? 'disabled' : ''}>${emUso ? '✅ Barra em uso' : '🏷️ Usar barra'}</button>`
+          : shopBuyButton(`barra-nome:${bar.id}`, `barra ${bar.label}`, bar.price)}
+      </article>`;
+    }).join('');
+  }
+
   // 👑 Emojis Premium animados.
   $('shop-premium').innerHTML = PREMIUM_EMOJIS.map((e) => {
     const owned = !!(me && Array.isArray(me.ownedPremiumEmojis) && me.ownedPremiumEmojis.includes(e.id));
@@ -2376,6 +2602,10 @@ $('tab-shop').addEventListener('click', (ev) => {
   if (bgBtn && !bgBtn.disabled) { applyBackgroundChoice(backgroundById(bgBtn.dataset.shopBackground)); return; }
   const themeBtn = ev.target.closest('[data-shop-music-theme]');
   if (themeBtn && !themeBtn.disabled) { chooseMusicTheme(musicThemeById(themeBtn.dataset.shopMusicTheme)); return; }
+  const frameBtn = ev.target.closest('[data-shop-card-frame]');
+  if (frameBtn && !frameBtn.disabled) { chooseCardFrame(cardFrameById(frameBtn.dataset.shopCardFrame)); return; }
+  const barBtn = ev.target.closest('[data-shop-name-bar]');
+  if (barBtn && !barBtn.disabled) { chooseNameBar(nameBarById(barBtn.dataset.shopNameBar)); return; }
   const borderBtn = ev.target.closest('[data-shop-border]');
   if (borderBtn && !borderBtn.disabled) { chooseBorderValue(Number(borderBtn.dataset.shopBorder)); return; }
   if (ev.target.closest('[data-shop-missions]')) { switchTab('missions'); return; }
@@ -2549,7 +2779,9 @@ document.addEventListener('click', async (e) => {
   const profile = e.target.closest('[data-profile]');
   const delPhoto = e.target.closest('[data-delete-photo]');
   const flame = e.target.closest('[data-flame]');
+  const followBtn = e.target.closest('[data-follow]');
   try {
+    if (followBtn) { await toggleFollow(followBtn.dataset.follow, followBtn); return; }
     if (flame) { await giveFlame(flame.dataset.flame, flame); return; }
     if (accept) { await api(`/api/contacts/${accept.dataset.accept}/respond`, { method: 'POST', body: { accept: true } }); loadContacts(); loadMissions(); }
     if (decline) { await api(`/api/contacts/${decline.dataset.decline}/respond`, { method: 'POST', body: { accept: false } }); loadContacts(); }
@@ -2566,6 +2798,30 @@ document.addEventListener('click', async (e) => {
     }
   } catch (ex) { toast(ex.message); }
 });
+
+// ---------- Seguidores 👥 ----------
+// Seguir sem ser contato: vê as fotos públicas (galeria) da pessoa.
+// Botão no perfil e no radar; contador de seguidores é público,
+// pontuação continua privada (só o dono vê a dele).
+async function toggleFollow(userId, btn) {
+  if (!userId || (state.me && userId === state.me.id)) return;
+  const following = btn && btn.dataset.following === '1';
+  try {
+    const data = await api(`/api/follow/${userId}`, { method: following ? 'DELETE' : 'POST' });
+    if (state.me && typeof data.followingCount === 'number') state.me.followingCount = data.followingCount;
+    toast(data.following ? 'Seguindo! 👥 Você vê as fotos públicas dessa pessoa.' : 'Você deixou de seguir.');
+    if (state.contactProfile && state.contactProfile.user.id === userId) {
+      await openContactProfile(userId);
+    }
+    if (state.me && state.me.radarOptIn) refreshRadar();
+    loadContacts();
+  } catch (ex) { toast(ex.message); }
+}
+function followButtonHtml(p, small = false) {
+  if (!p || (state.me && p.id === state.me.id)) return '';
+  const following = !!p.isFollowing;
+  return `<button type="button" class="btn${small ? ' small' : ''}${following ? '' : ' primary'}" data-follow="${p.id}" data-following="${following ? '1' : '0'}">${following ? '✅ Seguindo' : '👥 Seguir'}</button>`;
+}
 
 // ---------- Mensagem normal (texto, mesmo offline) ----------
 function dmTime(iso) {
@@ -3731,22 +3987,27 @@ function renderContactProfile() {
           <img src="${esc(ph.image)}" alt="">
           ${ph.isStatus ? '<span class="contact-profile-badge">⏳ Status 24h</span>' : ''}
         </button>`).join('')}</div>`
-    : '<p class="muted">Ainda não postou fotos na galeria nem status. 📷</p>';
+    : (cp.isContact || p.isContact || p.isFollowing
+      ? '<p class="muted">Ainda não postou fotos na galeria nem status. 📷</p>'
+      : '<p class="muted">👥 Siga para ver as fotos públicas dessa pessoa.</p>');
   $('contact-profile-body').innerHTML = `
-    <div class="contact-profile-head">
+    <div class="contact-profile-head ${cardFrameClass(p)}">
       <div class="avatar big contact-profile-avatar ${levelClass(p)}${hasStatus ? ' has-status' : ''}">${avatarHtml(p)}</div>
       <div class="contact-profile-name">${nameHtml(p)}</div>
-      <div class="contact-profile-chips">${levelChipHtml(p)}<span class="muted">${p.points || 0} pontos</span></div>
+      <div class="contact-profile-chips">${levelChipHtml(p)}<span class="muted">👥 ${p.followersCount || 0} ${p.followersCount === 1 ? 'seguidor' : 'seguidores'}</span></div>
       <div class="sub"><span class="dot ${esc(p.status)}"></span> ${esc(statusLabel(p.status))}</div>
       ${p.phrase ? `<p class="contact-profile-phrase">💭 ${esc(p.phrase)}</p>` : ''}
       ${zodiacLine}
       ${musicLine}
       <div class="sub flame-line"><span class="flame-count" data-flame-count="${p.id}">🔥 ${p.flames || 0} ${p.flames === 1 ? 'chama' : 'chamas'}</span></div>
       <div class="row contact-profile-actions">
-        <button type="button" class="btn primary" data-profile-call="${p.id}" ${p.online ? '' : 'disabled'}>🎥 Chamar</button>
-        <button type="button" class="btn" data-profile-message="${p.id}">💬 Mensagem</button>
+        ${followButtonHtml(p)}
+        ${cp.isContact || p.isContact ? `<button type="button" class="btn primary" data-profile-call="${p.id}" ${p.online ? '' : 'disabled'}>🎥 Chamar</button>
+        <button type="button" class="btn" data-profile-message="${p.id}">💬 Mensagem</button>` : ''}
       </div>
-      ${p.online ? '' : '<p class="muted">Offline agora — a mensagem chega quando entrar. 💬</p>'}
+      ${cp.isContact || p.isContact
+        ? (p.online ? '' : '<p class="muted">Offline agora — a mensagem chega quando entrar. 💬</p>')
+        : '<p class="muted">👥 Seguidor vê as fotos públicas. Chamada e mensagem são para contatos aceitos.</p>'}
     </div>
     <h3>📷 Fotos${hasStatus ? ' e status' : ''}</h3>
     ${photosHtml}`;
@@ -3842,8 +4103,8 @@ async function refreshRadar() {
     if (data.needsLocation) { $('radar-msg').textContent = 'Preciso da sua localização aproximada para montar o radar.'; return; }
     $('radar-msg').textContent = data.people.length ? `${data.people.length} pessoa(s) por perto agora:` : 'Ninguém por perto no radar agora. Chame a galera! 📣';
     $('radar-list').innerHTML = data.people.map((p) => personHtml(p,
-      `<button class="btn small primary" data-call="${p.id}">🎥 Chamar</button>`,
-      ` · 📍 ${esc(p.distanceBand)}`)).join('');
+      followButtonHtml(p, true) + `<button class="btn small primary" data-call="${p.id}">🎥 Chamar</button>`,
+      ` · 📍 ${esc(p.distanceBand)} · 👥 ${p.followersCount || 0}`, false, true, true)).join('');
   } catch (ex) { toast(ex.message); }
 }
 
@@ -3897,6 +4158,16 @@ function handleWs(msg) {
       sounds.wink();
       if (navigator.vibrate) navigator.vibrate(80);
       loadFlames(); // numeração e lista em dia
+      break;
+    }
+    case 'follow:new': {
+      const quem = msg.from ? msg.from.nickname : 'Alguém';
+      queueToast(`👥 ${quem} começou a te seguir! (${msg.followersCount || 0} ${msg.followersCount === 1 ? 'seguidor' : 'seguidores'})`);
+      if (msg.frameMilestone) queueToast(`🖼️ Moldura ${msg.frameMilestone.label} liberada! Escolha no Perfil.`);
+      notifyIfBackground('ChamaAí 📣', `👥 ${quem} começou a te seguir!`,
+        { tag: 'chamaai-seguidor', data: { kind: 'mission' } });
+      sounds.wink();
+      loadMissions();
       break;
     }
     case 'missions:update':
