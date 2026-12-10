@@ -2546,3 +2546,109 @@ body[data-background="signo-peixes"]::before, .bg-swatch.bg-signo-peixes::after 
 }
 .self-profile-actions { flex-wrap: wrap; gap: 8px; }
 .self-profile-actions .btn { flex: 1 1 auto; padding: 10px 8px; font-size: 14px; }
+
+/* Cor base do nível (wilton, 2026-12-10): a bordinha brilhante da
+   moldura/barra é da mesma cor do nível da pessoa — Iniciante cinza,
+   Bronze, Prata, Ouro, Diamante azul, Lenda verde/amarelo. O efeito
+   (fogo, gelo, raio…) entra como acento por cima dessa base. */
+.lvl-1 { --lvl1: #6e7c83; --lvl2: #9aa7ad; --lvl3: #d7dee3; --lvlglow: rgba(154,167,173,.55); }
+.lvl-2 { --lvl1: #7a4a1f; --lvl2: #b87333; --lvl3: #f0b98a; --lvlglow: rgba(184,115,51,.65); }
+.lvl-3 { --lvl1: #8fa3ad; --lvl2: #c0d0da; --lvl3: #ffffff; --lvlglow: rgba(192,208,218,.8); }
+.lvl-4 { --lvl1: #b8860b; --lvl2: #f5c542; --lvl3: #fff3b0; --lvlglow: rgba(245,197,66,.75); }
+.lvl-5 { --lvl1: #1478d4; --lvl2: #35b6ff; --lvl3: #e1f5fe; --lvlglow: rgba(53,182,255,.8); }
+.lvl-6 { --lvl1: #1a9e4b; --lvl2: #ffd500; --lvl3: #a7f3a0; --lvlglow: rgba(190,220,40,.8); }
+.card-frame.lvl-1, .card-frame.lvl-2, .card-frame.lvl-3,
+.card-frame.lvl-4, .card-frame.lvl-5, .card-frame.lvl-6 { --fglow: var(--lvlglow); }
+.nick.name-bar.lvl-1, .nick.name-bar.lvl-2, .nick.name-bar.lvl-3,
+.nick.name-bar.lvl-4, .nick.name-bar.lvl-5, .nick.name-bar.lvl-6 { --bglow: var(--lvlglow); }
+#me-bar.card-frame:not(.frame-padrao),
+.contact-profile-head.card-frame:not(.frame-padrao) {
+  background:
+    linear-gradient(165deg, rgba(10,45,50,.97), rgba(4,26,30,.98)) padding-box,
+    linear-gradient(120deg, var(--lvl1,#6e7c83), var(--f2), var(--lvl2,#9aa7ad), var(--f1), var(--lvl1,#6e7c83)) border-box;
+  background-size: auto, 300% 300%;
+}
+.contact-profile-head.card-frame:not(.frame-padrao) {
+  background:
+    linear-gradient(180deg, rgba(8,38,44,.98), rgba(4,26,30,.98)) padding-box,
+    linear-gradient(120deg, var(--lvl1,#6e7c83), var(--f2), var(--lvl2,#9aa7ad), var(--f1), var(--lvl1,#6e7c83)) border-box;
+  background-size: auto, 300% 300%;
+}
+.contact-profile-head.card-frame:not(.frame-padrao) .contact-profile-avatar {
+  background:
+    linear-gradient(rgba(4,26,30,.9), rgba(4,26,30,.9)) padding-box,
+    linear-gradient(140deg, var(--lvl1,#6e7c83), var(--f2), var(--lvl2,#9aa7ad)) border-box;
+}
+#call-partner-card.card-frame:not(.frame-padrao) {
+  background:
+    linear-gradient(rgba(4,32,40,.88), rgba(4,32,40,.88)) padding-box,
+    linear-gradient(120deg, var(--lvl1,#6e7c83), var(--f2), var(--lvl2,#9aa7ad), var(--lvl1,#6e7c83)) border-box;
+}
+.frame-swatch {
+  background:
+    linear-gradient(165deg, rgba(10,45,50,.97), rgba(4,26,30,.98)) padding-box,
+    linear-gradient(120deg, var(--lvl1,#6e7c83), var(--f2), var(--lvl2,#9aa7ad), var(--f1), var(--lvl1,#6e7c83)) border-box;
+  background-size: auto, 300% 300%;
+}
+.nick.name-bar {
+  background:
+    linear-gradient(165deg, rgba(6,32,36,.94), rgba(3,20,24,.96)) padding-box,
+    linear-gradient(120deg, var(--lvl1,#6e7c83), var(--b2,#2dd4bf), var(--lvl2,#9aa7ad), var(--b1,#0e7490), var(--lvl1,#6e7c83)) border-box;
+  background-size: auto, 300% 300%;
+}
+
+/* Listinha/paleta no canto do perfil próprio (wilton, 2026-12-10):
+   bolinhas flutuantes no canto superior do cartão, sem mudar o
+   design aprovado. Toque aplica na hora e salva; cadeado = requisito. */
+.profile-palette {
+  position: absolute; top: 8px; right: 8px; z-index: 3;
+  display: flex; flex-direction: column; align-items: flex-end; gap: 6px;
+  max-width: calc(100% - 16px);
+}
+.palette-toggle {
+  width: 34px; height: 34px; border-radius: 50%; cursor: pointer;
+  border: 1.5px solid var(--lvl2, rgba(153,246,228,.6));
+  background: rgba(4,32,40,.92); font-size: 16px; line-height: 1;
+  box-shadow: 0 4px 14px rgba(0,0,0,.5), 0 0 10px var(--lvlglow, rgba(45,212,191,.4));
+}
+.palette-panel {
+  padding: 7px 8px 6px; border-radius: 14px;
+  background: rgba(3,24,30,.88); backdrop-filter: blur(4px);
+  border: 1px solid rgba(153,246,228,.35);
+  box-shadow: 0 8px 24px rgba(0,0,0,.5);
+}
+.palette-row { display: flex; align-items: center; gap: 4px; }
+.palette-row + .palette-row { margin-top: 5px; }
+.palette-kind { font-size: 14px; width: 20px; text-align: center; flex: none; }
+.palette-dot {
+  position: relative; flex: none; width: 27px; height: 27px; padding: 0;
+  border-radius: 50%; cursor: pointer; font-size: 13px; line-height: 1;
+  color: #fff; border: 2px solid transparent;
+  background:
+    linear-gradient(165deg, rgba(6,32,36,.95), rgba(3,20,24,.97)) padding-box,
+    linear-gradient(130deg, var(--lvl1,#6e7c83), var(--f2,#2dd4bf), var(--lvl2,#9aa7ad), var(--f1,#0e7490)) border-box;
+  transition: transform .15s ease, box-shadow .15s ease;
+}
+.palette-dot.name-bar { --f1: var(--b1,#0e7490); --f2: var(--b2,#2dd4bf); }
+.palette-dot:hover, .palette-dot:focus-visible { transform: scale(1.12); }
+.palette-dot.selected {
+  outline: 2px solid #fff; outline-offset: 1px;
+  box-shadow: 0 0 12px var(--lvlglow, rgba(45,212,191,.7));
+}
+.palette-dot.locked { filter: saturate(.55) brightness(.85); }
+.palette-lock {
+  position: absolute; right: -5px; bottom: -5px; font-size: 10px;
+  filter: none; text-shadow: 0 1px 3px rgba(0,0,0,.8);
+}
+.palette-note {
+  margin: 6px 0 0; font-size: 10.5px; font-weight: 700; color: #99f6e4;
+  text-align: right; white-space: nowrap;
+}
+@media (max-width: 380px) {
+  .palette-dot { width: 25px; height: 25px; }
+  .palette-note { white-space: normal; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .palette-dot { transition: none; }
+  .palette-dot:hover, .palette-dot:focus-visible { transform: none; }
+}

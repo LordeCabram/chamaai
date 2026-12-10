@@ -202,6 +202,12 @@ async function chooseMusicTheme(theme) {
 // BARRA DO NOME destrava por convites/divulgação. Loja premium é
 // opção pras duas. Arte original em CSS animado nosso, respeita
 // prefers-reduced-motion. Servidor valida; dono/Ana tudo liberado.
+// Regra do wilton (2026-12-10): a COR BASE da moldura/barra é a cor
+// do NÍVEL da pessoa (Iniciante cinza, Bronze, Prata, Ouro,
+// Diamante azul, Lenda verde/amarelo) — a bordinha brilhante da
+// mesma cor do nível; o efeito escolhido (fogo, gelo…) entra como
+// brilho/acento por cima dessa base. Classes lvl-1..6 carregam as
+// variáveis --lvl1/2/3/--lvlglow no CSS.
 const CARD_FRAMES = [
   { id: 'padrao', label: 'Padrão', icon: '🌊', premium: false, followers: 0 },
   { id: 'fogo', label: 'Fogo', icon: '🔥', premium: true, price: 'R$ 4,99', followers: 10 },
@@ -259,7 +265,12 @@ function currentNameBar() {
 // Classe da moldura de qualquer pessoa (contato vê o efeito dela).
 function cardFrameClass(user) {
   const f = user ? cardFrameById(user.cardFrame) : null;
-  return 'card-frame frame-' + (f ? f.id : 'padrao');
+  return 'card-frame frame-' + (f ? f.id : 'padrao') + ' lvl-' + levelOf(user);
+}
+// Classe da barra do nome com a cor base do nível da pessoa.
+function nameBarClass(user) {
+  const bar = user ? nameBarById(user.nameBar) : null;
+  return bar && bar.id !== 'padrao' ? ` name-bar name-bar-${bar.id} lvl-${levelOf(user)}` : '';
 }
 function frameSub(frame, unlocked) {
   if (!frame.premium) return 'Grátis · padrão';
@@ -280,7 +291,7 @@ function renderCardFramePicker() {
     return `
     <button type="button" class="background-option card-frame-option${current === frame.id ? ' selected' : ''}${locked ? ' locked' : ''}"
       data-card-frame="${frame.id}" aria-pressed="${current === frame.id}">
-      <span class="frame-swatch card-frame frame-${frame.id}" aria-hidden="true">${frame.icon}</span>
+      <span class="frame-swatch card-frame frame-${frame.id} lvl-${levelOf(state.me)}" aria-hidden="true">${frame.icon}</span>
       <span class="background-name">${frame.icon} ${frame.label}</span>
       <span class="background-sub">${frameSub(frame, !locked)}</span>
     </button>`;
@@ -296,7 +307,7 @@ function renderNameBarPicker() {
     return `
     <button type="button" class="background-option name-bar-option${current === bar.id ? ' selected' : ''}${locked ? ' locked' : ''}"
       data-name-bar="${bar.id}" aria-pressed="${current === bar.id}">
-      <span class="name-bar-preview"><span class="nick name-bar name-bar-${bar.id}">${esc(nick)}</span></span>
+      <span class="name-bar-preview"><span class="nick name-bar name-bar-${bar.id} lvl-${levelOf(state.me)}">${esc(nick)}</span></span>
       <span class="background-name">${bar.icon} ${bar.label}</span>
       <span class="background-sub">${barSub(bar, !locked)}</span>
     </button>`;
@@ -304,31 +315,117 @@ function renderNameBarPicker() {
 }
 // Trocar moldura/barra (Perfil e Loja 🛒 usam o mesmo caminho).
 async function chooseCardFrame(frame) {
-  if (!frame || !state.me) return;
+  if (!frame || !state.me) return false;
   if (!canUseCardFrame(frame)) {
     toast(`🔒 Moldura ${frame.label}: destrava com ${frame.followers} seguidores 👥 (você tem ${state.me.followersCount || 0}) ou na 🛒 Loja por ${frame.price}. Em breve, compra pelo app!`);
-    return;
+    return false;
   }
+  const previous = state.me.cardFrame;
+  // Prévia imediata na paleta do perfil próprio: aplica já, salva depois.
+  previewOwnFrame(frame.id);
   try {
     const data = await api('/api/me', { method: 'PATCH', body: { cardFrame: frame.id } });
     state.me = { ...state.me, ...data.user };
+    syncOwnProfileStyle();
     renderMe();
     toast(`Moldura ${frame.label} no seu cartão! 🖼️`);
-  } catch (ex) { toast(ex.message); }
+    return true;
+  } catch (ex) {
+    previewOwnFrame(previous);
+    toast(ex.message);
+    return false;
+  }
 }
 async function chooseNameBar(bar) {
-  if (!bar || !state.me) return;
+  if (!bar || !state.me) return false;
   if (!canUseNameBar(bar)) {
     toast(`🔒 Barra ${bar.label}: destrava com ${bar.invites} convidados pelo seu link 🎁 (você tem ${myInvitedCount()}) ou na 🛒 Loja por ${bar.price}. Em breve, compra pelo app!`);
-    return;
+    return false;
   }
+  const previous = state.me.nameBar;
+  previewOwnBar(bar.id);
   try {
     const data = await api('/api/me', { method: 'PATCH', body: { nameBar: bar.id } });
     state.me = { ...state.me, ...data.user };
+    syncOwnProfileStyle();
     renderMe();
     loadContacts(); // barra nova atrás do nome nos contatos também
     toast(`Barra ${bar.label} atrás do seu nome! 🏷️`);
-  } catch (ex) { toast(ex.message); }
+    return true;
+  } catch (ex) {
+    previewOwnBar(previous);
+    toast(ex.message);
+    return false;
+  }
+}
+// --- Listinha/paleta no canto do perfil próprio (wilton, 2026-12-10) ---
+// Bolinhas das molduras 🖼️ e das barras 🏷️ flutuando no canto do
+// cartão: toque aplica com prévia imediata e salva; bloqueada mostra
+// cadeado e o requisito no toque. A cor de cada bolinha já vem com a
+// base do nível da pessoa (lvl-1..6) + o acento do efeito.
+function paletteDot(kind, item, currentId, locked, requirement) {
+  const lvl = 'lvl-' + levelOf(state.me);
+  const effectCls = kind === 'frame'
+    ? `card-frame frame-${item.id} ${lvl}`
+    : `name-bar name-bar-${item.id} ${lvl}`;
+  const label = kind === 'frame' ? `Moldura ${item.label}` : `Barra do nome ${item.label}`;
+  return `<button type="button" class="palette-dot ${effectCls}${currentId === item.id ? ' selected' : ''}${locked ? ' locked' : ''}"
+    data-palette-${kind}="${item.id}" aria-pressed="${currentId === item.id}"
+    title="${locked ? `🔒 ${label}: ${requirement}` : label}"
+    aria-label="${locked ? `🔒 ${label}: ${requirement}` : label}">${item.icon}${locked ? '<span class="palette-lock" aria-hidden="true">🔒</span>' : ''}</button>`;
+}
+function ownProfilePaletteHtml() {
+  if (!state.me) return '';
+  const open = state.profilePaletteOpen !== false;
+  const frameDots = CARD_FRAMES.map((frame) => paletteDot('frame', frame,
+    currentCardFrame().id, !canUseCardFrame(frame),
+    `${frame.followers} seguidores 👥 ou ${frame.price} na Loja`)).join('');
+  const barDots = NAME_BARS.map((bar) => paletteDot('bar', bar,
+    currentNameBar().id, !canUseNameBar(bar),
+    `${bar.invites} convidados 🎁 ou ${bar.price} na Loja`)).join('');
+  return `<div class="profile-palette${open ? '' : ' closed'}">
+    <button type="button" class="palette-toggle" data-palette-toggle
+      aria-expanded="${open}" title="Listinha de molduras e barras"
+      aria-label="Listinha de molduras e barras">🎨</button>
+    ${open ? `<div class="palette-panel" role="group" aria-label="Molduras e barras do nome">
+      <div class="palette-row"><span class="palette-kind" title="Moldura do cartão">🖼️</span>${frameDots}</div>
+      <div class="palette-row"><span class="palette-kind" title="Barra do nome">🏷️</span>${barDots}</div>
+      <p class="palette-note">Cor base do seu nível ${esc(levelNameOf(state.me))} · toque pra aplicar</p>
+    </div>` : ''}
+  </div>`;
+}
+// Prévia imediata no cartão do perfil próprio (sem esperar o servidor).
+function previewOwnFrame(frameId) {
+  const head = document.querySelector('#contact-profile-body .contact-profile-head');
+  if (head && state.me) {
+    head.className = 'contact-profile-head ' + cardFrameClass({ ...state.me, cardFrame: frameId });
+  }
+  document.querySelectorAll('[data-palette-frame]').forEach((btn) => {
+    const on = btn.dataset.paletteFrame === frameId;
+    btn.classList.toggle('selected', on);
+    btn.setAttribute('aria-pressed', String(on));
+  });
+}
+function previewOwnBar(barId) {
+  const nick = document.querySelector('#contact-profile-body .contact-profile-name .nick');
+  if (nick && state.me) {
+    const fake = { ...state.me, nameBar: barId };
+    nick.className = 'nick' + (state.me.nameColor ? ' name-' + state.me.nameColor : '') + nameBarClass(fake);
+  }
+  document.querySelectorAll('[data-palette-bar]').forEach((btn) => {
+    const on = btn.dataset.paletteBar === barId;
+    btn.classList.toggle('selected', on);
+    btn.setAttribute('aria-pressed', String(on));
+  });
+}
+// Depois de salvar, o perfil próprio aberto acompanha sem fechar a paleta.
+function syncOwnProfileStyle() {
+  const cp = state.contactProfile;
+  if (!cp || !state.me || !cp.user || cp.user.id !== state.me.id) return;
+  cp.user.cardFrame = state.me.cardFrame;
+  cp.user.nameBar = state.me.nameBar;
+  previewOwnFrame(currentCardFrame().id);
+  previewOwnBar(currentNameBar().id);
 }
 
 function winkById(id) {
@@ -756,8 +853,7 @@ function nameHtml(user) {
   const cls = user && user.nameColor ? ' name-' + esc(user.nameColor) : '';
   // Barra do nome 🏷️: efeito atrás do apelido (cartão, contatos,
   // conversa e grupo). Só id do catálogo entra na classe.
-  const bar = user ? nameBarById(user.nameBar) : null;
-  const barCls = bar && bar.id !== 'padrao' ? ` name-bar name-bar-${bar.id}` : '';
+  const barCls = nameBarClass(user);
   return `<span class="nick${cls}${barCls}">${esc(user ? user.nickname : '')}</span>`;
 }
 
@@ -2517,7 +2613,7 @@ function renderShop() {
       const liberado = canUseCardFrame(frame);
       const emUso = currentFrame === frame.id;
       return `<article class="shop-card">
-        <span class="frame-swatch shop-swatch card-frame frame-${frame.id}" aria-hidden="true">${frame.icon}</span>
+        <span class="frame-swatch shop-swatch card-frame frame-${frame.id} lvl-${levelOf(me)}" aria-hidden="true">${frame.icon}</span>
         <div class="shop-name">${frame.icon} ${esc(frame.label)}</div>
         <span class="shop-sub">Moldura do cartão de perfil${frame.premium ? ` · ou ${frame.followers} seguidores 👥` : ' · padrão grátis'}</span>
         ${frame.premium ? shopBadge(owned, frame.price, liberado) : '<span class="shop-badge liberado">✅ Grátis</span>'}
@@ -2538,7 +2634,7 @@ function renderShop() {
       const liberado = canUseNameBar(bar);
       const emUso = currentBar === bar.id;
       return `<article class="shop-card">
-        <span class="name-bar-preview shop-name-bar-preview"><span class="nick name-bar name-bar-${bar.id}">${esc(nick)}</span></span>
+        <span class="name-bar-preview shop-name-bar-preview"><span class="nick name-bar name-bar-${bar.id} lvl-${levelOf(me)}">${esc(nick)}</span></span>
         <div class="shop-name">${bar.icon} ${esc(bar.label)}</div>
         <span class="shop-sub">Barra atrás do nome${bar.premium ? ` · ou ${bar.invites} convidados 🎁` : ' · padrão grátis'}</span>
         ${bar.premium ? shopBadge(owned, bar.price, liberado) : '<span class="shop-badge liberado">✅ Grátis</span>'}
@@ -4114,6 +4210,7 @@ function renderContactProfile() {
   $('contact-profile-body').innerHTML = `
     <div class="contact-profile-head ${cardFrameClass(p)}">
       <div class="profile-cover" aria-hidden="true"></div>
+      ${isSelf ? ownProfilePaletteHtml() : ''}
       <div class="profile-head-row">
         <div class="profile-avatar-wrap">
           <div class="avatar big contact-profile-avatar ${levelClass(p)}${hasStatus ? ' has-status' : ''}">${avatarHtml(p)}</div>
@@ -4205,6 +4302,16 @@ function handleSelfEdit(action) {
 }
 $('contact-profile').addEventListener('click', (e) => {
   if (e.target === $('contact-profile')) { closeContactProfile(); return; }
+  const paletteToggle = e.target.closest('[data-palette-toggle]');
+  if (paletteToggle) {
+    state.profilePaletteOpen = state.profilePaletteOpen === false;
+    renderContactProfile();
+    return;
+  }
+  const paletteFrame = e.target.closest('[data-palette-frame]');
+  if (paletteFrame) { chooseCardFrame(cardFrameById(paletteFrame.dataset.paletteFrame)); return; }
+  const paletteBar = e.target.closest('[data-palette-bar]');
+  if (paletteBar) { chooseNameBar(nameBarById(paletteBar.dataset.paletteBar)); return; }
   const selfEdit = e.target.closest('[data-self-edit]');
   if (selfEdit) { handleSelfEdit(selfEdit.dataset.selfEdit); return; }
   const thumb = e.target.closest('[data-profile-photo]');
