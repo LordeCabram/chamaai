@@ -1847,8 +1847,9 @@ function borderOf(user) {
 }
 // Bordas dos estados 🇧🇷 (wilton, 2026-12-10): 26 estados + DF, cores
 // inspiradas na bandeira de cada um (anel + selo da sigla, CSS nosso).
-// Brinde automático: colocou a cidade/estado no perfil, a borda do
-// estado libera pra sempre. Dono/Ana: todas liberadas.
+// Brinde ÚNICO: a primeira cidade/estado do perfil define a borda da
+// região do cadastro e trava — mudar a cidade depois não libera
+// outra. Dono/Ana: todas liberadas.
 const STATE_BORDERS = [
   { uf: 'AC', name: 'Acre', capital: 'Rio Branco', symbol: '⭐' },
   { uf: 'AL', name: 'Alagoas', capital: 'Maceió', symbol: '⭐' },
@@ -1886,7 +1887,15 @@ function stateBorderOf(user) {
 function ownedStateBorders() {
   if (hasFullAccess()) return STATE_BORDERS.map((s) => s.uf);
   const owned = (state.me && state.me.ownedStateBorders) || [];
-  return owned.filter((uf) => stateBorderByUf(uf));
+  // Única: só a primeira (região do cadastro) vale.
+  return owned.filter((uf) => stateBorderByUf(uf)).slice(0, 1);
+}
+// A borda do cadastro (a única) da pessoa; dono/Ana não têm uma só.
+function registrationStateBorder() {
+  if (hasFullAccess()) return null;
+  const reg = state.me && state.me.registrationStateBorder;
+  if (stateBorderByUf(reg)) return reg;
+  return ownedStateBorders()[0] || null;
 }
 function levelClass(user) {
   const uf = stateBorderOf(user);
@@ -2353,6 +2362,8 @@ function renderBorderPicker() {
   }).join('');
   const ownedUfs = ownedStateBorders();
   const chosenUf = stateBorderOf(me);
+  const regUf = registrationStateBorder();
+  const regState = regUf ? stateBorderByUf(regUf) : null;
   const stateOptions = STATE_BORDERS.map((s) => {
     const locked = !ownedUfs.includes(s.uf);
     const fake = { ...me, stateBorder: s.uf };
@@ -2361,14 +2372,16 @@ function renderBorderPicker() {
       data-state-border="${s.uf}" ${locked ? 'disabled' : ''}>
       <span class="avatar border-preview ${levelClass(fake)}">${avatarHtml(fake)}</span>
       <span class="border-name">${locked ? '🔒 ' : ''}${s.symbol} ${esc(s.name)}</span>
-      <span class="border-sub">${locked ? 'brinde: coloque sua cidade 📍' : 'desbloqueada 🎁'}</span>
+      <span class="border-sub">${locked
+        ? (regState ? 'única · região do cadastro 🔒' : 'brinde único: sua cidade 📍')
+        : (regState && s.uf === regUf ? 'a sua · região do cadastro 🎁' : 'desbloqueada 🎁')}</span>
     </button>`;
   }).join('');
   box.innerHTML = auto + options +
-    '<p class="muted border-picker-note">🇧🇷 Bordas dos estados: brinde de quem coloca a cidade/estado no perfil. Colocou, liberou pra sempre!</p>' +
+    '<p class="muted border-picker-note">🇧🇷 Borda do estado é ÚNICA: a primeira cidade/estado do perfil define a da sua região e trava. Mudar a cidade depois não libera outra!</p>' +
     stateOptions;
 }
-// Escolher a borda do estado em uso (só as já ganhas; dono/Ana todas).
+// Escolher a borda do estado em uso (só a única do cadastro; dono/Ana todas).
 async function chooseStateBorder(uf) {
   try {
     const data = await api('/api/me', { method: 'PATCH', body: { chosenStateBorder: uf } });
@@ -3432,17 +3445,18 @@ function renderShop() {
     </article>`;
   }).join('') + STATE_BORDERS.map((s) => {
     const locked = !ownedStateBorders().includes(s.uf);
+    const regUf = registrationStateBorder();
     const emUso = chosenUf === s.uf;
     const fake = { ...(me || {}), stateBorder: s.uf };
     return `<article class="shop-card">
       <span class="avatar border-preview shop-border-preview ${levelClass(fake)}">${avatarHtml(fake)}</span>
       <div class="shop-name">${s.symbol} ${esc(s.name)}</div>
-      <span class="shop-sub">Borda do estado · brinde da cidade 📍</span>
+      <span class="shop-sub">Borda do estado · única, região do cadastro 📍</span>
       ${locked
-        ? '<span class="shop-badge preco">🔒 Coloque sua cidade</span>'
-        : '<span class="shop-badge liberado">🎁 Desbloqueada</span>'}
+        ? `<span class="shop-badge preco">${regUf ? '🔒 Única do cadastro' : '🔒 Coloque sua cidade'}</span>`
+        : '<span class="shop-badge liberado">🎁 A sua</span>'}
       ${locked
-        ? `<button type="button" class="btn shop-buy" data-shop-state-locked="${s.uf}">📍 Ganhar de brinde</button>`
+        ? `<button type="button" class="btn shop-buy" data-shop-state-locked="${s.uf}">${regUf ? '🔒 Borda única' : '📍 Ganhar de brinde'}</button>`
         : `<button type="button" class="btn${emUso ? '' : ' primary'} shop-buy" data-shop-state-border="${s.uf}" ${emUso ? 'disabled' : ''}>${emUso ? '✅ Borda em uso' : '🖼️ Usar esta borda'}</button>`}
     </article>`;
   }).join('') + PAID_BORDERS.map((b) => `<article class="shop-card">
@@ -3540,7 +3554,11 @@ $('tab-shop').addEventListener('click', (ev) => {
   const stateLockedBtn = ev.target.closest('[data-shop-state-locked]');
   if (stateLockedBtn) {
     const s = stateBorderByUf(stateLockedBtn.dataset.shopStateLocked);
-    toast(`📍 Brinde: coloque sua cidade/estado no perfil (ex.: ${s ? s.capital : ''}) que a borda do ${s ? s.name : 'estado'} libera na hora! 🎁`);
+    const regUf = registrationStateBorder();
+    const mine = regUf ? stateBorderByUf(regUf) : null;
+    toast(mine
+      ? `🔒 Sua borda de estado é única: a do ${mine.name} ${mine.symbol}, da região do seu cadastro. Mudar a cidade não libera outra.`
+      : `📍 Brinde único: coloque sua cidade/estado no perfil (ex.: ${s ? s.capital : ''}) que a borda do ${s ? s.name : 'estado'} libera na hora — e fica travada nela! 🎁`);
     return;
   }
   if (ev.target.closest('[data-shop-missions]')) { switchTab('missions'); return; }

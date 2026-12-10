@@ -1334,7 +1334,11 @@ function borderLevelOf(u) {
 // no perfil, ganha de brinde a borda do estado — cores inspiradas na
 // bandeira de cada estado, desenho nosso (anel em CSS + selo da sigla).
 // 26 estados + DF. Detecção pelo texto da cidade: nome do estado,
-// capital ou sigla (RJ, SP...). Dono/Ana: todas liberadas, sempre.
+// capital ou sigla (RJ, SP...). REGRA NOVA (wilton, 2026-12-10): a
+// borda é ÚNICA, só a da região do cadastro — a primeira cidade/estado
+// define o brinde e trava; mudar a cidade depois NÃO libera outra.
+// Quem já acumulou mais de uma mantém só a primeira. Dono/Ana: todas
+// liberadas, sempre.
 const STATE_BORDERS = [
   { uf: 'AC', name: 'Acre', capital: 'Rio Branco', symbol: '⭐' },
   { uf: 'AL', name: 'Alagoas', capital: 'Maceió', symbol: '⭐' },
@@ -1408,22 +1412,50 @@ function detectStateFromCity(city) {
   }
   return null;
 }
-function ownedStateBordersOf(u) {
-  if (hasFullAccess(u)) return STATE_BORDERS.map((s) => s.uf);
+function storedStateBordersOf(u) {
   if (!u || !Array.isArray(u.ownedStateBorders)) return [];
   return [...new Set(u.ownedStateBorders.filter((uf) => stateBorderByUf(uf)))];
 }
-// Presente automático: cidade com estado reconhecido libera a borda
-// pra sempre e já coloca em uso (a pessoa troca depois se quiser).
-// Conta antiga com cidade já preenchida ganha na primeira leitura do
-// perfil. Dono/Ana já têm todas: nada a presentear nem trocar sozinho.
+function ownedStateBordersOf(u) {
+  if (hasFullAccess(u)) return STATE_BORDERS.map((s) => s.uf);
+  // Única: só a primeira (região do cadastro) vale, mesmo que uma
+  // conta antiga tenha acumulado outras antes da regra.
+  return storedStateBordersOf(u).slice(0, 1);
+}
+// A borda do cadastro (a única) da pessoa; dono/Ana não têm uma só.
+function registrationStateBorderOf(u) {
+  if (hasFullAccess(u)) return null;
+  return ownedStateBordersOf(u)[0] || null;
+}
+// Presente automático ÚNICO: a primeira cidade com estado reconhecido
+// libera a borda daquela região pra sempre, já coloca em uso e TRAVA —
+// mudar a cidade depois não libera outra. Conta antiga com cidade já
+// preenchida ganha na primeira leitura do perfil; quem já acumulou
+// mais de uma mantém só a primeira (as outras saem da conta, e se a
+// em uso era uma delas, volta pra primeira). Dono/Ana já têm todas:
+// nada a presentear, acumular nem trocar sozinho.
 function ensureStateBorderGift(u) {
   if (!u || hasFullAccess(u)) return null;
+  const stored = storedStateBordersOf(u);
+  if (stored.length) {
+    const first = stored[0];
+    let changed = false;
+    if (!Array.isArray(u.ownedStateBorders)
+        || u.ownedStateBorders.length !== 1 || u.ownedStateBorders[0] !== first) {
+      u.ownedStateBorders = [first];
+      changed = true;
+    }
+    if (u.chosenStateBorder && u.chosenStateBorder !== first
+        && stored.includes(u.chosenStateBorder)) {
+      u.chosenStateBorder = first;
+      changed = true;
+    }
+    if (changed) saveDb();
+    return null; // já tem a sua: cidade nova não presenteia outra
+  }
   const detected = detectStateFromCity(u.city);
   if (!detected) return null;
-  if (!Array.isArray(u.ownedStateBorders)) u.ownedStateBorders = [];
-  if (u.ownedStateBorders.includes(detected.uf)) return null;
-  u.ownedStateBorders.push(detected.uf);
+  u.ownedStateBorders = [detected.uf];
   u.chosenStateBorder = detected.uf;
   saveDb();
   return detected;
@@ -1488,6 +1520,7 @@ function missionsPayload(u) {
     stateBorder: stateBorderOf(u),
     chosenStateBorder: chosenStateBorderOf(u),
     ownedStateBorders: ownedStateBordersOf(u),
+    registrationStateBorder: registrationStateBorderOf(u),
     stateBordersUnlocked: hasFullAccess(u),
     photoEffectsUnlocked: hasAllPhotoEffects(u),
     ownedPhotoEffects: ownedPhotoEffectsOf(u),
@@ -1876,6 +1909,7 @@ function ownProfile(u) {
     stateBorder: stateBorderOf(u),
     chosenStateBorder: chosenStateBorderOf(u),
     ownedStateBorders: ownedStateBordersOf(u),
+    registrationStateBorder: registrationStateBorderOf(u),
     detectedState: (() => { const d = detectStateFromCity(u.city); return d ? d.uf : null; })(),
     stateBordersUnlocked: hasFullAccess(u),
     // Cliente usa para destravar o seletor de efeitos (dono/Ana/Jó).
@@ -2376,8 +2410,9 @@ app.patch('/api/me', auth, (req, res) => {
       return res.status(400).json({ error: 'Borda inválida.' });
     }
   }
-  // Borda do estado 🇧🇷: sigla de borda já ganha de brinde (cidade)
-  // ou dono/Ana (todas). null = volta pra borda de nível/automática.
+  // Borda do estado 🇧🇷: só a ÚNICA já ganha de brinde (região do
+  // cadastro) ou dono/Ana (todas). null = volta pra borda de nível/
+  // automática.
   // Escolher borda de nível sem falar da de estado também volta pra
   // ela (uma borda em uso por vez na foto).
   let pendingStateBorder;
@@ -2389,8 +2424,12 @@ app.patch('/api/me', auth, (req, res) => {
         ? stateBorderByUf(b.chosenStateBorder.toUpperCase()) : null;
       if (!st) return res.status(400).json({ error: 'Borda de estado inválida.' });
       if (!ownedStateBordersOf(u).includes(st.uf)) {
+        const mineUf = registrationStateBorderOf(u);
+        const mine = mineUf ? stateBorderByUf(mineUf) : null;
         return res.status(403).json({
-          error: `A borda do ${st.name} é brinde: coloque sua cidade/estado no perfil (ex.: ${st.capital}) que ela libera na hora! 📍`,
+          error: mine
+            ? `Sua borda de estado é única: a do ${mine.name} ${mine.symbol}, da região do seu cadastro. Mudar a cidade não libera outra. 🔒`
+            : `A borda do ${st.name} é brinde único da região do cadastro: coloque sua cidade/estado no perfil (ex.: ${st.capital}) que ela libera na hora — e fica travada nela! 📍`,
         });
       }
       pendingStateBorder = st.uf;
@@ -2592,8 +2631,9 @@ app.patch('/api/me', auth, (req, res) => {
   if (pendingMusicTheme !== undefined) u.musicTheme = pendingMusicTheme;
   if (pendingCardFrame !== undefined) u.cardFrame = pendingCardFrame;
   if (pendingNameBar !== undefined) u.nameBar = pendingNameBar;
-  // Brinde da cidade 📍: salvou cidade com estado reconhecido, a
-  // borda daquele estado libera pra sempre e entra em uso na hora.
+  // Brinde da cidade 📍: a PRIMEIRA cidade com estado reconhecido
+  // libera a borda daquela região pra sempre, entra em uso na hora e
+  // trava — trocar a cidade depois não presenteia outra.
   const stateGift = ensureStateBorderGift(u);
   saveDb();
   broadcastPresence(u.id); // contatos veem a borda nova na hora
