@@ -560,7 +560,9 @@ function canUseStickerKit(kit) {
   if (!kit) return false;
   if (kit.signos) return mySignoStickers().length > 0;
   if (kit.seasonal) return hasFullAccess() || seasonalKitOpen(kit);
-  if (!kit.paid) return hasFullAccess() || levelOf(state.me) >= (kit.minLevel || 1);
+  if (!kit.paid) return hasFullAccess() || levelOf(state.me) >= (kit.minLevel || 1)
+    || !!(state.me && state.me.invite && Array.isArray(state.me.invite.unlockedKits)
+      && state.me.invite.unlockedKits.includes(kit.id)); // marco de convites 🎁
   return hasFullAccess() || !!(state.me && Array.isArray(state.me.ownedStickerKits)
     && state.me.ownedStickerKits.includes(kit.id));
 }
@@ -1582,6 +1584,75 @@ function statusLabel(s) {
   return { online: 'Online', ausente: 'Ausente', ocupado: 'Ocupado', offline: 'Offline' }[s] || s;
 }
 
+// ---------- Convite / bonificação por divulgação 🎁 ----------
+// Ideia do wilton (2026-12-10): quem ajuda a divulgar ganha +30 pontos
+// por pessoa que cria conta pelo link dele; quem entra pelo convite
+// ganha +15 extras. Marcos: 5 convidados = Gato, 10 = Cachorro,
+// 20 = Menina. O código vem na URL (?convite=CODIGO), fica guardado
+// até o cadastro e vai junto no registro (um convite por conta nova).
+(function captureInviteCode() {
+  try {
+    const params = new URLSearchParams(location.search);
+    const code = (params.get('convite') || params.get('invite') || '')
+      .toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 16);
+    if (code) localStorage.setItem('chamaai_convite', code);
+  } catch { /* sem URL/localStorage: segue sem convite */ }
+})();
+function pendingInviteCode() {
+  try { return localStorage.getItem('chamaai_convite') || ''; } catch { return ''; }
+}
+function clearPendingInviteCode() {
+  try { localStorage.removeItem('chamaai_convite'); } catch { /* ok */ }
+}
+function inviteLink() {
+  const code = state.me && state.me.invite && state.me.invite.code;
+  return code ? `${location.origin}/?convite=${code}` : '';
+}
+function renderInviteBox() {
+  const box = $('invite-box');
+  if (!box) return;
+  const inv = state.me && state.me.invite;
+  if (!inv || !inv.code) { box.innerHTML = '<p class="muted">Carregando seu link de convite… 🎁</p>'; return; }
+  const count = inv.invitedCount || 0;
+  const milestones = (inv.milestones || []).map((m) => `
+    <li class="invite-milestone${m.unlocked ? ' done' : ''}">
+      <span>${m.unlocked ? '✅' : '🔒'} ${esc(m.label)}</span>
+      <span class="muted">${m.unlocked ? 'liberada!' : `${Math.min(count, m.count)}/${m.count} convidados`}</span>
+    </li>`).join('');
+  box.innerHTML = `
+    <p class="muted">Compartilhe seu link: cada pessoa que criar conta por ele te dá
+      <strong>+${inv.pointsPerInvite || 30} pontos</strong> — e ela ganha
+      <strong>+${inv.pointsForInvited || 15} pontos</strong> extras de presente. 🎁</p>
+    <div class="invite-count">🎁 ${count} ${count === 1 ? 'convidado' : 'convidados'} pelo seu link</div>
+    <label>Seu link de convite
+      <input id="invite-link" type="text" readonly value="${esc(inviteLink())}">
+    </label>
+    <div class="row">
+      <button id="btn-invite-copy" class="btn primary" type="button">📋 Copiar link</button>
+      <button id="btn-invite-whatsapp" class="btn" type="button">💬 WhatsApp</button>
+    </div>
+    <ul class="invite-milestones">${milestones}</ul>
+    ${inv.nextMilestone
+      ? `<p class="muted">Faltam ${inv.nextMilestone.missing} ${inv.nextMilestone.missing === 1 ? 'convidado' : 'convidados'} pra liberar a pasta ${esc(inv.nextMilestone.label)}. 📣</p>`
+      : '<p class="muted">👑 Todos os marcos de divulgação liberados!</p>'}`;
+  $('btn-invite-copy').addEventListener('click', async () => {
+    const link = inviteLink();
+    try {
+      await navigator.clipboard.writeText(link);
+      toast('Link de convite copiado! 🎁');
+    } catch {
+      const input = $('invite-link');
+      if (input) { input.focus(); input.select(); }
+      try { document.execCommand('copy'); toast('Link de convite copiado! 🎁'); }
+      catch { toast('Segure no link pra copiar. 🎁'); }
+    }
+  });
+  $('btn-invite-whatsapp').addEventListener('click', () => {
+    const text = `📣 Fala! Tô no ChamaAí, vídeo chat com cara de MSN. Cria sua conta pelo meu link e ganha pontos de presente: ${inviteLink()}`;
+    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank');
+  });
+}
+
 // ---------- Tela de entrada (splash) ----------
 // Sem login: fica até tocar em Entrar/Criar conta (vai para a tela de
 // login/cadastro no modo certo; quem ainda não confirmou 18+ passa antes
@@ -1633,11 +1704,14 @@ $('auth-form').addEventListener('submit', async (e) => {
       $('auth-birth').value = formatBirthDate($('auth-birth').value, true);
       const birth = $('auth-birth').value.trim();
       if (birth) body.birthDate = birth;
+      const inviteCode = pendingInviteCode();
+      if (inviteCode) body.inviteCode = inviteCode;
     }
     const data = await api(authMode === 'login' ? '/api/login' : '/api/register', { method: 'POST', body });
     state.token = data.token;
     localStorage.setItem('chamaai_token', data.token);
     state.me = data.user;
+    clearPendingInviteCode(); // convite vale uma vez, só no cadastro
     enterApp();
     if (authMode === 'register' && state.me.zodiac) showZodiacGift(state.me.zodiac);
     sounds.login();
@@ -1712,7 +1786,9 @@ function renderMe() {
   $('me-dot').className = 'dot ' + (me.status || 'online');
   $('me-phrase').textContent = me.phrase || statusLabel(me.status);
   $('me-level').innerHTML = levelChipHtml(me) +
-    ` <span class="muted">${me.points || 0} pontos</span>`;
+    ` <span class="muted">${me.points || 0} pontos</span>` +
+    ((me.invite && me.invite.invitedCount)
+      ? ` <span class="muted">🎁 ${me.invite.invitedCount} ${me.invite.invitedCount === 1 ? 'convidado' : 'convidados'}</span>` : '');
   $('me-flames').textContent = `🔥 ${me.flames || 0} ${me.flames === 1 ? 'chama' : 'chamas'}`;
   const np = $('me-nowplaying');
   if (me.showNowPlaying && me.nowPlaying) {
@@ -1828,6 +1904,7 @@ $('btn-profile').addEventListener('click', () => {
   $('profile-show-nowplaying').checked = me.showNowPlaying !== false;
   $('profile-birth').value = me.birthDay ? String(me.birthDay).padStart(2, '0') + '/' + String(me.birthMonth).padStart(2, '0') : '';
   renderZodiacBox();
+  renderInviteBox();
   $('profile-error').classList.add('hidden');
   renderNotifySetting();
   renderInstallSetting();
@@ -1966,6 +2043,17 @@ function missionNoticeToasts(notice) {
   if (notice.welcomeBonus) {
     queueToast(`🎁 Você ganhou ${notice.welcomeBonus.points} pontos de boas-vindas!`);
   }
+  if (notice.inviteBonus) {
+    queueToast(`🎁 Você entrou pelo convite${notice.inviteBonus.inviterNickname ? ` de ${notice.inviteBonus.inviterNickname}` : ''} e ganhou +${notice.inviteBonus.points} pontos extras!`);
+  }
+  if (notice.inviteReward) {
+    const r = notice.inviteReward;
+    queueToast(`🎁 ${r.nickname || 'Alguém'} entrou pelo seu convite! +${r.points} pontos`);
+    if (r.milestone) queueToast(`🎉 Marco de divulgação: pasta ${r.milestone.label} liberada com ${r.milestone.count} convidados!`);
+    sounds.wink();
+    notifyIfBackground('ChamaAí 📣', `🎁 ${r.nickname || 'Alguém'} entrou pelo seu convite! +${r.points} pontos`,
+      { tag: 'chamaai-convite', data: { kind: 'mission' } });
+  }
   if (notice.completedMission) {
     const m = notice.completedMission;
     queueToast(`🎯 Missão completa: ${m.icon} ${m.title} (+${m.points} pontos)`);
@@ -2002,6 +2090,8 @@ async function loadMissions() {
     if (Array.isArray(data.ownedMusicThemes)) state.me.ownedMusicThemes = data.ownedMusicThemes;
     state.me.musicThemesUnlocked = !!data.musicThemesUnlocked;
     state.me.premiumEmojisUnlocked = !!data.premiumEmojisUnlocked;
+    if (data.invite) state.me.invite = data.invite;
+    renderInviteBox();
     renderPhotoEffects();
     renderMe();
     renderBorderPicker();

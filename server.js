@@ -481,6 +481,7 @@ function canUseSticker(user, sticker) {
   }
   if (sticker.seasonal) return seasonalKitOpen(sticker.kit);
   if (sticker.paid) return ownedStickerKitsOf(user).includes(sticker.kit);
+  if (inviteUnlockedKits(user).includes(sticker.kit)) return true; // marco de convites 🎁
   ensureOwnerLevel(user);
   return levelForPoints(user.points || 0).level >= (sticker.minLevel || 1);
 }
@@ -945,6 +946,7 @@ function missionsPayload(u) {
     ownedMusicThemes: ownedMusicThemesOf(u),
     musicThemesUnlocked: hasFullAccess(u),
     fullAccessUnlocked: hasFullAccess(u),
+    invite: invitePayload(u),
     pointsToday: d.pointsToday,
     maxPointsToday: MAX_POINTS_PER_DAY,
     missions: MISSIONS.map((m) => ({
@@ -986,6 +988,104 @@ function touchLogin(u) {
   ensureDaily(u);
   completeMission(u, 'login');
 }
+
+// ---------- Convite / bonificação por divulgação 🎁 ----------
+// Ideia do wilton (2026-12-10): quem ajuda a divulgar o ChamaAí ganha
+// bonificação por encaminhamento. Cada conta tem código/link próprio
+// (?convite=CODIGO); quem cria conta pelo link entra como indicado e,
+// ao confirmar (conta criada e já entra), quem convidou ganha +30
+// pontos e o indicado +15 extras além das boas-vindas. Anti-fraude:
+// um convite por conta nova (só no cadastro), auto-convite não vale,
+// código inválido não gera bônus e repetir não duplica (e-mail único).
+// Marcos de divulgação liberam pastas de missão: 5 convidados = Gato,
+// 10 = Cachorro, 20 = Menina. Dono e Ana: tudo liberado como sempre,
+// e os pontos de convite deles também contam normalmente.
+const INVITE_POINTS_INVITER = 30;
+const INVITE_POINTS_INVITED = 15;
+const INVITE_MILESTONES = [
+  { count: 5, kit: 'gato', label: '🐱 Gato' },
+  { count: 10, kit: 'cachorro', label: '🐶 Cachorro' },
+  { count: 20, kit: 'menina', label: '💖 Menina' },
+];
+const INVITE_CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // sem 0/O/1/I/L
+function cleanInviteCode(v) {
+  return typeof v === 'string' ? v.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 16) : '';
+}
+function ensureInviteCode(u) {
+  if (!u || typeof u.id !== 'string') return '';
+  const current = cleanInviteCode(u.inviteCode);
+  if (current && !db.users.some((x) => x && x.id !== u.id && cleanInviteCode(x.inviteCode) === current)) {
+    if (u.inviteCode !== current) { u.inviteCode = current; saveDb(); }
+    return current;
+  }
+  let code = '';
+  do {
+    code = Array.from(crypto.randomBytes(8),
+      (b) => INVITE_CODE_ALPHABET[b % INVITE_CODE_ALPHABET.length]).join('');
+  } while (db.users.some((x) => x && cleanInviteCode(x.inviteCode) === code));
+  u.inviteCode = code;
+  saveDb();
+  return code;
+}
+function inviterByCode(code) {
+  const cleanCode = cleanInviteCode(code);
+  if (!cleanCode) return null;
+  return db.users.find((u) => u && cleanInviteCode(u.inviteCode) === cleanCode) || null;
+}
+function invitedCountOf(uid) {
+  if (!uid || !Array.isArray(db.users)) return 0;
+  return db.users.filter((u) => u && u.invitedById === uid && u.inviteRewarded === true).length;
+}
+function inviteUnlockedKits(u) {
+  if (!u) return [];
+  const count = invitedCountOf(u.id);
+  return INVITE_MILESTONES.filter((m) => count >= m.count).map((m) => m.kit);
+}
+function invitePayload(u) {
+  const count = invitedCountOf(u && u.id);
+  const next = INVITE_MILESTONES.find((m) => count < m.count) || null;
+  return {
+    code: ensureInviteCode(u),
+    invitedCount: count,
+    pointsPerInvite: INVITE_POINTS_INVITER,
+    pointsForInvited: INVITE_POINTS_INVITED,
+    unlockedKits: inviteUnlockedKits(u),
+    milestones: INVITE_MILESTONES.map((m) => ({ ...m, unlocked: count >= m.count })),
+    nextMilestone: next ? { ...next, missing: next.count - count } : null,
+  };
+}
+// Credita a bonificação dos dois lados uma única vez, no cadastro do
+// indicado. Retorna o marco atingido (se este convite fechou um marco).
+function rewardInvite(inviter, invited) {
+  if (!inviter || !invited || inviter.id === invited.id || invited.inviteRewarded) return null;
+  invited.invitedById = inviter.id;
+  invited.inviteRewarded = true;
+  if (typeof inviter.points !== 'number' || !(inviter.points >= 0)) inviter.points = 0;
+  const beforeLevel = levelForPoints(inviter.points).level;
+  inviter.points += INVITE_POINTS_INVITER;
+  const count = invitedCountOf(inviter.id);
+  const milestone = INVITE_MILESTONES.find((m) => m.count === count) || null;
+  const lvl = levelForPoints(inviter.points);
+  const notice = {
+    inviteReward: {
+      nickname: typeof invited.nickname === 'string' ? invited.nickname : '',
+      points: INVITE_POINTS_INVITER,
+      invitedCount: count,
+      milestone: milestone ? { ...milestone } : null,
+    },
+    leveledUp: lvl.level > beforeLevel ? { level: lvl.level, name: lvl.name } : null,
+  };
+  if (!Array.isArray(inviter.pendingToasts)) inviter.pendingToasts = [];
+  if (online.has(inviter.id)) {
+    sendTo(inviter.id, { type: 'missions:update', ...notice, missions: missionsPayload(inviter) });
+  } else {
+    inviter.pendingToasts.push(notice);
+  }
+  if (notice.leveledUp) broadcastPresence(inviter.id);
+  saveDb();
+  return milestone;
+}
+
 // ---------- Chamas 🔥 (curtida da música) ----------
 // A chama é a curtida: contato aceito aperta 🔥 na música que a pessoa
 // está ouvindo. No perfil de quem recebeu fica a numeração de chamas e
@@ -1109,6 +1209,7 @@ function publicProfile(u, includeNowPlaying = false) {
     border: borderLevelOf(u),
     borderName: LEVELS[borderLevelOf(u) - 1].name,
     flames: flamesReceivedCount(u.id),
+    invitedCount: invitedCountOf(u.id), // selo/contador de convidados 🎁
     nowPlaying: includeNowPlaying && u.showNowPlaying && typeof u.nowPlaying === 'string'
       ? u.nowPlaying.slice(0, 200) : '',
     // Signo ✨: só o signo derivado (emoji/nome/arte), NUNCA a data de
@@ -1140,6 +1241,7 @@ function ownProfile(u) {
     musicThemesUnlocked: hasFullAccess(u),
     // Cliente usa para não mostrar cadeado nenhum (dono e Ana).
     fullAccessUnlocked: hasFullAccess(u),
+    invite: invitePayload(u),
     // Data de nascimento é PRIVADA: só no próprio perfil, nunca no público.
     birthDay: u.birthDay || null,
     birthMonth: u.birthMonth || null,
@@ -1448,6 +1550,13 @@ app.post('/api/register', async (req, res) => {
   if (!EMAIL_RE.test(email)) return res.status(400).json({ error: 'E-mail inválido.' });
   if (password.length < 6) return res.status(400).json({ error: 'A senha precisa de pelo menos 6 caracteres.' });
   if (!nickname) return res.status(400).json({ error: 'Escolha um apelido.' });
+  // Convite 🎁: código do link (?convite=CODIGO). Auto-convite (código
+  // da própria conta/e-mail) não vale; código inválido não bloqueia o
+  // cadastro, só não gera bonificação. Um convite por conta nova.
+  const inviter = inviterByCode(req.body.inviteCode || req.body.convite);
+  if (inviter && inviter.email === email) {
+    return res.status(400).json({ error: 'Auto-convite não vale. Compartilhe seu link com outra pessoa! 🎁' });
+  }
   if (userByEmail(email)) return res.status(409).json({ error: 'Já existe conta com esse e-mail.' });
   let birth;
   try { birth = parseBirth(req.body); } catch (e) { return res.status(400).json({ error: e.message }); }
@@ -1456,14 +1565,24 @@ app.post('/api/register', async (req, res) => {
     nickname, nameColor: '', phrase: '', avatar: '', status: 'online',
     nowPlaying: '', showNowPlaying: true,
     radarOptIn: false, lat: null, lng: null, createdAt: now(),
-    points: WELCOME_POINTS, welcomeBonus: true, missions: null, chosenBorder: null,
+    points: WELCOME_POINTS + (inviter ? INVITE_POINTS_INVITED : 0),
+    welcomeBonus: true, missions: null, chosenBorder: null,
     background: DEFAULT_BACKGROUND, ownedBackgrounds: [], ownedPremiumEmojis: [], ownedStickerKits: [], ownedSignos: [],
     musicTheme: DEFAULT_MUSIC_THEME, ownedMusicThemes: [],
     birthDay: birth ? birth.day : null, birthMonth: birth ? birth.month : null,
+    inviteCode: '', invitedById: null, inviteRewarded: false,
     pendingToasts: [{ welcomeBonus: { points: WELCOME_POINTS } }],
   };
+  if (inviter) {
+    user.pendingToasts.push({ inviteBonus: {
+      points: INVITE_POINTS_INVITED,
+      inviterNickname: typeof inviter.nickname === 'string' ? inviter.nickname : '',
+    } });
+  }
   db.users.push(user);
-  touchLogin(user); // criar conta já é entrar hoje
+  ensureInviteCode(user); // código próprio pra divulgar também
+  touchLogin(user); // criar conta já é entrar hoje (confirma o convite)
+  if (inviter) rewardInvite(inviter, user);
   saveDb();
   res.status(201).json({ token: issueToken(user), user: ownProfile(user) });
 });
