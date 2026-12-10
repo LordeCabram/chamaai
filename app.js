@@ -139,7 +139,9 @@ function appendDmEmoji(text, emoji, maxLen) {
 // === EMOJIS POR CATEGORIA (fim) ===
 // Figurinhas em pastas/kits por personagem (wilton, 2026-12-10):
 // ChamaNego e Futebol livres; Gato Nv2, Cachorro Nv3, Sapo Nv4 por
-// nível/missão; Menina Nv3. Dono e Ana sempre têm tudo liberado.
+// nível/missão; Menina Nv3. Pastas por país (Japão, Tailândia,
+// Vietnã, Filipinas) são PAGAS: R$ 4,99 a pasta, 🔒 sem compra,
+// aviso honesto de compra pelo app em breve. Dono e Ana: tudo liberado.
 const STICKER_KITS = [
   { id: 'boas-vindas', label: '📣 ChamaNego', minLevel: 1 },
   { id: 'futebol', label: '⚽ Futebol', minLevel: 1 },
@@ -147,6 +149,10 @@ const STICKER_KITS = [
   { id: 'cachorro', label: '🐶 Cachorro', minLevel: 3 },
   { id: 'sapo', label: '🐸 Sapo', minLevel: 4 },
   { id: 'menina', label: '💖 Menina', minLevel: 3 },
+  { id: 'japao', label: '🇯🇵 Japão', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'tailandia', label: '🇹🇭 Tailândia', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'vietna', label: '🇻🇳 Vietnã', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'filipinas', label: '🇵🇭 Filipinas', minLevel: 1, paid: true, price: 'R$ 4,99' },
 ];
 const STICKERS = [
   { id: 'oi', label: 'Oi!', file: 'sticker-oi.webp', kit: 'boas-vindas', minLevel: 1 },
@@ -208,9 +214,46 @@ const STICKERS = [
   { id: 'menina-cafe', label: 'Pausa pro café', file: 'sticker-menina-cafe.webp', kit: 'menina', minLevel: 3 },
   { id: 'menina-estudando', label: 'Estudando…', file: 'sticker-menina-estudando.webp', kit: 'menina', minLevel: 3 },
   { id: 'menina-desculpa', label: 'Desculpa!', file: 'sticker-menina-desculpa.webp', kit: 'menina', minLevel: 3 },
-  { id: 'menina-consegui', label: 'Consegui!', file: 'sticker-menina-consegui.webp', kit: 'menina', minLevel: 3 },
+  { id: 'menina-consegui', label: 'Consegui!', file: 'sticker-menina-consegui.webp', kit: 'menina', minLevel: 3 },  { id: 'japao-chorando', label: 'Snif… tô triste', file: 'sticker-japao-chorando.webp', kit: 'japao', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'japao-alegre', label: 'Kkkk muito bom!', file: 'sticker-japao-alegre.webp', kit: 'japao', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'japao-autoestima', label: 'Eu sou incrível!', file: 'sticker-japao-autoestima.webp', kit: 'japao', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'japao-beijo', label: 'Um beijo pra você!', file: 'sticker-japao-beijo.webp', kit: 'japao', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'japao-apaixonada', label: 'Amo você!', file: 'sticker-japao-apaixonada.webp', kit: 'japao', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'japao-brava', label: 'Grr! Que raiva!', file: 'sticker-japao-brava.webp', kit: 'japao', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'japao-vergonha', label: 'Ai… que vergonha…', file: 'sticker-japao-vergonha.webp', kit: 'japao', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'japao-coracao', label: 'Você é especial!', file: 'sticker-japao-coracao.webp', kit: 'japao', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'tailandia-chorando', label: 'Snif… não acredito!', file: 'sticker-tailandia-chorando.webp', kit: 'tailandia', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'tailandia-alegre', label: 'Kkkk amei isso!', file: 'sticker-tailandia-alegre.webp', kit: 'tailandia', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'tailandia-autoestima', label: 'Sou incrível, né?', file: 'sticker-tailandia-autoestima.webp', kit: 'tailandia', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'tailandia-beijo', label: 'Um beijo pra você!', file: 'sticker-tailandia-beijo.webp', kit: 'tailandia', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'tailandia-apaixonada', label: 'Tô apaixonada!', file: 'sticker-tailandia-apaixonada.webp', kit: 'tailandia', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'tailandia-brava', label: 'Tô bravinha!', file: 'sticker-tailandia-brava.webp', kit: 'tailandia', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'tailandia-vergonha', label: 'Ai, fiquei com vergonha…', file: 'sticker-tailandia-vergonha.webp', kit: 'tailandia', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'tailandia-coracao', label: 'Coração pra você!', file: 'sticker-tailandia-coracao.webp', kit: 'tailandia', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'vietna-chorando', label: 'Snif… tô sensível', file: 'sticker-vietna-chorando.webp', kit: 'vietna', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'vietna-alegre', label: 'Morrendo de rir!', file: 'sticker-vietna-alegre.webp', kit: 'vietna', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'vietna-autoestima', label: 'Eu sou o momento', file: 'sticker-vietna-autoestima.webp', kit: 'vietna', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'vietna-beijo', label: 'Um beijo pra você', file: 'sticker-vietna-beijo.webp', kit: 'vietna', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'vietna-apaixonada', label: 'Tô apaixonadaaa', file: 'sticker-vietna-apaixonada.webp', kit: 'vietna', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'vietna-brava', label: 'Tô brava sim!', file: 'sticker-vietna-brava.webp', kit: 'vietna', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'vietna-vergonha', label: 'Ai, fiquei vermelha…', file: 'sticker-vietna-vergonha.webp', kit: 'vietna', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'vietna-coracao', label: 'Te mando um coração pra você', file: 'sticker-vietna-coracao.webp', kit: 'vietna', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'filipinas-chorando', label: 'Snif… que tristeza', file: 'sticker-filipinas-chorando.webp', kit: 'filipinas', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'filipinas-alegre', label: 'Haha, que alegria!', file: 'sticker-filipinas-alegre.webp', kit: 'filipinas', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'filipinas-autoestima', label: 'Só sucesso!', file: 'sticker-filipinas-autoestima.webp', kit: 'filipinas', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'filipinas-beijo', label: 'Beijinho pra você!', file: 'sticker-filipinas-beijo.webp', kit: 'filipinas', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'filipinas-apaixonada', label: 'Tô apaixonada!', file: 'sticker-filipinas-apaixonada.webp', kit: 'filipinas', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'filipinas-brava', label: 'Tô brava, tá?!', file: 'sticker-filipinas-brava.webp', kit: 'filipinas', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'filipinas-vergonha', label: 'Ai, que vergonha…', file: 'sticker-filipinas-vergonha.webp', kit: 'filipinas', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'filipinas-coracao', label: 'Coração das Filipinas!', file: 'sticker-filipinas-coracao.webp', kit: 'filipinas', minLevel: 1, paid: true, price: 'R$ 4,99' },
 ];
 function stickerById(id) { return STICKERS.find((s) => s.id === id) || null; }
+function canUseStickerKit(kit) {
+  if (!kit) return false;
+  if (!kit.paid) return hasFullAccess() || levelOf(state.me) >= (kit.minLevel || 1);
+  return hasFullAccess() || !!(state.me && Array.isArray(state.me.ownedStickerKits)
+    && state.me.ownedStickerKits.includes(kit.id));
+}
 
 // Emojis Premium ANIMADOS (pedido do wilton, 2026-12-10): arte da
 // amostra aprovada, animação CSS própria por emoji (pulsar, brilhar,
@@ -726,6 +769,7 @@ async function loadMissions() {
     state.me.backgroundsUnlocked = !!data.backgroundsUnlocked;
     state.me.fullAccessUnlocked = !!data.fullAccessUnlocked;
     if (Array.isArray(data.ownedPremiumEmojis)) state.me.ownedPremiumEmojis = data.ownedPremiumEmojis;
+    if (Array.isArray(data.ownedStickerKits)) state.me.ownedStickerKits = data.ownedStickerKits;
     state.me.premiumEmojisUnlocked = !!data.premiumEmojisUnlocked;
     renderPhotoEffects();
     renderMe();
@@ -1110,28 +1154,31 @@ function renderDmEmojis() {
 renderDmEmojis();
 // Pastas/kits de figurinhas: fileira de kits em cima, grade do kit
 // escolhido embaixo. Kit por nível mostra 🔒 e o nível necessário;
+// pasta paga por país mostra 🔒 + preço e aviso de compra em breve;
 // dono e Ana veem tudo destravado.
 let dmStickerKit = 'boas-vindas';
 function renderDmStickers() {
   const kit = STICKER_KITS.find((k) => k.id === dmStickerKit) || STICKER_KITS[0];
   dmStickerKit = kit.id;
   const myLevel = levelOf(state.me);
-  const kitLocked = !hasFullAccess() && myLevel < (kit.minLevel || 1);
+  const kitLocked = !canUseStickerKit(kit);
   $('dm-sticker-kits').innerHTML = STICKER_KITS.map((k) => {
-    const locked = !hasFullAccess() && myLevel < (k.minLevel || 1);
+    const locked = !canUseStickerKit(k);
     const active = k.id === kit.id;
     return `<button type="button" class="btn small${active ? ' primary' : ''}" data-sticker-kit="${k.id}" ` +
       `aria-pressed="${active ? 'true' : 'false'}" ` +
-      `aria-label="Kit ${esc(k.label)}${locked ? ` (bloqueado, nível ${k.minLevel})` : ''}">` +
-      `${esc(k.label)}${locked ? ' 🔒' : ''}</button>`;
+      `aria-label="Kit ${esc(k.label)}${locked ? (k.paid ? ` (Premium, ${k.price} a pasta)` : ` (bloqueado, nível ${k.minLevel})`) : ''}">` +
+      `${esc(k.label)}${locked ? ' 🔒' : ''}${k.paid ? ` ${esc(k.price)}` : ''}</button>`;
   }).join('');
   $('dm-sticker-note').textContent = kitLocked
-    ? `🔒 Kit ${kit.label} desbloqueia no nível ${kit.minLevel} (${LEVEL_NAMES[kit.minLevel]}). Faça missões pra subir! 🎯`
+    ? (kit.paid
+      ? `🔒 Pasta ${kit.label} é Premium (${kit.price} a pasta). Em breve, compra pelo app!`
+      : `🔒 Kit ${kit.label} desbloqueia no nível ${kit.minLevel} (${LEVEL_NAMES[kit.minLevel]}). Faça missões pra subir! 🎯`)
     : '';
   $('dm-sticker-note').classList.toggle('hidden', !kitLocked);
   $('dm-sticker-grid').innerHTML = STICKERS.filter((s) => s.kit === kit.id).map((s) => {
-    const locked = !hasFullAccess() && myLevel < (s.minLevel || 1);
-    return `<button type="button" data-dm-sticker="${s.id}" ${locked ? 'disabled' : ''} ` +
+    const locked = !canUseStickerKit(kit);
+    return `<button type="button" data-dm-sticker="${s.id}" ${locked && !s.paid ? 'disabled' : ''} ` +
       `aria-label="Figurinha ${esc(s.label)}${locked ? ' (bloqueada)' : ''}">` +
       `<img src="${s.file}" alt="">${locked ? '<span class="sticker-lock">🔒</span>' : ''}</button>`;
   }).join('');
@@ -1192,6 +1239,11 @@ $('dm-stickers').addEventListener('click', async (e) => {
   const btn = e.target.closest('[data-dm-sticker]');
   const conv = state.openConversation;
   if (!btn || btn.disabled || !conv) return;
+  const sticker = stickerById(btn.dataset.dmSticker);
+  if (sticker && sticker.paid && !canUseStickerKit(STICKER_KITS.find((k) => k.id === sticker.kit))) {
+    toast(`🔒 Essa pasta de figurinhas é Premium (${sticker.price} a pasta). Em breve, compra pelo app!`);
+    return;
+  }
   btn.disabled = true;
   try {
     const data = await api('/api/messages', {

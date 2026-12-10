@@ -7,7 +7,7 @@ Nenhum asset, logo ou som da Microsoft/MSN é usado.
 
 Interface em pt-BR, pensada para celular.
 
-Este é o **pacote plano**: só 77 arquivos soltos, sem nenhuma subpasta,
+Este é o **pacote plano**: só 109 arquivos soltos, sem nenhuma subpasta,
 para subir pelo navegador do celular (o upload móvel do GitHub não
 preserva pastas).
 
@@ -80,6 +80,38 @@ preserva pastas).
 | `sticker-menina-estudando.webp` | Figurinha do kit Menina (nível 3): estudando |
 | `sticker-menina-desculpa.webp` | Figurinha do kit Menina (nível 3): desculpa |
 | `sticker-menina-consegui.webp` | Figurinha do kit Menina (nível 3): consegui |
+| `sticker-japao-chorando.webp` | Figurinha da pasta paga 🇯🇵 Japão (R$ 4,99 a pasta): chorando |
+| `sticker-japao-alegre.webp` | Figurinha da pasta paga 🇯🇵 Japão (R$ 4,99 a pasta): alegre |
+| `sticker-japao-autoestima.webp` | Figurinha da pasta paga 🇯🇵 Japão (R$ 4,99 a pasta): autoestima |
+| `sticker-japao-beijo.webp` | Figurinha da pasta paga 🇯🇵 Japão (R$ 4,99 a pasta): beijo |
+| `sticker-japao-apaixonada.webp` | Figurinha da pasta paga 🇯🇵 Japão (R$ 4,99 a pasta): apaixonada |
+| `sticker-japao-brava.webp` | Figurinha da pasta paga 🇯🇵 Japão (R$ 4,99 a pasta): brava |
+| `sticker-japao-vergonha.webp` | Figurinha da pasta paga 🇯🇵 Japão (R$ 4,99 a pasta): vergonha |
+| `sticker-japao-coracao.webp` | Figurinha da pasta paga 🇯🇵 Japão (R$ 4,99 a pasta): coracao |
+| `sticker-tailandia-chorando.webp` | Figurinha da pasta paga 🇹🇭 Tailândia (R$ 4,99 a pasta): chorando |
+| `sticker-tailandia-alegre.webp` | Figurinha da pasta paga 🇹🇭 Tailândia (R$ 4,99 a pasta): alegre |
+| `sticker-tailandia-autoestima.webp` | Figurinha da pasta paga 🇹🇭 Tailândia (R$ 4,99 a pasta): autoestima |
+| `sticker-tailandia-beijo.webp` | Figurinha da pasta paga 🇹🇭 Tailândia (R$ 4,99 a pasta): beijo |
+| `sticker-tailandia-apaixonada.webp` | Figurinha da pasta paga 🇹🇭 Tailândia (R$ 4,99 a pasta): apaixonada |
+| `sticker-tailandia-brava.webp` | Figurinha da pasta paga 🇹🇭 Tailândia (R$ 4,99 a pasta): brava |
+| `sticker-tailandia-vergonha.webp` | Figurinha da pasta paga 🇹🇭 Tailândia (R$ 4,99 a pasta): vergonha |
+| `sticker-tailandia-coracao.webp` | Figurinha da pasta paga 🇹🇭 Tailândia (R$ 4,99 a pasta): coracao |
+| `sticker-vietna-chorando.webp` | Figurinha da pasta paga 🇻🇳 Vietnã (R$ 4,99 a pasta): chorando |
+| `sticker-vietna-alegre.webp` | Figurinha da pasta paga 🇻🇳 Vietnã (R$ 4,99 a pasta): alegre |
+| `sticker-vietna-autoestima.webp` | Figurinha da pasta paga 🇻🇳 Vietnã (R$ 4,99 a pasta): autoestima |
+| `sticker-vietna-beijo.webp` | Figurinha da pasta paga 🇻🇳 Vietnã (R$ 4,99 a pasta): beijo |
+| `sticker-vietna-apaixonada.webp` | Figurinha da pasta paga 🇻🇳 Vietnã (R$ 4,99 a pasta): apaixonada |
+| `sticker-vietna-brava.webp` | Figurinha da pasta paga 🇻🇳 Vietnã (R$ 4,99 a pasta): brava |
+| `sticker-vietna-vergonha.webp` | Figurinha da pasta paga 🇻🇳 Vietnã (R$ 4,99 a pasta): vergonha |
+| `sticker-vietna-coracao.webp` | Figurinha da pasta paga 🇻🇳 Vietnã (R$ 4,99 a pasta): coracao |
+| `sticker-filipinas-chorando.webp` | Figurinha da pasta paga 🇵🇭 Filipinas (R$ 4,99 a pasta): chorando |
+| `sticker-filipinas-alegre.webp` | Figurinha da pasta paga 🇵🇭 Filipinas (R$ 4,99 a pasta): alegre |
+| `sticker-filipinas-autoestima.webp` | Figurinha da pasta paga 🇵🇭 Filipinas (R$ 4,99 a pasta): autoestima |
+| `sticker-filipinas-beijo.webp` | Figurinha da pasta paga 🇵🇭 Filipinas (R$ 4,99 a pasta): beijo |
+| `sticker-filipinas-apaixonada.webp` | Figurinha da pasta paga 🇵🇭 Filipinas (R$ 4,99 a pasta): apaixonada |
+| `sticker-filipinas-brava.webp` | Figurinha da pasta paga 🇵🇭 Filipinas (R$ 4,99 a pasta): brava |
+| `sticker-filipinas-vergonha.webp` | Figurinha da pasta paga 🇵🇭 Filipinas (R$ 4,99 a pasta): vergonha |
+| `sticker-filipinas-coracao.webp` | Figurinha da pasta paga 🇵🇭 Filipinas (R$ 4,99 a pasta): coracao |
 | `premium-coroa-dourada.webp` | Emoji Premium animado: Coroa Dourada |
 | `premium-chama-viva.webp` | Emoji Premium animado: Chama Viva |
 | `premium-coracao-neon.webp` | Emoji Premium animado: Coração Neon |
