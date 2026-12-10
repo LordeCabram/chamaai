@@ -762,10 +762,13 @@ function backgroundOf(u) {
   const bg = u ? backgroundById(u.background) : null;
   return (bg && canUseBackground(u, bg)) ? bg.id : DEFAULT_BACKGROUND;
 }
-// Fundinhos do app NA CAPA são BÔNUS por chamas 🔥 (wilton,
-// 2026-12-10): não compra — marcos de chamas recebidas liberam as
-// faixas. A foto própria na capa é livre pra todos; o fundo do app
-// (tela inteira) continua grátis/premium como já era. Dono/Ana: tudo.
+// Fundinhos do app NA CAPA são TROCA por chamas 🔥 (wilton,
+// 2026-12-10): não é só marco — a pessoa ganha fogos e TROCA pelo
+// item básico (gasta do saldo trocável, a capa fica dela pra
+// sempre). Tabela de preços por efeito/valor abaixo (10/25/50/100).
+// A foto própria na capa é livre pra todos; o fundo do app (tela
+// inteira) continua grátis/premium como já era. Dono/Ana: tudo
+// liberado sem gastar.
 const COVER_BACKGROUND_FLAMES = {
   // 10 chamas 🔥: cores simples
   'azul-classico': 10, 'verde-amarelo': 10, rosa: 10, roxo: 10,
@@ -781,14 +784,14 @@ const COVER_BACKGROUND_FLAMES = {
   'signo-sagitario': 100, 'signo-capricornio': 100, 'signo-aquario': 100, 'signo-peixes': 100,
 };
 // Capas caprichadas (wilton, 2026-12-10): desenho/anime basiquinho
-// libera por chamas 🔥 (como os fundinhos); capa REALISTA/premium
-// libera por NÍVEL — chegou no nível, ganhou (Nv2..Nv6). Arte
+// é TROCA por chamas 🔥 (como os fundinhos); capa REALISTA/premium
+// libera por NÍVEL — chegou no nível, ganhou, escolhe (Nv2..Nv6). Arte
 // original nossa em CSS/SVG no cliente (carro, paisagem, cidade,
 // praia, montanha, galáxia, Brasil, fogo, ouro, dragão, ninja),
 // nunca imagem/nome/logo de obra com direitos autorais. Foto própria
 // continua livre; dono/Ana: todas liberadas.
 const COVER_ART = [
-  // 🎨 Desenho/anime — bônus por chamas 🔥
+  // 🎨 Desenho/anime — troca por chamas 🔥 (preço na tabela)
   { id: 'capa-anime-cidade', label: 'Anime cidade', category: 'desenho', flames: 25 },
   { id: 'capa-anime-sakura', label: 'Anime sakura', category: 'desenho', flames: 25 },
   { id: 'capa-desenho-carro', label: 'Carro desenho', category: 'desenho', flames: 50 },
@@ -821,16 +824,47 @@ function coverBackgroundFlames(bg) {
   if (bg && typeof bg.flames === 'number') return bg.flames;
   return (bg && COVER_BACKGROUND_FLAMES[bg.id]) || 100;
 }
+// Saldo de chamas TROCÁVEIS 🔁 (wilton, 2026-12-10): ganhar chama
+// credita; trocar por capa básica debita e o item fica da pessoa.
+// O contador do perfil continua sendo o TOTAL recebido; o saldo de
+// troca é separado e privado (só no próprio perfil).
+function flamesSpentOf(u) {
+  const n = u ? u.flamesSpent : 0;
+  return (typeof n === 'number' && Number.isFinite(n) && n > 0) ? Math.floor(n) : 0;
+}
+function flameBalanceOf(u) {
+  if (!u) return 0;
+  return Math.max(0, flamesReceivedCount(u.id) - flamesSpentOf(u));
+}
+// Capas básicas que a conta já trocou (ficam dela pra sempre).
+// Banco antigo sem o campo, ou com lixo, vira lista vazia.
+function ownedCoversOf(u) {
+  if (!u || !Array.isArray(u.ownedCovers)) return [];
+  return [...new Set(u.ownedCovers.filter((id) => {
+    const bg = coverById(id);
+    return !!bg && !bg.minLevel;
+  }))];
+}
+// Quem já estava USANDO uma capa básica do tempo do marco não perde
+// a capa na virada pra troca: ela entra como já trocada (sem debitar).
+function ensureOwnedCoverInUse(u) {
+  if (!u || hasFullAccess(u)) return;
+  const bg = coverById(u.coverBackground);
+  if (!bg || bg.minLevel) return;
+  if (!Array.isArray(u.ownedCovers)) u.ownedCovers = [];
+  if (!u.ownedCovers.includes(bg.id)) u.ownedCovers.push(bg.id);
+}
 function canUseCoverBackground(u, bg) {
   if (!u || !bg) return false;
-  if (hasFullAccess(u)) return true; // dono e Ana: tudo liberado
-  // Realista: prêmio por nível — chegou no nível, ganhou.
+  if (hasFullAccess(u)) return true; // dono e Ana: tudo liberado, sem gastar
+  // Realista: prêmio por nível — chegou no nível, ganhou, escolhe.
   if (bg.minLevel) {
     ensureOwnerLevel(u);
     return levelForPoints(u.points).level >= bg.minLevel;
   }
-  // Basiquinha/desenho: bônus por chamas 🔥.
-  return flamesReceivedCount(u.id) >= coverBackgroundFlames(bg);
+  // Basiquinha/desenho: só depois de TROCAR chamas por ela 🔁.
+  ensureOwnedCoverInUse(u);
+  return ownedCoversOf(u).includes(bg.id);
 }
 
 // Temas do player de música (wilton, 2026-12-10): adorou os 5 designs;
@@ -1403,7 +1437,7 @@ function cleanAvatar(u) {
   return '';
 }
 // Capa do perfil (wilton, 2026-12-10): foto própria livre pra todos,
-// fundo do app como bônus por chamas 🔥 ou o pôr-do-sol padrão.
+// capa básica de troca por chamas 🔁 ou o pôr-do-sol padrão.
 // Foto só vale se for imagem base64 de verdade (JPG/PNG/WebP) dentro
 // do teto.
 function cleanCoverPhoto(u) {
@@ -1499,6 +1533,11 @@ function ownProfile(u) {
     backgroundsUnlocked: hasFullAccess(u),
     coverPhoto: cleanCoverPhoto(u),
     coverBackground: coverBackgroundOf(u),
+    // Troca de chamas 🔁: saldo e capas trocadas são PRIVADOS —
+    // só no próprio perfil, nunca no público/contatos.
+    flameBalance: flameBalanceOf(u),
+    flamesSpent: flamesSpentOf(u),
+    ownedCovers: ownedCoversOf(u),
     ownedPremiumEmojis: ownedPremiumEmojisOf(u),
     premiumEmojisUnlocked: hasFullAccess(u),
     ownedStickerKits: ownedStickerKitsOf(u),
@@ -1865,7 +1904,7 @@ app.post('/api/register', async (req, res) => {
     points: WELCOME_POINTS + (inviter ? INVITE_POINTS_INVITED : 0),
     welcomeBonus: true, missions: null, chosenBorder: null,
     background: DEFAULT_BACKGROUND, ownedBackgrounds: [], ownedPremiumEmojis: [], ownedStickerKits: [], ownedSignos: [],
-    coverPhoto: '', coverBackground: '',
+    coverPhoto: '', coverBackground: '', ownedCovers: [], flamesSpent: 0,
     musicTheme: DEFAULT_MUSIC_THEME, ownedMusicThemes: [],
     cardFrame: DEFAULT_CARD_FRAME, ownedCardFrames: [],
     nameBar: DEFAULT_NAME_BAR, ownedNameBars: [],
@@ -1992,10 +2031,10 @@ app.patch('/api/me', auth, (req, res) => {
     }
     pendingNameBar = bar.id;
   }
-  // Capa do perfil: foto própria (livre pra todos) OU fundo do app
-  // (bônus por chamas 🔥, sem compra) OU padrão (os dois vazios).
-  // Escolher um limpa o outro. Servidor valida tipo/tamanho da foto
-  // e o marco de chamas do fundo.
+  // Capa do perfil: foto própria (livre pra todos) OU capa básica
+  // já trocada por chamas 🔁 / realista liberada por nível OU padrão
+  // (os dois vazios). Escolher um limpa o outro. Trocar é no
+  // POST /api/covers/exchange; aqui só usa o que já é dela.
   let pendingCover;
   if (b.coverPhoto !== undefined || b.coverBackground !== undefined) {
     if (b.coverPhoto && b.coverBackground) {
@@ -2015,12 +2054,17 @@ app.patch('/api/me', auth, (req, res) => {
         return res.status(400).json({ error: 'Fundo de capa inválido.' });
       }
       if (!canUseCoverBackground(u, bg)) {
-        // Realista é prêmio por nível; basiquinha/desenho é bônus
-        // por chamas. A mensagem mostra o requisito certo.
+        // Realista é prêmio por nível; basiquinha/desenho é TROCA
+        // por chamas. A mensagem mostra o caminho certo.
+        const price = coverBackgroundFlames(bg);
+        const balance = flameBalanceOf(u);
         return res.status(403).json({
           error: bg.minLevel
             ? `A capa ${bg.label} é prêmio do nível ${bg.minLevel} (${LEVELS[bg.minLevel - 1].name}) 🎯 (você está no nível ${levelForPoints(u.points).level}). Faça missões pra subir e liberar — não precisa comprar!`
-            : `O fundinho ${bg.label} pra capa é bônus de ${coverBackgroundFlames(bg)} chamas 🔥 (você tem ${flamesReceivedCount(u.id)}). Ganhe chamas na sua música pra liberar — não precisa comprar!`,
+            : balance >= price
+              ? `A capa ${bg.label} é troca: ${price} chamas 🔥 (seu saldo trocável é ${balance}). Toque nela e confirme a troca — ela fica sua pra sempre! 🔁`
+              : `A capa ${bg.label} é troca: ${price} chamas 🔥 (seu saldo trocável é ${balance}, faltam ${price - balance}). Ganhe chamas na sua música pra trocar! 🔁`,
+          ...(bg.minLevel ? {} : { price, flameBalance: balance, missing: Math.max(0, price - balance) }),
         });
       }
       pendingCover = { coverPhoto: '', coverBackground: bg.id };
@@ -2854,7 +2898,56 @@ app.get('/api/flames/me', auth, (req, res) => {
   const mine = db.flames
     .filter((x) => x && x.toId === req.user.id)
     .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
-  res.json({ total: mine.length, flames: mine.slice(0, 100).map(publicFlame) });
+  res.json({
+    total: mine.length,
+    // Saldo trocável 🔁 (privado): total recebido menos o já trocado.
+    flameBalance: flameBalanceOf(req.user),
+    flamesSpent: flamesSpentOf(req.user),
+    ownedCovers: ownedCoversOf(req.user),
+    flames: mine.slice(0, 100).map(publicFlame),
+  });
+});
+
+// ---------- Troca de chamas por capa básica 🔁 ----------
+// Ideia do wilton (2026-12-10): capa básica não é só marco, é
+// TROCA — ganhou fogos, troca pelo item (debita do saldo, a capa
+// fica dela pra sempre). Realista continua por nível (não troca).
+// Dono/Ana: tudo liberado sem gastar. Sem saldo: 403 com quanto falta.
+app.post('/api/covers/exchange', auth, (req, res) => {
+  const me = req.user;
+  const bg = coverById(clean(req.body && req.body.coverId, 60));
+  if (!bg) return res.status(400).json({ error: 'Capa inválida. 🖼️' });
+  if (bg.minLevel) {
+    return res.status(400).json({
+      error: `A capa ${bg.label} é realista: libera por nível 🎯 (nível ${bg.minLevel} · ${LEVELS[bg.minLevel - 1].name}), não é troca de chamas.`,
+    });
+  }
+  const price = coverBackgroundFlames(bg);
+  ensureOwnedCoverInUse(me);
+  const already = hasFullAccess(me) || ownedCoversOf(me).includes(bg.id);
+  if (already) {
+    return res.json({
+      ok: true, already: true, coverId: bg.id, price,
+      flameBalance: flameBalanceOf(me), flames: flamesReceivedCount(me.id),
+      ownedCovers: ownedCoversOf(me), user: ownProfile(me),
+    });
+  }
+  const balance = flameBalanceOf(me);
+  if (balance < price) {
+    return res.status(403).json({
+      error: `Faltam ${price - balance} chamas 🔥 pra trocar pela capa ${bg.label} (troca: ${price}, seu saldo trocável: ${balance}). Ganhe chamas na sua música! 🔁`,
+      price, flameBalance: balance, missing: price - balance,
+    });
+  }
+  me.flamesSpent = flamesSpentOf(me) + price;
+  if (!Array.isArray(me.ownedCovers)) me.ownedCovers = [];
+  me.ownedCovers.push(bg.id);
+  saveDb();
+  res.status(201).json({
+    ok: true, already: false, coverId: bg.id, price,
+    flameBalance: flameBalanceOf(me), flames: flamesReceivedCount(me.id),
+    ownedCovers: ownedCoversOf(me), user: ownProfile(me),
+  });
 });
 
 // ---------- Bloquear / denunciar ----------

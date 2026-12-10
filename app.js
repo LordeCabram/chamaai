@@ -125,9 +125,11 @@ function canUseBackground(bg) {
 function applyBackground(id) {
   document.body.dataset.background = backgroundById(id) ? id : 'azul-classico';
 }
-// Fundinhos do app NA CAPA são BÔNUS por chamas 🔥 (wilton,
-// 2026-12-10): não compra — marcos de chamas recebidas liberam as
-// faixas. Foto própria na capa é livre pra todos. Dono/Ana: tudo.
+// Fundinhos do app NA CAPA são TROCA por chamas 🔥 (wilton,
+// 2026-12-10): não é só marco — ganhou fogos, troca pelo item
+// básico (gasta do saldo trocável, a capa fica dela pra sempre).
+// Tabela de preços por efeito/valor abaixo. Foto própria na capa
+// é livre pra todos. Dono/Ana: tudo liberado sem gastar.
 const COVER_BACKGROUND_FLAMES = {
   // 10 chamas 🔥: cores simples
   'azul-classico': 10, 'verde-amarelo': 10, rosa: 10, roxo: 10,
@@ -143,13 +145,13 @@ const COVER_BACKGROUND_FLAMES = {
   'signo-sagitario': 100, 'signo-capricornio': 100, 'signo-aquario': 100, 'signo-peixes': 100,
 };
 // Capas caprichadas (wilton, 2026-12-10): desenho/anime basiquinho
-// libera por chamas 🔥; capa REALISTA/premium libera por NÍVEL —
-// chegou no nível, ganhou (Nv2..Nv6). Arte original nossa em CSS/SVG
+// é TROCA por chamas 🔥; capa REALISTA/premium libera por NÍVEL —
+// chegou no nível, ganhou, escolhe (Nv2..Nv6). Arte original nossa em CSS/SVG
 // (carro, paisagem, cidade, praia, montanha, galáxia, Brasil, fogo,
 // ouro, dragão, ninja), nunca obra com direitos autorais. Servidor
 // valida igual; dono/Ana: todas liberadas.
 const COVER_ART = [
-  // 🎨 Desenho/anime — bônus por chamas 🔥
+  // 🎨 Desenho/anime — troca por chamas 🔥 (preço na tabela)
   { id: 'capa-anime-cidade', label: 'Anime cidade', icon: '🌆', category: 'desenho', flames: 25 },
   { id: 'capa-anime-sakura', label: 'Anime sakura', icon: '🌸', category: 'desenho', flames: 25 },
   { id: 'capa-desenho-carro', label: 'Carro desenho', icon: '🚗', category: 'desenho', flames: 50 },
@@ -182,6 +184,18 @@ function coverBackgroundFlames(bg) {
 function myFlames() {
   return (state.me && typeof state.me.flames === 'number') ? state.me.flames : 0;
 }
+// Saldo de chamas TROCÁVEIS 🔁: separado do total recebido (que é o
+// contador público do perfil) e privado. Ganhar chama credita;
+// trocar por capa básica debita. Servidor manda no próprio perfil.
+function myFlameBalance() {
+  const me = state.me;
+  if (me && typeof me.flameBalance === 'number') return Math.max(0, me.flameBalance);
+  const spent = (me && typeof me.flamesSpent === 'number') ? me.flamesSpent : 0;
+  return Math.max(0, myFlames() - spent);
+}
+function myOwnedCovers() {
+  return (state.me && Array.isArray(state.me.ownedCovers)) ? state.me.ownedCovers : [];
+}
 function myLevel() {
   const me = state.me;
   if (!me) return 1;
@@ -194,15 +208,16 @@ function myLevel() {
 function canUseCoverBackground(bg) {
   if (!bg || !state.me) return false;
   if (hasFullAccess()) return true;
-  // Realista: prêmio por nível — chegou no nível, ganhou.
+  // Realista: prêmio por nível — chegou no nível, ganhou, escolhe.
   if (bg.minLevel) return myLevel() >= bg.minLevel;
-  // Basiquinha/desenho: bônus por chamas 🔥.
-  return myFlames() >= coverBackgroundFlames(bg);
+  // Basiquinha/desenho: só depois de TROCAR chamas por ela 🔁
+  // (ou se já é a capa em uso, do tempo do marco).
+  return myOwnedCovers().includes(bg.id) || state.me.coverBackground === bg.id;
 }
 // Requisito da capa em texto curto (seletor mostra o caminho).
 function coverRequirementText(bg) {
   if (bg && bg.minLevel) return `🎯 Nível ${bg.minLevel} · ${COVER_LEVEL_NAMES[bg.minLevel]}`;
-  return `🔥 ${coverBackgroundFlames(bg)} chamas`;
+  return `🔁 Trocar por ${coverBackgroundFlames(bg)} 🔥`;
 }
 
 // Temas do player de música (wilton, 2026-12-10): adorou os 5 designs;
@@ -2907,7 +2922,13 @@ async function loadFlames() {
   try {
     const data = await api('/api/flames/me');
     state.flames = data;
-    if (state.me) { state.me.flames = data.total; renderMe(); }
+    if (state.me) {
+      state.me.flames = data.total;
+      if (typeof data.flameBalance === 'number') state.me.flameBalance = data.flameBalance;
+      if (typeof data.flamesSpent === 'number') state.me.flamesSpent = data.flamesSpent;
+      if (Array.isArray(data.ownedCovers)) state.me.ownedCovers = data.ownedCovers;
+      renderMe(); renderCoverPicker();
+    }
     $('flames-total').textContent = `🔥 ${data.total} ${data.total === 1 ? 'chama' : 'chamas'}`;
     $('flames-list').innerHTML = data.flames.length ? data.flames.map((f) => `
       <li class="flame-item">
@@ -4334,8 +4355,9 @@ function profileCoverHtml(p) {
 }
 // Opções da capa (perfil próprio e editor): foto própria livre pra
 // todos, remover, voltar ao padrão, fundinho basiquinho/desenho de
-// bônus por chamas 🔥 (não compra) ou capa realista prêmio por
-// nível 🎯 (chegou no nível, ganhou). Seletor mostra o requisito.
+// TROCA por chamas 🔁 (gasta do saldo, fica dela) ou capa realista
+// prêmio por nível 🎯 (chegou no nível, ganhou). Seletor mostra
+// preço, saldo e quanto falta.
 function coverOptionsHtml() {
   if (!state.me) return '';
   const me = state.me;
@@ -4345,9 +4367,13 @@ function coverOptionsHtml() {
   const optionHtml = (bg) => {
     const locked = !canUseCoverBackground(bg);
     const selected = currentBg === bg.id;
-    const sub = locked ? `🔒 ${coverRequirementText(bg)}`
-      : selected ? '✅ Capa em uso'
-      : `${coverRequirementText(bg)} · liberado`;
+    const price = coverBackgroundFlames(bg);
+    const missing = Math.max(0, price - myFlameBalance());
+    const sub = selected ? '✅ Capa em uso'
+      : !locked ? (bg.minLevel ? `${coverRequirementText(bg)} · liberado` : '✅ Sua · liberado')
+      : bg.minLevel ? `🔒 ${coverRequirementText(bg)}`
+      : missing > 0 ? `🔒 Faltam ${missing} 🔥 · troca: ${price}`
+      : `🔁 Trocar por ${price} 🔥`;
     return `
     <button type="button" class="background-option${selected ? ' selected' : ''}${locked ? ' locked' : ''}"
       data-cover-background="${bg.id}" aria-pressed="${selected}"
@@ -4362,17 +4388,17 @@ function coverOptionsHtml() {
   const realistaOptions = COVER_ART.filter((c) => c.category === 'realista').map(optionHtml).join('');
   return `<div class="cover-options" role="group" aria-label="Opções da capa do perfil">
     <h3>🖼️ Capa do perfil</h3>
-    <p class="muted">Foto própria é livre pra todo mundo 📷. Capa basiquinha e de desenho é <strong>bônus por chamas 🔥</strong> (não compra); capa <strong>realista é prêmio por nível 🎯</strong> — chegou no nível, ganhou. Você tem <strong>🔥 ${myFlames()} ${myFlames() === 1 ? 'chama' : 'chamas'}</strong> e está no <strong>nível ${myLevel()} · ${COVER_LEVEL_NAMES[myLevel()]}</strong>. Quem visita seu perfil vê a capa. 📣</p>
+    <p class="muted">Foto própria é livre pra todo mundo 📷. Capa basiquinha e de desenho é <strong>troca por chamas 🔁</strong>: ganhou fogos, troca pelo item e ele fica seu pra sempre. Capa <strong>realista é prêmio por nível 🎯</strong> — chegou no nível, ganhou e escolhe. Seu saldo trocável é <strong>🔁 ${myFlameBalance()} ${myFlameBalance() === 1 ? 'chama' : 'chamas'}</strong> (total recebido: 🔥 ${myFlames()}) e você está no <strong>nível ${myLevel()} · ${COVER_LEVEL_NAMES[myLevel()]}</strong>. Quem visita seu perfil vê a capa. 📣</p>
     <div class="row wrap cover-options-actions">
       <label class="btn primary file-btn">${hasPhoto ? '📷 Trocar foto da capa' : '📷 Enviar foto própria'}<input class="input-cover-photo" type="file" accept="image/*" hidden></label>
       ${hasPhoto ? '<button type="button" class="btn" data-cover-remove>🗑️ Remover foto</button>' : ''}
       <button type="button" class="btn" data-cover-default ${isDefault ? 'disabled' : ''}>🌇 ${isDefault ? 'Padrão em uso' : 'Voltar ao padrão'}</button>
     </div>
-    <p class="cover-section-title">🎨 Desenho e anime <span>bônus por chamas 🔥</span></p>
+    <p class="cover-section-title">🎨 Desenho e anime <span>troca por chamas 🔁</span></p>
     <div class="background-picker cover-bg-picker">${desenhoOptions}</div>
     <p class="cover-section-title">📸 Realistas <span>prêmio por nível 🎯</span></p>
     <div class="background-picker cover-bg-picker">${realistaOptions}</div>
-    <p class="cover-section-title">🌈 Fundinhos basiquinhos <span>bônus por chamas 🔥</span></p>
+    <p class="cover-section-title">🌈 Fundinhos basiquinhos <span>troca por chamas 🔁</span></p>
     <div class="background-picker cover-bg-picker">${basicOptions}</div>
   </div>`;
 }
@@ -4411,13 +4437,32 @@ async function saveCover(body, successMsg) {
     toast(ex.message);
   }
 }
-function chooseCoverBackground(bg) {
+async function chooseCoverBackground(bg) {
   if (!bg || !state.me) return;
   if (!canUseCoverBackground(bg)) {
-    toast(bg.minLevel
-      ? `🔒 A capa ${bg.label} é prêmio do nível ${bg.minLevel} (${COVER_LEVEL_NAMES[bg.minLevel]}) 🎯 (você está no nível ${myLevel()}). Faça missões pra subir e liberar — não precisa comprar!`
-      : `🔒 O fundinho ${bg.label} pra capa é bônus de ${coverBackgroundFlames(bg)} chamas 🔥 (você tem ${myFlames()}). Ganhe chamas na sua música pra liberar — não precisa comprar!`);
-    return;
+    if (bg.minLevel) {
+      toast(`🔒 A capa ${bg.label} é prêmio do nível ${bg.minLevel} (${COVER_LEVEL_NAMES[bg.minLevel]}) 🎯 (você está no nível ${myLevel()}). Faça missões pra subir e liberar — não precisa comprar!`);
+      return;
+    }
+    // Capa básica é TROCA 🔁: confirma antes de gastar as chamas.
+    const price = coverBackgroundFlames(bg);
+    const balance = myFlameBalance();
+    if (balance < price) {
+      toast(`🔒 Faltam ${price - balance} chamas 🔥 pra trocar pela capa ${bg.label} (troca: ${price}, seu saldo trocável: ${balance}). Ganhe chamas na sua música! 🔁`);
+      return;
+    }
+    if (!confirm(`Trocar ${price} chamas 🔥 pela capa ${bg.label}?\nSeu saldo trocável vai de ${balance} para ${balance - price}. A capa fica sua pra sempre. 🔁`)) return;
+    try {
+      const data = await api('/api/covers/exchange', { method: 'POST', body: { coverId: bg.id } });
+      if (data.user) state.me = { ...state.me, ...data.user };
+      if (typeof data.flameBalance === 'number') state.me.flameBalance = data.flameBalance;
+      if (Array.isArray(data.ownedCovers)) state.me.ownedCovers = data.ownedCovers;
+      renderCoverPicker();
+      toast(`🔁 Troca feita! Capa ${bg.label} é sua. Saldo trocável: ${myFlameBalance()} 🔥`);
+    } catch (ex) {
+      toast(ex.message);
+      return;
+    }
   }
   saveCover({ coverBackground: bg.id }, `Capa ${bg.label} em uso! 🖼️`);
 }
