@@ -28,6 +28,7 @@ if (!process.env.JWT_SECRET) {
 const DATA_DIR = path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const MAX_AVATAR_CHARS = 400 * 1024;      // foto de exibição (base64)
+const MAX_COVER_CHARS = 1200 * 1024;      // foto de capa do perfil (base64, já comprimida)
 const MAX_PHOTO_CHARS = 2.5 * 1024 * 1024; // foto compartilhada (base64)
 const MAX_MESSAGE_CHARS = 2000;            // mensagem de texto normal
 const MAX_POST_PHOTO_CHARS = 1400 * 1024;  // foto postada (base64, já redimensionada)
@@ -761,6 +762,32 @@ function backgroundOf(u) {
   const bg = u ? backgroundById(u.background) : null;
   return (bg && canUseBackground(u, bg)) ? bg.id : DEFAULT_BACKGROUND;
 }
+// Fundinhos do app NA CAPA são BÔNUS por chamas 🔥 (wilton,
+// 2026-12-10): não compra — marcos de chamas recebidas liberam as
+// faixas. A foto própria na capa é livre pra todos; o fundo do app
+// (tela inteira) continua grátis/premium como já era. Dono/Ana: tudo.
+const COVER_BACKGROUND_FLAMES = {
+  // 10 chamas 🔥: cores simples
+  'azul-classico': 10, 'verde-amarelo': 10, rosa: 10, roxo: 10,
+  vermelho: 10, 'laranja-por-do-sol': 10,
+  // 25 chamas 🔥
+  preto: 25, 'branco-gelo': 25, praia: 25, floresta: 25, neon: 25, gelo: 25,
+  // 50 chamas 🔥
+  brasil: 50, futebol: 50, carnaval: 50, grafite: 50, 'anime-rosa': 50, fogo: 50,
+  // 100 chamas 🔥: os mais frenéticos + signos
+  ninja: 100, dragao: 100, mafia: 100, galaxia: 100, luxo: 100, 'ouro-lenda': 100,
+  'signo-aries': 100, 'signo-touro': 100, 'signo-gemeos': 100, 'signo-cancer': 100,
+  'signo-leao': 100, 'signo-virgem': 100, 'signo-libra': 100, 'signo-escorpiao': 100,
+  'signo-sagitario': 100, 'signo-capricornio': 100, 'signo-aquario': 100, 'signo-peixes': 100,
+};
+function coverBackgroundFlames(bg) {
+  return (bg && COVER_BACKGROUND_FLAMES[bg.id]) || 100;
+}
+function canUseCoverBackground(u, bg) {
+  if (!u || !bg) return false;
+  if (hasFullAccess(u)) return true; // dono e Ana: tudo liberado
+  return flamesReceivedCount(u.id) >= coverBackgroundFlames(bg);
+}
 
 // Temas do player de música (wilton, 2026-12-10): adorou os 5 designs;
 // o primeiro (vinil girando) é a BASE grátis pra todos, os outros 4 são
@@ -1331,7 +1358,20 @@ function cleanAvatar(u) {
   if (a.startsWith('signo:') && ZODIAC.some((z) => z.id === a.slice(6))) return a;
   return '';
 }
-function publicProfile(u, includeNowPlaying = false, viewerId = null) {
+// Capa do perfil (wilton, 2026-12-10): foto própria livre pra todos,
+// fundo do app como bônus por chamas 🔥 ou o pôr-do-sol padrão.
+// Foto só vale se for imagem base64 de verdade (JPG/PNG/WebP) dentro
+// do teto.
+function cleanCoverPhoto(u) {
+  const c = u && typeof u.coverPhoto === 'string' ? u.coverPhoto.trim() : '';
+  if (!c || c.length > MAX_COVER_CHARS) return '';
+  return (/^data:image\/(png|jpe?g|webp);base64,[A-Za-z0-9+/=\s]+$/.test(c) && c.length > 100) ? c : '';
+}
+function coverBackgroundOf(u) {
+  const bg = u ? backgroundById(u.coverBackground) : null;
+  return (bg && canUseCoverBackground(u, bg)) ? bg.id : '';
+}
+function publicProfile(u, includeNowPlaying = false, viewerId = null, includeCoverPhoto = false) {
   if (!u) return null;
   ensureOwnerLevel(u);
   return {
@@ -1346,6 +1386,11 @@ function publicProfile(u, includeNowPlaying = false, viewerId = null) {
     // Foto antiga acima do teto nao entra: resposta gigante pode falhar
     // no celular/proxy e esvaziar a lista inteira por causa de um contato.
     avatar: cleanAvatar(u),
+    // Capa do perfil: o fundo (leve) vai sempre; a foto (base64
+    // grande) só quando pedida — perfil aberto e próprio perfil —,
+    // nunca na lista de contatos/radar/chamada.
+    coverBackground: coverBackgroundOf(u),
+    coverPhoto: includeCoverPhoto ? cleanCoverPhoto(u) : '',
     status: online.has(u.id) ? (u.status || 'online') : 'offline',
     online: online.has(u.id),
     // Pontuação é PRIVADA (regra do wilton): público/contatos NÃO
@@ -1408,6 +1453,8 @@ function ownProfile(u) {
     background: backgroundOf(u),
     ownedBackgrounds: ownedBackgroundsOf(u),
     backgroundsUnlocked: hasFullAccess(u),
+    coverPhoto: cleanCoverPhoto(u),
+    coverBackground: coverBackgroundOf(u),
     ownedPremiumEmojis: ownedPremiumEmojisOf(u),
     premiumEmojisUnlocked: hasFullAccess(u),
     ownedStickerKits: ownedStickerKitsOf(u),
@@ -1774,6 +1821,7 @@ app.post('/api/register', async (req, res) => {
     points: WELCOME_POINTS + (inviter ? INVITE_POINTS_INVITED : 0),
     welcomeBonus: true, missions: null, chosenBorder: null,
     background: DEFAULT_BACKGROUND, ownedBackgrounds: [], ownedPremiumEmojis: [], ownedStickerKits: [], ownedSignos: [],
+    coverPhoto: '', coverBackground: '',
     musicTheme: DEFAULT_MUSIC_THEME, ownedMusicThemes: [],
     cardFrame: DEFAULT_CARD_FRAME, ownedCardFrames: [],
     nameBar: DEFAULT_NAME_BAR, ownedNameBars: [],
@@ -1900,6 +1948,39 @@ app.patch('/api/me', auth, (req, res) => {
     }
     pendingNameBar = bar.id;
   }
+  // Capa do perfil: foto própria (livre pra todos) OU fundo do app
+  // (bônus por chamas 🔥, sem compra) OU padrão (os dois vazios).
+  // Escolher um limpa o outro. Servidor valida tipo/tamanho da foto
+  // e o marco de chamas do fundo.
+  let pendingCover;
+  if (b.coverPhoto !== undefined || b.coverBackground !== undefined) {
+    if (b.coverPhoto && b.coverBackground) {
+      return res.status(400).json({ error: 'Escolha foto própria ou fundo do app para a capa, um de cada vez. 🖼️' });
+    }
+    if (b.coverPhoto) {
+      if (typeof b.coverPhoto !== 'string' || b.coverPhoto.length > MAX_COVER_CHARS) {
+        return res.status(400).json({ error: 'Foto de capa muito grande (máx. ~900 KB). Escolha uma foto menor. 🖼️' });
+      }
+      if (!cleanCoverPhoto({ coverPhoto: b.coverPhoto })) {
+        return res.status(400).json({ error: 'Foto de capa inválida. Envie uma imagem JPG, PNG ou WebP. 🖼️' });
+      }
+      pendingCover = { coverPhoto: b.coverPhoto.trim(), coverBackground: '' };
+    } else if (b.coverBackground) {
+      const bg = backgroundById(b.coverBackground);
+      if (!bg) {
+        return res.status(400).json({ error: 'Fundo de capa inválido.' });
+      }
+      if (!canUseCoverBackground(u, bg)) {
+        return res.status(403).json({
+          error: `O fundinho ${bg.label} pra capa é bônus de ${coverBackgroundFlames(bg)} chamas 🔥 (você tem ${flamesReceivedCount(u.id)}). Ganhe chamas na sua música pra liberar — não precisa comprar!`,
+        });
+      }
+      pendingCover = { coverPhoto: '', coverBackground: bg.id };
+    } else {
+      // Remover foto / voltar ao padrão (pôr-do-sol desenhado).
+      pendingCover = { coverPhoto: '', coverBackground: '' };
+    }
+  }
   if (b.nickname !== undefined) {
     const v = clean(b.nickname, 40);
     if (!v) return res.status(400).json({ error: 'Apelido não pode ficar vazio.' });
@@ -1958,6 +2039,10 @@ app.patch('/api/me', auth, (req, res) => {
   }
   if (pendingBorder !== undefined) u.chosenBorder = pendingBorder;
   if (pendingBackground !== undefined) u.background = pendingBackground;
+  if (pendingCover !== undefined) {
+    u.coverPhoto = pendingCover.coverPhoto;
+    u.coverBackground = pendingCover.coverBackground;
+  }
   if (pendingMusicTheme !== undefined) u.musicTheme = pendingMusicTheme;
   if (pendingCardFrame !== undefined) u.cardFrame = pendingCardFrame;
   if (pendingNameBar !== undefined) u.nameBar = pendingNameBar;
@@ -2571,10 +2656,10 @@ app.get('/api/profile/:userId', auth, (req, res) => {
   res.json({
     // Pontos são privados: só o dono vê os dele no perfil próprio.
     user: owner.id === me.id
-      ? { ...publicProfile(owner, contact, me.id),
+      ? { ...publicProfile(owner, contact, me.id, true),
           points: (typeof owner.points === 'number' && Number.isFinite(owner.points)) ? owner.points : 0,
           followerPoints: followerPointsOf(owner.id) }
-      : publicProfile(owner, contact, me.id),
+      : publicProfile(owner, contact, me.id, true),
     access,
     isSelf: owner.id === me.id,
     locked: { status: !contact, music: !contact, zodiac: !contact },

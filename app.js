@@ -125,6 +125,34 @@ function canUseBackground(bg) {
 function applyBackground(id) {
   document.body.dataset.background = backgroundById(id) ? id : 'azul-classico';
 }
+// Fundinhos do app NA CAPA são BÔNUS por chamas 🔥 (wilton,
+// 2026-12-10): não compra — marcos de chamas recebidas liberam as
+// faixas. Foto própria na capa é livre pra todos. Dono/Ana: tudo.
+const COVER_BACKGROUND_FLAMES = {
+  // 10 chamas 🔥: cores simples
+  'azul-classico': 10, 'verde-amarelo': 10, rosa: 10, roxo: 10,
+  vermelho: 10, 'laranja-por-do-sol': 10,
+  // 25 chamas 🔥
+  preto: 25, 'branco-gelo': 25, praia: 25, floresta: 25, neon: 25, gelo: 25,
+  // 50 chamas 🔥
+  brasil: 50, futebol: 50, carnaval: 50, grafite: 50, 'anime-rosa': 50, fogo: 50,
+  // 100 chamas 🔥: os mais frenéticos + signos
+  ninja: 100, dragao: 100, mafia: 100, galaxia: 100, luxo: 100, 'ouro-lenda': 100,
+  'signo-aries': 100, 'signo-touro': 100, 'signo-gemeos': 100, 'signo-cancer': 100,
+  'signo-leao': 100, 'signo-virgem': 100, 'signo-libra': 100, 'signo-escorpiao': 100,
+  'signo-sagitario': 100, 'signo-capricornio': 100, 'signo-aquario': 100, 'signo-peixes': 100,
+};
+function coverBackgroundFlames(bg) {
+  return (bg && COVER_BACKGROUND_FLAMES[bg.id]) || 100;
+}
+function myFlames() {
+  return (state.me && typeof state.me.flames === 'number') ? state.me.flames : 0;
+}
+function canUseCoverBackground(bg) {
+  if (!bg || !state.me) return false;
+  if (hasFullAccess()) return true;
+  return myFlames() >= coverBackgroundFlames(bg);
+}
 
 // Temas do player de música (wilton, 2026-12-10): adorou os 5 designs;
 // o primeiro (vinil girando) é a base grátis pra todos, os outros 4 são
@@ -2049,6 +2077,7 @@ function renderMe() {
   if (meBar) meBar.className = cardFrameClass(me);
   renderBorderPicker();
   renderBackgroundPicker();
+  renderCoverPicker();
   renderMusicThemePicker();
   renderCardFramePicker();
   renderNameBarPicker();
@@ -2144,6 +2173,27 @@ $('background-picker').addEventListener('click', (ev) => {
   if (!btn || !state.me) return;
   applyBackgroundChoice(backgroundById(btn.dataset.background));
 });
+// Capa do perfil (opções no perfil próprio e no editor).
+document.addEventListener('click', (ev) => {
+  const bgBtn = ev.target.closest('[data-cover-background]');
+  if (bgBtn) { chooseCoverBackground(backgroundById(bgBtn.dataset.coverBackground)); return; }
+  if (ev.target.closest('[data-cover-remove]')) {
+    saveCover({ coverPhoto: '', coverBackground: '' },
+      'Foto da capa removida. Voltou o pôr-do-sol padrão. 🌇');
+    return;
+  }
+  const defBtn = ev.target.closest('[data-cover-default]');
+  if (defBtn && !defBtn.disabled) {
+    saveCover({ coverPhoto: '', coverBackground: '' }, 'Capa padrão em uso! 🌇');
+  }
+});
+document.addEventListener('change', (ev) => {
+  const input = ev.target.closest('.input-cover-photo');
+  if (!input || !input.files || !input.files[0]) return;
+  const file = input.files[0];
+  input.value = '';
+  uploadCoverPhoto(file);
+});
 $('card-frame-picker').addEventListener('click', (ev) => {
   const btn = ev.target.closest('[data-card-frame]');
   if (!btn || !state.me) return;
@@ -2175,6 +2225,7 @@ function openProfileEditor(targetId) {
   $('profile-birth').value = me.birthDay ? String(me.birthDay).padStart(2, '0') + '/' + String(me.birthMonth).padStart(2, '0') : '';
   renderZodiacBox();
   renderInviteBox();
+  renderCoverPicker();
   renderCardFramePicker();
   renderNameBarPicker();
   $('profile-error').classList.add('hidden');
@@ -4118,6 +4169,10 @@ $('btn-photo-publish').addEventListener('click', async () => {
 async function openContactProfile(userId) {
   try {
     const data = await api(`/api/profile/${userId}`);
+    if (data.isSelf && state.me && data.user) {
+      state.me.coverPhoto = data.user.coverPhoto || '';
+      state.me.coverBackground = data.user.coverBackground || '';
+    }
     state.contactProfile = { user: data.user, photos: data.photos || [],
       gallery: data.gallery || [], statusPhotos: data.status || [],
       access: data.access || (data.isContact ? 'contact' : data.isFollowing ? 'follower' : 'public'),
@@ -4131,6 +4186,7 @@ async function openContactProfile(userId) {
 }
 function closeContactProfile() {
   state.contactProfile = null;
+  state.coverOptionsOpen = false;
   $('contact-profile').classList.add('hidden');
 }
 // Design do perfil aprovado pelo wilton (2026-12-10), igual à
@@ -4208,6 +4264,143 @@ const PROFILE_COVER_SVG = `<svg viewBox="0 0 440 170" preserveAspectRatio="xMidY
     <circle cx="205" cy="26" r="1.3"/><circle cx="388" cy="18" r="1.2"/>
   </g>
 </svg>`;
+// Capa do perfil escolhida pela pessoa (wilton, 2026-12-10): foto
+// própria (comprimida no aparelho), fundo do app ou o pôr-do-sol
+// padrão desenhado. Quem visita o perfil (contato/seguidor) vê a capa.
+function validCoverPhoto(v) {
+  return typeof v === 'string' && v.length > 100 && v.length <= 1200 * 1024
+    && /^data:image\/(png|jpe?g|webp);base64,[A-Za-z0-9+/=\s]+$/.test(v);
+}
+function profileCoverHtml(p) {
+  const photo = p && validCoverPhoto(p.coverPhoto) ? p.coverPhoto : '';
+  const bg = !photo && p && backgroundById(p.coverBackground) ? p.coverBackground : '';
+  const inner = photo
+    ? `<img class="profile-cover-photo" src="${esc(photo)}" alt="" onerror="this.remove()">`
+    : bg
+      ? `<span class="profile-cover-bg bg-swatch bg-${bg}" aria-hidden="true"></span>`
+      : PROFILE_COVER_SVG;
+  return `<div class="profile-cover" aria-hidden="true">${inner}<span class="profile-cover-title">perfil</span></div>`;
+}
+// Opções da capa (perfil próprio e editor): foto própria livre pra
+// todos, remover, voltar ao padrão ou fundinho do app de bônus por
+// chamas 🔥 (10/25/50/100 — não compra).
+function coverOptionsHtml() {
+  if (!state.me) return '';
+  const me = state.me;
+  const hasPhoto = validCoverPhoto(me.coverPhoto);
+  const currentBg = !hasPhoto && backgroundById(me.coverBackground) ? me.coverBackground : '';
+  const isDefault = !hasPhoto && !currentBg;
+  const bgOptions = BACKGROUNDS.map((bg) => {
+    const locked = !canUseCoverBackground(bg);
+    const selected = currentBg === bg.id;
+    const sub = locked ? `🔒 🔥 ${coverBackgroundFlames(bg)} chamas`
+      : selected ? '✅ Capa em uso'
+      : `🔥 ${coverBackgroundFlames(bg)} chamas · liberado`;
+    return `
+    <button type="button" class="background-option${selected ? ' selected' : ''}${locked ? ' locked' : ''}"
+      data-cover-background="${bg.id}" aria-pressed="${selected}">
+      <span class="bg-swatch bg-${bg.id}" aria-hidden="true"></span>
+      <span class="background-name">${bg.icon} ${bg.label}</span>
+      <span class="background-sub">${sub}</span>
+    </button>`;
+  }).join('');
+  return `<div class="cover-options" role="group" aria-label="Opções da capa do perfil">
+    <h3>🖼️ Capa do perfil</h3>
+    <p class="muted">Foto própria é livre pra todo mundo 📷. Os fundinhos do app na capa são <strong>bônus por chamas 🔥</strong> (não compra): 10, 25, 50 e 100 chamas liberam as faixas. Você tem <strong>🔥 ${myFlames()} ${myFlames() === 1 ? 'chama' : 'chamas'}</strong>. Quem visita seu perfil vê a capa. 📣</p>
+    <div class="row wrap cover-options-actions">
+      <label class="btn primary file-btn">${hasPhoto ? '📷 Trocar foto da capa' : '📷 Enviar foto própria'}<input class="input-cover-photo" type="file" accept="image/*" hidden></label>
+      ${hasPhoto ? '<button type="button" class="btn" data-cover-remove>🗑️ Remover foto</button>' : ''}
+      <button type="button" class="btn" data-cover-default ${isDefault ? 'disabled' : ''}>🌇 ${isDefault ? 'Padrão em uso' : 'Voltar ao padrão'}</button>
+    </div>
+    <p class="muted">Ou escolha um fundinho do app pra capa (bônus por chamas 🔥):</p>
+    <div class="background-picker cover-bg-picker">${bgOptions}</div>
+  </div>`;
+}
+function renderCoverPicker() {
+  const box = $('cover-picker');
+  if (box && state.me) box.innerHTML = coverOptionsHtml();
+}
+// Prévia imediata + salvamento; se o servidor recusar, volta atrás.
+async function saveCover(body, successMsg) {
+  if (!state.me) return;
+  const prev = { coverPhoto: state.me.coverPhoto || '', coverBackground: state.me.coverBackground || '' };
+  const next = {
+    coverPhoto: body.coverPhoto || '',
+    coverBackground: body.coverPhoto ? '' : (body.coverBackground || ''),
+  };
+  const applyLocal = (cover) => {
+    state.me.coverPhoto = cover.coverPhoto;
+    state.me.coverBackground = cover.coverBackground;
+    const cp = state.contactProfile;
+    if (cp && cp.user && cp.user.id === state.me.id) {
+      cp.user.coverPhoto = cover.coverPhoto;
+      cp.user.coverBackground = cover.coverBackground;
+      renderContactProfile();
+    }
+    renderCoverPicker();
+  };
+  applyLocal(next);
+  try {
+    const data = await api('/api/me', { method: 'PATCH', body });
+    state.me = { ...state.me, ...data.user };
+    applyLocal({ coverPhoto: state.me.coverPhoto || '', coverBackground: state.me.coverBackground || '' });
+    renderMe();
+    toast(successMsg);
+  } catch (ex) {
+    applyLocal(prev);
+    toast(ex.message);
+  }
+}
+function chooseCoverBackground(bg) {
+  if (!bg || !state.me) return;
+  if (!canUseCoverBackground(bg)) {
+    toast(`🔒 O fundinho ${bg.label} pra capa é bônus de ${coverBackgroundFlames(bg)} chamas 🔥 (você tem ${myFlames()}). Ganhe chamas na sua música pra liberar — não precisa comprar!`);
+    return;
+  }
+  saveCover({ coverBackground: bg.id }, `Capa ${bg.label} em uso! 🖼️`);
+}
+async function uploadCoverPhoto(file) {
+  if (!file || !state.me) return;
+  if (!/^image\//.test(file.type || '')) {
+    toast('Escolha uma imagem pra capa (JPG, PNG ou WebP). 🖼️');
+    return;
+  }
+  try {
+    const dataUrl = await resizeCoverImage(file);
+    saveCover({ coverPhoto: dataUrl }, 'Foto da capa em uso! 🖼️📷');
+  } catch { toast('Não consegui ler essa foto. Tente outra. 🖼️'); }
+}
+// Comprime a foto da capa no aparelho: corta o centro no formato
+// largo da capa (2,4:1) e reduz até caber no limite do servidor.
+function resizeCoverImage(file) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const attempts = [[1200, 0.82], [1000, 0.72], [800, 0.62]];
+        let out = '';
+        for (const [maxW, quality] of attempts) {
+          const targetH = Math.round(maxW / 2.4);
+          const scale = Math.max(maxW / img.width, targetH / img.height);
+          const sw = Math.min(img.width, Math.round(maxW / scale));
+          const sh = Math.min(img.height, Math.round(targetH / scale));
+          const sx = Math.round((img.width - sw) / 2);
+          const sy = Math.round((img.height - sh) / 2);
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.min(maxW, sw);
+          canvas.height = Math.round(canvas.width / 2.4);
+          canvas.getContext('2d').drawImage(img, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+          out = canvas.toDataURL('image/jpeg', quality);
+          if (out.length <= 1100 * 1024) break;
+        }
+        URL.revokeObjectURL(img.src);
+        resolve(out);
+      } catch (ex) { reject(ex); }
+    };
+    img.onerror = reject;
+    img.src = URL.createObjectURL(file);
+  });
+}
 // Cartão de estado vazio bonito (ícone em círculo + título + dica),
 // no lugar do texto solto que o wilton achou sem graça no print.
 function profileEmptyCard(icon, title, sub) {
@@ -4307,7 +4500,11 @@ function renderContactProfile() {
   $('contact-profile-body').innerHTML = `
   <div class="profile-sheet ${cardFrameClass(p)}">
     <div class="contact-profile-head ${cardFrameClass(p)}">
-      <div class="profile-cover" aria-hidden="true">${PROFILE_COVER_SVG}<span class="profile-cover-title">perfil</span></div>
+      ${profileCoverHtml(p)}
+      ${isSelf ? `<button type="button" class="profile-cover-edit" data-cover-toggle
+        aria-expanded="${!!state.coverOptionsOpen}" title="Editar capa do perfil"
+        aria-label="Editar capa do perfil">✏️ Capa</button>` : ''}
+      ${isSelf && state.coverOptionsOpen ? coverOptionsHtml() : ''}
       ${isSelf ? ownProfilePaletteHtml() : ''}
       <div class="profile-head-row">
         <div class="profile-avatar-wrap">
@@ -4333,6 +4530,7 @@ function renderContactProfile() {
       </div>
       ${accessBanner}
       ${isSelf ? `<div class="row contact-profile-actions self-profile-actions">
+        <button type="button" class="btn small" data-self-edit="cover">🖼️ Capa</button>
         <button type="button" class="btn small" data-self-edit="frame">🖼️ Moldura</button>
         <button type="button" class="btn small" data-self-edit="bar">🏷️ Barra do nome</button>
         <button type="button" class="btn small" data-self-edit="background">🎨 Fundo</button>
@@ -4395,6 +4593,13 @@ function handleSelfEdit(action) {
       : 'Toque em Postar foto pra adicionar na galeria. 📷');
     return;
   }
+  if (action === 'cover') {
+    state.coverOptionsOpen = true;
+    renderContactProfile();
+    const el = document.querySelector('#contact-profile-body .cover-options');
+    if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    return;
+  }
   if (action === 'music') {
     closeContactProfile();
     switchTab('music');
@@ -4419,6 +4624,12 @@ $('contact-profile').addEventListener('click', (e) => {
   if (paletteFrame) { chooseCardFrame(cardFrameById(paletteFrame.dataset.paletteFrame)); return; }
   const paletteBar = e.target.closest('[data-palette-bar]');
   if (paletteBar) { chooseNameBar(nameBarById(paletteBar.dataset.paletteBar)); return; }
+  const coverToggle = e.target.closest('[data-cover-toggle]');
+  if (coverToggle) {
+    state.coverOptionsOpen = !state.coverOptionsOpen;
+    renderContactProfile();
+    return;
+  }
   const selfEdit = e.target.closest('[data-self-edit]');
   if (selfEdit) { handleSelfEdit(selfEdit.dataset.selfEdit); return; }
   const thumb = e.target.closest('[data-profile-photo]');
