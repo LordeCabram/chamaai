@@ -1358,6 +1358,23 @@ input:focus, select:focus { outline: 2px solid rgba(45, 212, 191, .65); outline-
   box-shadow: 0 2px 8px rgba(0,0,0,.45);
 }
 #notify-status { min-height: 1.2em; }
+/* Botão grande de ativar notificações + passo a passo de desbloqueio */
+.notify-btn {
+  width: 100%; padding: 15px 16px; margin-top: 6px;
+  font-size: 17px; font-weight: 800; border-radius: 16px;
+}
+.notify-btn.is-on {
+  background: linear-gradient(180deg, rgba(34,216,184,.30), rgba(12,165,131,.22));
+  border-color: rgba(94,234,212,.7); color: #d9fff5;
+}
+.notify-help {
+  margin-top: 10px; padding: 12px 14px; border-radius: 14px;
+  background: rgba(251,146,60,.12); border: 1px solid rgba(251,146,60,.55);
+  color: var(--ink); font-size: 14.5px; line-height: 1.45;
+}
+.notify-help ol { margin: 8px 0 4px; padding-left: 22px; }
+.notify-help li { margin: 5px 0; }
+.notify-help p { margin: 8px 0 0; }
 /* Foguinho do topo vibra em chamas quando chega aviso (pedido do
    wilton) e o balãozinho aparece do lado dele, tocável. */
 #brand-flame { display: inline-block; transform-origin: 50% 85%; }

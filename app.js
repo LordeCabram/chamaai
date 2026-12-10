@@ -526,6 +526,19 @@ function notifyPrefOn() {
 function setNotifyPref(on) {
   try { localStorage.setItem(NOTIFY_PREF_KEY, on ? '1' : '0'); } catch { /* ok */ }
 }
+// A pessoa tocou em ativar mas a permissão estava bloqueada: quando
+// ela liberar nas configurações do navegador e voltar pra aba, a
+// gente ativa sozinho, sem ela precisar tocar de novo.
+const NOTIFY_PENDING_KEY = 'chamaai_notificacoes_pendente';
+function notifyPending() {
+  try { return localStorage.getItem(NOTIFY_PENDING_KEY) === '1'; } catch { return false; }
+}
+function setNotifyPending(on) {
+  try {
+    if (on) localStorage.setItem(NOTIFY_PENDING_KEY, '1');
+    else localStorage.removeItem(NOTIFY_PENDING_KEY);
+  } catch { /* ok */ }
+}
 // Só avisa fora do app (aba em segundo plano ou sem foco): dentro do
 // ChamaAí a pessoa já está vendo o toast/efeito na tela.
 function appInBackground() {
@@ -534,12 +547,32 @@ function appInBackground() {
 function shouldNotify() {
   return notifyPrefOn() && notifyPermission() === 'granted' && appInBackground();
 }
-async function registerServiceWorker() {
-  if (!('serviceWorker' in navigator)) return null;
+let swRegisterPromise = null;
+function registerServiceWorker() {
+  if (!('serviceWorker' in navigator)) return Promise.resolve(null);
+  if (swRegistration) return Promise.resolve(swRegistration);
+  if (!swRegisterPromise) {
+    swRegisterPromise = navigator.serviceWorker.register('/sw.js')
+      .then((reg) => { swRegistration = reg; return reg; })
+      .catch(() => null); // sem SW o app segue normal
+  }
+  return swRegisterPromise;
+}
+// Garante o service worker registrado E ativo antes de mostrar a
+// notificação de confirmação (no Android só ele mostra). Se o SW
+// falhar ou demorar, devolve null e quem chamou usa o caminho direto.
+async function ensureServiceWorkerReady() {
+  const reg = await registerServiceWorker();
+  if (!reg) return null;
+  if (reg.active) return reg;
   try {
-    swRegistration = await navigator.serviceWorker.register('/sw.js');
-    return swRegistration;
-  } catch { return null; } // sem SW o app segue normal
+    const ready = await Promise.race([
+      navigator.serviceWorker.ready,
+      new Promise((resolve) => setTimeout(() => resolve(null), 3000)),
+    ]);
+    if (ready) { swRegistration = ready; return ready; }
+  } catch { /* usa o registro mesmo assim */ }
+  return reg;
 }
 async function showAppNotification(title, body, opts = {}) {
   if (!notifySupported() || notifyPermission() !== 'granted') return false;
@@ -553,7 +586,7 @@ async function showAppNotification(title, body, opts = {}) {
   // No Android só o service worker mostra notificação; no computador
   // o construtor direto também funciona e guarda o clique aqui.
   try {
-    const reg = swRegistration || await registerServiceWorker();
+    const reg = await ensureServiceWorkerReady();
     if (reg && reg.showNotification) {
       await reg.showNotification(title, options);
       return true;
@@ -598,45 +631,108 @@ if ('serviceWorker' in navigator && navigator.serviceWorker.addEventListener) {
   });
 }
 registerServiceWorker();
-// Ajuste no Perfil: ativar pede a permissão do navegador na hora.
-function renderNotifySetting() {
-  const box = $('profile-notifications');
-  const status = $('notify-status');
-  if (!box || !status) return;
-  const perm = notifyPermission();
-  box.checked = notifyPrefOn() && perm === 'granted';
-  box.disabled = perm === 'unsupported';
-  status.textContent = perm === 'unsupported'
-    ? 'Este navegador não mostra notificações de site. No celular, abra o ChamaAí no Chrome para ativar. 📣'
-    : perm === 'denied'
-      ? 'As notificações estão bloqueadas para este site. Para liberar: toque no cadeado ao lado do endereço do ChamaAí, abra as permissões do site e permita Notificações. 🔒'
-      : box.checked
-        ? '✅ Ativadas neste aparelho. Você é avisado quando estiver fora do ChamaAí.'
-        : 'Desativadas. Ligue aqui em cima e permita quando o navegador perguntar.';
+// Ajuste no Perfil: BOTÃO grande (não checkbox). O toque no botão é
+// o gesto que faz o navegador mostrar o pedido de permissão; com a
+// permissão já negada o navegador não pergunta de novo, então o
+// botão vira "Tentar de novo" com o passo a passo de desbloqueio.
+function notifyIsOn() {
+  return notifyPrefOn() && notifyPermission() === 'granted';
 }
-async function onNotifyToggle() {
-  const box = $('profile-notifications');
-  if (!box.checked) {
+function renderNotifySetting() {
+  const btn = $('btn-notifications');
+  const status = $('notify-status');
+  const help = $('notify-blocked-help');
+  if (!btn || !status) return;
+  const perm = notifyPermission();
+  const on = notifyIsOn();
+  btn.disabled = perm === 'unsupported';
+  btn.classList.toggle('is-on', on);
+  btn.classList.toggle('primary', !on);
+  if (help) help.classList.toggle('hidden', perm !== 'denied');
+  if (perm === 'unsupported') {
+    btn.textContent = '🔔 Notificações indisponíveis neste navegador';
+    status.textContent = 'Este navegador não mostra notificações de site. No celular, abra o ChamaAí no Chrome para ativar. 📣';
+  } else if (on) {
+    btn.textContent = '✅ Notificações ativadas — tocar para desativar';
+    status.textContent = '✅ Ativadas neste aparelho. Você é avisado quando estiver fora do ChamaAí.';
+  } else if (perm === 'denied') {
+    btn.textContent = '🔄 Tentar de novo';
+    status.textContent = '🔒 Bloqueadas pelo navegador. Siga o passo a passo abaixo para liberar — quando liberar e voltar pra cá, ativa sozinho.';
+  } else if (perm === 'granted') {
+    btn.textContent = '🔔 Ativar notificações';
+    status.textContent = 'Desativadas, mas a permissão já está liberada: é só tocar no botão. 🔔';
+  } else {
+    btn.textContent = '🔔 Ativar notificações';
+    status.textContent = 'Desativadas. Toque no botão e permita quando o navegador perguntar.';
+  }
+}
+async function activateNotifications() {
+  setNotifyPref(true);
+  setNotifyPending(false);
+  renderNotifySetting();
+  toast('🔔 Notificações ativadas!');
+  // Confirmação só depois do service worker pronto; se ele falhar,
+  // showAppNotification cai para o caminho direto.
+  await ensureServiceWorkerReady();
+  showAppNotification('ChamaAí 📣', '🔔 Notificações ativadas! A gente te avisa quando chegar mensagem ou chamada.', { tag: 'chamaai-ativado' });
+}
+function onNotifyButtonClick() {
+  if (!notifySupported()) { renderNotifySetting(); return; }
+  if (notifyIsOn()) {
     setNotifyPref(false);
+    setNotifyPending(false);
     renderNotifySetting();
     toast('Notificações desativadas neste aparelho. 🔕');
     return;
   }
-  if (!notifySupported()) { renderNotifySetting(); return; }
-  let perm = notifyPermission();
-  if (perm === 'default') {
-    try { perm = await Notification.requestPermission(); } catch { perm = notifyPermission(); }
-  }
-  if (perm === 'granted') {
-    setNotifyPref(true);
+  const perm = notifyPermission();
+  if (perm === 'granted') { activateNotifications(); return; }
+  if (perm === 'denied') {
+    // O navegador não pergunta de novo depois de negado: guarda a
+    // intenção (ativa sozinho ao voltar liberado) e mostra o passo
+    // a passo. A permissão é relida a cada toque em "Tentar de novo".
+    setNotifyPending(true);
     renderNotifySetting();
-    toast('🔔 Notificações ativadas!');
-    showAppNotification('ChamaAí 📣', '🔔 Notificações ativadas! A gente te avisa quando chegar mensagem ou chamada.', { tag: 'chamaai-ativado' });
-  } else {
-    setNotifyPref(false);
-    renderNotifySetting(); // mostra como liberar nas configurações
-    toast('Sem permissão, não consigo avisar. Veja a explicação aqui no perfil. 🔒');
+    toast('🔒 Ainda bloqueado. Libere nas permissões do site e volte aqui — ativa sozinho.');
+    const help = $('notify-blocked-help');
+    if (help && help.scrollIntoView) help.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    return;
   }
+  // perm === 'default': pede a permissão DIRETO neste toque, sem
+  // nenhum await antes — é o gesto do usuário que libera o pedido.
+  let request;
+  try { request = Notification.requestPermission(); } catch { request = null; }
+  Promise.resolve(request)
+    .then((result) => {
+      const now = result || notifyPermission();
+      if (now === 'granted') activateNotifications();
+      else {
+        setNotifyPending(true);
+        renderNotifySetting(); // negou agora: mostra o passo a passo
+        toast('Sem permissão, não consigo avisar. Veja o passo a passo aqui no perfil. 🔒');
+      }
+    })
+    .catch(() => { renderNotifySetting(); });
+}
+// Recheca a permissão ao voltar pra aba/foco: se a pessoa liberou
+// nas configurações do navegador, o estado atualiza na hora — e se
+// ela tinha tocado em ativar antes (pendente), ativa sozinho.
+function refreshNotifyPermission() {
+  if (!notifySupported()) return;
+  if (notifyPermission() === 'granted' && notifyPending()) {
+    activateNotifications();
+    return;
+  }
+  renderNotifySetting();
+}
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) refreshNotifyPermission();
+});
+window.addEventListener('focus', refreshNotifyPermission);
+if (navigator.permissions && navigator.permissions.query) {
+  navigator.permissions.query({ name: 'notifications' })
+    .then((st) => { st.onchange = refreshNotifyPermission; })
+    .catch(() => { /* sem Permissions API: vale o visibility/focus */ });
 }
 // Sininho do topo: não lidas + pedidos pendentes, sempre em dia.
 let bellUnread = 0;
@@ -993,7 +1089,7 @@ $('btn-profile').addEventListener('click', () => {
   $('profile-modal').classList.remove('hidden');
 });
 $('btn-profile-close').addEventListener('click', () => $('profile-modal').classList.add('hidden'));
-$('profile-notifications').addEventListener('change', onNotifyToggle);
+$('btn-notifications').addEventListener('click', onNotifyButtonClick);
 // Balãozinho do foguinho: tocar abre a conversa/pedidos do aviso.
 $('flame-alert').addEventListener('click', () => {
   const data = flameAlertData;

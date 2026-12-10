@@ -378,8 +378,18 @@
     <label class="check"><input type="checkbox" id="profile-show-nowplaying"> Mostrar para meus contatos</label>
     <h3>🔔 Notificações</h3>
     <p class="muted">Avisa no aparelho quando chegar mensagem, chamada de vídeo, pedido de contato, chama na música ou missão completa — quando você estiver fora do ChamaAí. Funciona com o app aberto ou em segundo plano; com o navegador totalmente fechado ainda não (isso vem com o aplicativo de verdade). 📣</p>
-    <label class="check"><input type="checkbox" id="profile-notifications"> Ativar notificações neste aparelho</label>
+    <button id="btn-notifications" class="btn primary notify-btn" type="button">🔔 Ativar notificações</button>
     <p id="notify-status" class="muted"></p>
+    <div id="notify-blocked-help" class="notify-help hidden">
+      <strong>🔒 O navegador bloqueou as notificações. Para liberar:</strong>
+      <ol>
+        <li>Toque no ícone ao lado do endereço, lá em cima (🔒 cadeado ou 🔕 sininho cortado).</li>
+        <li>Toque em <strong>Permissões</strong>.</li>
+        <li>Em <strong>Notificações</strong>, escolha <strong>Permitir</strong>.</li>
+        <li>Volte pra cá e toque em <strong>🔄 Tentar de novo</strong>.</li>
+      </ol>
+      <p class="muted">Não achou? Toque nos três pontinhos ⋮ do navegador → Configurações → Configurações do site → Notificações → permita o ChamaAí.</p>
+    </div>
     <h3>🎨 Plano de fundo</h3>
     <p class="muted">Escolha o fundo do seu ChamaAí. Os grátis são pra todo mundo; os Premium chegam com a compra pelo app, em breve. 🔒</p>
     <div id="background-picker" class="background-picker"></div>
