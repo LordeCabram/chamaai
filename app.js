@@ -43,6 +43,8 @@ const state = {
   pendingPhotoEffect: 'none', // efeito já gravado na foto tirada na câmera do álbum
   pendingPhotoMusic: null, // { trackId, title, start, duration } música escolhida pra foto
   photosViewer: null,     // { userId, nickname, photos, index } aberto
+  feed: null,             // { status, items } da página principal 🏠
+  feedType: 'text',       // 'text' | 'poll' no publicar do Início
   contactProfile: null,   // { user, photos } do perfil de contato aberto
   missions: null,         // missões de hoje / nível (GET /api/missions)
   flames: null,           // minhas chamas 🔥 (GET /api/flames/me)
@@ -3357,7 +3359,7 @@ function switchTab(name) {
   $('btn-shop').classList.toggle('active', name === 'shop');
   const btnBase = $('btn-base');
   if (btnBase) btnBase.classList.toggle('active', name === 'base');
-  for (const page of ['contacts', 'radar', 'video', 'conversation', 'photos', 'missions', 'music', 'shop', 'base']) {
+  for (const page of ['home', 'contacts', 'radar', 'video', 'conversation', 'photos', 'missions', 'music', 'shop', 'base']) {
     $('tab-' + page).classList.toggle('hidden', page !== name);
   }
   // Saiu da conversa de texto: mensagem nova volta a contar como não lida.
@@ -3368,7 +3370,188 @@ function switchTab(name) {
   if (name === 'music' && state.me) loadMusicLibrary();
   if (name === 'shop') renderShop();
   if (name === 'base') loadOwnerProfiles();
+  if (name === 'home' && state.me) loadFeed();
 }
+
+
+// ---------- Página principal / feed público 🏠 (wilton, 2026-12-10) ----------
+// Status no topo SÓ pra contato mútuo (como já era); embaixo, feed
+// público de todo mundo: foto da galeria, texto e enquete, com
+// curtir ❤️ e comentar 💬. Vídeo postado ainda não tem caminho:
+// botão honesto "em breve". Foto pública continua nascendo na aba
+// Fotos (galeria) e aparece aqui sozinha.
+function feedStatusHtml(entry) {
+  const u = entry.user;
+  return `<button type="button" class="feed-status-item" data-feed-status="${esc(u.id)}"
+    aria-label="Ver status de ${esc(u.nickname)}">
+    <span class="avatar feed-status-avatar ${levelClass(u)}">${avatarHtml(u)}</span>
+    <span class="feed-status-name">${esc(entry.mine ? 'Você' : u.nickname)}</span>
+  </button>`;
+}
+function feedPollHtml(item) {
+  const total = item.totalVotes || 0;
+  const options = (item.options || []).map((opt, i) => {
+    const pct = total ? Math.round((opt.votes / total) * 100) : 0;
+    const chosen = item.myVote === i;
+    return `<button type="button" class="feed-poll-btn${chosen ? ' chosen' : ''}"
+      data-feed-vote="${esc(item.id)}" data-option="${i}"
+      aria-pressed="${chosen ? 'true' : 'false'}">
+      <span class="feed-poll-bar" style="width:${pct}%"></span>
+      <span class="feed-poll-label">${chosen ? '✅ ' : ''}${esc(opt.label)}</span>
+      <span class="feed-poll-count">${opt.votes} · ${pct}%</span>
+    </button>`;
+  }).join('');
+  return `<div class="feed-poll">${options}
+    <p class="muted">${total} ${total === 1 ? 'voto' : 'votos'} · toque numa opção pra votar</p></div>`;
+}
+function feedItemHtml(item) {
+  const u = item.author || {};
+  const media = item.kind === 'photo' && item.photo
+    ? `<img class="feed-photo" src="${esc(item.photo.image)}" alt="Foto de ${esc(u.nickname || '')}">
+       ${item.photo.music ? `<span class="photo-music-badge">🎵 ${esc(item.photo.music.title)}${item.photo.music.artist ? ' — ' + esc(item.photo.music.artist) : ''}</span>` : ''}
+       ${item.photo.caption ? `<p class="feed-text">${esc(item.photo.caption)}</p>` : ''}`
+    : `<p class="feed-text">${esc(item.text || '')}</p>${item.kind === 'poll' ? feedPollHtml(item) : ''}`;
+  const comments = (item.comments || []).map((c) => `
+    <div class="feed-comment">
+      <span class="avatar mini ${levelClass(c.author)}">${avatarHtml(c.author)}</span>
+      <span class="feed-comment-body">${nameHtml(c.author)} ${esc(c.text)}
+        <span class="muted">${esc(dmTime(c.createdAt))}</span>
+        ${c.mine ? `<button type="button" class="btn small danger" data-feed-del-comment="${esc(c.id)}">Apagar</button>` : ''}
+      </span>
+    </div>`).join('');
+  return `<article class="feed-card" data-feed-item="${esc(item.id)}">
+    <header class="feed-card-head">
+      <button type="button" class="feed-author" data-feed-profile="${esc(u.id || '')}">
+        <span class="avatar ${levelClass(u)}">${avatarHtml(u)}</span>
+        <span class="feed-author-info">${nameHtml(u)}
+          <span class="muted">Nv ${levelOf(u)} ${esc(levelNameOf(u))} · ${esc(dmTime(item.createdAt))}</span>
+        </span>
+      </button>
+      ${item.mine && item.kind !== 'photo'
+        ? `<button type="button" class="btn small danger" data-feed-del-post="${esc(item.id)}">Apagar</button>` : ''}
+    </header>
+    ${media}
+    <div class="row feed-actions">
+      <button type="button" class="btn small${item.likedByMe ? ' primary' : ''}"
+        data-feed-like="${esc(item.id)}" aria-pressed="${item.likedByMe ? 'true' : 'false'}">
+        ${item.likedByMe ? '❤️' : '🤍'} ${item.likesCount || 0}</button>
+      <span class="muted">💬 ${item.commentsCount || 0}</span>
+    </div>
+    <div class="feed-comments">${comments}</div>
+    <form class="row feed-comment-form" data-feed-comment-form="${esc(item.id)}">
+      <input type="text" maxlength="300" placeholder="Comentar…" autocomplete="off" aria-label="Comentar">
+      <button class="btn small primary" type="submit">Enviar</button>
+    </form>
+  </article>`;
+}
+function renderFeed(data) {
+  const statusBox = $('feed-status');
+  const itemsBox = $('feed-items');
+  if (!statusBox || !itemsBox) return;
+  statusBox.innerHTML = data.status && data.status.length
+    ? data.status.map(feedStatusHtml).join('')
+    : '<p class="muted">Nenhum status dos seus contatos agora. 🔒 Status é só pra contato mútuo.</p>';
+  itemsBox.innerHTML = data.items && data.items.length
+    ? data.items.map(feedItemHtml).join('')
+    : '<p class="muted">Nada publicado ainda. Seja a primeira pessoa a chamar atenção! 📣</p>';
+}
+async function loadFeed() {
+  try {
+    const data = await api('/api/feed');
+    state.feed = data;
+    renderFeed(data);
+  } catch (ex) { toast(ex.message); }
+}
+function setFeedType(type) {
+  state.feedType = type === 'poll' ? 'poll' : 'text';
+  document.querySelectorAll('[data-feed-type]').forEach((b) =>
+    b.classList.toggle('primary', b.dataset.feedType === state.feedType));
+  $('feed-poll-options').classList.toggle('hidden', state.feedType !== 'poll');
+  $('feed-text').placeholder = state.feedType === 'poll'
+    ? 'Pergunta da enquete… 📊' : 'Fala aí, liberdade de expressão! 📣';
+}
+document.querySelectorAll('[data-feed-type]').forEach((b) =>
+  b.addEventListener('click', () => setFeedType(b.dataset.feedType)));
+document.querySelector('[data-feed-photo]').addEventListener('click', () => switchTab('photos'));
+document.querySelector('[data-feed-video]').addEventListener('click', () =>
+  toast('🎬 Vídeo postado em breve! Por enquanto foto, texto e enquete. 📣'));
+$('btn-feed-refresh').addEventListener('click', loadFeed);
+$('feed-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const err = $('feed-error');
+  err.classList.add('hidden');
+  const text = $('feed-text').value.trim();
+  const options = state.feedType === 'poll'
+    ? [...document.querySelectorAll('.feed-poll-option')].map((i) => i.value.trim()).filter(Boolean)
+    : undefined;
+  try {
+    await api('/api/feed/posts', { method: 'POST', body: { type: state.feedType, text, options } });
+    $('feed-text').value = '';
+    document.querySelectorAll('.feed-poll-option').forEach((i) => { i.value = ''; });
+    toast('Publicado na página principal! 📣');
+    loadFeed();
+  } catch (ex) {
+    err.textContent = ex.message;
+    err.classList.remove('hidden');
+  }
+});
+$('tab-home').addEventListener('click', async (e) => {
+  const statusBtn = e.target.closest('[data-feed-status]');
+  if (statusBtn) { openPhotosViewer(statusBtn.dataset.feedStatus); return; }
+  const profileBtn = e.target.closest('[data-feed-profile]');
+  if (profileBtn && profileBtn.dataset.feedProfile) {
+    openContactProfile(profileBtn.dataset.feedProfile); return;
+  }
+  const likeBtn = e.target.closest('[data-feed-like]');
+  if (likeBtn) {
+    try {
+      await api(`/api/feed/${encodeURIComponent(likeBtn.dataset.feedLike)}/like`, { method: 'POST', body: {} });
+      loadFeed();
+    } catch (ex) { toast(ex.message); }
+    return;
+  }
+  const voteBtn = e.target.closest('[data-feed-vote]');
+  if (voteBtn) {
+    const postId = voteBtn.dataset.feedVote.replace(/^post:/, '');
+    try {
+      await api(`/api/feed/posts/${encodeURIComponent(postId)}/vote`,
+        { method: 'POST', body: { optionIndex: Number(voteBtn.dataset.option) } });
+      loadFeed();
+    } catch (ex) { toast(ex.message); }
+    return;
+  }
+  const delPost = e.target.closest('[data-feed-del-post]');
+  if (delPost) {
+    const postId = delPost.dataset.feedDelPost.replace(/^post:/, '');
+    try {
+      await api(`/api/feed/posts/${encodeURIComponent(postId)}`, { method: 'DELETE' });
+      toast('Postagem apagada.');
+      loadFeed();
+    } catch (ex) { toast(ex.message); }
+    return;
+  }
+  const delComment = e.target.closest('[data-feed-del-comment]');
+  if (delComment) {
+    try {
+      await api(`/api/feed/comments/${encodeURIComponent(delComment.dataset.feedDelComment)}`, { method: 'DELETE' });
+      loadFeed();
+    } catch (ex) { toast(ex.message); }
+  }
+});
+$('tab-home').addEventListener('submit', async (e) => {
+  const form = e.target.closest('[data-feed-comment-form]');
+  if (!form) return;
+  e.preventDefault();
+  const input = form.querySelector('input');
+  const text = input.value.trim();
+  if (!text) return;
+  try {
+    await api(`/api/feed/${encodeURIComponent(form.dataset.feedCommentForm)}/comments`,
+      { method: 'POST', body: { text } });
+    input.value = '';
+    loadFeed();
+  } catch (ex) { toast(ex.message); }
+});
 
 // ---------- Loja 🛒 ----------
 // Tudo que é pago/premium separado por categoria e com valor, pra
@@ -7647,6 +7830,9 @@ function handleWs(msg) {
       missionNoticeToasts(msg);
       loadMissions();
       loadContacts(); // minha borda/nível em dia
+      break;
+    case 'feed:changed':
+      if (state.me && !$('tab-home').classList.contains('hidden')) loadFeed();
       break;
     case 'photos:changed':
       loadContacts(); // indicador de status na lista

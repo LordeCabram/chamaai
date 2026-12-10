@@ -100,6 +100,43 @@
     <button id="btn-logout" class="btn small danger">Sair</button>
   </header>
 
+  <!-- Página principal / Início 🏠 (wilton, 2026-12-10): status no
+       topo só pra contato mútuo; embaixo o feed público de todo mundo
+       (foto, texto e enquete). Vídeo postado: em breve. -->
+  <div id="tab-home" class="tab-page hidden">
+    <section aria-label="Status dos contatos">
+      <h3>⭕ Status <span class="muted">(só contatos)</span></h3>
+      <div id="feed-status" class="feed-status-row"></div>
+    </section>
+    <section class="feed-composer" aria-label="Publicar no ChamaAí">
+      <h3>📣 Publicar pra todo mundo</h3>
+      <div class="row wrap" role="group" aria-label="Tipo de publicação">
+        <button type="button" class="btn small primary" data-feed-type="text">✍️ Texto</button>
+        <button type="button" class="btn small" data-feed-type="poll">📊 Enquete</button>
+        <button type="button" class="btn small" data-feed-photo>📷 Foto</button>
+        <button type="button" class="btn small" data-feed-video>🎬 Vídeo</button>
+      </div>
+      <form id="feed-form">
+        <textarea id="feed-text" maxlength="500" rows="3"
+          placeholder="Fala aí, liberdade de expressão! 📣"></textarea>
+        <div id="feed-poll-options" class="hidden">
+          <input class="feed-poll-option" type="text" maxlength="80" placeholder="Opção 1">
+          <input class="feed-poll-option" type="text" maxlength="80" placeholder="Opção 2">
+          <input class="feed-poll-option" type="text" maxlength="80" placeholder="Opção 3 (opcional)">
+          <input class="feed-poll-option" type="text" maxlength="80" placeholder="Opção 4 (opcional)">
+        </div>
+        <p id="feed-error" class="error hidden"></p>
+        <button class="btn primary" type="submit">Publicar 📣</button>
+      </form>
+      <p class="muted">Foto pública: poste na aba 📷 Fotos marcando a galeria — ela aparece aqui pra todo mundo. Vídeo postado em breve 🎬.</p>
+    </section>
+    <div class="row feed-head">
+      <h3>🏠 Página principal</h3>
+      <button type="button" class="btn small" id="btn-feed-refresh">🔄 Atualizar</button>
+    </div>
+    <div id="feed-items"></div>
+  </div>
+
   <!-- Contatos -->
   <div id="tab-contacts" class="tab-page">
     <!-- Procurar por nome/apelido (wilton, 2026-12-10): além do e-mail -->
@@ -507,6 +544,9 @@
        organizadas no canto de baixo da tela, botão central de fogo 🔥
        abre Vídeo, Radar e Live. -->
   <nav id="main-tabs" aria-label="Navegação principal">
+    <button data-tab="home" class="tab nav-item" type="button">
+      <span class="nav-icon" aria-hidden="true">🏠</span><span class="nav-label">Início</span>
+    </button>
     <button data-tab="contacts" class="tab nav-item active" type="button">
       <span class="nav-icon" aria-hidden="true">👥</span><span class="nav-label">Contatos</span>
     </button>

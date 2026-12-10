@@ -41,7 +41,7 @@ const STATUSES = ['online', 'ausente', 'ocupado'];
 const NAME_COLORS = ['', 'verde', 'amarelo', 'azul', 'vermelho', 'roxo', 'rosa', 'laranja'];
 
 // ---------- Banco em arquivo JSON (escrita atômica) ----------
-let db = { users: [], friendships: [], blocks: [], reports: [], messages: [], groups: [], groupMessages: [], photos: [], flames: [], follows: [], followRewards: [], scoredFriendPairs: [], photoEffectGrants: {}, fullAccessGrants: {} };
+let db = { users: [], friendships: [], blocks: [], reports: [], messages: [], groups: [], groupMessages: [], photos: [], flames: [], follows: [], followRewards: [], scoredFriendPairs: [], photoEffectGrants: {}, fullAccessGrants: {}, posts: [], feedLikes: [], feedComments: [], pollVotes: [] };
 function loadDb() {
   try {
     fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -62,6 +62,10 @@ function loadDb() {
         groups: listOf(parsed.groups),
         groupMessages: listOf(parsed.groupMessages),
         photos: listOf(parsed.photos),
+        posts: listOf(parsed.posts),
+        feedLikes: listOf(parsed.feedLikes),
+        feedComments: listOf(parsed.feedComments),
+        pollVotes: listOf(parsed.pollVotes),
         flames: listOf(parsed.flames),
         follows: listOf(parsed.follows),
         followRewards: Array.isArray(parsed.followRewards)
@@ -1292,6 +1296,80 @@ function notifyPhotosChanged(ownerId) {
   for (const cid of audience) {
     if (!isBlocked(ownerId, cid)) sendTo(cid, { type: 'photos:changed', userId: ownerId });
   }
+}
+
+// ---------- Página principal / feed público 🏠 (wilton, 2026-12-10) ----------
+// Postagem pública pra todo mundo ver: foto da galeria (já postada),
+// texto e enquete novos. Status de 24h continua SÓ pra contato mútuo
+// (fileira no topo do Início). Bloqueado de qualquer lado não vê nem
+// é visto. Vídeo postado ainda não tem caminho: em breve honesto.
+function feedPosts() { return Array.isArray(db.posts) ? db.posts : []; }
+function feedLikes() { return Array.isArray(db.feedLikes) ? db.feedLikes : []; }
+function feedComments() { return Array.isArray(db.feedComments) ? db.feedComments : []; }
+function pollVotes() { return Array.isArray(db.pollVotes) ? db.pollVotes : []; }
+function broadcastFeedChanged() {
+  for (const uid of online.keys()) sendTo(uid, { type: 'feed:changed' });
+}
+// Item do feed pelo itemKey ('photo:<id>' ou 'post:<id>'), só se quem
+// pede pode ver (público, sem bloqueio). Senão null.
+function feedItemByKey(meId, itemKey) {
+  const key = clean(itemKey, 120);
+  if (key.startsWith('photo:')) {
+    const photo = (Array.isArray(db.photos) ? db.photos : [])
+      .find((p) => p && p.id === key.slice(6));
+    if (!photo || !photo.inGallery || !photoVisible(photo)) return null;
+    const author = userById(photo.ownerId);
+    if (!author || (author.id !== meId && isBlocked(meId, author.id))) return null;
+    return { key, kind: 'photo', photo, author, createdAt: photo.createdAt };
+  }
+  if (key.startsWith('post:')) {
+    const post = feedPosts().find((p) => p && p.id === key.slice(5));
+    if (!post) return null;
+    const author = userById(post.ownerId);
+    if (!author || (author.id !== meId && isBlocked(meId, author.id))) return null;
+    return { key, kind: post.type === 'poll' ? 'poll' : 'text', post, author, createdAt: post.createdAt };
+  }
+  return null;
+}
+function publicFeedItem(meId, item) {
+  const likes = feedLikes().filter((x) => x && x.itemKey === item.key);
+  const comments = feedComments()
+    .filter((x) => x && x.itemKey === item.key)
+    .sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt))
+    .slice(-50)
+    .map((c) => {
+      const author = userById(c.userId);
+      return {
+        id: c.id, text: typeof c.text === 'string' ? c.text : '',
+        createdAt: c.createdAt, mine: c.userId === meId,
+        author: author ? publicProfile(author, false, meId) : null,
+      };
+    })
+    .filter((c) => c.author && !isBlocked(meId, c.author.id));
+  const base = {
+    id: item.key, kind: item.kind, createdAt: item.createdAt,
+    author: publicProfile(item.author, false, meId),
+    mine: item.author.id === meId,
+    likesCount: likes.length,
+    likedByMe: likes.some((x) => x.userId === meId),
+    comments, commentsCount: comments.length,
+  };
+  if (item.kind === 'photo') {
+    return { ...base, photo: publicPhoto(item.photo) };
+  }
+  if (item.kind === 'poll') {
+    const votes = pollVotes().filter((x) => x && x.postId === item.post.id);
+    const options = (Array.isArray(item.post.options) ? item.post.options : [])
+      .map((label, i) => ({
+        label: typeof label === 'string' ? label : '',
+        votes: votes.filter((x) => x.optionIndex === i).length,
+      }));
+    const mine = votes.find((x) => x.userId === meId);
+    return { ...base, text: item.post.text || '', options,
+      totalVotes: votes.length,
+      myVote: mine && Number.isInteger(mine.optionIndex) ? mine.optionIndex : null };
+  }
+  return { ...base, text: item.post.text || '' };
 }
 
 // ---------- Níveis, bordas e missões diárias ----------
@@ -3351,6 +3429,7 @@ app.post('/api/photos', auth, (req, res) => {
   }
   saveDb();
   notifyPhotosChanged(me.id);
+  broadcastFeedChanged();
   res.status(201).json({ photo: publicPhoto(photo) });
 });
 
@@ -3533,6 +3612,141 @@ app.get('/api/followers/me', auth, (req, res) => {
   res.json({ followers, following,
     followersCount: followers.length, followingCount: following.length,
     followerPoints: followerPointsOf(me.id), followerPointsEach: FOLLOWER_POINTS_EACH });
+});
+
+
+// ---------- Feed público 🏠: Início, texto/enquete, curtir/comentar ----------
+app.get('/api/feed', auth, (req, res) => {
+  const me = req.user;
+  // Status no topo: SÓ eu + contatos mútuos aceitos (como já era).
+  const statusOwners = [me, ...contactIdsOf(me.id).map(userById).filter(Boolean)]
+    .filter((u) => u.id === me.id || !isBlocked(me.id, u.id));
+  const status = statusOwners.map((owner) => {
+    const photos = visiblePhotosOf(owner.id)
+      .filter((p) => photoStatusActive(p)).map(publicPhoto);
+    return photos.length ? {
+      user: publicProfile(owner, true, me.id), photos,
+      latestAt: photos[0].createdAt, mine: owner.id === me.id,
+    } : null;
+  }).filter(Boolean)
+    .sort((a, b) => new Date(b.latestAt) - new Date(a.latestAt));
+  // Feed público: fotos da galeria de todo mundo + texto/enquete.
+  const photoItems = (Array.isArray(db.photos) ? db.photos : [])
+    .filter((p) => p && p.inGallery && photoVisible(p))
+    .map((p) => feedItemByKey(me.id, 'photo:' + p.id)).filter(Boolean);
+  const postItems = feedPosts()
+    .map((p) => feedItemByKey(me.id, 'post:' + p.id)).filter(Boolean);
+  const items = [...photoItems, ...postItems]
+    .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+    .slice(0, 60)
+    .map((item) => publicFeedItem(me.id, item));
+  res.json({ ok: true, status, items, videoSoon: true });
+});
+app.post('/api/feed/posts', auth, (req, res) => {
+  const me = req.user;
+  const b = req.body || {};
+  const type = b.type === 'poll' ? 'poll' : 'text';
+  const text = cleanMessageText(b.text).slice(0, 500);
+  if (!text) {
+    return res.status(400).json({ error: type === 'poll'
+      ? 'Escreva a pergunta da enquete. 📊' : 'Escreva alguma coisa pra publicar. 📣' });
+  }
+  let options = null;
+  if (type === 'poll') {
+    const raw = Array.isArray(b.options) ? b.options : [];
+    options = [...new Set(raw.map((o) => clean(o, 80)).filter(Boolean))].slice(0, 4);
+    if (options.length < 2) {
+      return res.status(400).json({ error: 'A enquete precisa de pelo menos 2 opções. 📊' });
+    }
+  }
+  const mine = feedPosts().filter((p) => p && p.ownerId === me.id);
+  if (mine.length >= 200) {
+    return res.status(409).json({ error: 'Limite de postagens atingido. Apague alguma pra publicar outra.' });
+  }
+  const post = { id: id(), ownerId: me.id, type, text, options, createdAt: now() };
+  if (!Array.isArray(db.posts)) db.posts = [];
+  db.posts.push(post);
+  saveDb();
+  broadcastFeedChanged();
+  const item = feedItemByKey(me.id, 'post:' + post.id);
+  res.status(201).json({ ok: true, item: publicFeedItem(me.id, item) });
+});
+app.delete('/api/feed/posts/:postId', auth, (req, res) => {
+  const me = req.user;
+  const post = feedPosts().find((p) => p && p.id === clean(req.params.postId, 60));
+  if (!post || post.ownerId !== me.id) {
+    return res.status(404).json({ error: 'Postagem não encontrada.' });
+  }
+  const key = 'post:' + post.id;
+  db.posts = feedPosts().filter((p) => p.id !== post.id);
+  db.feedLikes = feedLikes().filter((x) => x.itemKey !== key);
+  db.feedComments = feedComments().filter((x) => x.itemKey !== key);
+  db.pollVotes = pollVotes().filter((x) => x.postId !== post.id);
+  saveDb();
+  broadcastFeedChanged();
+  res.json({ ok: true });
+});
+app.post('/api/feed/posts/:postId/vote', auth, (req, res) => {
+  const me = req.user;
+  const item = feedItemByKey(me.id, 'post:' + clean(req.params.postId, 60));
+  if (!item || item.kind !== 'poll') {
+    return res.status(404).json({ error: 'Enquete não encontrada.' });
+  }
+  const optionIndex = Number(req.body && req.body.optionIndex);
+  const total = Array.isArray(item.post.options) ? item.post.options.length : 0;
+  if (!Number.isInteger(optionIndex) || optionIndex < 0 || optionIndex >= total) {
+    return res.status(400).json({ error: 'Opção inválida.' });
+  }
+  if (!Array.isArray(db.pollVotes)) db.pollVotes = [];
+  db.pollVotes = pollVotes().filter((x) => !(x.postId === item.post.id && x.userId === me.id));
+  db.pollVotes.push({ id: id(), postId: item.post.id, userId: me.id, optionIndex, createdAt: now() });
+  saveDb();
+  broadcastFeedChanged();
+  res.json({ ok: true, item: publicFeedItem(me.id, item) });
+});
+app.post('/api/feed/:itemKey/like', auth, (req, res) => {
+  const me = req.user;
+  const item = feedItemByKey(me.id, req.params.itemKey);
+  if (!item) return res.status(404).json({ error: 'Postagem não encontrada.' });
+  if (!Array.isArray(db.feedLikes)) db.feedLikes = [];
+  const existing = feedLikes().find((x) => x.itemKey === item.key && x.userId === me.id);
+  if (existing) {
+    db.feedLikes = feedLikes().filter((x) => x.id !== existing.id);
+  } else {
+    db.feedLikes.push({ id: id(), itemKey: item.key, userId: me.id, createdAt: now() });
+  }
+  saveDb();
+  broadcastFeedChanged();
+  res.json({ ok: true, likedByMe: !existing,
+    likesCount: feedLikes().filter((x) => x.itemKey === item.key).length });
+});
+app.post('/api/feed/:itemKey/comments', auth, (req, res) => {
+  const me = req.user;
+  const item = feedItemByKey(me.id, req.params.itemKey);
+  if (!item) return res.status(404).json({ error: 'Postagem não encontrada.' });
+  const text = cleanMessageText(req.body && req.body.text).slice(0, 300);
+  if (!text) return res.status(400).json({ error: 'Escreva o comentário. 💬' });
+  const mine = feedComments().filter((x) => x && x.itemKey === item.key);
+  if (mine.length >= 200) {
+    return res.status(409).json({ error: 'Muitos comentários nessa postagem.' });
+  }
+  const comment = { id: id(), itemKey: item.key, userId: me.id, text, createdAt: now() };
+  if (!Array.isArray(db.feedComments)) db.feedComments = [];
+  db.feedComments.push(comment);
+  saveDb();
+  broadcastFeedChanged();
+  res.status(201).json({ ok: true, item: publicFeedItem(me.id, item) });
+});
+app.delete('/api/feed/comments/:commentId', auth, (req, res) => {
+  const me = req.user;
+  const comment = feedComments().find((x) => x && x.id === clean(req.params.commentId, 60));
+  if (!comment || comment.userId !== me.id) {
+    return res.status(404).json({ error: 'Comentário não encontrado.' });
+  }
+  db.feedComments = feedComments().filter((x) => x.id !== comment.id);
+  saveDb();
+  broadcastFeedChanged();
+  res.json({ ok: true });
 });
 
 // Apagar uma foto minha.
