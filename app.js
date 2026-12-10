@@ -623,6 +623,7 @@ let audioCtx = null;
 function tone(freq, start, dur, type = 'sine', gain = 0.12) {
   try {
     audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended' && audioCtx.resume) audioCtx.resume().catch(() => {});
     const t = audioCtx.currentTime + start;
     const osc = audioCtx.createOscillator();
     const g = audioCtx.createGain();
@@ -637,6 +638,7 @@ function tone(freq, start, dur, type = 'sine', gain = 0.12) {
 function toneSlide(from, to, start, dur, type = 'sine', gain = 0.1) {
   try {
     audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended' && audioCtx.resume) audioCtx.resume().catch(() => {});
     const t = audioCtx.currentTime + start;
     const osc = audioCtx.createOscillator();
     const g = audioCtx.createGain();
@@ -654,6 +656,7 @@ function toneSlide(from, to, start, dur, type = 'sine', gain = 0.1) {
 function noiseBurst(start, dur, fromFreq, toFreq, gain = 0.08) {
   try {
     audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended' && audioCtx.resume) audioCtx.resume().catch(() => {});
     const t = audioCtx.currentTime + start;
     const len = Math.max(1, Math.floor(audioCtx.sampleRate * dur));
     const buffer = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
@@ -801,6 +804,198 @@ function playNudgeFx() {
   }
   sounds.nudge();
   vibratePattern(NUDGE_VIBRATE);
+}
+
+// ---------- Sons dos itens premium/elite 👑🔊 ----------
+// Pedido do wilton em 2026-12-10: tudo que é prêmio/elite, de design
+// mais pra frente, tem efeito de som de acordo com cada figura, cada
+// um com seu estilo — ao enviar, ao receber e ao tocar pra reproduzir.
+// Quem só vê/reproduz OUVE o som; enviar continua exigindo compra
+// (servidor valida). Heróis, winks e chamar atenção já têm som próprio.
+// Tudo WebAudio gerado na hora, sem arquivo de fora, volume marcante
+// sem estourar; vibração leve combinando (reduced-motion: só 40ms via
+// vibratePattern; sem suporte, sem erro).
+const PREMIUM_EMOJI_SOUNDS = {
+  // 👑 Fanfarra real: trompetes subindo e acorde de coroação.
+  'coroa-dourada': { vibrate: [60, 60, 60, 60, 140], play: () => {
+    [523, 659, 784, 1047].forEach((f, i) => {
+      tone(f, i * .16, .34, 'square', .055);
+      tone(f * 2, i * .16, .3, 'triangle', .04);
+    });
+    [523, 659, 784, 1047].forEach((f) => tone(f, .68, .8, 'triangle', .07));
+    tone(131, .68, .8, 'sine', .12);
+    noiseBurst(.68, .5, 5000, 8000, .03); // brilho do ouro
+  } },
+  // 🔥 Labareda: sopro de chama subindo com estalos.
+  'chama-viva': { vibrate: [90, 60, 90, 60, 160], play: () => {
+    noiseBurst(0, 1.3, 300, 1800, .16);
+    noiseBurst(.2, .9, 700, 2600, .09);
+    toneSlide(130, 460, 0, .8, 'sawtooth', .05);
+    [.08, .3, .52, .76].forEach((start, i) => noiseBurst(start, .06, 2000 + i * 250, 800, .09));
+  } },
+  // 💖 Coração neon: batida dupla com brilho eletrônico.
+  'coracao-neon': { vibrate: [70, 90, 120], play: () => {
+    [0, .42].forEach((start) => {
+      tone(82, start, .22, 'sine', .22); // tum
+      tone(65, start + .17, .26, 'sine', .2); // tum
+      tone(1568, start, .3, 'sine', .045); // brilho neon
+      tone(2093, start + .17, .34, 'sine', .04);
+    });
+  } },
+  // 😂 Gargalhada: ha-ha-ha descendo, cada vez mais rápido.
+  'risada-gigante': { vibrate: [40, 50, 40, 50, 40, 50, 90], play: () => {
+    [880, 830, 784, 740, 698, 659].forEach((f, i) => {
+      toneSlide(f, f * .72, i * .15, .13, 'square', .07);
+      toneSlide(f * 2, f * 1.45, i * .15, .11, 'sawtooth', .03);
+    });
+  } },
+  // ⭐ Brilho de estrela: sininhos cintilando pra cima.
+  'estrela-diamante': { vibrate: [35, 60, 35, 60, 90], play: () => {
+    [1568, 2093, 2637, 3136, 4186].forEach((f, i) => tone(f, i * .13, .7, 'sine', .07));
+    tone(5274, .68, .9, 'sine', .05);
+    noiseBurst(.1, .8, 7000, 10000, .025);
+  } },
+  // 📣 Megafone de ouro: OU, OU, OU! com eco dourado.
+  'megafone-ouro': { vibrate: [100, 80, 100, 80, 180], play: () => {
+    [0, .3, .6].forEach((start, i) => {
+      toneSlide(440 + i * 50, 800 + i * 80, start, .22, 'square', .1);
+      toneSlide(880 + i * 100, 1600 + i * 160, start, .22, 'triangle', .05);
+      tone(2637, start + .05, .3, 'sine', .03); // eco do ouro
+    });
+  } },
+  // ⚽ Gol em chamas: apito, chute e torcida explodindo.
+  'gol-chamas': { vibrate: [50, 60, 160, 60, 160], play: () => {
+    [0, 1, 2, 3, 4, 5].forEach((i) => tone(i % 2 ? 2637 : 2217, i * .035, .045, 'square', .04)); // apito
+    tone(90, .3, .25, 'sine', .22); // chute
+    noiseBurst(.32, 1.2, 600, 2400, .15); // torcida
+    noiseBurst(.45, 1.0, 900, 3000, .1);
+    [784, 988, 1175, 1568].forEach((f, i) => tone(f, .4 + i * .11, .3, 'triangle', .06));
+  } },
+  // 🐱 Gato gold: miado subindo e descendo com sininho.
+  'gato-gold': { vibrate: [60, 80, 110], play: () => {
+    toneSlide(620, 980, 0, .28, 'sawtooth', .045); // mi-
+    toneSlide(980, 540, .28, .42, 'sawtooth', .05); // -au
+    toneSlide(1240, 1960, 0, .28, 'sine', .05);
+    toneSlide(1960, 1080, .28, .42, 'sine', .05);
+    tone(3136, .72, .5, 'sine', .05); // sininho de ouro
+  } },
+};
+// Signos ✨: som místico pelo elemento (fogo/terra/ar/água), com a
+// nota base mudando por signo — cada um tem sua variação própria.
+const SIGNO_ELEMENTS = {
+  aries: 'fogo', leao: 'fogo', sagitario: 'fogo',
+  touro: 'terra', virgem: 'terra', capricornio: 'terra',
+  gemeos: 'ar', libra: 'ar', aquario: 'ar',
+  cancer: 'agua', escorpiao: 'agua', peixes: 'agua',
+};
+const SIGNO_BASE = {
+  aries: 440, touro: 392, gemeos: 494, cancer: 349, leao: 466, virgem: 415,
+  libra: 523, escorpiao: 370, sagitario: 587, capricornio: 330, aquario: 554, peixes: 311,
+};
+function playSignoSound(signoId) {
+  const element = SIGNO_ELEMENTS[signoId];
+  const base = SIGNO_BASE[signoId];
+  if (!element || !base) return false;
+  if (element === 'fogo') { // chama mística subindo
+    noiseBurst(0, 1.0, 350, 1700, .1);
+    [1, 1.5, 2, 3].forEach((m, i) => tone(base * m, i * .15, .55, 'sawtooth', .045));
+    tone(base / 2, 0, 1.0, 'sine', .1);
+  } else if (element === 'terra') { // sino grave da terra
+    [1, 1.5, 2].forEach((m, i) => tone(base * m, i * .22, .9, 'triangle', .09));
+    tone(base / 2, 0, .5, 'sine', .16); // tambor da terra
+    tone(base / 2, .45, .6, 'sine', .13);
+  } else if (element === 'ar') { // arpejo leve soprando
+    [1, 1.25, 1.5, 2, 2.5].forEach((m, i) => tone(base * m, i * .12, .6, 'sine', .06));
+    noiseBurst(0, 1.0, 900, 2200, .04); // brisa
+  } else { // água: ondas deslizando
+    [0, .35, .7].forEach((start, i) => {
+      toneSlide(base * (1 + i * .25), base * (1.5 + i * .25), start, .45, 'sine', .07);
+    });
+    noiseBurst(0, 1.2, 500, 1100, .05); // maré
+    tone(base * 3, .8, .7, 'sine', .04); // gota de cristal
+  }
+  vibratePattern([45, 70, 45, 70, 110]);
+  return true;
+}
+// Pastas pagas de países: boas-vindas curta no estilo da região
+// (sino, tambor ou flauta, tudo original) e a expressão da figurinha
+// muda o desenho da melodia — chorando desce, alegre sobe, beijo estala.
+const COUNTRY_KIT_SOUNDS = {
+  japao: { style: 'sino', base: 880 }, 'japao-menino': { style: 'sino', base: 740 },
+  coreia: { style: 'sino', base: 988 }, 'coreia-menino': { style: 'sino', base: 831 },
+  china: { style: 'sino', base: 784 }, 'china-menino': { style: 'sino', base: 659 },
+  tailandia: { style: 'flauta', base: 698 }, 'tailandia-menino': { style: 'flauta', base: 587 },
+  vietna: { style: 'flauta', base: 740 }, 'vietna-menino': { style: 'flauta', base: 622 },
+  filipinas: { style: 'flauta', base: 831 }, indonesia: { style: 'sino', base: 698 },
+  brasil: { style: 'tambor', base: 523 }, 'brasil-menino': { style: 'tambor', base: 466 },
+  mexico: { style: 'tambor', base: 587 }, chile: { style: 'flauta', base: 659 },
+  eua: { style: 'tambor', base: 659 }, mongolia: { style: 'tambor', base: 392 },
+};
+function playCountrySound(sticker) {
+  const kit = sticker && COUNTRY_KIT_SOUNDS[sticker.kit];
+  if (!kit) return false;
+  const expr = String(sticker.id || '').slice(String(sticker.kit).length + 1);
+  const b = kit.base;
+  // Contorno pela expressão: [multiplicadores da nota base, passo]
+  const contours = {
+    chorando: [[1.25, 1, .84, .71], .2], alegre: [[1, 1.25, 1.5, 2], .11],
+    autoestima: [[1, 1.5, 2, 2], .15], beijo: [[2, 2.5], .18],
+    apaixonada: [[1, 1.25, 1.5], .24], apaixonado: [[1, 1.25, 1.5], .24],
+    brava: [[.71, .67, .71], .16], bravo: [[.71, .67, .71], .16],
+    vergonha: [[1.19, 1.12, 1.19], .2], coracao: [[1, 1.25, 1.5, 2], .18],
+  };
+  const [notes, step] = contours[expr] || [[1, 1.25, 1.5], .15];
+  if (kit.style === 'sino') {
+    notes.forEach((m, i) => {
+      tone(b * m, i * step, .8, 'sine', .08);
+      tone(b * m * 2.76, i * step, .35, 'sine', .025); // harmônico do sino
+    });
+  } else if (kit.style === 'flauta') {
+    notes.forEach((m, i) => toneSlide(b * m * .94, b * m, i * step, step + .22, 'sine', .09));
+    noiseBurst(0, notes.length * step + .3, 1400, 2000, .02); // sopro
+  } else { // tambor de boas-vindas + melodia curta
+    [0, .18, .36, .54].forEach((start, i) => {
+      tone(i % 2 ? 98 : 74, start, .2, 'sine', .18);
+      noiseBurst(start, .06, 900, 400, .06);
+    });
+    notes.forEach((m, i) => tone(b * m, .1 + i * step, .35, 'triangle', .07));
+  }
+  if (expr === 'beijo') { // estalo do beijo no fim
+    noiseBurst(notes.length * step + .05, .07, 2400, 900, .1);
+    tone(1320, notes.length * step + .05, .16, 'sine', .08);
+  }
+  if (expr === 'apaixonada' || expr === 'apaixonado' || expr === 'coracao') {
+    tone(82, 0, .2, 'sine', .14); tone(65, .17, .24, 'sine', .12); // coração
+  }
+  vibratePattern([45, 60, 45, 60, 90]);
+  return true;
+}
+// Toca o som premium do item (emoji premium, signo ou país pago).
+// Herói/wink/chamar atenção já têm efeito próprio — aqui devolve
+// false pra não dobrar. Item comum também devolve false.
+function playPremiumItemSound(kind, itemId) {
+  try {
+    if (kind === 'premium') {
+      const spec = PREMIUM_EMOJI_SOUNDS[itemId];
+      if (!spec) return false;
+      spec.play();
+      vibratePattern(spec.vibrate);
+      return true;
+    }
+    const sticker = stickerById(itemId);
+    if (!sticker || sticker.kit === 'herois') return false;
+    if (sticker.signo) return playSignoSound(sticker.signo);
+    if (sticker.paid) return playCountrySound(sticker);
+    return false;
+  } catch { return false; /* sem som, sem problema */ }
+}
+// Som premium da mensagem recebida (DM ou grupo): quem recebe ouve
+// o estilo da figura na hora, mesmo sem ter comprado.
+function playMessagePremiumSound(message) {
+  if (!message) return false;
+  if (message.type === 'premium-emoji') return playPremiumItemSound('premium', message.premiumEmoji);
+  if (message.type === 'sticker') return playPremiumItemSound('sticker', message.sticker);
+  return false;
 }
 
 // ---------- Utilidades ----------
@@ -2541,8 +2736,10 @@ $('dm-stickers').addEventListener('click', async (e) => {
     const empty = $('dm-box').querySelector('.msg.system');
     if (empty) empty.remove();
     addDmMsg(data.message);
-    // Herói: quem manda também vê o poder em tela cheia.
+    // Herói: quem manda também vê o poder em tela cheia. Item
+    // premium/elite (signo, país pago): quem manda ouve o som dele.
     if (sticker && sticker.kit === 'herois') showHeroEffect(sticker.id);
+    else if (sticker) playPremiumItemSound('sticker', sticker.id);
     loadMissions(); // figurinha conta na missão de conversar
   } catch (ex) { toast(ex.message); }
   btn.disabled = false;
@@ -2578,6 +2775,7 @@ $('dm-premium').addEventListener('click', async (e) => {
     const empty = $('dm-box').querySelector('.msg.system');
     if (empty) empty.remove();
     addDmMsg(data.message);
+    playPremiumItemSound('premium', emoji.id); // som do emoji premium
     loadMissions(); // emoji premium conta na missão de conversar
   } catch (ex) { toast(ex.message); }
   btn.disabled = false;
@@ -2611,7 +2809,10 @@ function showPaidReplay(spec) {
   overlay.classList.remove('hidden');
   clearTimeout(overlay._t);
   overlay._t = setTimeout(() => overlay.classList.add('hidden'), 2600);
+  // Reproduzir também toca o som premium da figura (herói já lança
+  // o poder com som próprio, sem dobrar).
   if (item.kit === 'herois') showHeroEffect(item.id);
+  else playPremiumItemSound(kind, item.id);
 }
 function groupAvatarHtml(g) {
   const fallback = `<span class="avatar-fallback" aria-hidden="true">${esc((g && g.emoji) || '👥')}</span>`;
@@ -3699,7 +3900,7 @@ function handleWs(msg) {
       // estiver. (No histórico, só reproduz quando a pessoa toca.)
       if (liveWink) showWink(liveWink.id);
       else if (liveHero) { if (!showHeroEffect(liveHero.id)) sounds.message(); }
-      else sounds.message();
+      else if (!playMessagePremiumSound(msg.message)) sounds.message();
       break;
     }
     case 'group:message': {
@@ -3734,7 +3935,7 @@ function handleWs(msg) {
       // conversa individual. Pago continua só pra ver, sem copiar.
       if (liveWink) showWink(liveWink.id);
       else if (liveHero) { if (!showHeroEffect(liveHero.id)) sounds.message(); }
-      else sounds.message();
+      else if (!playMessagePremiumSound(msg.message)) sounds.message();
       loadGroups();
       break;
     }
