@@ -424,3 +424,37 @@ body.nudge { animation: nudge .45s ease-in-out 3; }
 }
 .missions-total { font-weight: 800; color: var(--bg1); text-align: center; }
 .level-legend { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 10px; }
+
+/* Músicas do aparelho (player local, arquivos só no celular) */
+#main-tabs { flex-wrap: wrap; }
+#main-tabs .tab { flex: 1 1 30%; font-size: 12px; padding: 9px 2px; }
+#music-player {
+  background: linear-gradient(180deg, #ffffff, #eaf7e2);
+  border: 1px solid #b5df9c; border-radius: 14px;
+  padding: 14px; margin: 10px 0;
+}
+#music-now-title {
+  font-weight: 800; color: var(--bg1); font-size: 17px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.music-progress-row { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
+.music-progress-row span { font-size: 13px; font-weight: 700; color: var(--muted); flex: none; }
+#music-progress { flex: 1; accent-color: #57c84b; height: 28px; }
+.music-controls { justify-content: center; flex-wrap: wrap; }
+.music-play-btn { font-size: 20px; padding: 10px 26px; }
+#music-shuffle[aria-pressed="true"], #music-repeat[aria-pressed="true"] {
+  background: linear-gradient(180deg, #ffe98a, #ffd500); border-color: #d9ae00; color: #4a3800;
+}
+.music-list { list-style: none; margin: 0 0 8px; padding: 0; }
+.music-item {
+  display: flex; gap: 10px; align-items: center;
+  background: #fff; border: 1px solid #d4e9f4; border-radius: 14px;
+  padding: 9px 10px; margin-bottom: 8px;
+}
+.music-item.playing { background: #eef9e6; border-color: #57c84b; }
+.music-item .music-info { flex: 1; min-width: 0; }
+.music-item .music-title {
+  font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.music-item .music-sub { color: var(--muted); font-size: 13px; }
+.music-item .btn { flex: none; }

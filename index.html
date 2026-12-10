@@ -84,6 +84,7 @@
     <button data-tab="video" class="tab">🎥 Vídeo</button>
     <button data-tab="photos" class="tab">📷 Fotos</button>
     <button data-tab="missions" class="tab">🎯 Missões</button>
+    <button data-tab="music" class="tab">🎵 Músicas</button>
   </nav>
 
   <!-- Contatos -->
@@ -180,6 +181,34 @@
       <span class="level-chip lvl-5">Nv 5 Diamante · 1.000</span>
       <span class="level-chip lvl-6">👑 Nv 6 Lenda · 2.500</span>
     </div>
+  </div>
+
+
+  <!-- Músicas do aparelho: ficam só no celular (IndexedDB), nada sobe -->
+  <div id="tab-music" class="tab-page hidden">
+    <label class="btn primary file-btn">🎵 Adicionar músicas do aparelho<input id="input-music" type="file" accept="audio/*" multiple hidden></label>
+    <p class="muted">Suas músicas baixadas, pra ouvir sem fechar o ChamaAí. Elas ficam guardadas <strong>só no seu aparelho</strong> — nenhum arquivo sobe para o servidor. Só o nome da música que você está ouvindo aparece para seus contatos (se você deixar essa opção ligada no perfil). 🔒</p>
+    <p id="music-msg" class="muted"></p>
+
+    <div id="music-player" class="hidden">
+      <div id="music-now-title">Nenhuma música tocando</div>
+      <div class="music-progress-row">
+        <span id="music-time-now">0:00</span>
+        <input id="music-progress" type="range" min="0" max="1000" value="0" step="1" aria-label="Progresso da música">
+        <span id="music-time-total">0:00</span>
+      </div>
+      <div class="row music-controls">
+        <button id="music-prev" class="btn" type="button" aria-label="Música anterior">⏮️</button>
+        <button id="music-play" class="btn primary music-play-btn" type="button" aria-label="Tocar ou pausar">▶️</button>
+        <button id="music-next" class="btn" type="button" aria-label="Próxima música">⏭️</button>
+        <button id="music-shuffle" class="btn small" type="button" aria-pressed="false">🔀 Aleatório</button>
+        <button id="music-repeat" class="btn small" type="button" aria-pressed="false">🔁 Repetir</button>
+      </div>
+    </div>
+
+    <h3>Minha lista</h3>
+    <ul id="music-list" class="music-list"></ul>
+    <p class="muted">Limite: até 100 músicas, 25 MB cada. Se o navegador limpar os dados do site, pode ser preciso escolher as músicas de novo.</p>
   </div>
 
   <!-- Radar -->

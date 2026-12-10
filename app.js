@@ -32,6 +32,15 @@ const state = {
   photoFilter: 'normal',  // filtro escolhido na prévia
   photosViewer: null,     // { userId, nickname, photos, index } aberto
   missions: null,         // missões de hoje / nível (GET /api/missions)
+  music: {                // músicas DO APARELHO (IndexedDB, nada sobe)
+    tracks: [],           // { id, title, name, size, type, addedAt, blob }
+    index: -1,            // faixa atual na lista
+    loaded: false,        // lista já lida do IndexedDB
+    objectUrl: '',        // URL temporária da faixa tocando
+    shuffle: false,
+    repeat: 'off',        // 'off' | 'all' | 'one'
+    nowPlayingTitle: '',  // título que NÓS colocamos no "ouvindo agora"
+  },
 };
 const EMOTICONS = ['😀','😂','😍','😎','😉','😜','😴','😱','🥳','😡','👍','👏','🙏','❤️','💔','🎵','📣','🔥','⭐','🌙','☀️','🍕','⚽','🎮'];
 const AVATAR_EMOJIS = ['📣','😎','🦁','🐼','🦊','🐸','🚀','🎧','⚽','🌟'];
@@ -215,6 +224,7 @@ $('auth-form').addEventListener('submit', async (e) => {
   }
 });
 $('btn-logout').addEventListener('click', () => {
+  pauseMusicForCall('Você saiu: música pausada.');
   endCall(true, false); // libera câmera/microfone antes de sair
   if (state.ws) state.ws.close();
   state.token = ''; state.me = null;
@@ -247,6 +257,7 @@ async function enterApp() {
   connectWs();
   loadContacts();
   loadMissions();
+  loadMusicLibrary(); // músicas guardadas no aparelho (IndexedDB)
   $('radar-toggle').checked = !!state.me.radarOptIn;
   if (state.me.radarOptIn) refreshRadar();
 }
@@ -442,7 +453,7 @@ document.querySelectorAll('#main-tabs .tab').forEach((tab) => {
 });
 function switchTab(name) {
   document.querySelectorAll('#main-tabs .tab').forEach((t) => t.classList.toggle('active', t.dataset.tab === name));
-  for (const page of ['contacts', 'radar', 'video', 'conversation', 'photos', 'missions']) {
+  for (const page of ['contacts', 'radar', 'video', 'conversation', 'photos', 'missions', 'music']) {
     $('tab-' + page).classList.toggle('hidden', page !== name);
   }
   // Saiu da conversa de texto: mensagem nova volta a contar como não lida.
@@ -450,6 +461,7 @@ function switchTab(name) {
   if (name === 'radar' && state.me && state.me.radarOptIn) refreshRadar();
   if (name === 'photos' && state.me) loadMyPhotos();
   if (name === 'missions' && state.me) loadMissions();
+  if (name === 'music' && state.me) loadMusicLibrary();
 }
 
 // ---------- Contatos ----------
@@ -1161,6 +1173,7 @@ function endCall(silent, goToContacts = true) {
   setTimeout(checkForUpdate, 1500); // atualização esperou a chamada acabar
 }
 async function startPeer(partner, initiator) {
+  pauseMusicForCall('🎵 Música pausada para a chamada.');
   const mySeq = state.callSeq;
   state.partner = partner;
   state.inCall = true;
@@ -1289,6 +1302,7 @@ function startTimer() {
 function stopTimer() { if (state.timerInt) clearInterval(state.timerInt); state.timerInt = null; }
 
 async function inviteCall(userId, mode) {
+  pauseMusicForCall('🎵 Música pausada para a chamada.');
   const mySeq = state.callSeq;
   try {
     await ensureLocalStream(); // prévia enquanto toca; liberada se recusar/cancelar
@@ -1308,6 +1322,7 @@ async function inviteCall(userId, mode) {
   }, 45000);
 }
 $('btn-random').addEventListener('click', () => {
+  pauseMusicForCall('🎵 Música pausada para a chamada.');
   // Sem abrir câmera/microfone enquanto procura: só abre ao conectar.
   state.searching = true;
   switchTab('video');
@@ -1341,6 +1356,7 @@ $('btn-camera').addEventListener('click', () => {
   toast(track.enabled ? 'Câmera ligada.' : 'Câmera desligada.');
 });
 $('btn-accept').addEventListener('click', async () => {
+  pauseMusicForCall('🎵 Música pausada para a chamada.');
   $('incoming-call').classList.add('hidden');
   const callId = state.incomingCallId;
   state.incomingCallId = null;
@@ -1474,6 +1490,355 @@ $('emoticons').addEventListener('click', (e) => {
   }
 });
 
+
+// ---------- Músicas do aparelho (player local) ----------
+// As músicas baixadas no celular ficam SÓ no aparelho (IndexedDB):
+// nenhum arquivo de áudio sobe para o servidor. Para o servidor vai
+// apenas o título do "ouvindo agora", como já acontecia no perfil.
+// Trocar de aba dentro do site NÃO para a música; entrar em
+// videochamada PAUSA (não interferir no áudio da chamada).
+const MUSIC_MAX_TRACKS = 100;
+const MUSIC_MAX_BYTES = 25 * 1024 * 1024;        // 25 MB por música
+const MUSIC_MAX_TOTAL = 300 * 1024 * 1024;       // 300 MB no total
+const musicAudio = new Audio();
+musicAudio.preload = 'metadata';
+
+// MUSIC-PURE-START (funções puras, testáveis fora do navegador)
+function cleanTrackTitle(fileName) {
+  let t = String(fileName || 'Música').replace(/\.[a-z0-9]{2,5}$/i, '');
+  t = t.replace(/[_]+/g, ' ').replace(/\s+/g, ' ').trim();
+  t = t.replace(/^\d{1,3}\s*[-–.)]\s*/, ''); // número da faixa no começo
+  return (t || 'Música').slice(0, 120);
+}
+function formatMusicTime(sec) {
+  if (!Number.isFinite(sec) || sec < 0) return '0:00';
+  const m = Math.floor(sec / 60);
+  const s = Math.floor(sec % 60);
+  return m + ':' + String(s).padStart(2, '0');
+}
+// Próxima faixa ao terminar uma música. Retorna -1 para parar.
+function nextTrackIndex(current, count, shuffle, repeat, random) {
+  if (count <= 0) return -1;
+  if (repeat === 'one') return current;
+  if (shuffle) {
+    if (count === 1) return repeat === 'all' ? 0 : -1;
+    let n = current;
+    while (n === current) n = Math.floor((random || Math.random)() * count);
+    return n;
+  }
+  if (current + 1 < count) return current + 1;
+  return repeat === 'all' ? 0 : -1;
+}
+// MUSIC-PURE-END
+
+// --- IndexedDB: guarda os arquivos no aparelho entre aberturas ---
+function musicDb() {
+  return new Promise((resolve, reject) => {
+    if (!window.indexedDB) return reject(new Error('sem IndexedDB'));
+    const req = indexedDB.open('chamaai-music', 1);
+    req.onupgradeneeded = () => {
+      if (!req.result.objectStoreNames.contains('tracks')) {
+        req.result.createObjectStore('tracks', { keyPath: 'id' });
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+async function musicStore(mode, run) {
+  const db = await musicDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('tracks', mode);
+    const store = tx.objectStore('tracks');
+    const req = run(store);
+    tx.oncomplete = () => { db.close(); resolve(req && req.result); };
+    tx.onerror = () => { db.close(); reject(tx.error); };
+    tx.onabort = () => { db.close(); reject(tx.error); };
+  });
+}
+const musicDbAll = () => musicStore('readonly', (st) => st.getAll());
+const musicDbPut = (track) => musicStore('readwrite', (st) => st.put(track));
+const musicDbDelete = (id) => musicStore('readwrite', (st) => st.delete(id));
+
+async function loadMusicLibrary() {
+  if (state.music.loaded) { renderMusicList(); return; }
+  try {
+    const tracks = await musicDbAll();
+    state.music.tracks = (tracks || [])
+      .filter((t) => t && t.blob)
+      .sort((a, b) => (a.addedAt || 0) - (b.addedAt || 0));
+    state.music.loaded = true;
+    try {
+      const prefs = JSON.parse(localStorage.getItem('chamaai_music_prefs') || '{}');
+      state.music.shuffle = !!prefs.shuffle;
+      if (['off', 'all', 'one'].includes(prefs.repeat)) state.music.repeat = prefs.repeat;
+    } catch { /* sem preferência guardada */ }
+  } catch {
+    $('music-msg').textContent =
+      'Este navegador não deixou guardar as músicas no aparelho. Você ainda pode adicionar e ouvir agora, mas ao fechar pode precisar escolher de novo.';
+    state.music.loaded = true;
+  }
+  renderMusicList();
+  renderMusicPlayer();
+}
+function saveMusicPrefs() {
+  try {
+    localStorage.setItem('chamaai_music_prefs',
+      JSON.stringify({ shuffle: state.music.shuffle, repeat: state.music.repeat }));
+  } catch { /* ok */ }
+}
+
+$('input-music').addEventListener('change', async (e) => {
+  const files = [...(e.target.files || [])];
+  e.target.value = ''; // permite escolher os mesmos arquivos de novo
+  if (!files.length) return;
+  await loadMusicLibrary();
+  let added = 0;
+  const skipped = [];
+  let total = state.music.tracks.reduce((sum, t) => sum + (t.size || 0), 0);
+  for (const file of files) {
+    if (state.music.tracks.length >= MUSIC_MAX_TRACKS) {
+      skipped.push('limite de 100 músicas na lista');
+      break;
+    }
+    if (file.size > MUSIC_MAX_BYTES) { skipped.push(`"${file.name}" passa de 25 MB`); continue; }
+    if (total + file.size > MUSIC_MAX_TOTAL) { skipped.push('limite de 300 MB no total'); break; }
+    if (state.music.tracks.some((t) => t.name === file.name && t.size === file.size)) {
+      skipped.push(`"${file.name}" já está na lista`);
+      continue;
+    }
+    const track = {
+      id: 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8),
+      title: cleanTrackTitle(file.name),
+      name: file.name,
+      size: file.size,
+      type: file.type || '',
+      addedAt: Date.now() + added,
+      blob: file,
+    };
+    try { await musicDbPut(track); } catch { /* ouve agora; pode não ficar guardada */ }
+    state.music.tracks.push(track);
+    total += file.size;
+    added += 1;
+  }
+  renderMusicList();
+  $('music-msg').textContent = added
+    ? `🎵 ${added} música(s) adicionada(s), guardada(s) só no seu aparelho.`
+    : 'Nenhuma música adicionada.';
+  if (skipped.length) toast('Não entrou: ' + skipped.slice(0, 2).join('; '));
+});
+
+function renderMusicList() {
+  const list = $('music-list');
+  if (!list) return;
+  if (!state.music.tracks.length) {
+    list.innerHTML = '<li class="muted">Nenhuma música ainda. Toque em "Adicionar músicas do aparelho" e escolha as que você tem baixadas no celular. 🎵</li>';
+    return;
+  }
+  list.innerHTML = state.music.tracks.map((t, i) => {
+    const isCurrent = i === state.music.index;
+    const playing = isCurrent && !musicAudio.paused && !musicAudio.ended;
+    return `<li class="music-item${isCurrent ? ' playing' : ''}">
+      <button type="button" class="btn small" data-music-play="${i}" aria-label="${playing ? 'Pausar' : 'Tocar'} ${esc(t.title)}">${playing ? '⏸️' : '▶️'}</button>
+      <div class="music-info">
+        <div class="music-title">${isCurrent ? '🎵 ' : ''}${esc(t.title)}</div>
+        <div class="music-sub">${(t.size / 1048576).toFixed(1).replace('.', ',')} MB · no aparelho</div>
+      </div>
+      <button type="button" class="btn small danger" data-music-remove="${esc(t.id)}" aria-label="Remover ${esc(t.title)} da lista">Remover</button>
+    </li>`;
+  }).join('');
+}
+$('music-list').addEventListener('click', async (e) => {
+  const playBtn = e.target.closest('[data-music-play]');
+  const removeBtn = e.target.closest('[data-music-remove]');
+  if (playBtn) {
+    const i = Number(playBtn.dataset.musicPlay);
+    if (i === state.music.index && musicAudio.src) toggleMusic();
+    else playTrack(i);
+    return;
+  }
+  if (removeBtn) {
+    const id = removeBtn.dataset.musicRemove;
+    const i = state.music.tracks.findIndex((t) => t.id === id);
+    if (i < 0) return;
+    if (i === state.music.index) stopMusic();
+    state.music.tracks.splice(i, 1);
+    if (state.music.index > i) state.music.index -= 1;
+    try { await musicDbDelete(id); } catch { /* já saiu da lista */ }
+    renderMusicList();
+    renderMusicPlayer();
+    toast('Música removida da lista.');
+  }
+});
+
+function renderMusicPlayer() {
+  const has = state.music.tracks.length > 0;
+  $('music-player').classList.toggle('hidden', !has);
+  const track = state.music.tracks[state.music.index];
+  $('music-now-title').textContent = track
+    ? (musicAudio.paused ? '⏸️ ' : '🎵 ') + track.title
+    : 'Escolha uma música da lista ▶️';
+  $('music-play').textContent = (!musicAudio.paused && !musicAudio.ended) ? '⏸️' : '▶️';
+  const sh = $('music-shuffle');
+  sh.setAttribute('aria-pressed', state.music.shuffle ? 'true' : 'false');
+  const rp = $('music-repeat');
+  rp.setAttribute('aria-pressed', state.music.repeat !== 'off' ? 'true' : 'false');
+  rp.textContent = state.music.repeat === 'one' ? '🔂 Repetir uma'
+    : state.music.repeat === 'all' ? '🔁 Repetir tudo' : '🔁 Repetir';
+  updateMusicProgress();
+}
+function updateMusicProgress() {
+  const dur = musicAudio.duration;
+  $('music-time-now').textContent = formatMusicTime(musicAudio.currentTime);
+  $('music-time-total').textContent = formatMusicTime(dur);
+  if (Number.isFinite(dur) && dur > 0 && document.activeElement !== $('music-progress')) {
+    $('music-progress').value = String(Math.round((musicAudio.currentTime / dur) * 1000));
+  }
+}
+
+// "Ouvindo agora": só o TÍTULO vai para o servidor (como no perfil),
+// e só se a pessoa deixou "Mostrar para meus contatos" ligado.
+let nowPlayingTimer = null;
+function setNowPlayingTitle(title) {
+  if (!state.me || state.me.showNowPlaying === false) return;
+  if (state.music.nowPlayingTitle === title && state.me.nowPlaying === title) return;
+  state.music.nowPlayingTitle = title;
+  state.me.nowPlaying = title;
+  renderMe();
+  clearTimeout(nowPlayingTimer);
+  nowPlayingTimer = setTimeout(() => {
+    api('/api/me', { method: 'PATCH', body: { nowPlaying: title } }).catch(() => {});
+    sendWs({ type: 'presence', status: state.me.status, nowPlaying: title, showNowPlaying: true });
+  }, 400);
+}
+function clearNowPlayingTitle() {
+  // Só limpa se fomos nós que colocamos (não apaga o que a pessoa digitou).
+  if (state.music.nowPlayingTitle && state.me &&
+      state.me.nowPlaying === state.music.nowPlayingTitle) {
+    setNowPlayingTitle('');
+  }
+  state.music.nowPlayingTitle = '';
+}
+
+function playTrack(index) {
+  const track = state.music.tracks[index];
+  if (!track) return;
+  state.music.index = index;
+  if (state.music.objectUrl) URL.revokeObjectURL(state.music.objectUrl);
+  state.music.objectUrl = URL.createObjectURL(track.blob);
+  musicAudio.src = state.music.objectUrl;
+  musicAudio.play().then(() => {
+    setNowPlayingTitle(track.title);
+  }).catch(() => toast('Não consegui tocar essa música neste aparelho.'));
+  if ('mediaSession' in navigator) {
+    try {
+      navigator.mediaSession.metadata = new MediaMetadata({ title: track.title, artist: 'ChamaAí 📣' });
+    } catch { /* ok */ }
+  }
+  renderMusicList();
+  renderMusicPlayer();
+}
+function toggleMusic() {
+  if (state.music.index < 0 || !musicAudio.src) {
+    if (state.music.tracks.length) playTrack(0);
+    return;
+  }
+  if (musicAudio.paused || musicAudio.ended) {
+    const track = state.music.tracks[state.music.index];
+    musicAudio.play().then(() => { if (track) setNowPlayingTitle(track.title); }).catch(() => {});
+  } else {
+    musicAudio.pause();
+    clearNowPlayingTitle();
+  }
+  renderMusicList();
+  renderMusicPlayer();
+}
+function stepMusic(dir) {
+  const count = state.music.tracks.length;
+  if (!count) return;
+  let next;
+  if (dir > 0) {
+    next = state.music.shuffle
+      ? nextTrackIndex(state.music.index, count, true, 'all')
+      : (state.music.index + 1) % count;
+  } else if (musicAudio.currentTime > 3) {
+    musicAudio.currentTime = 0; // voltar = recomeçar a atual, como nos players
+    return;
+  } else {
+    next = (state.music.index - 1 + count) % count;
+  }
+  playTrack(next);
+}
+function stopMusic() {
+  musicAudio.pause();
+  musicAudio.removeAttribute('src');
+  musicAudio.load();
+  if (state.music.objectUrl) URL.revokeObjectURL(state.music.objectUrl);
+  state.music.objectUrl = '';
+  state.music.index = -1;
+  clearNowPlayingTitle();
+}
+// Pausa ao entrar em videochamada (e ao sair da conta): a música do
+// aparelho nunca interfere no áudio da conversa. Não volta sozinha
+// depois — a pessoa toca em ▶️ quando quiser.
+function pauseMusicForCall(message) {
+  if (!musicAudio.paused && !musicAudio.ended) {
+    musicAudio.pause();
+    clearNowPlayingTitle();
+    renderMusicList();
+    renderMusicPlayer();
+    if (message) toast(message);
+  }
+}
+
+$('music-play').addEventListener('click', toggleMusic);
+$('music-next').addEventListener('click', () => stepMusic(1));
+$('music-prev').addEventListener('click', () => stepMusic(-1));
+$('music-shuffle').addEventListener('click', () => {
+  state.music.shuffle = !state.music.shuffle;
+  saveMusicPrefs();
+  renderMusicPlayer();
+  toast(state.music.shuffle ? '🔀 Aleatório ligado.' : 'Aleatório desligado.');
+});
+$('music-repeat').addEventListener('click', () => {
+  state.music.repeat = state.music.repeat === 'off' ? 'all'
+    : state.music.repeat === 'all' ? 'one' : 'off';
+  saveMusicPrefs();
+  renderMusicPlayer();
+});
+$('music-progress').addEventListener('input', (e) => {
+  const dur = musicAudio.duration;
+  if (Number.isFinite(dur) && dur > 0) {
+    musicAudio.currentTime = (Number(e.target.value) / 1000) * dur;
+    updateMusicProgress();
+  }
+});
+musicAudio.addEventListener('timeupdate', updateMusicProgress);
+musicAudio.addEventListener('loadedmetadata', updateMusicProgress);
+musicAudio.addEventListener('play', () => { renderMusicList(); renderMusicPlayer(); });
+musicAudio.addEventListener('pause', () => { renderMusicList(); renderMusicPlayer(); });
+musicAudio.addEventListener('ended', () => {
+  const next = nextTrackIndex(state.music.index, state.music.tracks.length,
+    state.music.shuffle, state.music.repeat);
+  if (next >= 0) playTrack(next);
+  else { clearNowPlayingTitle(); renderMusicList(); renderMusicPlayer(); }
+});
+musicAudio.addEventListener('error', () => {
+  if (state.music.index >= 0) toast('Essa música não tocou neste aparelho. Pulando…');
+  const next = nextTrackIndex(state.music.index, state.music.tracks.length,
+    state.music.shuffle, 'all');
+  if (next >= 0 && next !== state.music.index) playTrack(next);
+  else { stopMusic(); renderMusicList(); renderMusicPlayer(); }
+});
+if ('mediaSession' in navigator) {
+  try {
+    navigator.mediaSession.setActionHandler('play', toggleMusic);
+    navigator.mediaSession.setActionHandler('pause', toggleMusic);
+    navigator.mediaSession.setActionHandler('nexttrack', () => stepMusic(1));
+    navigator.mediaSession.setActionHandler('previoustrack', () => stepMusic(-1));
+  } catch { /* ok */ }
+}
+
 // ---------- Atualização automática ----------
 // O servidor injeta window.CHAMAAI_VERSION (hash do frontend) na página.
 // Se /api/version mostrar outra versão, recarrega UMA vez para pegar a
@@ -1485,6 +1850,7 @@ let updateReloading = false;
 async function checkForUpdate() {
   if (!EMBEDDED_VERSION || updateReloading) return;
   if (state.inCall || state.searching || state.incomingCallId) return;
+  if (!musicAudio.paused && !musicAudio.ended) return; // não cortar a música
   const dm = $('dm-input');
   if (dm && dm.value.trim()) return; // não apagar mensagem digitada
   try {
