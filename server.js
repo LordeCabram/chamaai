@@ -1087,6 +1087,40 @@ function validOnlinePreviewUrl(value) {
     host === 'mzstatic.com' || host.endsWith('.mzstatic.com');
   return appleHost && /\.(m4a|mp3|aac)$/i.test(u.pathname);
 }
+// Capa do álbum online: só imagem https dos domínios da Apple.
+function validOnlineArtworkUrl(value) {
+  if (!value) return true; // capa é opcional
+  if (typeof value !== 'string' || value.length > 600) return false;
+  let u;
+  try { u = new URL(value); } catch { return false; }
+  if (u.protocol !== 'https:') return false;
+  const host = u.hostname.toLowerCase();
+  const appleHost = host === 'itunes.apple.com' || host.endsWith('.itunes.apple.com') ||
+    host === 'mzstatic.com' || host.endsWith('.mzstatic.com');
+  return appleHost && /\.(jpg|jpeg|png|webp)$/i.test(u.pathname);
+}
+const MAX_ONLINE_PLAYLIST = 100; // músicas online salvas por conta
+// Playlist online 🎧 (ideia do wilton, 2026-12-10): a pessoa ouve no
+// modo online, se interessa e adiciona na playlist dela do app. Fica
+// salva NA CONTA (nome/artista/capa/URL da prévia oficial) — nada de
+// música inteira hospedada aqui, toca a prévia oficial de 30s.
+function onlinePlaylistOf(u) {
+  if (!u || !Array.isArray(u.onlinePlaylist)) return [];
+  const seen = new Set();
+  return u.onlinePlaylist.filter((t) => {
+    if (!t || typeof t !== 'object' || !validOnlinePreviewUrl(t.previewUrl)) return false;
+    if (seen.has(t.previewUrl)) return false;
+    seen.add(t.previewUrl);
+    return true;
+  }).slice(0, MAX_ONLINE_PLAYLIST).map((t) => ({
+    id: typeof t.id === 'string' && t.id ? t.id : t.previewUrl,
+    title: clean(t.title, 120) || 'Música',
+    artist: clean(t.artist, 120),
+    artwork: validOnlineArtworkUrl(t.artwork) ? (t.artwork || '') : '',
+    previewUrl: t.previewUrl,
+    addedAt: typeof t.addedAt === 'string' ? t.addedAt : '',
+  }));
+}
 function parsePhotoMusic(raw) {
   if (raw == null) return { music: null };
   if (typeof raw !== 'object' || Array.isArray(raw)) {
@@ -1699,6 +1733,8 @@ function ownProfile(u) {
     // Cliente usa para não mostrar cadeado nenhum (dono e Ana).
     fullAccessUnlocked: hasFullAccess(u),
     invite: invitePayload(u),
+    // Playlist online 🎧: privada, só no próprio perfil.
+    onlinePlaylist: onlinePlaylistOf(u),
     // Data de nascimento é PRIVADA: só no próprio perfil, nunca no público.
     birthDay: u.birthDay || null,
     birthMonth: u.birthMonth || null,
@@ -2048,7 +2084,7 @@ app.post('/api/register', async (req, res) => {
     welcomeBonus: true, missions: null, chosenBorder: null,
     background: DEFAULT_BACKGROUND, ownedBackgrounds: [], ownedPremiumEmojis: [], ownedStickerKits: [], ownedSignos: [], ownedPhotoEffects: [],
     coverPhoto: '', coverBackground: '', ownedCovers: [], flamesSpent: 0,
-    musicTheme: DEFAULT_MUSIC_THEME, ownedMusicThemes: [],
+    musicTheme: DEFAULT_MUSIC_THEME, ownedMusicThemes: [], onlinePlaylist: [],
     cardFrame: DEFAULT_CARD_FRAME, ownedCardFrames: [],
     nameBar: DEFAULT_NAME_BAR, ownedNameBars: [],
     birthDay: birth ? birth.day : null, birthMonth: birth ? birth.month : null,
@@ -3127,6 +3163,53 @@ app.post('/api/covers/exchange', auth, (req, res) => {
     flameBalance: flameBalanceOf(me), flames: flamesReceivedCount(me.id),
     ownedCovers: ownedCoversOf(me), user: ownProfile(me),
   });
+});
+
+// ---------- Playlist online 🎧 ----------
+// Adicionar/remover prévia oficial na playlist da conta. A URL é
+// validada igual à música online da foto (só Apple, https).
+app.get('/api/music/playlist', auth, (req, res) => {
+  res.json({ playlist: onlinePlaylistOf(req.user) });
+});
+app.post('/api/music/playlist', auth, (req, res) => {
+  const me = req.user;
+  const b = req.body || {};
+  if (!validOnlinePreviewUrl(b.previewUrl)) {
+    return res.status(400).json({ error: 'Prévia online inválida. Busque a música de novo. 🌐' });
+  }
+  if (!validOnlineArtworkUrl(b.artwork || '')) {
+    return res.status(400).json({ error: 'Capa da música inválida. Busque de novo. 🎧' });
+  }
+  const playlist = onlinePlaylistOf(me);
+  const existing = playlist.find((t) => t.previewUrl === b.previewUrl);
+  if (existing) {
+    return res.json({ ok: true, already: true, track: existing, playlist });
+  }
+  if (playlist.length >= MAX_ONLINE_PLAYLIST) {
+    return res.status(400).json({ error: `Sua playlist online já tem ${MAX_ONLINE_PLAYLIST} músicas. Remova alguma pra adicionar outra. 🎧` });
+  }
+  const track = {
+    id: id(),
+    title: clean(b.title, 120) || 'Música',
+    artist: clean(b.artist, 120),
+    artwork: b.artwork || '',
+    previewUrl: b.previewUrl,
+    addedAt: now(),
+  };
+  me.onlinePlaylist = [...playlist, track];
+  saveDb();
+  res.status(201).json({ ok: true, already: false, track, playlist: onlinePlaylistOf(me) });
+});
+app.delete('/api/music/playlist/:trackId', auth, (req, res) => {
+  const me = req.user;
+  const playlist = onlinePlaylistOf(me);
+  const next = playlist.filter((t) => t.id !== req.params.trackId);
+  if (next.length === playlist.length) {
+    return res.status(404).json({ error: 'Essa música não está na sua playlist. 🎧' });
+  }
+  me.onlinePlaylist = next;
+  saveDb();
+  res.json({ ok: true, playlist: onlinePlaylistOf(me) });
 });
 
 // ---------- Bloquear / denunciar ----------

@@ -46,7 +46,10 @@ const state = {
     index: -1,            // faixa atual na lista do aparelho
     onlineResults: [],    // prévias oficiais achadas na busca online (fila)
     onlineIndex: -1,      // prévia atual na fila online
-    source: 'device',     // 'device' | 'online' — o que o player está tocando
+    playlist: [],         // playlist online salva na conta 🎧
+    playlistIndex: -1,    // prévia atual na fila da playlist
+    playlistLoaded: false,
+    source: 'device',     // 'device' | 'online' | 'playlist' — o que o player está tocando
     loaded: false,        // lista já lida do IndexedDB
     objectUrl: '',        // URL temporária da faixa tocando
     shuffle: false,
@@ -5985,6 +5988,7 @@ async function searchOnlinePhotoMusic() {
         ${r.artwork ? `<img src="${esc(r.artwork)}" alt="" loading="lazy">` : ''}
         <div class="photo-music-online-meta"><b>🎵 ${esc(r.title)}</b><span class="muted">${esc(r.artist)} · prévia oficial 30s</span></div>
         <button type="button" class="btn small" data-online-preview="${i}">▶️</button>
+        <button type="button" class="btn small" data-online-playlist-add="${i}">${playlistHasTrack(state.music.playlist, r) ? '✅ Playlist' : '➕ Playlist'}</button>
         <button type="button" class="btn small primary" data-online-choose="${i}">Escolher</button>
       </div>`).join('');
   } catch {
@@ -6004,7 +6008,13 @@ $('btn-photo-music-search').addEventListener('click', searchOnlinePhotoMusic);
 $('photo-music-search').addEventListener('keydown', (e) => {
   if (e.key === 'Enter') { e.preventDefault(); searchOnlinePhotoMusic(); }
 });
-$('photo-music-online-results').addEventListener('click', (e) => {
+$('photo-music-online-results').addEventListener('click', async (e) => {
+  const addBtn = e.target.closest('[data-online-playlist-add]');
+  if (addBtn) {
+    const r = photoMusicOnlineResults[Number(addBtn.dataset.onlinePlaylistAdd)];
+    if (r) { await addToOnlinePlaylist(r); addBtn.textContent = '✅ Playlist'; }
+    return;
+  }
   const choose = e.target.closest('[data-online-choose]');
   if (choose) {
     const r = photoMusicOnlineResults[Number(choose.dataset.onlineChoose)];
@@ -7894,6 +7904,11 @@ function onlineNowPlayingTitle(result) {
   const base = result.artist ? result.title + ' — ' + result.artist : result.title;
   return (base + ' 🌐').slice(0, 120);
 }
+// Já está na playlist online? (mesma prévia oficial = mesma música)
+function playlistHasTrack(playlist, result) {
+  return !!(result && Array.isArray(playlist) &&
+    playlist.some((t) => t && t.previewUrl === result.previewUrl));
+}
 // MUSIC-PURE-END
 
 // --- IndexedDB: guarda os arquivos no aparelho entre aberturas ---
@@ -7926,6 +7941,7 @@ const musicDbPut = (track) => musicStore('readwrite', (st) => st.put(track));
 const musicDbDelete = (id) => musicStore('readwrite', (st) => st.delete(id));
 
 async function loadMusicLibrary() {
+  loadOnlinePlaylist();
   if (state.music.loaded) { renderMusicList(); return; }
   try {
     const tracks = await musicDbAll();
@@ -8049,15 +8065,23 @@ function renderMusicPlayer() {
   $('music-player').classList.toggle('playing', !musicAudio.paused && !musicAudio.ended);
   applyMusicThemeVisual();
   const online = state.music.source === 'online'
-    ? state.music.onlineResults[state.music.onlineIndex] : null;
+    ? state.music.onlineResults[state.music.onlineIndex]
+    : state.music.source === 'playlist'
+      ? state.music.playlist[state.music.playlistIndex] : null;
   const track = state.music.source === 'device'
     ? state.music.tracks[state.music.index] : null;
+  const addBtn = $('music-add-playlist');
+  if (addBtn) {
+    addBtn.classList.toggle('hidden', !online);
+    if (online) addBtn.textContent = playlistHasTrack(state.music.playlist, online)
+      ? '✅ Na playlist' : '➕ Playlist';
+  }
   $('music-now-title').textContent = online
     ? (musicAudio.paused ? '⏸️ ' : '🌐🎵 ') + online.title +
       (online.artist ? ' — ' + online.artist : '') + ' · prévia oficial 30s'
     : track
       ? (musicAudio.paused ? '⏸️ ' : '🎵 ') + track.title
-      : (state.music.tracks.length || state.music.onlineResults.length
+      : (state.music.tracks.length || state.music.onlineResults.length || state.music.playlist.length
         ? 'Escolha uma música da lista ▶️' : 'Busque online ou adicione suas músicas 🎵');
   $('music-play').textContent = (!musicAudio.paused && !musicAudio.ended) ? '⏸️' : '▶️';
   const sh = $('music-shuffle');
@@ -8107,6 +8131,7 @@ function playTrack(index) {
   stopPhotoMusic(); // uma música de cada vez
   state.music.source = 'device';
   state.music.onlineIndex = -1;
+  state.music.playlistIndex = -1;
   state.music.index = index;
   if (state.music.objectUrl) URL.revokeObjectURL(state.music.objectUrl);
   state.music.objectUrl = URL.createObjectURL(track.blob);
@@ -8129,6 +8154,7 @@ function playTrack(index) {
 // hospedado aqui; a fila é a lista de resultados da busca e, quando
 // a prévia acaba, toca a próxima (respeita aleatório/repetir).
 function renderOnlineMusicResults() {
+  renderOnlinePlaylist();
   const box = $('music-online-results');
   if (!box) return;
   if (!state.music.onlineResults.length) { box.innerHTML = ''; return; }
@@ -8138,6 +8164,7 @@ function renderOnlineMusicResults() {
     return `<div class="photo-music-online-item music-online-item${isCurrent ? ' playing' : ''}">
       ${r.artwork ? `<img src="${esc(r.artwork)}" alt="" loading="lazy">` : ''}
       <div class="photo-music-online-meta"><b>${isCurrent ? '🌐🎵 ' : '🎵 '}${esc(r.title)}</b><span class="muted">${esc(r.artist)} · prévia oficial 30s</span></div>
+      <button type="button" class="btn small" data-music-playlist-add="${i}" aria-label="Adicionar ${esc(r.title)} na playlist">${playlistHasTrack(state.music.playlist, r) ? '✅ Playlist' : '➕ Playlist'}</button>
       <button type="button" class="btn small${isCurrent ? ' primary' : ''}" data-music-online-play="${i}" aria-label="${playing ? 'Pausar' : 'Tocar prévia de'} ${esc(r.title)}">${playing ? '⏸️' : '▶️'}</button>
     </div>`;
   }).join('');
@@ -8169,6 +8196,7 @@ async function searchOnlineMusic() {
     state.music.onlineResults = results;
     if (state.music.source === 'online') state.music.onlineIndex = -1;
     renderOnlineMusicResults();
+    renderMusicPlayer();
     toast('🌐🎵 Achei! Toque em ▶️ pra ouvir a prévia oficial de 30s.');
   } catch {
     box.innerHTML = '<p class="muted">Não consegui buscar online agora (sem internet ou serviço fora do ar). Tente de novo ou ouça uma música do aparelho aqui embaixo. 📱</p>';
@@ -8181,6 +8209,7 @@ function playOnlineTrack(index) {
   stopPhotoMusicPreview();
   state.music.source = 'online';
   state.music.onlineIndex = index;
+  state.music.playlistIndex = -1;
   state.music.index = -1;
   if (state.music.objectUrl) URL.revokeObjectURL(state.music.objectUrl);
   state.music.objectUrl = '';
@@ -8201,24 +8230,162 @@ function playOnlineTrack(index) {
   renderOnlineMusicResults();
   renderMusicPlayer();
 }
+
+// --- Playlist online 🎧 (ideia do wilton, 2026-12-10) ---
+// Ouviu no modo online e se interessou? ➕ Playlist salva na conta
+// (nome/artista/capa/prévia oficial) e aparece aqui na aba Músicas,
+// tocando em fila. Remover tira da conta. Nada de música inteira.
+async function loadOnlinePlaylist() {
+  if (!state.token) return;
+  if (state.me && Array.isArray(state.me.onlinePlaylist) && !state.music.playlistLoaded) {
+    state.music.playlist = state.me.onlinePlaylist;
+    renderOnlinePlaylist();
+  }
+  try {
+    const data = await api('/api/music/playlist');
+    if (Array.isArray(data.playlist)) {
+      state.music.playlist = data.playlist;
+      state.music.playlistLoaded = true;
+      if (state.me) state.me.onlinePlaylist = data.playlist;
+      renderOnlinePlaylist();
+      renderOnlineMusicResults();
+      renderMusicPlayer();
+    }
+  } catch { /* playlist é bônus: busca/aparelho seguem */ }
+}
+async function addToOnlinePlaylist(result) {
+  if (!result) return false;
+  if (playlistHasTrack(state.music.playlist, result)) {
+    toast('🎧 Essa já está na sua playlist online.');
+    return true;
+  }
+  try {
+    const data = await api('/api/music/playlist', {
+      method: 'POST',
+      body: { title: result.title, artist: result.artist || '',
+        artwork: result.artwork || '', previewUrl: result.previewUrl },
+    });
+    if (Array.isArray(data.playlist)) state.music.playlist = data.playlist;
+    state.music.playlistLoaded = true;
+    if (state.me) state.me.onlinePlaylist = state.music.playlist;
+    renderOnlinePlaylist();
+    renderOnlineMusicResults();
+    renderMusicPlayer();
+    toast(data.already ? '🎧 Essa já estava na sua playlist online.'
+      : `🎧 "${result.title}" entrou na sua playlist online!`);
+    return true;
+  } catch (ex) {
+    toast(ex.message || 'Não consegui salvar na playlist agora. 🎧');
+    return false;
+  }
+}
+async function removeFromOnlinePlaylist(trackId) {
+  const i = state.music.playlist.findIndex((t) => t.id === trackId);
+  if (i < 0) return;
+  const wasCurrent = state.music.source === 'playlist' && i === state.music.playlistIndex;
+  try {
+    const data = await api('/api/music/playlist/' + encodeURIComponent(trackId),
+      { method: 'DELETE' });
+    if (Array.isArray(data.playlist)) state.music.playlist = data.playlist;
+    if (state.me) state.me.onlinePlaylist = state.music.playlist;
+    if (wasCurrent) stopMusic();
+    else if (state.music.playlistIndex > i) state.music.playlistIndex -= 1;
+    renderOnlinePlaylist();
+    renderOnlineMusicResults();
+    renderMusicPlayer();
+    toast('🎧 Música removida da playlist online.');
+  } catch (ex) {
+    toast(ex.message || 'Não consegui remover agora. 🎧');
+  }
+}
+function renderOnlinePlaylist() {
+  const box = $('music-playlist');
+  if (!box) return;
+  if (!state.music.playlist.length) {
+    box.innerHTML = '<p class="muted">Nenhuma música na playlist ainda. Busque online aqui em cima, ouça e toque em <strong>➕ Playlist</strong> pra salvar na sua conta. 🎧</p>';
+    return;
+  }
+  box.innerHTML = state.music.playlist.map((r, i) => {
+    const isCurrent = state.music.source === 'playlist' && i === state.music.playlistIndex;
+    const playing = isCurrent && !musicAudio.paused && !musicAudio.ended;
+    return `<div class="photo-music-online-item music-online-item${isCurrent ? ' playing' : ''}">
+      ${r.artwork ? `<img src="${esc(r.artwork)}" alt="" loading="lazy">` : ''}
+      <div class="photo-music-online-meta"><b>${isCurrent ? '🎧🎵 ' : '🎵 '}${esc(r.title)}</b><span class="muted">${esc(r.artist)} · prévia oficial 30s · na sua conta</span></div>
+      <button type="button" class="btn small danger" data-music-playlist-remove="${esc(r.id)}" aria-label="Remover ${esc(r.title)} da playlist">Remover</button>
+      <button type="button" class="btn small${isCurrent ? ' primary' : ''}" data-music-playlist-play="${i}" aria-label="${playing ? 'Pausar' : 'Tocar prévia de'} ${esc(r.title)}">${playing ? '⏸️' : '▶️'}</button>
+    </div>`;
+  }).join('');
+}
+function playPlaylistTrack(index) {
+  const result = state.music.playlist[index];
+  if (!result) return;
+  stopPhotoMusic();
+  stopPhotoMusicPreview();
+  state.music.source = 'playlist';
+  state.music.playlistIndex = index;
+  state.music.onlineIndex = -1;
+  state.music.index = -1;
+  if (state.music.objectUrl) URL.revokeObjectURL(state.music.objectUrl);
+  state.music.objectUrl = '';
+  musicAudio.src = result.previewUrl;
+  musicAudio.currentTime = 0;
+  musicAudio.play().then(() => {
+    setNowPlayingTitle(onlineNowPlayingTitle(result));
+  }).catch(() => toast('Não consegui tocar a prévia agora (confira a internet). 🌐'));
+  if ('mediaSession' in navigator) {
+    try {
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: result.title, artist: result.artist || 'ChamaAí 📣',
+        artwork: result.artwork ? [{ src: result.artwork }] : [],
+      });
+    } catch { /* ok */ }
+  }
+  renderMusicList();
+  renderOnlineMusicResults();
+  renderMusicPlayer();
+}
+function currentOnlineLike() {
+  if (state.music.source === 'online') return state.music.onlineResults[state.music.onlineIndex] || null;
+  if (state.music.source === 'playlist') return state.music.playlist[state.music.playlistIndex] || null;
+  return null;
+}
 $('btn-music-online-search').addEventListener('click', searchOnlineMusic);
 $('music-online-search').addEventListener('keydown', (e) => {
   if (e.key === 'Enter') { e.preventDefault(); searchOnlineMusic(); }
 });
 $('music-online-results').addEventListener('click', (e) => {
+  const addBtn = e.target.closest('[data-music-playlist-add]');
+  if (addBtn) {
+    const r = state.music.onlineResults[Number(addBtn.dataset.musicPlaylistAdd)];
+    if (r) addToOnlinePlaylist(r);
+    return;
+  }
   const btn = e.target.closest('[data-music-online-play]');
   if (!btn) return;
   const i = Number(btn.dataset.musicOnlinePlay);
   if (state.music.source === 'online' && i === state.music.onlineIndex && musicAudio.src) toggleMusic();
   else playOnlineTrack(i);
 });
+$('music-playlist').addEventListener('click', (e) => {
+  const removeBtn = e.target.closest('[data-music-playlist-remove]');
+  if (removeBtn) { removeFromOnlinePlaylist(removeBtn.dataset.musicPlaylistRemove); return; }
+  const btn = e.target.closest('[data-music-playlist-play]');
+  if (!btn) return;
+  const i = Number(btn.dataset.musicPlaylistPlay);
+  if (state.music.source === 'playlist' && i === state.music.playlistIndex && musicAudio.src) toggleMusic();
+  else playPlaylistTrack(i);
+});
+$('music-add-playlist').addEventListener('click', () => {
+  const current = currentOnlineLike();
+  if (current) addToOnlinePlaylist(current);
+});
 function toggleMusic() {
-  const online = state.music.source === 'online'
-    ? state.music.onlineResults[state.music.onlineIndex] : null;
+  const online = currentOnlineLike();
   const track = state.music.source === 'device'
     ? state.music.tracks[state.music.index] : null;
   if ((!online && !track) || !musicAudio.src) {
-    if (state.music.onlineResults.length) playOnlineTrack(0);
+    if (state.music.playlist.length) playPlaylistTrack(0);
+    else if (state.music.onlineResults.length) playOnlineTrack(0);
     else if (state.music.tracks.length) playTrack(0);
     return;
   }
@@ -8237,9 +8404,12 @@ function toggleMusic() {
 }
 function stepMusic(dir) {
   const online = state.music.source === 'online';
-  const count = online ? state.music.onlineResults.length : state.music.tracks.length;
+  const playlist = state.music.source === 'playlist';
+  const count = playlist ? state.music.playlist.length
+    : online ? state.music.onlineResults.length : state.music.tracks.length;
   if (!count) return;
-  const current = online ? state.music.onlineIndex : state.music.index;
+  const current = playlist ? state.music.playlistIndex
+    : online ? state.music.onlineIndex : state.music.index;
   let next;
   if (dir > 0) {
     next = state.music.shuffle
@@ -8251,7 +8421,8 @@ function stepMusic(dir) {
   } else {
     next = (current - 1 + count) % count;
   }
-  if (online) playOnlineTrack(next); else playTrack(next);
+  if (playlist) playPlaylistTrack(next);
+  else if (online) playOnlineTrack(next); else playTrack(next);
 }
 function stopMusic() {
   musicAudio.pause();
@@ -8261,6 +8432,7 @@ function stopMusic() {
   state.music.objectUrl = '';
   state.music.index = -1;
   state.music.onlineIndex = -1;
+  state.music.playlistIndex = -1;
   state.music.source = 'device';
   clearNowPlayingTitle();
 }
@@ -8313,25 +8485,35 @@ musicAudio.addEventListener('play', () => { renderMusicList(); renderOnlineMusic
 musicAudio.addEventListener('pause', () => { renderMusicList(); renderOnlineMusicResults(); renderMusicPlayer(); });
 musicAudio.addEventListener('ended', () => {
   const online = state.music.source === 'online';
+  const playlist = state.music.source === 'playlist';
   const next = nextTrackIndex(
-    online ? state.music.onlineIndex : state.music.index,
-    online ? state.music.onlineResults.length : state.music.tracks.length,
+    playlist ? state.music.playlistIndex : online ? state.music.onlineIndex : state.music.index,
+    playlist ? state.music.playlist.length : online ? state.music.onlineResults.length : state.music.tracks.length,
     state.music.shuffle, state.music.repeat);
-  if (next >= 0) { if (online) playOnlineTrack(next); else playTrack(next); }
+  if (next >= 0) {
+    if (playlist) playPlaylistTrack(next);
+    else if (online) playOnlineTrack(next); else playTrack(next);
+  }
   else { clearNowPlayingTitle(); renderMusicList(); renderOnlineMusicResults(); renderMusicPlayer(); }
 });
 musicAudio.addEventListener('error', () => {
-  const online = state.music.source === 'online';
-  const current = online ? state.music.onlineIndex : state.music.index;
+  const online = state.music.source === 'online' || state.music.source === 'playlist';
+  const playlist = state.music.source === 'playlist';
+  const current = playlist ? state.music.playlistIndex
+    : online ? state.music.onlineIndex : state.music.index;
   if (current >= 0) {
     toast(online
       ? 'Essa prévia não tocou agora (confira a internet). Pulando… 🌐'
       : 'Essa música não tocou neste aparelho. Pulando…');
   }
   const next = nextTrackIndex(current,
-    online ? state.music.onlineResults.length : state.music.tracks.length,
+    playlist ? state.music.playlist.length
+      : online ? state.music.onlineResults.length : state.music.tracks.length,
     state.music.shuffle, 'all');
-  if (next >= 0 && next !== current) { if (online) playOnlineTrack(next); else playTrack(next); }
+  if (next >= 0 && next !== current) {
+    if (playlist) playPlaylistTrack(next);
+    else if (online) playOnlineTrack(next); else playTrack(next);
+  }
   else { stopMusic(); renderMusicList(); renderOnlineMusicResults(); renderMusicPlayer(); }
 });
 if ('mediaSession' in navigator) {
