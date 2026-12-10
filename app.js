@@ -62,6 +62,50 @@ const WINKS = [
   { id: 'cartao-vermelho', label: 'Cartão vermelho', icon: '🟥', minLevel: 1 },
 ];
 const LEGACY_WINK_KINDS = { '❤️': 'coracao', '😘': 'beijo', '🥳': 'confete', '🔥': 'chama', '⭐': 'confete', '💃': 'confete' };
+// Planos de fundo (pedido do wilton, 2026-12-10): a pessoa escolhe o
+// fundo do app (hoje é tudo azul). Temas ORIGINAIS em CSS/gradientes
+// nossos, inspirados em estilos — nunca imagem/nome/logo de obra com
+// direitos autorais. Grátis para todos; Premium com cadeado e preço de
+// exemplo (compra pelo app em breve, sem cobrança real ainda). O
+// servidor valida a liberação; dono tem tudo liberado.
+const BACKGROUNDS = [
+  { id: 'azul-classico', label: 'Azul clássico', icon: '💙', premium: false },
+  { id: 'verde-amarelo', label: 'Verde e amarelo', icon: '💚', premium: false },
+  { id: 'rosa', label: 'Rosa', icon: '🌸', premium: false },
+  { id: 'preto', label: 'Preto', icon: '🖤', premium: false },
+  { id: 'branco-gelo', label: 'Branco gelo', icon: '🤍', premium: false },
+  { id: 'roxo', label: 'Roxo', icon: '🟣', premium: false },
+  { id: 'vermelho', label: 'Vermelho', icon: '❤️', premium: false },
+  { id: 'laranja-por-do-sol', label: 'Laranja pôr do sol', icon: '🌇', premium: false },
+  { id: 'brasil', label: 'Brasil', icon: '🇧🇷', premium: true, price: 'R$ 4,99' },
+  { id: 'futebol', label: 'Futebol', icon: '⚽', premium: true, price: 'R$ 4,99' },
+  { id: 'ninja', label: 'Ninja', icon: '🥷', premium: true, price: 'R$ 4,99' },
+  { id: 'dragao', label: 'Dragão', icon: '🐉', premium: true, price: 'R$ 4,99' },
+  { id: 'mafia', label: 'Máfia', icon: '🎩', premium: true, price: 'R$ 4,99' },
+  { id: 'neon', label: 'Neon', icon: '💜', premium: true, price: 'R$ 4,99' },
+  { id: 'praia', label: 'Praia', icon: '🏖️', premium: true, price: 'R$ 4,99' },
+  { id: 'floresta', label: 'Floresta', icon: '🌲', premium: true, price: 'R$ 4,99' },
+  { id: 'galaxia', label: 'Galáxia', icon: '🌌', premium: true, price: 'R$ 4,99' },
+  { id: 'fogo', label: 'Fogo', icon: '🔥', premium: true, price: 'R$ 4,99' },
+  { id: 'gelo', label: 'Gelo', icon: '🧊', premium: true, price: 'R$ 4,99' },
+  { id: 'anime-rosa', label: 'Anime rosa', icon: '🎀', premium: true, price: 'R$ 4,99' },
+  { id: 'grafite', label: 'Grafite', icon: '🎨', premium: true, price: 'R$ 4,99' },
+  { id: 'luxo', label: 'Luxo preto e dourado', icon: '🥂', premium: true, price: 'R$ 9,99' },
+  { id: 'carnaval', label: 'Carnaval', icon: '🎭', premium: true, price: 'R$ 4,99' },
+  { id: 'ouro-lenda', label: 'Ouro Lenda', icon: '👑', premium: true, price: 'R$ 9,99' },
+];
+function backgroundById(id) { return BACKGROUNDS.find((b) => b.id === id) || null; }
+function canUseBackground(bg) {
+  if (!bg) return false;
+  if (!bg.premium) return true;
+  const me = state.me;
+  if (!me) return false;
+  return !!me.backgroundsUnlocked
+    || (Array.isArray(me.ownedBackgrounds) && me.ownedBackgrounds.includes(bg.id));
+}
+function applyBackground(id) {
+  document.body.dataset.background = backgroundById(id) ? id : 'azul-classico';
+}
 function winkById(id) {
   if (typeof id !== 'string') return null;
   const key = LEGACY_WINK_KINDS[id] || id;
@@ -302,6 +346,7 @@ $('btn-logout').addEventListener('click', () => {
   state.token = ''; state.me = null;
   state.contacts = []; state.openConversation = null; state.missions = null;
   localStorage.removeItem('chamaai_token');
+  applyBackground('azul-classico');
   $('app').classList.add('hidden');
   $('auth').classList.remove('hidden');
 });
@@ -363,7 +408,9 @@ function renderMe() {
     np.textContent = '🎵 ouvindo: ' + me.nowPlaying;
     np.classList.remove('hidden');
   } else np.classList.add('hidden');
+  applyBackground(me.background);
   renderBorderPicker();
+  renderBackgroundPicker();
 }
 
 // ---------- Minha borda (escolher entre as desbloqueadas) ----------
@@ -407,6 +454,44 @@ $('border-picker').addEventListener('click', async (ev) => {
     toast(value === null
       ? 'Borda automática: ela segue o seu nível. 📣'
       : `Borda ${LEVEL_NAMES[value]} em uso! 📣`);
+  } catch (ex) {
+    toast(ex.message);
+  }
+});
+// ---------- Plano de fundo (grátis + Premium em breve) ----------
+function renderBackgroundPicker() {
+  const box = $('background-picker');
+  if (!box || !state.me) return;
+  const current = backgroundById(state.me.background) ? state.me.background : 'azul-classico';
+  box.innerHTML = BACKGROUNDS.map((bg) => {
+    const locked = !canUseBackground(bg);
+    const sub = locked
+      ? `🔒 Premium · ${bg.price}`
+      : (bg.premium ? 'Premium liberado' : 'Grátis');
+    return `
+    <button type="button" class="background-option${current === bg.id ? ' selected' : ''}${locked ? ' locked' : ''}"
+      data-background="${bg.id}" aria-pressed="${current === bg.id}">
+      <span class="bg-swatch bg-${bg.id}" aria-hidden="true"></span>
+      <span class="background-name">${bg.icon} ${bg.label}</span>
+      <span class="background-sub">${sub}</span>
+    </button>`;
+  }).join('');
+}
+$('background-picker').addEventListener('click', async (ev) => {
+  const btn = ev.target.closest('[data-background]');
+  if (!btn || !state.me) return;
+  const bg = backgroundById(btn.dataset.background);
+  if (!bg) return;
+  if (!canUseBackground(bg)) {
+    // Premium sem liberação: aviso honesto, nada é cobrado nem aplicado.
+    toast(`🔒 Fundo ${bg.label} é Premium (${bg.price}). Em breve, compra pelo app!`);
+    return;
+  }
+  try {
+    const data = await api('/api/me', { method: 'PATCH', body: { background: bg.id } });
+    state.me = { ...state.me, ...data.user };
+    renderMe(); // aplica o fundo e marca o selecionado
+    toast(`Fundo ${bg.label} em uso! 🎨`);
   } catch (ex) {
     toast(ex.message);
   }
@@ -551,6 +636,9 @@ async function loadMissions() {
     state.me.border = data.border;
     state.me.chosenBorder = data.chosenBorder;
     state.me.photoEffectsUnlocked = !!data.photoEffectsUnlocked;
+    if (data.background) state.me.background = data.background;
+    if (Array.isArray(data.ownedBackgrounds)) state.me.ownedBackgrounds = data.ownedBackgrounds;
+    state.me.backgroundsUnlocked = !!data.backgroundsUnlocked;
     renderPhotoEffects();
     renderMe();
     renderBorderPicker();

@@ -666,3 +666,190 @@ body.nudge { animation: nudge .45s ease-in-out 3; }
 .border-option .avatar.border-preview img { width: 100%; height: 100%; object-fit: cover; }
 .border-name { font-size: 12px; font-weight: 800; }
 .border-sub { font-size: 10px; color: #5b6b72; text-align: center; }
+
+/* ---------- Planos de fundo (temas originais em CSS, custo zero) ----------
+   O fundo muda só atrás dos cartões: painéis continuam claros, então
+   texto e leitura não quebram em nenhum tema. A mesma arte aparece na
+   prévia do seletor (.bg-swatch) e no app inteiro (body). */
+body[data-background="azul-classico"], .bg-swatch.bg-azul-classico {
+  background: linear-gradient(160deg, #0b3b4f, #12708c 60%, #1a9aaa);
+}
+body[data-background="verde-amarelo"], .bg-swatch.bg-verde-amarelo {
+  background: linear-gradient(155deg, #07551c 0%, #17a33a 45%, #7ac74f 70%, #ffc400 115%);
+}
+body[data-background="rosa"], .bg-swatch.bg-rosa {
+  background:
+    radial-gradient(circle at 18% 22%, rgba(255,255,255,.35) 0 26px, transparent 27px),
+    radial-gradient(circle at 82% 68%, rgba(255,255,255,.28) 0 34px, transparent 35px),
+    linear-gradient(160deg, #8e2a63, #e7549b 55%, #ffb3d1);
+}
+body[data-background="preto"], .bg-swatch.bg-preto {
+  background: linear-gradient(165deg, #05070a, #141a21 55%, #232d38);
+}
+/* Premium: Brasil — verde, losango amarelo e círculo azul, desenho nosso */
+body[data-background="brasil"], .bg-swatch.bg-brasil {
+  background:
+    radial-gradient(circle at 50% 42%, #1c3fae 0 15vmin, transparent 15.5vmin),
+    linear-gradient(45deg, transparent 42%, rgba(255,212,0,.92) 42% 58%, transparent 58%),
+    linear-gradient(-45deg, transparent 42%, rgba(255,212,0,.92) 42% 58%, transparent 58%),
+    linear-gradient(160deg, #064d1e, #0e8a34 60%, #17a33a);
+}
+/* Premium: Futebol — gramado listrado com círculo do meio-campo */
+body[data-background="futebol"], .bg-swatch.bg-futebol {
+  background:
+    radial-gradient(circle at 50% 46%, transparent 0 17vmin, rgba(255,255,255,.85) 17vmin 17.8vmin, transparent 18.3vmin),
+    linear-gradient(rgba(255,255,255,.85), rgba(255,255,255,.85)) center / 100% 3px no-repeat,
+    repeating-linear-gradient(90deg, #0d7a2e 0 72px, #0a6626 72px 144px);
+}
+/* Premium: Ninja — noite índigo, lua vermelha e faixas diagonais */
+body[data-background="ninja"], .bg-swatch.bg-ninja {
+  background:
+    radial-gradient(circle at 82% 14%, #e0332b 0 11vmin, rgba(224,51,43,.35) 12vmin, transparent 17vmin),
+    repeating-linear-gradient(125deg, rgba(255,255,255,.045) 0 14px, transparent 14px 34px),
+    linear-gradient(165deg, #0b0e2a, #1b2150 55%, #101736);
+}
+/* Premium: Dragão — escamas vermelhas sobre preto */
+body[data-background="dragao"], .bg-swatch.bg-dragao {
+  background:
+    radial-gradient(circle at 50% 0%, rgba(255,140,0,.45), transparent 55%),
+    radial-gradient(circle at 25px 25px, transparent 20px, rgba(224,51,43,.5) 21px 23px, transparent 24px),
+    radial-gradient(circle at 75px 75px, transparent 20px, rgba(224,51,43,.5) 21px 23px, transparent 24px),
+    linear-gradient(165deg, #1a0505, #4a0d0d 60%, #200606);
+  background-size: auto, 100px 100px, 100px 100px, auto;
+}
+/* Premium: Máfia — preto com listras finas e brilho dourado */
+body[data-background="mafia"], .bg-swatch.bg-mafia {
+  background:
+    radial-gradient(90% 60% at 50% 0%, rgba(212,175,55,.4), transparent 60%),
+    repeating-linear-gradient(90deg, rgba(212,175,55,.14) 0 2px, transparent 2px 26px),
+    linear-gradient(165deg, #0a0a0c, #1c1c22 60%, #0d0d10);
+}
+/* Premium: Neon — grade ciano/rosa sobre roxo escuro */
+body[data-background="neon"], .bg-swatch.bg-neon {
+  background:
+    radial-gradient(80% 55% at 50% 0%, rgba(255,0,200,.4), transparent 65%),
+    repeating-linear-gradient(0deg, rgba(0,240,255,.22) 0 2px, transparent 2px 42px),
+    repeating-linear-gradient(90deg, rgba(0,240,255,.22) 0 2px, transparent 2px 42px),
+    linear-gradient(170deg, #12002e, #2b0057 60%, #0d0221);
+}
+/* Premium: Ouro Lenda — ouro brilhando */
+body[data-background="ouro-lenda"], .bg-swatch.bg-ouro-lenda {
+  background:
+    radial-gradient(70% 50% at 30% 12%, rgba(255,255,220,.85), transparent 55%),
+    radial-gradient(60% 45% at 82% 88%, rgba(255,170,0,.65), transparent 60%),
+    linear-gradient(150deg, #8a5a00, #d4af37 40%, #ffe98a 55%, #b8860b 75%, #7a4d00);
+}
+/* Seletor de fundo no perfil: prévia, nome e selo Grátis/Premium */
+.background-picker {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+  margin: 8px 0 4px;
+}
+.background-option {
+  display: flex; flex-direction: column; align-items: center; gap: 3px;
+  background: #fff; border: 2px solid #d4e9f4; border-radius: 14px;
+  padding: 8px 4px; cursor: pointer; font: inherit; color: inherit;
+}
+.background-option.selected { border-color: #1a9e4b; background: #eafff1; }
+.background-option.locked .bg-swatch { filter: saturate(.75) brightness(.92); }
+.bg-swatch {
+  display: block; width: 100%; height: 46px; border-radius: 10px;
+  border: 1px solid rgba(0,0,0,.18);
+}
+.background-name { font-size: 12px; font-weight: 800; text-align: center; }
+.background-sub { font-size: 10px; color: #5b6b72; text-align: center; }
+
+/* Mais temas (wilton pediu 20+): grátis novos */
+body[data-background="branco-gelo"], .bg-swatch.bg-branco-gelo {
+  background: linear-gradient(160deg, #dfeef5, #f7fbfd 55%, #c9e4f2);
+}
+body[data-background="roxo"], .bg-swatch.bg-roxo {
+  background: linear-gradient(160deg, #2a0a4a, #6d28b8 60%, #9b5de5);
+}
+body[data-background="vermelho"], .bg-swatch.bg-vermelho {
+  background: linear-gradient(160deg, #5c0a0a, #c1121f 60%, #e5383b);
+}
+body[data-background="laranja-por-do-sol"], .bg-swatch.bg-laranja-por-do-sol {
+  background:
+    radial-gradient(circle at 50% 78%, #ffd60a 0 12vmin, rgba(255,140,0,.55) 13vmin, transparent 22vmin),
+    linear-gradient(180deg, #3d348b 0%, #b23a8f 38%, #f15a29 68%, #ffb340 100%);
+}
+/* Premium: Praia — céu, mar e areia */
+body[data-background="praia"], .bg-swatch.bg-praia {
+  background:
+    radial-gradient(circle at 85% 12%, #fff3b0 0 8vmin, rgba(255,214,10,.5) 9vmin, transparent 15vmin),
+    linear-gradient(180deg, #4cc9f0 0 42%, #118ab2 42% 72%, #f4e3b2 72% 100%);
+}
+/* Premium: Floresta — verde fundo com copas */
+body[data-background="floresta"], .bg-swatch.bg-floresta {
+  background:
+    radial-gradient(circle at 15% 88%, rgba(46,139,60,.9) 0 16vmin, transparent 17vmin),
+    radial-gradient(circle at 85% 92%, rgba(27,94,40,.95) 0 20vmin, transparent 21vmin),
+    radial-gradient(circle at 55% 98%, rgba(56,160,80,.85) 0 14vmin, transparent 15vmin),
+    linear-gradient(180deg, #0b2e1a, #14532d 60%, #1b6b3a);
+}
+/* Premium: Galáxia — espaço com estrelas */
+body[data-background="galaxia"], .bg-swatch.bg-galaxia {
+  background:
+    radial-gradient(circle at 20% 25%, #fff 0 2px, transparent 3px),
+    radial-gradient(circle at 70% 15%, #fff 0 2px, transparent 3px),
+    radial-gradient(circle at 85% 55%, #cfe8ff 0 2px, transparent 3px),
+    radial-gradient(circle at 35% 70%, #fff 0 2px, transparent 3px),
+    radial-gradient(circle at 60% 85%, #ffe8ff 0 2px, transparent 3px),
+    radial-gradient(70% 50% at 75% 20%, rgba(120,60,255,.55), transparent 65%),
+    radial-gradient(60% 45% at 18% 82%, rgba(0,180,255,.4), transparent 65%),
+    linear-gradient(170deg, #030014, #14003d 60%, #05001f);
+  background-size: 180px 180px, 240px 240px, 200px 200px, 260px 260px, 220px 220px, auto, auto, auto;
+}
+/* Premium: Fogo — chamas subindo */
+body[data-background="fogo"], .bg-swatch.bg-fogo {
+  background:
+    radial-gradient(90% 55% at 50% 108%, #ffd60a 0%, #ff8500 38%, #e5383b 62%, transparent 78%),
+    linear-gradient(180deg, #160202, #3d0603 55%, #6a0f04);
+}
+/* Premium: Gelo — azul cristal com brilhos */
+body[data-background="gelo"], .bg-swatch.bg-gelo {
+  background:
+    radial-gradient(circle at 22% 20%, rgba(255,255,255,.95) 0 3px, transparent 5px),
+    radial-gradient(circle at 78% 38%, rgba(255,255,255,.9) 0 3px, transparent 5px),
+    radial-gradient(circle at 55% 75%, rgba(255,255,255,.85) 0 3px, transparent 5px),
+    linear-gradient(155deg, #a8dadc, #eafcff 45%, #7fc8e8 80%, #457b9d);
+  background-size: 190px 190px, 230px 230px, 210px 210px, auto;
+}
+/* Premium: Anime rosa — rosa pastel com bolinhas e brilho (desenho nosso) */
+body[data-background="anime-rosa"], .bg-swatch.bg-anime-rosa {
+  background:
+    radial-gradient(circle at 18% 18%, rgba(255,255,255,.8) 0 22px, transparent 23px),
+    radial-gradient(circle at 84% 30%, rgba(255,255,255,.6) 0 16px, transparent 17px),
+    radial-gradient(circle at 65% 82%, rgba(255,255,255,.55) 0 26px, transparent 27px),
+    linear-gradient(160deg, #ff8fab, #ffc2d4 55%, #ffe5ec);
+}
+/* Premium: Grafite — muro escuro com spray colorido */
+body[data-background="grafite"], .bg-swatch.bg-grafite {
+  background:
+    radial-gradient(55% 40% at 18% 25%, rgba(0,240,255,.55), transparent 70%),
+    radial-gradient(55% 40% at 85% 35%, rgba(255,0,128,.55), transparent 70%),
+    radial-gradient(60% 45% at 50% 88%, rgba(255,214,10,.5), transparent 70%),
+    repeating-linear-gradient(0deg, rgba(255,255,255,.07) 0 2px, transparent 2px 34px),
+    repeating-linear-gradient(90deg, rgba(255,255,255,.05) 0 2px, transparent 2px 68px),
+    linear-gradient(165deg, #232323, #3a3a3a 60%, #1a1a1a);
+}
+/* Premium: Luxo preto e dourado — faixas douradas sobre preto */
+body[data-background="luxo"], .bg-swatch.bg-luxo {
+  background:
+    linear-gradient(115deg, transparent 38%, rgba(212,175,55,.85) 42%, rgba(255,233,138,.95) 46%, rgba(212,175,55,.85) 50%, transparent 54%),
+    linear-gradient(115deg, transparent 62%, rgba(212,175,55,.5) 65%, transparent 69%),
+    radial-gradient(80% 55% at 50% 0%, rgba(212,175,55,.28), transparent 60%),
+    linear-gradient(165deg, #050505, #171717 60%, #000);
+}
+/* Premium: Carnaval — confete colorido */
+body[data-background="carnaval"], .bg-swatch.bg-carnaval {
+  background:
+    radial-gradient(circle at 15% 20%, #ffd60a 0 7px, transparent 8px),
+    radial-gradient(circle at 80% 15%, #ff5d8f 0 7px, transparent 8px),
+    radial-gradient(circle at 60% 45%, #4cc9f0 0 7px, transparent 8px),
+    radial-gradient(circle at 25% 65%, #80ed99 0 7px, transparent 8px),
+    radial-gradient(circle at 88% 78%, #ffd60a 0 7px, transparent 8px),
+    radial-gradient(circle at 45% 88%, #ff8fab 0 7px, transparent 8px),
+    linear-gradient(160deg, #3a0ca3, #7209b7 55%, #b5179e);
+  background-size: 170px 170px, 210px 210px, 190px 190px, 230px 230px, 200px 200px, 180px 180px, auto;
+}

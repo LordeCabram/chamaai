@@ -267,6 +267,66 @@ function canUsePhotoEffect(user, effect) {
   return levelForPoints(user.points || 0).level >= (effect.minLevel || 1);
 }
 
+// Planos de fundo personalizáveis (pedido do wilton, 2026-12-10): hoje
+// é tudo azul; a pessoa escolhe o fundo do app. Parte grátis e parte
+// PREMIUM (monetização): temas ORIGINAIS inspirados em estilos (Brasil,
+// futebol, ninja, dragão, máfia...), desenhados com CSS/gradientes
+// nossos no cliente. NUNCA imagem, nome ou logo de obra com direitos
+// autorais. Premium ainda não tem cobrança real: aparece com cadeado e
+// preço de exemplo; a estrutura de compra futura é ownedBackgrounds
+// (ids que a conta já comprou). Dono: tudo liberado (regra do dono).
+const BACKGROUNDS = [
+  { id: 'azul-classico', label: 'Azul clássico', premium: false },
+  { id: 'verde-amarelo', label: 'Verde e amarelo', premium: false },
+  { id: 'rosa', label: 'Rosa', premium: false },
+  { id: 'preto', label: 'Preto', premium: false },
+  { id: 'branco-gelo', label: 'Branco gelo', premium: false },
+  { id: 'roxo', label: 'Roxo', premium: false },
+  { id: 'vermelho', label: 'Vermelho', premium: false },
+  { id: 'laranja-por-do-sol', label: 'Laranja pôr do sol', premium: false },
+  { id: 'brasil', label: 'Brasil', premium: true, price: 'R$ 4,99' },
+  { id: 'futebol', label: 'Futebol', premium: true, price: 'R$ 4,99' },
+  { id: 'ninja', label: 'Ninja', premium: true, price: 'R$ 4,99' },
+  { id: 'dragao', label: 'Dragão', premium: true, price: 'R$ 4,99' },
+  { id: 'mafia', label: 'Máfia', premium: true, price: 'R$ 4,99' },
+  { id: 'neon', label: 'Neon', premium: true, price: 'R$ 4,99' },
+  { id: 'praia', label: 'Praia', premium: true, price: 'R$ 4,99' },
+  { id: 'floresta', label: 'Floresta', premium: true, price: 'R$ 4,99' },
+  { id: 'galaxia', label: 'Galáxia', premium: true, price: 'R$ 4,99' },
+  { id: 'fogo', label: 'Fogo', premium: true, price: 'R$ 4,99' },
+  { id: 'gelo', label: 'Gelo', premium: true, price: 'R$ 4,99' },
+  { id: 'anime-rosa', label: 'Anime rosa', premium: true, price: 'R$ 4,99' },
+  { id: 'grafite', label: 'Grafite', premium: true, price: 'R$ 4,99' },
+  { id: 'luxo', label: 'Luxo preto e dourado', premium: true, price: 'R$ 9,99' },
+  { id: 'carnaval', label: 'Carnaval', premium: true, price: 'R$ 4,99' },
+  { id: 'ouro-lenda', label: 'Ouro Lenda', premium: true, price: 'R$ 9,99' },
+];
+const DEFAULT_BACKGROUND = 'azul-classico';
+function backgroundById(id) {
+  return typeof id === 'string' ? (BACKGROUNDS.find((b) => b.id === id) || null) : null;
+}
+// Fundos premium que a conta já tem (compra futura grava aqui).
+// Banco antigo sem o campo, ou com lixo, vira lista vazia.
+function ownedBackgroundsOf(u) {
+  if (!u || !Array.isArray(u.ownedBackgrounds)) return [];
+  return u.ownedBackgrounds.filter((id) => {
+    const bg = backgroundById(id);
+    return !!bg && bg.premium;
+  });
+}
+function canUseBackground(u, bg) {
+  if (!u || !bg) return false;
+  if (!bg.premium) return true; // grátis para todos
+  if (isOwnerAccount(u)) return true; // dono: tudo liberado
+  return ownedBackgroundsOf(u).includes(bg.id);
+}
+// Fundo em uso: o guardado, se válido e liberado; senão o clássico.
+// Banco antigo sem o campo abre normal no azul de sempre.
+function backgroundOf(u) {
+  const bg = u ? backgroundById(u.background) : null;
+  return (bg && canUseBackground(u, bg)) ? bg.id : DEFAULT_BACKGROUND;
+}
+
 function unreadFrom(meId, otherId) {
   if (!Array.isArray(db.messages)) return 0;
   return db.messages.filter((m) => m && m.fromId === otherId && m.toId === meId && !m.read).length;
@@ -427,6 +487,9 @@ function missionsPayload(u) {
     border: borderLevelOf(u),
     chosenBorder: chosenBorderOf(u),
     photoEffectsUnlocked: hasAllPhotoEffects(u),
+    background: backgroundOf(u),
+    ownedBackgrounds: ownedBackgroundsOf(u),
+    backgroundsUnlocked: isOwnerAccount(u),
     pointsToday: d.pointsToday,
     maxPointsToday: MAX_POINTS_PER_DAY,
     missions: MISSIONS.map((m) => ({
@@ -530,6 +593,9 @@ function ownProfile(u) {
     chosenBorder: chosenBorderOf(u),
     // Cliente usa para destravar o seletor de efeitos (dono/Ana/Jó).
     photoEffectsUnlocked: hasAllPhotoEffects(u),
+    background: backgroundOf(u),
+    ownedBackgrounds: ownedBackgroundsOf(u),
+    backgroundsUnlocked: isOwnerAccount(u),
   };
 }
 // Arredonda para ~1 km: guardamos só o suficiente para faixas de distância.
@@ -682,6 +748,7 @@ app.post('/api/register', async (req, res) => {
     nowPlaying: '', showNowPlaying: true,
     radarOptIn: false, lat: null, lng: null, createdAt: now(),
     points: WELCOME_POINTS, welcomeBonus: true, missions: null, chosenBorder: null,
+    background: DEFAULT_BACKGROUND, ownedBackgrounds: [],
     pendingToasts: [{ welcomeBonus: { points: WELCOME_POINTS } }],
   };
   db.users.push(user);
@@ -736,6 +803,21 @@ app.patch('/api/me', auth, (req, res) => {
       return res.status(400).json({ error: 'Borda inválida.' });
     }
   }
+  // Plano de fundo: id do catálogo; premium só com liberação
+  // (dono sempre; compra futura grava em ownedBackgrounds).
+  let pendingBackground;
+  if (b.background !== undefined) {
+    const bg = backgroundById(b.background);
+    if (!bg) {
+      return res.status(400).json({ error: 'Plano de fundo inválido.' });
+    }
+    if (!canUseBackground(u, bg)) {
+      return res.status(403).json({
+        error: `O fundo ${bg.label} é Premium (${bg.price}). A compra pelo app chega em breve! 🔒`,
+      });
+    }
+    pendingBackground = bg.id;
+  }
   if (b.nickname !== undefined) {
     const v = clean(b.nickname, 40);
     if (!v) return res.status(400).json({ error: 'Apelido não pode ficar vazio.' });
@@ -766,6 +848,7 @@ app.patch('/api/me', auth, (req, res) => {
     if (!u.radarOptIn) { u.lat = null; u.lng = null; }
   }
   if (pendingBorder !== undefined) u.chosenBorder = pendingBorder;
+  if (pendingBackground !== undefined) u.background = pendingBackground;
   saveDb();
   broadcastPresence(u.id); // contatos veem a borda nova na hora
   res.json({ user: ownProfile(u) });
