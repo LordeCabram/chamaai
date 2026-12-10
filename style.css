@@ -192,9 +192,12 @@ input[type="text"], input[type="email"], input[type="password"], select {
 .dm-emoji-btn { border-radius: 999px; width: 46px; height: 46px; padding: 0; font-size: 24px; flex: none; }
 #dm-picker { background: #fff; border: 1px solid #d4e9f4; border-radius: 14px; padding: 8px; margin-bottom: 8px; }
 .dm-picker-tabs { display: flex; gap: 8px; margin-bottom: 8px; }
-#dm-emojis { display: flex; flex-wrap: wrap; gap: 2px; max-height: 180px; overflow-y: auto; }
-#dm-emojis button { font-size: 26px; background: none; border: none; cursor: pointer; padding: 5px; border-radius: 10px; }
-#dm-emojis button:active { background: #e6f3fb; }
+/* Categorias de emojis: fileira rolável de lado + grade rolável */
+.dm-emoji-cats { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 4px; scrollbar-width: thin; }
+.dm-emoji-cats .btn { flex: none; white-space: nowrap; }
+#dm-emoji-grid { display: flex; flex-wrap: wrap; gap: 2px; max-height: 170px; overflow-y: auto; }
+#dm-emoji-grid button { font-size: 26px; background: none; border: none; cursor: pointer; padding: 5px; border-radius: 10px; }
+#dm-emoji-grid button:active { background: #e6f3fb; }
 #dm-stickers { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; max-height: 260px; overflow-y: auto; }
 #dm-stickers button { position: relative; background: #f4fbff; border: 1px solid #d4e9f4; border-radius: 14px; cursor: pointer; padding: 4px; }
 #dm-stickers button:active { background: #dff3d2; }

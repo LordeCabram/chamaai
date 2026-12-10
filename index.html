@@ -123,7 +123,16 @@
         <button type="button" class="btn small" data-picker-tab="stickers">📣 Figurinhas</button>
         <button type="button" class="btn small" data-picker-tab="winks">😉 Winks</button>
       </div>
-      <div id="dm-emojis"></div>
+      <div id="dm-emojis">
+        <div class="dm-emoji-cats" role="group" aria-label="Categorias de emojis">
+          <button type="button" class="btn small primary" data-emoji-cat="rostinhos" aria-pressed="true">😀 Rostinhos</button>
+          <button type="button" class="btn small" data-emoji-cat="bichos" aria-pressed="false">🐶 Bichos</button>
+          <button type="button" class="btn small" data-emoji-cat="bandeiras" aria-pressed="false">🚩 Bandeiras</button>
+          <button type="button" class="btn small" data-emoji-cat="simbolos" aria-pressed="false">🔣 Símbolos</button>
+          <button type="button" class="btn small" data-emoji-cat="numeros" aria-pressed="false">🔢 Números</button>
+        </div>
+        <div id="dm-emoji-grid" aria-label="Emojis da categoria"></div>
+      </div>
       <div id="dm-stickers" class="hidden"></div>
       <div id="dm-winks" class="hidden"></div>
     </div>

@@ -67,8 +67,30 @@ function winkById(id) {
   const key = LEGACY_WINK_KINDS[id] || id;
   return WINKS.find((w) => w.id === key) || null;
 }
-// Emojis da conversa (toca e entra no campo de texto)
-const DM_EMOJIS = ['😀','😂','🤣','😍','🥰','😘','😎','😉','😜','🤔','😴','😱','🥳','😡','😢','🙏','👍','👏','💪','❤️','💔','🔥','⭐','🎵','📣','⚽','🎮','🍕','☀️','🌙','✅','👀'];
+// === EMOJIS POR CATEGORIA (início — trecho testável isolado) ===
+// Emojis da conversa por categoria, pedido do wilton em 2026-12-10:
+// bandeiras, bichos, símbolos, números e característicos (rostinhos).
+// Só texto Unicode no cliente, custo zero; tocar insere no campo.
+const DM_EMOJI_CATEGORIES = [
+  { id: 'rostinhos', label: 'Rostinhos', icon: '😀', emojis: '😀 😁 😂 🤣 😃 😄 😅 😆 😉 😊 😋 😎 😍 😘 🥰 😗 😙 😚 🙂 🤗 🤩 🤔 🤨 😐 😑 🙄 😏 😣 😥 😮 🤐 😯 😪 😫 🥱 😴 😌 😛 😜 😝 🤤 😒 😓 😔 😕 🙃 🤑 😲 ☹️ 🙁 😖 😞 😟 😤 😢 😭 😦 😧 😨 😩 🤯 😬 😰 😱 🥵 🥶 😳 🤪 😵 😡 😠 🤬 😷 🤒 🤕 🤢 🤮 🤧 😇 🥳 🥴 🥺 🤠 🤡 🤥 🤫 🤭 🧐 🤓 😈 👿 👹 👺 💀 👻 👽 🤖 💩 🙏 👍 👏 💪 👀'.split(' ') },
+  { id: 'bichos', label: 'Bichos', icon: '🐶', emojis: '🐶 🐱 🐭 🐹 🐰 🦊 🐻 🐼 🐨 🐯 🦁 🐮 🐷 🐸 🐵 🙈 🙉 🙊 🐒 🐔 🐧 🐦 🐤 🦆 🦅 🦉 🦇 🐺 🐗 🐴 🦄 🐝 🐛 🦋 🐌 🐞 🐜 🦟 🦗 🕷️ 🦂 🐢 🐍 🦎 🦖 🦕 🐙 🦑 🦐 🦞 🦀 🐡 🐠 🐟 🐬 🐳 🐋 🦈 🐊 🐅 🐆 🦓 🦍 🦧 🐘 🦛 🦏 🐪 🐫 🦒 🦘 🐃 🐂 🐄 🐎 🐖 🐏 🐑 🦙 🐐 🦌 🐕 🐩 🦮 🐈 🐓 🦃 🦚 🦜 🦢 🦩 🕊️ 🐇 🦝 🦨 🦦 🦥 🐁 🐀 🐿️ 🦔 🐾'.split(' ') },
+  { id: 'bandeiras', label: 'Bandeiras', icon: '🚩', emojis: '🇧🇷 🇵🇹 🇦🇷 🇺🇾 🇵🇾 🇧🇴 🇨🇱 🇵🇪 🇨🇴 🇻🇪 🇲🇽 🇺🇸 🇨🇦 🇬🇧 🇮🇪 🇫🇷 🇪🇸 🇮🇹 🇩🇪 🇳🇱 🇧🇪 🇨🇭 🇦🇹 🇵🇱 🇷🇺 🇺🇦 🇹🇷 🇬🇷 🇸🇪 🇳🇴 🇩🇰 🇫🇮 🇯🇵 🇰🇷 🇨🇳 🇮🇳 🇦🇺 🇳🇿 🇿🇦 🇳🇬 🇪🇬 🇲🇦 🇮🇱 🇸🇦 🇦🇪 🇮🇩 🇹🇭 🇻🇳 🇵🇭 🇲🇾 🇸🇬 🏁 🚩 🏳️ 🏴 🏳️‍🌈 🏴‍☠️'.split(' ') },
+  { id: 'simbolos', label: 'Símbolos', icon: '🔣', emojis: '❤️ 🧡 💛 💚 💙 💜 🖤 🤍 🤎 💔 ❣️ 💕 💞 💓 💗 💖 💘 💝 💟 ⭐ 🌟 ✨ ⚡ 🔥 💧 🌈 ☀️ 🌙 ☁️ ❄️ ☃️ ⛄ 🎵 🎶 ♠ ♥ ♦ ♣ ☮️ ✝️ ☪️ 🕉️ ☸️ ✡️ 🔯 🕎 ☯️ ☦️ 🛐 ⛎ ♈ ♉ ♊ ♋ ♌ ♍ ♎ ♏ ♐ ♑ ♒ ♓ 🆔 ⚛️ ☢️ ☣️ 📴 📳 ✴️ 🆚 💮 🈴 🈵 🈹 🈲 🅰️ 🅱️ 🆎 🆑 🅾️ 🆘 ❌ ⭕ 🛑 ⛔ 📛 🚫 💯 💢 ♨️ 🚷 🚯 🚳 🚱 🔞 📵 🚭 ❗ ❕ ❓ ❔ ‼️ ⁉️ 🔅 🔆 〽️ ⚠️ 🚸 🔱 ⚜️ 🔰 ♻️ ✅ 💹 ❇️ ✳️ ❎ 🌐 💠 Ⓜ️ 🌀 💤 🏧 🚾 ♿ 🅿️ 🛂 🛃 🛄 🛅 🚹 🚺 🚼 ⚧️ 🚻 🚮 🎦 📶 🔣 ℹ️ 🔤 🔡 🔠 🆖 🆗 🆙 🆒 🆕 🆓 ➕ ➖ ➗ ✖️ 🟰 ♾️ 💲 💱 ™️ ©️ ®️'.split(' ') },
+  { id: 'numeros', label: 'Números', icon: '🔢', emojis: '0️⃣ 1️⃣ 2️⃣ 3️⃣ 4️⃣ 5️⃣ 6️⃣ 7️⃣ 8️⃣ 9️⃣ 🔟 #️⃣ *️⃣ 🔢 ① ② ③ ④ ⑤ ⑥ ⑦ ⑧ ⑨ ⑩ ½ ¼ ¾ 🕐 🕑 🕒 🕓 🕔 🕕 🕖 🕗 🕘 🕙 🕚 🕛 🕜 🕝 🕞 🕟 🕠 🕡 🕢 🕣 🕤 🕥 🕦 🕧'.split(' ') },
+];
+function dmEmojiCategory(id) {
+  return DM_EMOJI_CATEGORIES.find((c) => c.id === id) || DM_EMOJI_CATEGORIES[0];
+}
+// Acrescenta o emoji ao texto sem passar do limite e sem cortar um
+// emoji no meio (par substituto) quando o campo está quase cheio.
+function appendDmEmoji(text, emoji, maxLen) {
+  const base = typeof text === 'string' ? text : '';
+  const add = typeof emoji === 'string' ? emoji : '';
+  const limit = Number.isFinite(maxLen) && maxLen > 0 ? maxLen : 2000;
+  if (!add || base.length + add.length > limit) return base.slice(0, limit);
+  return base + add;
+}
+// === EMOJIS POR CATEGORIA (fim) ===
 // Kit de boas-vindas do ChamaNego: liberado para todo mundo. Kits futuros
 // por nível/pagos entram aqui com minLevel maior (dono sempre liberado).
 const STICKERS = [
@@ -858,9 +880,22 @@ $('dm-form').addEventListener('submit', async (e) => {
   }
 });
 
-// Painel 😀 da conversa: emojis entram no campo; figurinha envia na hora.
-$('dm-emojis').innerHTML = DM_EMOJIS.map((e) =>
-  `<button type="button" data-dm-emoji="${e}" aria-label="Emoji ${e}">${e}</button>`).join('');
+// Painel 😀 da conversa: emojis por categoria entram no campo;
+// figurinha e wink enviam na hora.
+let dmEmojiCat = 'rostinhos';
+function renderDmEmojis() {
+  const cat = dmEmojiCategory(dmEmojiCat);
+  dmEmojiCat = cat.id;
+  document.querySelectorAll('[data-emoji-cat]').forEach((b) => {
+    const active = b.dataset.emojiCat === cat.id;
+    b.classList.toggle('primary', active);
+    b.setAttribute('aria-pressed', active ? 'true' : 'false');
+  });
+  $('dm-emoji-grid').innerHTML = cat.emojis.map((e) =>
+    `<button type="button" data-dm-emoji="${e}" aria-label="Emoji ${e}">${e}</button>`).join('');
+  $('dm-emoji-grid').scrollTop = 0;
+}
+renderDmEmojis();
 function renderDmStickers() {
   $('dm-stickers').innerHTML = STICKERS.map((s) => {
   const locked = levelOf(state.me) < (s.minLevel || 1);
@@ -896,10 +931,12 @@ $('dm-emoji-btn').addEventListener('click', () => {
 document.querySelectorAll('[data-picker-tab]').forEach((b) =>
   b.addEventListener('click', () => setDmPickerTab(b.dataset.pickerTab)));
 $('dm-emojis').addEventListener('click', (e) => {
+  const catBtn = e.target.closest('[data-emoji-cat]');
+  if (catBtn) { dmEmojiCat = catBtn.dataset.emojiCat; renderDmEmojis(); return; }
   const btn = e.target.closest('[data-dm-emoji]');
   if (!btn) return;
   const input = $('dm-input');
-  input.value = (input.value + btn.dataset.dmEmoji).slice(0, 2000);
+  input.value = appendDmEmoji(input.value, btn.dataset.dmEmoji, 2000);
   input.focus();
 });
 $('dm-stickers').addEventListener('click', async (e) => {
