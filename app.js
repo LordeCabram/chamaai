@@ -33,6 +33,7 @@ const state = {
   photoFilter: 'normal',  // filtro escolhido na prévia
   photoEffect: 'none',    // efeito escolhido na prévia (PHOTO_EFFECTS)
   photosViewer: null,     // { userId, nickname, photos, index } aberto
+  contactProfile: null,   // { user, photos } do perfil de contato aberto
   missions: null,         // missões de hoje / nível (GET /api/missions)
   flames: null,           // minhas chamas 🔥 (GET /api/flames/me)
   music: {                // músicas DO APARELHO (IndexedDB, nada sobe)
@@ -1970,11 +1971,11 @@ function personHtml(p, actionsHtml, subExtra = '', showNowPlaying = false, compa
     (p.nowPlaying
       ? ` <button type="button" class="btn small flame-btn" data-flame="${p.id}" aria-label="Dar chama na música de ${esc(p.nickname)}">🔥 Curtir música</button>`
       : '') + `</div>` : '';
-  // Contato aceito: tocar na foto/nome abre galeria + status dele.
-  // Anel colorido = tem status de 24h no ar.
-  const photoAttr = showPhotos ? ` data-photos="${p.id}" title="Ver fotos" role="button"` : '';
+  // Contato aceito: tocar na foto/nome abre o PERFIL dele (foto grande,
+  // frase, nível, ouvindo agora, signo e fotos). Anel = status no ar.
+  const photoAttr = showPhotos ? ` data-profile="${p.id}" title="Ver perfil" role="button"` : '';
   const photoLine = showPhotos && (p.hasStatus || p.photoCount)
-    ? `<div class="sub photo-line">${p.hasStatus ? '📷 Status novo — toque para ver' : '📷 Toque para ver as fotos'}</div>` : '';
+    ? `<div class="sub photo-line">${p.hasStatus ? '📷 Status novo — toque para ver o perfil' : '📷 Toque para ver o perfil e as fotos'}</div>` : '';
   return `<li class="person">
     <div class="avatar ${levelClass(p)}${showPhotos && p.hasStatus ? ' has-status' : ''}${showPhotos ? ' clickable' : ''}"${photoAttr}>${avatarHtml(p)}</div>
     <div class="info${showPhotos ? ' clickable' : ''}"${photoAttr}>
@@ -2121,7 +2122,7 @@ document.addEventListener('click', async (e) => {
   const remove = e.target.closest('[data-remove]');
   const call = e.target.closest('[data-call]');
   const message = e.target.closest('[data-message]');
-  const photos = e.target.closest('[data-photos]');
+  const profile = e.target.closest('[data-profile]');
   const delPhoto = e.target.closest('[data-delete-photo]');
   const flame = e.target.closest('[data-flame]');
   try {
@@ -2132,7 +2133,7 @@ document.addEventListener('click', async (e) => {
     if (e.target.closest('[data-reload-contacts]')) loadContacts();
     if (call) inviteCall(call.dataset.call, 'direct');
     if (message) openConversation(message.dataset.message);
-    if (photos) openPhotosViewer(photos.dataset.photos);
+    if (profile) openContactProfile(profile.dataset.profile);
     if (delPhoto) {
       await api(`/api/photos/${delPhoto.dataset.deletePhoto}`, { method: 'DELETE' });
       toast('Foto apagada.');
@@ -2890,12 +2891,94 @@ $('btn-photo-publish').addEventListener('click', async () => {
     $('btn-photo-publish').disabled = false;
   }
 });
-// Ver fotos de um contato (galeria + status vigente), com anterior/próxima.
-async function openPhotosViewer(userId) {
+// Perfil do contato (ideia do wilton, 2026-12-10): clicar no nome/foto
+// nos contatos abre o perfil completo — foto grande com borda, apelido,
+// frase, nível, status, ouvindo agora com 🔥, signo (só o signo, nunca
+// a data) e as fotos da galeria/status navegáveis. Só contato mútuo
+// aceito: o servidor recusa pendente/estranho com 403.
+async function openContactProfile(userId) {
   try {
-    const data = await api(`/api/photos/user/${userId}`);
+    const data = await api(`/api/profile/${userId}`);
+    state.contactProfile = { user: data.user, photos: data.photos || [] };
+    renderContactProfile();
+    $('contact-profile').classList.remove('hidden');
+    const card = document.querySelector('#contact-profile .card');
+    if (card) card.scrollTop = 0;
+  } catch (ex) { toast(ex.message); }
+}
+function closeContactProfile() {
+  state.contactProfile = null;
+  $('contact-profile').classList.add('hidden');
+}
+function renderContactProfile() {
+  const cp = state.contactProfile;
+  if (!cp || !cp.user) return;
+  const p = cp.user;
+  const z = p.zodiac;
+  const hasStatus = cp.photos.some((ph) => ph.isStatus);
+  const zodiacLine = z
+    ? `<div class="contact-profile-zodiac"><img src="${esc(z.file)}?v=${window.CHAMAAI_VERSION || '1'}" alt="" onerror="this.remove()">
+       <span>${esc(z.emoji)} ${esc(z.name)}</span></div>` : '';
+  const musicLine = p.nowPlaying
+    ? `<div class="contact-profile-music">🎵 ouvindo: ${esc(p.nowPlaying)}
+       <button type="button" class="btn small flame-btn" data-flame="${p.id}" aria-label="Dar chama na música de ${esc(p.nickname)}">🔥 Curtir música</button></div>` : '';
+  const photosHtml = cp.photos.length
+    ? `<div class="contact-profile-grid">${cp.photos.map((ph, i) => `
+        <button type="button" class="contact-profile-thumb" data-profile-photo="${i}" aria-label="Ver foto ${i + 1} de ${esc(p.nickname)}">
+          <img src="${esc(ph.image)}" alt="">
+          ${ph.isStatus ? '<span class="contact-profile-badge">⏳ Status 24h</span>' : ''}
+        </button>`).join('')}</div>`
+    : '<p class="muted">Ainda não postou fotos na galeria nem status. 📷</p>';
+  $('contact-profile-body').innerHTML = `
+    <div class="contact-profile-head">
+      <div class="avatar big contact-profile-avatar ${levelClass(p)}${hasStatus ? ' has-status' : ''}">${avatarHtml(p)}</div>
+      <div class="contact-profile-name">${nameHtml(p)}</div>
+      <div class="contact-profile-chips">${levelChipHtml(p)}<span class="muted">${p.points || 0} pontos</span></div>
+      <div class="sub"><span class="dot ${esc(p.status)}"></span> ${esc(statusLabel(p.status))}</div>
+      ${p.phrase ? `<p class="contact-profile-phrase">💭 ${esc(p.phrase)}</p>` : ''}
+      ${zodiacLine}
+      ${musicLine}
+      <div class="sub flame-line"><span class="flame-count" data-flame-count="${p.id}">🔥 ${p.flames || 0} ${p.flames === 1 ? 'chama' : 'chamas'}</span></div>
+      <div class="row contact-profile-actions">
+        <button type="button" class="btn primary" data-profile-call="${p.id}" ${p.online ? '' : 'disabled'}>🎥 Chamar</button>
+        <button type="button" class="btn" data-profile-message="${p.id}">💬 Mensagem</button>
+      </div>
+      ${p.online ? '' : '<p class="muted">Offline agora — a mensagem chega quando entrar. 💬</p>'}
+    </div>
+    <h3>📷 Fotos${hasStatus ? ' e status' : ''}</h3>
+    ${photosHtml}`;
+}
+$('contact-profile-back').addEventListener('click', closeContactProfile);
+$('contact-profile').addEventListener('click', (e) => {
+  if (e.target === $('contact-profile')) { closeContactProfile(); return; }
+  const thumb = e.target.closest('[data-profile-photo]');
+  if (thumb && state.contactProfile) {
+    openPhotosViewer(state.contactProfile.user.id, Number(thumb.dataset.profilePhoto));
+    return;
+  }
+  const call = e.target.closest('[data-profile-call]');
+  if (call && !call.disabled) { closeContactProfile(); inviteCall(call.dataset.profileCall, 'direct'); return; }
+  const message = e.target.closest('[data-profile-message]');
+  if (message) { closeContactProfile(); openConversation(message.dataset.profileMessage); }
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  if (!$('photos-viewer').classList.contains('hidden')) {
+    state.photosViewer = null;
+    $('photos-viewer').classList.add('hidden');
+  } else if (!$('contact-profile').classList.contains('hidden')) closeContactProfile();
+});
+// Ver fotos de um contato (galeria + status vigente), com anterior/próxima.
+async function openPhotosViewer(userId, startIndex = 0, forceFetch = false) {
+  try {
+    // Vindo do perfil aberto: reaproveita as fotos já carregadas.
+    const cp = state.contactProfile;
+    const data = !forceFetch && cp && cp.user && cp.user.id === userId && cp.photos.length
+      ? { user: cp.user, photos: cp.photos }
+      : await api(`/api/photos/user/${userId}`);
     if (!data.photos.length) { toast('Essa pessoa ainda não postou fotos.'); return; }
-    state.photosViewer = { userId, nickname: data.user.nickname, photos: data.photos, index: 0 };
+    state.photosViewer = { userId, nickname: data.user.nickname, photos: data.photos,
+      index: Math.max(0, Math.min(startIndex, data.photos.length - 1)) };
     renderPhotosViewer();
     $('photos-viewer').classList.remove('hidden');
   } catch (ex) { toast(ex.message); }
@@ -2984,6 +3067,13 @@ function sendWs(obj) {
 function handleWs(msg) {
   switch (msg.type) {
     case 'presence:update':
+      if (state.contactProfile && msg.user && msg.user.id === state.contactProfile.user.id) {
+        state.contactProfile.user = { ...state.contactProfile.user, ...msg.user };
+        const card = document.querySelector('#contact-profile .card');
+        const scroll = card ? card.scrollTop : 0;
+        renderContactProfile();
+        if (card) card.scrollTop = scroll;
+      }
       if (state.openConversation && msg.user && msg.user.id === state.openConversation.id) {
         state.openConversation = { ...state.openConversation, ...msg.user };
         renderDmHead(state.openConversation);
@@ -3014,8 +3104,11 @@ function handleWs(msg) {
     case 'photos:changed':
       loadContacts(); // indicador de status na lista
       if (state.me && msg.userId === state.me.id) loadMyPhotos();
+      if (state.contactProfile && msg.userId === state.contactProfile.user.id) {
+        openContactProfile(msg.userId);
+      }
       if (state.photosViewer && msg.userId === state.photosViewer.userId) {
-        openPhotosViewer(msg.userId);
+        openPhotosViewer(msg.userId, state.photosViewer.index, true);
       }
       break;
     case 'random:waiting':

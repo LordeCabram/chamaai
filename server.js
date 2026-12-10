@@ -1107,6 +1107,10 @@ function publicProfile(u, includeNowPlaying = false) {
     flames: flamesReceivedCount(u.id),
     nowPlaying: includeNowPlaying && u.showNowPlaying && typeof u.nowPlaying === 'string'
       ? u.nowPlaying.slice(0, 200) : '',
+    // Signo ✨: só o signo derivado (emoji/nome/arte), NUNCA a data de
+    // nascimento — e só para contato mútuo aceito (mesmo portão do
+    // "ouvindo agora"): radar, pendente e chamada não recebem.
+    zodiac: includeNowPlaying ? zodiacOf(u) : null,
   };
 }
 function ownProfile(u) {
@@ -1780,6 +1784,31 @@ app.get('/api/photos/user/:userId', auth, (req, res) => {
     photos,
     gallery: photos.filter((p) => p.inGallery),
     status: photos.filter((p) => p.isStatus),
+  });
+});
+
+// Perfil de um contato (ideia do wilton, 2026-12-10): clicar no nome/
+// foto abre o perfil — foto grande, frase, nível, status, ouvindo agora
+// com 🔥, signo (só o signo, nunca a data) e fotos galeria/status.
+// Privacidade: só contato mútuo aceito (e o dono); pendente, estranho
+// ou bloqueado recebe 403 e não vê nada disso.
+app.get('/api/profile/:userId', auth, (req, res) => {
+  const me = req.user;
+  const owner = userById(clean(req.params.userId, 60));
+  if (!owner) return res.status(404).json({ error: 'Usuário não encontrado.' });
+  if (!canViewPhotos(me.id, owner)) {
+    return res.status(403).json({ error: 'Só contatos aceitos veem o perfil completo.' });
+  }
+  const photos = visiblePhotosOf(owner.id).map(publicPhoto);
+  const status = photos.filter((p) => p.isStatus);
+  res.json({
+    user: publicProfile(owner, true),
+    photos,
+    gallery: photos.filter((p) => p.inGallery),
+    status,
+    photoCount: photos.length,
+    statusCount: status.length,
+    hasStatus: status.length > 0,
   });
 });
 

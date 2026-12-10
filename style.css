@@ -2204,3 +2204,35 @@ body[data-background="signo-peixes"]::before, .bg-swatch.bg-signo-peixes::after 
   font-weight: 800; color: #99f6e4; pointer-events: none;
 }
 .avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+
+/* Perfil do contato (clicar no nome/foto): design oficial verde-azulado */
+#contact-profile-back { margin-bottom: 6px; }
+.contact-profile-head { text-align: center; }
+.avatar.big.contact-profile-avatar { width: 118px; height: 118px; font-size: 56px; margin: 10px auto 8px; }
+.avatar.big.contact-profile-avatar .crown { top: -24px; right: -13px; font-size: 34px; }
+.contact-profile-name { font-size: 26px; font-weight: 800; color: #f2fffc; word-break: break-word; }
+.contact-profile-chips { display: flex; gap: 8px; align-items: center; justify-content: center; margin: 6px 0; flex-wrap: wrap; }
+.contact-profile-head .sub { color: var(--muted); font-size: 14px; }
+.contact-profile-head .dot { display: inline-block; vertical-align: middle; }
+.contact-profile-phrase { font-size: 16px; color: var(--ink); margin: 10px 4px 4px; word-break: break-word; }
+.contact-profile-zodiac {
+  display: inline-flex; align-items: center; gap: 8px; margin-top: 10px;
+  background: rgba(255, 213, 0, .12); border: 1px solid rgba(255, 213, 0, .45);
+  color: #ffe9a8; font-weight: 800; border-radius: 999px; padding: 4px 14px 4px 6px;
+}
+.contact-profile-zodiac img { width: 34px; height: 34px; object-fit: cover; border-radius: 50%; }
+.contact-profile-music { margin-top: 10px; color: #5eead4; font-weight: 600; word-break: break-word; }
+.contact-profile-music .flame-btn { margin-left: 6px; }
+.contact-profile-head .flame-line { margin-top: 8px; }
+.contact-profile-actions { justify-content: center; margin-top: 14px; }
+.contact-profile-actions .btn { flex: 1; padding: 12px; font-size: 16px; }
+.contact-profile-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.contact-profile-thumb {
+  position: relative; padding: 0; border: 1px solid rgba(45, 212, 191, .3);
+  border-radius: 14px; overflow: hidden; background: rgba(2, 24, 28, .62); cursor: pointer;
+}
+.contact-profile-thumb img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; }
+.contact-profile-badge {
+  position: absolute; left: 5px; bottom: 5px; background: rgba(2, 24, 28, .82);
+  color: #5eead4; font-size: 11px; font-weight: 800; border-radius: 999px; padding: 2px 8px;
+}
