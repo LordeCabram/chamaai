@@ -1072,6 +1072,18 @@ function canUseZodiacAvatar(u, signId) {
 // "Ouvindo agora" só vai para contato mútuo aceito (includeNowPlaying),
 // para aparecer na lista de contatos/perfil — nunca na videochamada,
 // no radar ou para pedido pendente, senão o áudio interfere na conversa.
+// Avatar guardado só vale se for foto base64 de verdade, emoji com
+// conteúdo ou signo válido; qualquer outra coisa (foto cortada,
+// 'emoji:' vazio, signo inventado) vira '' e o cliente mostra a
+// inicial do apelido — nunca círculo vazio.
+function cleanAvatar(u) {
+  const a = u && typeof u.avatar === 'string' ? u.avatar.trim() : '';
+  if (!a || a.length > MAX_AVATAR_CHARS) return '';
+  if (/^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=\s]+$/.test(a) && a.length > 100) return a;
+  if (a.startsWith('emoji:') && a.slice(6).trim()) return a.slice(0, 24);
+  if (a.startsWith('signo:') && ZODIAC.some((z) => z.id === a.slice(6))) return a;
+  return '';
+}
 function publicProfile(u, includeNowPlaying = false) {
   if (!u) return null;
   ensureOwnerLevel(u);
@@ -1082,7 +1094,7 @@ function publicProfile(u, includeNowPlaying = false) {
     phrase: typeof u.phrase === 'string' ? u.phrase.slice(0, 200) : '',
     // Foto antiga acima do teto nao entra: resposta gigante pode falhar
     // no celular/proxy e esvaziar a lista inteira por causa de um contato.
-    avatar: (typeof u.avatar === 'string' && u.avatar.length <= MAX_AVATAR_CHARS) ? u.avatar : '',
+    avatar: cleanAvatar(u),
     status: online.has(u.id) ? (u.status || 'online') : 'offline',
     online: online.has(u.id),
     points: (typeof u.points === 'number' && Number.isFinite(u.points)) ? u.points : 0,
@@ -1412,7 +1424,7 @@ app.patch('/api/me', auth, (req, res) => {
           ? `Seu presente é a foto de ${mine.name} ${mine.emoji}. As outras artes de signos ficam na Loja. ✨`
           : 'Informe seu dia/mês de nascimento no Perfil para ganhar a foto do seu signo. ✨' });
       }
-    } else if (b.avatar && !b.avatar.startsWith('data:image/') && !b.avatar.startsWith('emoji:')) {
+    } else if (b.avatar && !cleanAvatar({ avatar: b.avatar })) {
       return res.status(400).json({ error: 'Foto de exibição inválida.' });
     }
     u.avatar = b.avatar;

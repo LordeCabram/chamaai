@@ -1225,11 +1225,19 @@ function renderZodiacBox() {
   if (btn) btn.addEventListener('click', useZodiacAvatar);
 }
 function avatarHtml(user) {
-  const a = user && typeof user.avatar === 'string' ? user.avatar : '';
+  const a = user && typeof user.avatar === 'string' ? user.avatar.trim() : '';
   const signoId = a.startsWith('signo:') ? a.slice(6) : '';
-  const inner = a.startsWith('data:image/') ? `<img src="${a}" alt="">`
-    : ZODIAC_IDS.includes(signoId) ? `<img src="sticker-signo-${signoId}.webp" alt="">`
-    : a.startsWith('emoji:') ? esc(a.slice(6)) : '📣';
+  // Fallback SEMPRE visível atrás da imagem: se a foto falhar, estiver
+  // quebrada/vazia ou o arquivo não carregar, aparece a inicial do
+  // apelido (ou 📣) — nunca um círculo vazio.
+  const nick = user && typeof user.nickname === 'string' ? user.nickname.replace(/[^\p{L}\p{N}]/gu, '') : '';
+  const fallback = `<span class="avatar-fallback" aria-hidden="true">${nick ? esc(nick[0].toUpperCase()) : '📣'}</span>`;
+  const img = (src) => `${fallback}<img src="${src}" alt="" onerror="this.remove()">`;
+  const isPhoto = /^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=\s]+$/.test(a) && a.length > 100;
+  const emoji = a.startsWith('emoji:') ? a.slice(6).trim() : '';
+  const inner = isPhoto ? img(a)
+    : ZODIAC_IDS.includes(signoId) ? img(`sticker-signo-${signoId}.webp?v=${window.CHAMAAI_VERSION || '1'}`)
+    : emoji ? esc(emoji.slice(0, 8)) : fallback;
   // Borda Lenda em uso ganha a coroa sobre a foto.
   return inner + (borderOf(user) === 6 ? '<span class="crown" aria-hidden="true">👑</span>' : '');
 }
@@ -1531,7 +1539,7 @@ $('input-avatar').addEventListener('change', async (e) => {
   try {
     const dataUrl = await resizeImage(file, 256);
     state.pendingAvatar = dataUrl;
-    $('profile-avatar-preview').innerHTML = `<img src="${dataUrl}" alt="">`;
+    $('profile-avatar-preview').innerHTML = `<span class="avatar-fallback" aria-hidden="true">📣</span><img src="${dataUrl}" alt="" onerror="this.remove()">`;
   } catch { toast('Não consegui ler essa foto.'); }
 });
 $('btn-profile-save').addEventListener('click', async () => {

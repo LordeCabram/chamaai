@@ -2197,3 +2197,10 @@ body[data-background="signo-peixes"]::before, .bg-swatch.bg-signo-peixes::after 
   .music-disc { width: 244px; height: 244px; margin-left: -122px; }
   .music-cassette { margin-left: -47%; }
 }
+
+/* Avatar nunca vazio: fallback (inicial/📣) atrás, foto cobre tudo */
+.avatar .avatar-fallback {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  font-weight: 800; color: #99f6e4; pointer-events: none;
+}
+.avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
