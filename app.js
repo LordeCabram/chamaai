@@ -501,6 +501,182 @@ function toast(text) {
 function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
+
+// ---------- Notificações 🔔 (pedido do wilton em 2026-12-10) ----------
+// Notificação do navegador com o app aberto ou em segundo plano:
+// mensagem nova, chamada de vídeo, pedido de contato, chama na
+// música e missão completa. Com o navegador TOTALMENTE fechado o
+// site ainda não avisa (isso precisa de servidor push/APK) — o
+// service worker (sw.js) já fica registrado e preparado pra isso.
+const NOTIFY_PREF_KEY = 'chamaai_notificacoes';
+let swRegistration = null;
+function notifySupported() {
+  return typeof window !== 'undefined' && 'Notification' in window;
+}
+function notifyPermission() {
+  return notifySupported() ? Notification.permission : 'unsupported';
+}
+function notifyPrefOn() {
+  try {
+    const saved = localStorage.getItem(NOTIFY_PREF_KEY);
+    if (saved !== null) return saved === '1';
+  } catch { /* sem localStorage: vale a permissão */ }
+  return notifyPermission() === 'granted';
+}
+function setNotifyPref(on) {
+  try { localStorage.setItem(NOTIFY_PREF_KEY, on ? '1' : '0'); } catch { /* ok */ }
+}
+// Só avisa fora do app (aba em segundo plano ou sem foco): dentro do
+// ChamaAí a pessoa já está vendo o toast/efeito na tela.
+function appInBackground() {
+  return document.hidden || (typeof document.hasFocus === 'function' && !document.hasFocus());
+}
+function shouldNotify() {
+  return notifyPrefOn() && notifyPermission() === 'granted' && appInBackground();
+}
+async function registerServiceWorker() {
+  if (!('serviceWorker' in navigator)) return null;
+  try {
+    swRegistration = await navigator.serviceWorker.register('/sw.js');
+    return swRegistration;
+  } catch { return null; } // sem SW o app segue normal
+}
+async function showAppNotification(title, body, opts = {}) {
+  if (!notifySupported() || notifyPermission() !== 'granted') return false;
+  const options = {
+    body,
+    tag: opts.tag || 'chamaai',
+    renotify: !!opts.urgent,
+    requireInteraction: !!opts.urgent,
+    data: opts.data || {},
+  };
+  // No Android só o service worker mostra notificação; no computador
+  // o construtor direto também funciona e guarda o clique aqui.
+  try {
+    const reg = swRegistration || await registerServiceWorker();
+    if (reg && reg.showNotification) {
+      await reg.showNotification(title, options);
+      return true;
+    }
+  } catch { /* tenta o caminho direto abaixo */ }
+  try {
+    const n = new Notification(title, options);
+    n.onclick = () => { try { window.focus(); } catch { /* ok */ } n.close(); handleNotifyClick(options.data); };
+    return true;
+  } catch { return false; }
+}
+function notifyIfBackground(title, body, opts = {}) {
+  if (!shouldNotify()) return false;
+  showAppNotification(title, body, opts);
+  return true;
+}
+async function closeAppNotification(tag) {
+  try {
+    const reg = swRegistration || await registerServiceWorker();
+    if (reg && reg.getNotifications) {
+      for (const n of await reg.getNotifications({ tag })) n.close();
+    }
+  } catch { /* ok */ }
+}
+// Toque na notificação: traz o app pra frente e abre o lugar certo.
+function handleNotifyClick(data) {
+  if (!data || !state.me) return;
+  if (data.kind === 'message' && data.userId) openConversation(data.userId);
+  else if (data.kind === 'request') {
+    switchTab('contacts');
+    const el = $('incoming-title');
+    if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth' });
+  } else if (data.kind === 'mission' || data.kind === 'flame') switchTab('missions');
+  // kind 'call': a tela de chamada recebida já está aberta, só focar.
+}
+if ('serviceWorker' in navigator && navigator.serviceWorker.addEventListener) {
+  navigator.serviceWorker.addEventListener('message', (ev) => {
+    if (ev.data && ev.data.type === 'chamaai:notification-click') {
+      try { window.focus(); } catch { /* ok */ }
+      handleNotifyClick(ev.data.data);
+    }
+  });
+}
+registerServiceWorker();
+// Ajuste no Perfil: ativar pede a permissão do navegador na hora.
+function renderNotifySetting() {
+  const box = $('profile-notifications');
+  const status = $('notify-status');
+  if (!box || !status) return;
+  const perm = notifyPermission();
+  box.checked = notifyPrefOn() && perm === 'granted';
+  box.disabled = perm === 'unsupported';
+  status.textContent = perm === 'unsupported'
+    ? 'Este navegador não mostra notificações de site. No celular, abra o ChamaAí no Chrome para ativar. 📣'
+    : perm === 'denied'
+      ? 'As notificações estão bloqueadas para este site. Para liberar: toque no cadeado ao lado do endereço do ChamaAí, abra as permissões do site e permita Notificações. 🔒'
+      : box.checked
+        ? '✅ Ativadas neste aparelho. Você é avisado quando estiver fora do ChamaAí.'
+        : 'Desativadas. Ligue aqui em cima e permita quando o navegador perguntar.';
+}
+async function onNotifyToggle() {
+  const box = $('profile-notifications');
+  if (!box.checked) {
+    setNotifyPref(false);
+    renderNotifySetting();
+    toast('Notificações desativadas neste aparelho. 🔕');
+    return;
+  }
+  if (!notifySupported()) { renderNotifySetting(); return; }
+  let perm = notifyPermission();
+  if (perm === 'default') {
+    try { perm = await Notification.requestPermission(); } catch { perm = notifyPermission(); }
+  }
+  if (perm === 'granted') {
+    setNotifyPref(true);
+    renderNotifySetting();
+    toast('🔔 Notificações ativadas!');
+    showAppNotification('ChamaAí 📣', '🔔 Notificações ativadas! A gente te avisa quando chegar mensagem ou chamada.', { tag: 'chamaai-ativado' });
+  } else {
+    setNotifyPref(false);
+    renderNotifySetting(); // mostra como liberar nas configurações
+    toast('Sem permissão, não consigo avisar. Veja a explicação aqui no perfil. 🔒');
+  }
+}
+// Sininho do topo: não lidas + pedidos pendentes, sempre em dia.
+let bellUnread = 0;
+let bellIncoming = 0;
+let bellFirstUnreadId = null;
+function renderBell() {
+  const total = bellUnread + bellIncoming;
+  const badge = $('bell-badge');
+  if (badge) {
+    badge.textContent = total > 99 ? '99+' : String(total);
+    badge.classList.toggle('hidden', total === 0);
+  }
+  document.title = total > 0 ? `(${total > 99 ? '99+' : total}) ChamaAí 📣` : 'ChamaAí 📣 — vídeo chat';
+}
+// Foguinho do topo vibra em chamas + balãozinho do lado dele com o
+// aviso (visual pedido pelo wilton). Tocar no balão abre o lugar
+// certo, igual tocar na notificação do navegador.
+let flameAlertData = null;
+let flameAlertTimer = null;
+function showFlameAlert(text, data) {
+  const flame = $('brand-flame');
+  const balloon = $('flame-alert');
+  if (!flame || !balloon) return;
+  flameAlertData = data || null;
+  balloon.textContent = text;
+  balloon.classList.remove('hidden');
+  flame.classList.remove('flame-vibrating');
+  void flame.offsetWidth; // reinicia a vibração a cada aviso novo
+  flame.classList.add('flame-vibrating');
+  if (navigator.vibrate) navigator.vibrate([60, 40, 60]);
+  clearTimeout(flameAlertTimer);
+  flameAlertTimer = setTimeout(hideFlameAlert, 6500);
+}
+function hideFlameAlert() {
+  const flame = $('brand-flame');
+  const balloon = $('flame-alert');
+  if (flame) flame.classList.remove('flame-vibrating');
+  if (balloon) balloon.classList.add('hidden');
+  flameAlertData = null;
+}
 async function api(path, opts = {}) {
   const method = opts.method || 'GET';
   // Leitura (GET) tenta de novo em falha passageira — servidor
@@ -648,6 +824,8 @@ $('btn-logout').addEventListener('click', () => {
   if (state.ws) state.ws.close();
   state.token = ''; state.me = null;
   state.contacts = []; state.openConversation = null; state.missions = null;
+  bellUnread = 0; bellIncoming = 0; bellFirstUnreadId = null; knownIncomingIds = null;
+  renderBell();
   localStorage.removeItem('chamaai_token');
   applyBackground('azul-classico');
   $('app').classList.add('hidden');
@@ -811,9 +989,25 @@ $('btn-profile').addEventListener('click', () => {
   $('profile-nowplaying').value = me.nowPlaying || '';
   $('profile-show-nowplaying').checked = me.showNowPlaying !== false;
   $('profile-error').classList.add('hidden');
+  renderNotifySetting();
   $('profile-modal').classList.remove('hidden');
 });
 $('btn-profile-close').addEventListener('click', () => $('profile-modal').classList.add('hidden'));
+$('profile-notifications').addEventListener('change', onNotifyToggle);
+// Balãozinho do foguinho: tocar abre a conversa/pedidos do aviso.
+$('flame-alert').addEventListener('click', () => {
+  const data = flameAlertData;
+  hideFlameAlert();
+  if (data) handleNotifyClick(data);
+});
+// Sininho: leva pra conversa não lida ou pros pedidos pendentes.
+$('btn-bell').addEventListener('click', () => {
+  if (bellFirstUnreadId) openConversation(bellFirstUnreadId);
+  else if (bellIncoming > 0) handleNotifyClick({ kind: 'request' });
+  else if (!notifyPrefOn() || notifyPermission() !== 'granted') {
+    toast('🔔 Nenhuma novidade agora. Ative as notificações em Perfil para ser avisado fora do app.');
+  } else toast('🔔 Nenhuma novidade agora. Tá tudo em dia!');
+});
 $('avatar-choices').innerHTML = AVATAR_EMOJIS.map((e) =>
   `<button type="button" class="btn avatar-choice" data-emoji="${e}">${e}</button>`).join('');
 $('avatar-choices').addEventListener('click', (e) => {
@@ -921,10 +1115,14 @@ function missionNoticeToasts(notice) {
   if (notice.completedMission) {
     const m = notice.completedMission;
     queueToast(`🎯 Missão completa: ${m.icon} ${m.title} (+${m.points} pontos)`);
+    notifyIfBackground('ChamaAí 📣', `🎯 Missão completa: ${m.icon} ${m.title} (+${m.points} pontos)`,
+      { tag: 'chamaai-missao', data: { kind: 'mission' } });
   }
   if (notice.leveledUp) {
     queueToast(`🎉 Você subiu para o nível ${notice.leveledUp.name}!`);
     sounds.wink();
+    notifyIfBackground('ChamaAí 📣', `🎉 Você subiu para o nível ${notice.leveledUp.name}!`,
+      { tag: 'chamaai-nivel', data: { kind: 'mission' } });
   }
 }
 async function loadMissions() {
@@ -1111,6 +1309,7 @@ function personHtmlSafe(p, actionsHtml, subExtra, showNowPlaying, compactActions
   }
 }
 let contactsSeq = 0;        // só a resposta mais recente desenha a lista
+let knownIncomingIds = null; // pedidos já vistos (null = primeira carga)
 let contactsRetryTimer = null;
 let contactsFailures = 0;
 async function loadContacts() {
@@ -1140,6 +1339,23 @@ async function loadContacts() {
     $('outgoing-list').innerHTML = data.outgoing.map((p) => personHtmlSafe(p,
       `<button class="btn small" data-remove="${p.friendshipId}">Cancelar</button>`, ' · aguardando')).join('');
     state.contacts = data.contacts;
+    // Sininho em dia + aviso de pedido de contato novo (fora do app).
+    bellUnread = data.contacts.reduce((sum, p) => sum + (p.unreadCount || 0), 0);
+    bellIncoming = data.incoming.length;
+    const firstUnread = data.contacts.find((p) => p.unreadCount > 0);
+    bellFirstUnreadId = firstUnread ? firstUnread.id : null;
+    renderBell();
+    const incomingIds = new Set(data.incoming.map((p) => p.friendshipId));
+    if (knownIncomingIds) {
+      for (const p of data.incoming) {
+        if (!knownIncomingIds.has(p.friendshipId)) {
+          notifyIfBackground('ChamaAí 📣', `👥 ${p.nickname} quer te adicionar como contato!`,
+            { tag: 'chamaai-pedido-' + p.friendshipId, data: { kind: 'request' } });
+          showFlameAlert(`👥 ${p.nickname} quer te adicionar`, { kind: 'request' });
+        }
+      }
+    }
+    knownIncomingIds = incomingIds;
   } catch (ex) {
     if (seq !== contactsSeq) return;
     toast(ex.message);
@@ -2042,6 +2258,8 @@ function handleWs(msg) {
       const quem = msg.from ? msg.from.nickname : 'Um contato';
       const musica = msg.flame && msg.flame.song ? ` “${msg.flame.song}”` : '';
       queueToast(`🔥 ${quem} curtiu sua música${musica}`);
+      notifyIfBackground('ChamaAí 📣', `🔥 ${quem} curtiu sua música${musica}`,
+        { tag: 'chamaai-chama', data: { kind: 'flame' } });
       sounds.wink();
       if (navigator.vibrate) navigator.vibrate(80);
       loadFlames(); // numeração e lista em dia
@@ -2070,10 +2288,15 @@ function handleWs(msg) {
       $('incoming-call-from').textContent = `${msg.from.nickname} quer falar com você por vídeo.`;
       $('incoming-call').classList.remove('hidden');
       sounds.ring();
+      // Urgente: fica na tela até tocar/recusar, fora do app.
+      notifyIfBackground('ChamaAí 📣', `📹 ${msg.from.nickname} está te chamando por vídeo!`,
+        { tag: 'chamaai-chamada', urgent: true, data: { kind: 'call' } });
+      showFlameAlert(`📹 ${msg.from.nickname} está te chamando!`, { kind: 'call' });
       break;
     case 'call:cancelled':
       $('incoming-call').classList.add('hidden');
       state.incomingCallId = null;
+      closeAppNotification('chamaai-chamada');
       if (!state.inCall) stopLocalStream(); // quem chamou desistiu: solta câmera/mic
       break;
     case 'call:declined':
@@ -2122,6 +2345,17 @@ function handleWs(msg) {
       const liveSticker = msg.message && msg.message.type === 'sticker'
         ? stickerById(msg.message.sticker) : null;
       const liveHero = liveSticker && liveSticker.kit === 'herois' ? liveSticker : null;
+      // Aviso fora do app: nome + prévia (texto cortado ou o tipo).
+      const senderName = msg.from ? msg.from.nickname : 'Um contato';
+      const preview = liveWink ? `${liveWink.icon} Wink: ${liveWink.label}`
+        : (msg.message && msg.message.type === 'sticker' ? '📣 Figurinha'
+          : (msg.message && msg.message.type === 'premium-emoji' ? '👑 Emoji Premium'
+            : String((msg.message && msg.message.text) || 'Nova mensagem').slice(0, 120)));
+      notifyIfBackground('ChamaAí 📣', `💬 ${senderName}: ${preview}`,
+        { tag: 'chamaai-msg-' + fromId, data: { kind: 'message', userId: fromId } });
+      if (!(state.openConversation && state.openConversation.id === fromId && !appInBackground())) {
+        showFlameAlert(`💬 ${senderName} te mandou mensagem`, { kind: 'message', userId: fromId });
+      }
       if (state.openConversation && state.openConversation.id === fromId) {
         const empty = $('dm-box').querySelector('.msg.system');
         if (empty) empty.remove();
@@ -2535,6 +2769,7 @@ $('btn-camera').addEventListener('click', () => {
 $('btn-accept').addEventListener('click', async () => {
   pauseMusicForCall('🎵 Música pausada para a chamada.');
   $('incoming-call').classList.add('hidden');
+  closeAppNotification('chamaai-chamada');
   const callId = state.incomingCallId;
   state.incomingCallId = null;
   try {
@@ -2549,6 +2784,7 @@ $('btn-accept').addEventListener('click', async () => {
 });
 $('btn-decline').addEventListener('click', () => {
   $('incoming-call').classList.add('hidden');
+  closeAppNotification('chamaai-chamada');
   sendWs({ type: 'call:decline', callId: state.incomingCallId });
   state.incomingCallId = null;
   if (!state.inCall) stopLocalStream();

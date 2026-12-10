@@ -1343,6 +1343,47 @@ input:focus, select:focus { outline: 2px solid rgba(45, 212, 191, .65); outline-
 }
 .app-brand .brand-flame { font-size: 30px; filter: drop-shadow(0 3px 8px rgba(255,140,0,.65)); }
 .app-brand .brand-ai { color: #2dd4bf; }
+/* Sininho 🔔: mensagens não lidas + pedidos de contato pendentes */
+#btn-bell {
+  margin-left: auto; position: relative; cursor: pointer;
+  background: rgba(255,255,255,.08); border: 1px solid rgba(45,212,191,.45);
+  border-radius: 999px; width: 46px; height: 46px; font-size: 22px;
+  display: flex; align-items: center; justify-content: center;
+}
+#btn-bell:active { transform: scale(.94); }
+.bell-badge {
+  position: absolute; top: -5px; right: -5px; min-width: 21px; height: 21px;
+  padding: 0 5px; border-radius: 999px; background: #e11d48; color: #fff;
+  font-size: 12px; font-weight: 800; line-height: 21px; text-align: center;
+  box-shadow: 0 2px 8px rgba(0,0,0,.45);
+}
+#notify-status { min-height: 1.2em; }
+/* Foguinho do topo vibra em chamas quando chega aviso (pedido do
+   wilton) e o balãozinho aparece do lado dele, tocável. */
+#brand-flame { display: inline-block; transform-origin: 50% 85%; }
+#brand-flame.flame-vibrating { animation: flame-vibrate .16s ease-in-out 22; }
+@keyframes flame-vibrate {
+  0% { transform: rotate(-7deg) scale(1.12) translateY(-1px); filter: drop-shadow(0 0 14px rgba(255,120,0,.95)); }
+  35% { transform: rotate(6deg) scale(1.28) translateY(-3px); filter: drop-shadow(0 0 22px rgba(255,60,0,1)); }
+  65% { transform: rotate(-5deg) scale(1.18) translateY(0); filter: drop-shadow(0 0 16px rgba(255,170,0,.95)); }
+  100% { transform: rotate(5deg) scale(1.24) translateY(-2px); filter: drop-shadow(0 0 20px rgba(255,90,0,1)); }
+}
+.flame-alert {
+  cursor: pointer; max-width: 46vw; text-align: left;
+  background: linear-gradient(135deg, #fff7e6, #ffe3c2); color: #7c2d12;
+  border: 2px solid #fb923c; border-radius: 16px 16px 16px 4px;
+  padding: 7px 11px; font-size: 13.5px; font-weight: 700; line-height: 1.25;
+  box-shadow: 0 6px 20px rgba(249,115,22,.45); text-shadow: none;
+  animation: flame-alert-pop .35s cubic-bezier(.2,1.6,.4,1);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+@keyframes flame-alert-pop {
+  from { transform: scale(.4) translateY(8px); opacity: 0; }
+  to { transform: scale(1) translateY(0); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #brand-flame.flame-vibrating, .flame-alert { animation: none; }
+}
 #me-bar { flex-wrap: wrap; padding: 18px; gap: 14px; }
 #me-avatar { width: 92px; height: 92px; font-size: 50px; }
 #me-bar .me-info { flex: 1 1 calc(100% - 120px); }

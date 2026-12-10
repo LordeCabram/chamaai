@@ -69,7 +69,10 @@
 <section id="app" class="screen hidden">
   <!-- Design oficial (montagem aprovada pelo wilton): marca com chama no
        topo, cartão do perfil grande e opções na barra inferior. -->
-  <div class="app-brand" aria-label="ChamaAí"><span class="brand-flame" aria-hidden="true">🔥</span>Chama<span class="brand-ai">Aí</span></div>
+  <div class="app-brand" aria-label="ChamaAí"><span id="brand-flame" class="brand-flame" aria-hidden="true">🔥</span>Chama<span class="brand-ai">Aí</span>
+    <button id="flame-alert" class="flame-alert hidden" type="button" aria-label="Aviso novo: tocar para abrir"></button>
+    <button id="btn-bell" type="button" aria-label="Notificações: mensagens não lidas e pedidos de contato">🔔<span id="bell-badge" class="bell-badge hidden"></span></button>
+  </div>
   <header id="me-bar">
     <div id="me-avatar" class="avatar"></div>
     <div class="me-info">
@@ -373,6 +376,10 @@
     </label>
     <label>O que estou ouvindo<input id="profile-nowplaying" type="text" maxlength="120" placeholder="Nome da música"></label>
     <label class="check"><input type="checkbox" id="profile-show-nowplaying"> Mostrar para meus contatos</label>
+    <h3>🔔 Notificações</h3>
+    <p class="muted">Avisa no aparelho quando chegar mensagem, chamada de vídeo, pedido de contato, chama na música ou missão completa — quando você estiver fora do ChamaAí. Funciona com o app aberto ou em segundo plano; com o navegador totalmente fechado ainda não (isso vem com o aplicativo de verdade). 📣</p>
+    <label class="check"><input type="checkbox" id="profile-notifications"> Ativar notificações neste aparelho</label>
+    <p id="notify-status" class="muted"></p>
     <h3>🎨 Plano de fundo</h3>
     <p class="muted">Escolha o fundo do seu ChamaAí. Os grátis são pra todo mundo; os Premium chegam com a compra pelo app, em breve. 🔒</p>
     <div id="background-picker" class="background-picker"></div>
