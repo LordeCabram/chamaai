@@ -148,7 +148,8 @@ function publicMessage(m) {
 // Figurinhas em pastas/kits por personagem (pedido do wilton, 2026-12-10):
 // ChamaNego boas-vindas e Futebol livres para todo mundo; Gato Nv2,
 // Cachorro Nv3, Sapo Nv4 e Menina Nv3 desbloqueiam por nível/missão.
-// Pastas por país (Japão, Tailândia, Vietnã, Filipinas) são PAGAS
+// Pastas por país (Japão, Tailândia, Vietnã, Filipinas, Coreia,
+// China, Indonésia, Brasil, México, EUA) são PAGAS
 // (correção do wilton, 2026-12-10): R$ 4,99 a pasta, estrutura de
 // compra futura ownedStickerKits; sem compra, 403 honesto.
 // Halloween é de missão (Nv4 Ouro), não paga.
@@ -250,6 +251,54 @@ const STICKERS = [
   { id: 'filipinas-brava', label: 'Tô brava, tá?!', file: 'sticker-filipinas-brava.webp', kit: 'filipinas', minLevel: 1, paid: true, price: 'R$ 4,99' },
   { id: 'filipinas-vergonha', label: 'Ai, que vergonha…', file: 'sticker-filipinas-vergonha.webp', kit: 'filipinas', minLevel: 1, paid: true, price: 'R$ 4,99' },
   { id: 'filipinas-coracao', label: 'Coração das Filipinas!', file: 'sticker-filipinas-coracao.webp', kit: 'filipinas', minLevel: 1, paid: true, price: 'R$ 4,99' },  { id: 'halloween-vampiro', label: 'Só apareço depois das 18h!', file: 'sticker-halloween-vampiro.webp', kit: 'halloween', minLevel: 4 },
+  { id: 'coreia-chorando', label: 'Snif… tô chorando…', file: 'sticker-coreia-chorando.webp', kit: 'coreia', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'coreia-alegre', label: 'HAHAHA ai, amei!', file: 'sticker-coreia-alegre.webp', kit: 'coreia', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'coreia-autoestima', label: 'Sou coreana, né?', file: 'sticker-coreia-autoestima.webp', kit: 'coreia', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'coreia-beijo', label: 'Beijos da Coreia!', file: 'sticker-coreia-beijo.webp', kit: 'coreia', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'coreia-apaixonada', label: 'Tô apaixonada!', file: 'sticker-coreia-apaixonada.webp', kit: 'coreia', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'coreia-brava', label: 'Tô brava, tá?!', file: 'sticker-coreia-brava.webp', kit: 'coreia', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'coreia-vergonha', label: 'Ai, que vergonha…', file: 'sticker-coreia-vergonha.webp', kit: 'coreia', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'coreia-coracao', label: 'Te amo, chama aí!', file: 'sticker-coreia-coracao.webp', kit: 'coreia', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'china-chorando', label: 'Snif… não aguento…', file: 'sticker-china-chorando.webp', kit: 'china', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'china-alegre', label: 'Kkkk ai, que bom!', file: 'sticker-china-alegre.webp', kit: 'china', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'china-autoestima', label: 'Sou eu mesma, querida!', file: 'sticker-china-autoestima.webp', kit: 'china', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'china-beijo', label: 'Um beijinho pra você!', file: 'sticker-china-beijo.webp', kit: 'china', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'china-apaixonada', label: 'Tô apaixonada!', file: 'sticker-china-apaixonada.webp', kit: 'china', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'china-brava', label: 'Agora eu fiquei brava!', file: 'sticker-china-brava.webp', kit: 'china', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'china-vergonha', label: 'Ai… fiquei sem jeito', file: 'sticker-china-vergonha.webp', kit: 'china', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'china-coracao', label: 'Pra você, com carinho!', file: 'sticker-china-coracao.webp', kit: 'china', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'indonesia-chorando', label: 'Snif… tô muito triste…', file: 'sticker-indonesia-chorando.webp', kit: 'indonesia', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'indonesia-alegre', label: 'Kkkk muito bom!', file: 'sticker-indonesia-alegre.webp', kit: 'indonesia', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'indonesia-autoestima', label: 'Confiante sempre!', file: 'sticker-indonesia-autoestima.webp', kit: 'indonesia', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'indonesia-beijo', label: 'Um beijo pra você!', file: 'sticker-indonesia-beijo.webp', kit: 'indonesia', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'indonesia-apaixonada', label: 'Amo você!', file: 'sticker-indonesia-apaixonada.webp', kit: 'indonesia', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'indonesia-brava', label: 'Tô brava, tá?!', file: 'sticker-indonesia-brava.webp', kit: 'indonesia', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'indonesia-vergonha', label: 'Ai, que vergonha…', file: 'sticker-indonesia-vergonha.webp', kit: 'indonesia', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'indonesia-coracao', label: 'Feito pra você!', file: 'sticker-indonesia-coracao.webp', kit: 'indonesia', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'brasil-chorando', label: 'Chorando aqui…', file: 'sticker-brasil-chorando.webp', kit: 'brasil', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'brasil-alegre', label: 'HAHAHA MORRI!', file: 'sticker-brasil-alegre.webp', kit: 'brasil', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'brasil-autoestima', label: 'Sou eu mesma!', file: 'sticker-brasil-autoestima.webp', kit: 'brasil', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'brasil-beijo', label: 'Um beijo pra você!', file: 'sticker-brasil-beijo.webp', kit: 'brasil', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'brasil-apaixonada', label: 'Ai, tô apaixonada…', file: 'sticker-brasil-apaixonada.webp', kit: 'brasil', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'brasil-brava', label: 'Tá de palhaçada?!', file: 'sticker-brasil-brava.webp', kit: 'brasil', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'brasil-vergonha', label: 'Ai, que vergonha…', file: 'sticker-brasil-vergonha.webp', kit: 'brasil', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'brasil-coracao', label: 'Toma meu coração!', file: 'sticker-brasil-coracao.webp', kit: 'brasil', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'mexico-chorando', label: 'Chorando tudo de novo…', file: 'sticker-mexico-chorando.webp', kit: 'mexico', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'mexico-alegre', label: 'Rindo à toa!', file: 'sticker-mexico-alegre.webp', kit: 'mexico', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'mexico-autoestima', label: 'Eu sou o México!', file: 'sticker-mexico-autoestima.webp', kit: 'mexico', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'mexico-beijo', label: 'Um beijo pra você!', file: 'sticker-mexico-beijo.webp', kit: 'mexico', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'mexico-apaixonada', label: 'Tô apaixonada…', file: 'sticker-mexico-apaixonada.webp', kit: 'mexico', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'mexico-brava', label: 'Tá de brincadeira?!', file: 'sticker-mexico-brava.webp', kit: 'mexico', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'mexico-vergonha', label: 'Vergonha alheia…', file: 'sticker-mexico-vergonha.webp', kit: 'mexico', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'mexico-coracao', label: 'Te amo, caramba!', file: 'sticker-mexico-coracao.webp', kit: 'mexico', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'eua-chorando', label: 'Chorando nos EUA…', file: 'sticker-eua-chorando.webp', kit: 'eua', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'eua-alegre', label: 'Rindo à toa por aqui!', file: 'sticker-eua-alegre.webp', kit: 'eua', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'eua-autoestima', label: 'Confiante, ué!', file: 'sticker-eua-autoestima.webp', kit: 'eua', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'eua-beijo', label: 'Um beijo dos EUA!', file: 'sticker-eua-beijo.webp', kit: 'eua', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'eua-apaixonada', label: 'Apaixonada!', file: 'sticker-eua-apaixonada.webp', kit: 'eua', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'eua-brava', label: 'Tô brava, sério!', file: 'sticker-eua-brava.webp', kit: 'eua', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'eua-vergonha', label: 'Ai, que vergonha…', file: 'sticker-eua-vergonha.webp', kit: 'eua', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'eua-coracao', label: 'Do coração dos EUA!', file: 'sticker-eua-coracao.webp', kit: 'eua', minLevel: 1, paid: true, price: 'R$ 4,99' },
   { id: 'halloween-vampira', label: 'Sangue doce, coração selvagem!', file: 'sticker-halloween-vampira.webp', kit: 'halloween', minLevel: 4 },
   { id: 'halloween-bruxa', label: 'Na minha, só magia boa!', file: 'sticker-halloween-bruxa.webp', kit: 'halloween', minLevel: 4 },
   { id: 'halloween-mago', label: 'Segredo? É truque… ou não?', file: 'sticker-halloween-mago.webp', kit: 'halloween', minLevel: 4 },
@@ -279,7 +328,7 @@ const STICKERS = [
   { id: 'ano-novo-surpresa', label: 'Que 2027 te surpreenda!', file: 'sticker-ano-novo-surpresa.webp', kit: 'ano-novo', minLevel: 1, seasonal: true },
 ];
 function stickerById(id) { return STICKERS.find((s) => s.id === id) || null; }
-const PAID_STICKER_KITS = ['japao', 'tailandia', 'vietna', 'filipinas'];
+const PAID_STICKER_KITS = ['japao', 'tailandia', 'vietna', 'filipinas', 'coreia', 'china', 'indonesia', 'brasil', 'mexico', 'eua'];
 function ownedStickerKitsOf(u) {
   if (!u || !Array.isArray(u.ownedStickerKits)) return [];
   return u.ownedStickerKits.filter((id) => PAID_STICKER_KITS.includes(id));

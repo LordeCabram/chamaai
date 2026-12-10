@@ -7,7 +7,7 @@ Nenhum asset, logo ou som da Microsoft/MSN é usado.
 
 Interface em pt-BR, pensada para celular.
 
-Este é o **pacote plano**: só 137 arquivos soltos, sem nenhuma subpasta,
+Este é o **pacote plano**: só 185 arquivos soltos, sem nenhuma subpasta,
 para subir pelo navegador do celular (o upload móvel do GitHub não
 preserva pastas).
 
@@ -112,6 +112,54 @@ preserva pastas).
 | `sticker-filipinas-brava.webp` | Figurinha da pasta paga 🇵🇭 Filipinas (R$ 4,99 a pasta): brava |
 | `sticker-filipinas-vergonha.webp` | Figurinha da pasta paga 🇵🇭 Filipinas (R$ 4,99 a pasta): vergonha |
 | `sticker-filipinas-coracao.webp` | Figurinha da pasta paga 🇵🇭 Filipinas (R$ 4,99 a pasta): coracao |
+| `sticker-coreia-chorando.webp` | Figurinha da pasta paga 🇰🇷 Coreia (R$ 4,99 a pasta): chorando |
+| `sticker-coreia-alegre.webp` | Figurinha da pasta paga 🇰🇷 Coreia (R$ 4,99 a pasta): alegre |
+| `sticker-coreia-autoestima.webp` | Figurinha da pasta paga 🇰🇷 Coreia (R$ 4,99 a pasta): autoestima |
+| `sticker-coreia-beijo.webp` | Figurinha da pasta paga 🇰🇷 Coreia (R$ 4,99 a pasta): beijo |
+| `sticker-coreia-apaixonada.webp` | Figurinha da pasta paga 🇰🇷 Coreia (R$ 4,99 a pasta): apaixonada |
+| `sticker-coreia-brava.webp` | Figurinha da pasta paga 🇰🇷 Coreia (R$ 4,99 a pasta): brava |
+| `sticker-coreia-vergonha.webp` | Figurinha da pasta paga 🇰🇷 Coreia (R$ 4,99 a pasta): vergonha |
+| `sticker-coreia-coracao.webp` | Figurinha da pasta paga 🇰🇷 Coreia (R$ 4,99 a pasta): coracao |
+| `sticker-china-chorando.webp` | Figurinha da pasta paga 🇨🇳 China (R$ 4,99 a pasta): chorando |
+| `sticker-china-alegre.webp` | Figurinha da pasta paga 🇨🇳 China (R$ 4,99 a pasta): alegre |
+| `sticker-china-autoestima.webp` | Figurinha da pasta paga 🇨🇳 China (R$ 4,99 a pasta): autoestima |
+| `sticker-china-beijo.webp` | Figurinha da pasta paga 🇨🇳 China (R$ 4,99 a pasta): beijo |
+| `sticker-china-apaixonada.webp` | Figurinha da pasta paga 🇨🇳 China (R$ 4,99 a pasta): apaixonada |
+| `sticker-china-brava.webp` | Figurinha da pasta paga 🇨🇳 China (R$ 4,99 a pasta): brava |
+| `sticker-china-vergonha.webp` | Figurinha da pasta paga 🇨🇳 China (R$ 4,99 a pasta): vergonha |
+| `sticker-china-coracao.webp` | Figurinha da pasta paga 🇨🇳 China (R$ 4,99 a pasta): coracao |
+| `sticker-indonesia-chorando.webp` | Figurinha da pasta paga 🇮🇩 Indonésia (R$ 4,99 a pasta): chorando |
+| `sticker-indonesia-alegre.webp` | Figurinha da pasta paga 🇮🇩 Indonésia (R$ 4,99 a pasta): alegre |
+| `sticker-indonesia-autoestima.webp` | Figurinha da pasta paga 🇮🇩 Indonésia (R$ 4,99 a pasta): autoestima |
+| `sticker-indonesia-beijo.webp` | Figurinha da pasta paga 🇮🇩 Indonésia (R$ 4,99 a pasta): beijo |
+| `sticker-indonesia-apaixonada.webp` | Figurinha da pasta paga 🇮🇩 Indonésia (R$ 4,99 a pasta): apaixonada |
+| `sticker-indonesia-brava.webp` | Figurinha da pasta paga 🇮🇩 Indonésia (R$ 4,99 a pasta): brava |
+| `sticker-indonesia-vergonha.webp` | Figurinha da pasta paga 🇮🇩 Indonésia (R$ 4,99 a pasta): vergonha |
+| `sticker-indonesia-coracao.webp` | Figurinha da pasta paga 🇮🇩 Indonésia (R$ 4,99 a pasta): coracao |
+| `sticker-brasil-chorando.webp` | Figurinha da pasta paga 🇧🇷 Brasil (R$ 4,99 a pasta): chorando |
+| `sticker-brasil-alegre.webp` | Figurinha da pasta paga 🇧🇷 Brasil (R$ 4,99 a pasta): alegre |
+| `sticker-brasil-autoestima.webp` | Figurinha da pasta paga 🇧🇷 Brasil (R$ 4,99 a pasta): autoestima |
+| `sticker-brasil-beijo.webp` | Figurinha da pasta paga 🇧🇷 Brasil (R$ 4,99 a pasta): beijo |
+| `sticker-brasil-apaixonada.webp` | Figurinha da pasta paga 🇧🇷 Brasil (R$ 4,99 a pasta): apaixonada |
+| `sticker-brasil-brava.webp` | Figurinha da pasta paga 🇧🇷 Brasil (R$ 4,99 a pasta): brava |
+| `sticker-brasil-vergonha.webp` | Figurinha da pasta paga 🇧🇷 Brasil (R$ 4,99 a pasta): vergonha |
+| `sticker-brasil-coracao.webp` | Figurinha da pasta paga 🇧🇷 Brasil (R$ 4,99 a pasta): coracao |
+| `sticker-mexico-chorando.webp` | Figurinha da pasta paga 🇲🇽 México (R$ 4,99 a pasta): chorando |
+| `sticker-mexico-alegre.webp` | Figurinha da pasta paga 🇲🇽 México (R$ 4,99 a pasta): alegre |
+| `sticker-mexico-autoestima.webp` | Figurinha da pasta paga 🇲🇽 México (R$ 4,99 a pasta): autoestima |
+| `sticker-mexico-beijo.webp` | Figurinha da pasta paga 🇲🇽 México (R$ 4,99 a pasta): beijo |
+| `sticker-mexico-apaixonada.webp` | Figurinha da pasta paga 🇲🇽 México (R$ 4,99 a pasta): apaixonada |
+| `sticker-mexico-brava.webp` | Figurinha da pasta paga 🇲🇽 México (R$ 4,99 a pasta): brava |
+| `sticker-mexico-vergonha.webp` | Figurinha da pasta paga 🇲🇽 México (R$ 4,99 a pasta): vergonha |
+| `sticker-mexico-coracao.webp` | Figurinha da pasta paga 🇲🇽 México (R$ 4,99 a pasta): coracao |
+| `sticker-eua-chorando.webp` | Figurinha da pasta paga 🇺🇸 EUA (R$ 4,99 a pasta): chorando |
+| `sticker-eua-alegre.webp` | Figurinha da pasta paga 🇺🇸 EUA (R$ 4,99 a pasta): alegre |
+| `sticker-eua-autoestima.webp` | Figurinha da pasta paga 🇺🇸 EUA (R$ 4,99 a pasta): autoestima |
+| `sticker-eua-beijo.webp` | Figurinha da pasta paga 🇺🇸 EUA (R$ 4,99 a pasta): beijo |
+| `sticker-eua-apaixonada.webp` | Figurinha da pasta paga 🇺🇸 EUA (R$ 4,99 a pasta): apaixonada |
+| `sticker-eua-brava.webp` | Figurinha da pasta paga 🇺🇸 EUA (R$ 4,99 a pasta): brava |
+| `sticker-eua-vergonha.webp` | Figurinha da pasta paga 🇺🇸 EUA (R$ 4,99 a pasta): vergonha |
+| `sticker-eua-coracao.webp` | Figurinha da pasta paga 🇺🇸 EUA (R$ 4,99 a pasta): coracao |
 | `sticker-halloween-vampiro.webp` | Figurinha da pasta 🎃 Halloween (missão, nível 4): vampiro |
 | `sticker-halloween-vampira.webp` | Figurinha da pasta 🎃 Halloween (missão, nível 4): vampira |
 | `sticker-halloween-bruxa.webp` | Figurinha da pasta 🎃 Halloween (missão, nível 4): bruxa |
@@ -185,7 +233,7 @@ as contas em `data/db.json`. Não precisa subir pasta nenhuma.
 
 1. Crie um repositório público chamado `chamaai` em <https://github.com/new>.
 2. Dentro dele, toque em **Add file → Upload files**.
-3. Selecione os **137 arquivos** deste pacote de uma vez (os arquivos soltos,
+3. Selecione os **185 arquivos** deste pacote de uma vez (os arquivos soltos,
    não um `.zip` fechado) e toque em **Commit changes**.
 
 ### 2. Hospedar no Render
