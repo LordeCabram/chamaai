@@ -2503,16 +2503,18 @@ function renderCameraEffects() {
     // escolhido. Rolagem lateral, escolher a dedo.
     const level = levelOf(state.me);
     const unlockedAll = cameraEffectsUnlocked();
-    const ball = (id, icon, label, locked, minLevel) =>
+    const ownedEffects = (state.me && state.me.ownedPhotoEffects) || [];
+    const ball = (id, icon, label, locked, lockText) =>
       `<button type="button" class="camera-effect-ball${cameraState.effect === id ? ' selected' : ''}${locked ? ' locked' : ''}" ` +
       `data-camera-effect="${id}" aria-pressed="${cameraState.effect === id}" ` +
-      `aria-label="Efeito ${label}${locked ? `, bloqueado, desbloqueia no nível ${minLevel}` : ''}">` +
+      `aria-label="Efeito ${label}${locked ? `, bloqueado, ${lockText}` : ''}">` +
       `<span class="ball-icon">${icon}</span>` +
       (locked ? '<span class="ball-lock">🔒</span>' : '') +
-      `<span class="ball-label">${label}</span></button>`;
-    box.innerHTML = ball('none', '🚫', 'Sem', false, 1) + PHOTO_EFFECTS.map((e) =>
+      `<span class="ball-label">${label}${locked && lockText.startsWith('Premium') ? ' 👑' : ''}</span></button>`;
+    box.innerHTML = ball('none', '🚫', 'Sem', false, '') + PHOTO_EFFECTS.map((e) =>
       ball(e.id, e.icon, e.short || e.label,
-        !unlockedAll && level < (e.minLevel || 1), e.minLevel || 1)).join('');
+        !canUsePhotoEffect(level, e.id, unlockedAll, ownedEffects),
+        e.premium ? `Premium ${e.price} na Loja` : `desbloqueia no nível ${e.minLevel || 1}`)).join('');
     const sel = box.querySelector('.camera-effect-ball.selected');
     if (sel && sel.scrollIntoView) sel.scrollIntoView({ block: 'nearest', inline: 'center' });
   }
@@ -2555,9 +2557,11 @@ function startCameraEffectLoop() {
 }
 async function setCameraEffect(effectId) {
   if (cameraState.target !== 'post') return;
-  if (!canUsePhotoEffect(levelOf(state.me), effectId, cameraEffectsUnlocked())) {
+  if (!canUsePhotoEffect(levelOf(state.me), effectId, cameraEffectsUnlocked(),
+    (state.me && state.me.ownedPhotoEffects) || [])) {
     const e = photoEffectById(effectId);
-    if (e) toast(`🔒 O efeito ${e.label} desbloqueia no nível ${e.minLevel} (${LEVEL_NAMES[e.minLevel]}). Faça missões pra subir! 🎯`);
+    if (e && e.premium) toast(`👑 O efeito ${e.label} é Premium: ${e.price} na 🛒 Loja, por unidade. Compra pelo app em breve — nada é cobrado agora.`);
+    else if (e) toast(`🔒 O efeito ${e.label} desbloqueia no nível ${e.minLevel} (${LEVEL_NAMES[e.minLevel]}). Faça missões pra subir! 🎯`);
     return;
   }
   cameraState.effect = photoEffectById(effectId) ? effectId : 'none';
@@ -2870,6 +2874,7 @@ async function loadMissions() {
     state.me.border = data.border;
     state.me.chosenBorder = data.chosenBorder;
     state.me.photoEffectsUnlocked = !!data.photoEffectsUnlocked;
+    if (Array.isArray(data.ownedPhotoEffects)) state.me.ownedPhotoEffects = data.ownedPhotoEffects;
     if (data.background) state.me.background = data.background;
     if (Array.isArray(data.ownedBackgrounds)) state.me.ownedBackgrounds = data.ownedBackgrounds;
     state.me.backgroundsUnlocked = !!data.backgroundsUnlocked;
@@ -2992,7 +2997,7 @@ function switchTab(name) {
 // Bordas e efeitos pagos futuros entram nestes catálogos e aparecem
 // na Loja sozinhos (hoje são por nível/missão, grátis).
 const PAID_BORDERS = []; // { id, label, icon, price } — futuras
-const PAID_PHOTO_EFFECTS = []; // { id, label, icon, price } — futuros
+const PAID_PHOTO_EFFECTS = []; // premium de verdade vive em PHOTO_EFFECTS (premium: true)
 function shopBadge(owned, price, unlocked = false) {
   if (hasFullAccess()) return '<span class="shop-badge liberado">✅ Liberado</span>';
   if (owned) return '<span class="shop-badge comprado">✅ Comprado</span>';
@@ -3178,9 +3183,29 @@ function renderShop() {
       ${hasFullAccess() ? shopOwnedButton('✅ Liberado') : shopBuyButton(`borda:${b.id}`, `borda ${b.label}`, b.price)}
     </article>`).join('');
 
-  // ✨ Efeitos de foto: grátis, por nível e pagos futuros.
+  // ✨ Efeitos de foto: grátis, por nível/missão e PREMIUM pagos por
+  // unidade (wilton, 2026-12-10). Premium: cadeado + preço + comprar
+  // honesto "em breve"; comprado ganha selo; dono/Ana/Jó liberado.
   const effectsUnlocked = !!(me && (me.photoEffectsUnlocked || me.fullAccessUnlocked));
+  const ownedEffects = (me && me.ownedPhotoEffects) || [];
   $('shop-effects').innerHTML = PHOTO_EFFECTS.map((e) => {
+    if (e.premium) {
+      const owned = ownedEffects.includes(e.id);
+      const liberado = effectsUnlocked || owned;
+      return `<article class="shop-card">
+      <div class="shop-big-icon" aria-hidden="true">${e.icon}</div>
+      <div class="shop-name">${esc(e.label)}</div>
+      <span class="shop-sub">Efeito Premium de câmera · unidade</span>
+      ${effectsUnlocked
+        ? '<span class="shop-badge liberado">✅ Liberado</span>'
+        : (owned
+          ? '<span class="shop-badge comprado">✅ Comprado</span>'
+          : `<span class="shop-badge preco">🔒 👑 ${esc(e.price)}</span>`)}
+      ${liberado
+        ? `<button type="button" class="btn primary shop-buy" data-shop-photos="1">📷 Usar em Fotos</button>`
+        : shopBuyButton(`efeito:${e.id}`, `efeito ${e.label}`, e.price)}
+    </article>`;
+    }
     const locked = !effectsUnlocked && myLevel < (e.minLevel || 1);
     return `<article class="shop-card">
       <div class="shop-big-icon" aria-hidden="true">${e.icon}</div>
@@ -4202,6 +4227,19 @@ const PHOTO_EFFECTS = [
   { id: 'asas', label: 'Asas', short: 'Asas', icon: '🪽', minLevel: 5 },
   { id: 'coroa-flores', label: 'Coroa de flores', short: 'Coroa flores', icon: '🌺', minLevel: 5 },
   { id: 'diamante', label: 'Diamante Lenda', short: 'Diamante', icon: '💎', minLevel: 6 },
+  // 10 efeitos PREMIUM de camera (wilton, 2026-12-10): pagos na Loja,
+  // preco por UNIDADE; nivel nao libera. Compra pelo app em breve
+  // (honesto, sem cobranca). Dono/Ana/Jo: tudo liberado.
+  { id: 'premium-ouro-luxo', label: 'Ouro luxo Premium', short: 'Ouro luxo', icon: '🪙', premium: true, price: 'R$ 4,99' },
+  { id: 'premium-diamante-azul', label: 'Diamante azul Premium', short: 'Diamante azul', icon: '💠', premium: true, price: 'R$ 4,99' },
+  { id: 'premium-fogo-realista', label: 'Fogo realista Premium', short: 'Fogo real', icon: '🔥', premium: true, price: 'R$ 4,99' },
+  { id: 'premium-galaxia', label: 'Galáxia Premium', short: 'Galáxia+', icon: '🌌', premium: true, price: 'R$ 4,99' },
+  { id: 'premium-dragao', label: 'Dragão Premium', short: 'Dragão', icon: '🐉', premium: true, price: 'R$ 4,99' },
+  { id: 'premium-ninja', label: 'Ninja Premium', short: 'Ninja', icon: '🥷', premium: true, price: 'R$ 4,99' },
+  { id: 'premium-coroa-ouro', label: 'Coroa de ouro Premium', short: 'Coroa ouro', icon: '👑', premium: true, price: 'R$ 4,99' },
+  { id: 'premium-neon-cyber', label: 'Neon cyber Premium', short: 'Neon cyber', icon: '🤖', premium: true, price: 'R$ 4,99' },
+  { id: 'premium-cristal-gelo', label: 'Cristal gelo Premium', short: 'Cristal', icon: '🧊', premium: true, price: 'R$ 4,99' },
+  { id: 'premium-brasil-luxo', label: 'Brasil luxo Premium', short: 'Brasil luxo', icon: '🇧🇷', premium: true, price: 'R$ 4,99' },
 ];
 function photoEffectById(id) { return PHOTO_EFFECTS.find((e) => e.id === id) || null; }
 // Alguns efeitos mexem na base da foto (filtro CSS do canvas), combinável
@@ -4225,6 +4263,16 @@ const PHOTO_EFFECT_BASE = {
   'confete-colorido': 'saturate(1.6) contrast(1.12) brightness(1.04)',
   asas: 'saturate(1.12) brightness(1.12) contrast(1.02)',
   'coroa-flores': 'saturate(1.4) brightness(1.06)',
+  'premium-ouro-luxo': 'sepia(0.34) saturate(1.45) brightness(1.06) contrast(1.08)',
+  'premium-diamante-azul': 'saturate(1.2) brightness(1.1) contrast(1.1) hue-rotate(10deg)',
+  'premium-fogo-realista': 'sepia(0.3) saturate(1.55) contrast(1.18) brightness(1.0)',
+  'premium-galaxia': 'saturate(1.5) contrast(1.2) brightness(0.92) hue-rotate(-16deg)',
+  'premium-dragao': 'saturate(1.4) contrast(1.14) brightness(1.02) hue-rotate(-8deg)',
+  'premium-ninja': 'saturate(1.15) contrast(1.28) brightness(0.94)',
+  'premium-coroa-ouro': 'sepia(0.26) saturate(1.4) brightness(1.07)',
+  'premium-neon-cyber': 'saturate(1.75) contrast(1.28) brightness(0.96) hue-rotate(-10deg)',
+  'premium-cristal-gelo': 'saturate(0.9) hue-rotate(16deg) brightness(1.14) contrast(1.04)',
+  'premium-brasil-luxo': 'saturate(1.55) contrast(1.14) brightness(1.05)',
 };
 function photoBaseFilter(filter, effectId) {
   const parts = [];
@@ -4890,6 +4938,330 @@ function drawPhotoEffect(ctx, w, h, effectId, opts = {}) {
         ctx.restore();
       }
       ctx.globalAlpha = 1;
+    } else if (effectId.startsWith('premium-')) {
+      // Efeitos PREMIUM (desenho original animado, wilton 2026-12-10).
+      const frame = (c1, c2, glow, lw = 0.038) => {
+        const g = ctx.createLinearGradient(0, 0, w, h);
+        g.addColorStop(0, c1); g.addColorStop(0.5, c2); g.addColorStop(1, c1);
+        ctx.strokeStyle = g; ctx.lineWidth = u * lw;
+        ctx.shadowColor = glow; ctx.shadowBlur = u * 0.04;
+        roundRectPath(ctx, u * 0.03, u * 0.03, w - u * 0.06, h - u * 0.06, u * 0.05);
+        ctx.stroke(); ctx.shadowBlur = 0;
+      };
+      const sparkles = (n, color) => {
+        for (let i = 0; i < n; i++) {
+          drawSparkle(ctx, rnd() * w, rnd() * h,
+            u * (0.014 + rnd() * 0.032) * (1 + Math.sin(t * 2 + i * 2.1) * 0.3),
+            color, 0.65 + rnd() * 0.35);
+        }
+      };
+      const gem = (x, y, s, c1, c2) => {
+        const g = ctx.createLinearGradient(x, y - s, x, y + s);
+        g.addColorStop(0, c2); g.addColorStop(1, c1);
+        ctx.fillStyle = g; ctx.strokeStyle = 'rgba(255,255,255,.9)';
+        ctx.lineWidth = Math.max(1.2, u * 0.005);
+        ctx.beginPath();
+        ctx.moveTo(x - s, y - s * 0.35); ctx.lineTo(x - s * 0.45, y - s * 0.85);
+        ctx.lineTo(x + s * 0.45, y - s * 0.85); ctx.lineTo(x + s, y - s * 0.35);
+        ctx.lineTo(x, y + s); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(x - s, y - s * 0.35); ctx.lineTo(x + s, y - s * 0.35);
+        ctx.moveTo(x, y + s); ctx.lineTo(x - s * 0.45, y - s * 0.85);
+        ctx.moveTo(x, y + s); ctx.lineTo(x + s * 0.45, y - s * 0.85); ctx.stroke();
+      };
+      const crown = (cx, cy, s) => {
+        const g = ctx.createLinearGradient(cx, cy - s, cx, cy + s);
+        g.addColorStop(0, '#fff3b0'); g.addColorStop(0.55, '#ffd700'); g.addColorStop(1, '#b8860b');
+        ctx.fillStyle = g; ctx.strokeStyle = '#7a4d00';
+        ctx.lineWidth = Math.max(1.5, u * 0.007);
+        ctx.shadowColor = 'rgba(255,200,0,.9)'; ctx.shadowBlur = u * 0.035;
+        ctx.beginPath();
+        ctx.moveTo(cx - s, cy + s * 0.6); ctx.lineTo(cx - s * 1.08, cy - s * 0.55);
+        ctx.lineTo(cx - s * 0.42, cy + s * 0.02); ctx.lineTo(cx, cy - s * 0.92);
+        ctx.lineTo(cx + s * 0.42, cy + s * 0.02); ctx.lineTo(cx + s * 1.08, cy - s * 0.55);
+        ctx.lineTo(cx + s, cy + s * 0.6); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.shadowBlur = 0;
+        ctx.fillRect(cx - s, cy + s * 0.6, s * 2, s * 0.3);
+        ctx.strokeRect(cx - s, cy + s * 0.6, s * 2, s * 0.3);
+        const gems = ['#e91e63', '#00b0ff', '#00c853'];
+        gems.forEach((c, i) => {
+          ctx.fillStyle = c; ctx.beginPath();
+          ctx.arc(cx + (i - 1) * s * 0.55, cy + s * 0.75, s * 0.13, 0, Math.PI * 2); ctx.fill();
+        });
+        [-1.08, 0, 1.08].forEach((k, i) => {
+          ctx.fillStyle = '#fff8e1'; ctx.beginPath();
+          ctx.arc(cx + k * s, cy - s * (i === 1 ? 0.98 : 0.62), s * 0.13, 0, Math.PI * 2); ctx.fill();
+        });
+      };
+      if (effectId === 'premium-ouro-luxo') {
+        frame('#8a5a00', '#ffe082', 'rgba(255,200,0,.95)', 0.045);
+        frame('#fff3b0', '#d4af37', 'rgba(255,215,0,.6)', 0.012);
+        for (let i = 0; i < 9; i++) { // moedas de ouro embaixo
+          const x = w * (0.08 + i * 0.105), y = h - u * 0.07 + Math.sin(t * 2 + i * 1.5) * u * 0.008;
+          const r = u * (0.032 + (i % 3) * 0.008);
+          const g = ctx.createRadialGradient(x - r * 0.35, y - r * 0.35, r * 0.15, x, y, r);
+          g.addColorStop(0, '#fff8e1'); g.addColorStop(0.6, '#ffd700'); g.addColorStop(1, '#b8860b');
+          ctx.fillStyle = g; ctx.strokeStyle = '#8a5a00'; ctx.lineWidth = Math.max(1.2, u * 0.005);
+          ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#8a5a00'; ctx.font = `bold ${r * 1.05}px sans-serif`;
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('★', x, y + r * 0.05);
+        }
+        sparkles(18, '#ffe082');
+      } else if (effectId === 'premium-diamante-azul') {
+        frame('#0288d1', '#e1f5fe', 'rgba(120,220,255,.95)', 0.042);
+        [[0.09, 0.09], [0.91, 0.09], [0.09, 0.91], [0.91, 0.91]].forEach(([fx, fy], i) => {
+          gem(w * fx, h * fy + Math.sin(t * 2 + i * 1.8) * u * 0.008, u * 0.055, '#0288d1', '#b3e5fc');
+        });
+        gem(w / 2, u * 0.1 + Math.sin(t * 2) * u * 0.007, u * 0.075, '#0277bd', '#e1f5fe');
+        sparkles(20, '#e1f5fe');
+      } else if (effectId === 'premium-fogo-realista') {
+        const vig = ctx.createRadialGradient(w / 2, h * 0.42, u * 0.25, w / 2, h * 0.6, Math.max(w, h) * 0.78);
+        vig.addColorStop(0, 'rgba(255,90,0,0)'); vig.addColorStop(1, 'rgba(120,10,0,.55)');
+        ctx.fillStyle = vig; ctx.fillRect(0, 0, w, h);
+        const n = Math.max(12, Math.round(w / (u * 0.055)));
+        for (let i = 0; i <= n; i++) { // parede de chamas em camadas
+          const x = (w / n) * i;
+          drawFlame(ctx, x + (rnd() - 0.5) * u * 0.03, h + u * 0.02,
+            u * (0.3 + rnd() * 0.22) * (1 + Math.sin(t * 3.4 + i * 1.2) * 0.13), Math.sin(t * 2 + i) * 0.45);
+          drawFlame(ctx, x + u * 0.025, h + u * 0.015,
+            u * (0.18 + rnd() * 0.14) * (1 + Math.cos(t * 4 + i * 1.7) * 0.12), Math.cos(t * 2.4 + i) * 0.4);
+        }
+        for (let i = 0; i < 34; i++) { // brasas subindo
+          const y = (((rnd() - phase * (0.25 + rnd() * 0.4)) % 1) + 1) % 1;
+          ctx.globalAlpha = 0.45 + rnd() * 0.55;
+          ctx.fillStyle = i % 3 ? '#ffb300' : '#ff5722';
+          ctx.shadowColor = 'rgba(255,140,0,.95)'; ctx.shadowBlur = u * 0.02;
+          ctx.beginPath();
+          ctx.arc(rnd() * w + Math.sin(t * 2 + i * 2.3) * u * 0.02, y * h,
+            u * (0.004 + rnd() * 0.009), 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1; ctx.shadowBlur = 0;
+      } else if (effectId === 'premium-galaxia') {
+        const blobs = [['rgba(124,77,255,.5)', 0.2, 0.18], ['rgba(255,64,180,.38)', 0.82, 0.3],
+          ['rgba(0,176,255,.36)', 0.75, 0.85], ['rgba(94,53,177,.5)', 0.15, 0.88]];
+        blobs.forEach(([c, fx, fy], i) => {
+          const bx = w * fx + Math.sin(t * 0.7 + i * 2) * u * 0.02, by = h * fy;
+          const g = ctx.createRadialGradient(bx, by, 0, bx, by, u * 0.42);
+          g.addColorStop(0, c); g.addColorStop(1, 'rgba(10,0,40,0)');
+          ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+        });
+        for (let i = 0; i < 130; i++) {
+          ctx.globalAlpha = 0.3 + Math.abs(Math.sin(t * 1.6 + i * 2.7)) * 0.7;
+          ctx.fillStyle = i % 4 ? '#ffffff' : '#cdb4f6';
+          ctx.beginPath(); ctx.arc(rnd() * w, rnd() * h, u * (0.0025 + rnd() * 0.005), 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+        const px = w * 0.84, py = h * 0.14 + Math.sin(t) * u * 0.012, pr = u * 0.075;
+        const planet = ctx.createRadialGradient(px - pr * 0.4, py - pr * 0.4, pr * 0.15, px, py, pr);
+        planet.addColorStop(0, '#f8bbd0'); planet.addColorStop(0.55, '#ab47bc'); planet.addColorStop(1, '#4a148c');
+        ctx.fillStyle = planet; ctx.beginPath(); ctx.arc(px, py, pr, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = 'rgba(255,213,79,.95)'; ctx.lineWidth = u * 0.014;
+        ctx.beginPath(); ctx.ellipse(px, py, pr * 1.8, pr * 0.45, -0.35, 0, Math.PI * 2); ctx.stroke();
+        const mx = w * 0.13, my = h * 0.12, mr = u * 0.04; // lua
+        ctx.fillStyle = '#eceff1'; ctx.beginPath(); ctx.arc(mx, my, mr, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = 'rgba(120,130,150,.5)';
+        [[-0.3, -0.2, 0.22], [0.25, 0.3, 0.16], [0.1, -0.45, 0.13]].forEach(([dx, dy, r]) => {
+          ctx.beginPath(); ctx.arc(mx + dx * mr, my + dy * mr, r * mr, 0, Math.PI * 2); ctx.fill();
+        });
+        sparkles(12, '#e1bee7');
+      } else if (effectId === 'premium-dragao') {
+        const bob = Math.sin(t * 1.6) * u * 0.012;
+        ctx.save(); ctx.translate(0, bob);
+        // corpo curvado no topo (desenho original)
+        ctx.strokeStyle = '#1b7a43'; ctx.lineCap = 'round';
+        ctx.lineWidth = u * 0.075;
+        ctx.beginPath();
+        ctx.moveTo(w * 0.06, h * 0.2);
+        ctx.bezierCurveTo(w * 0.3, h * 0.02, w * 0.55, h * 0.3, w * 0.76, h * 0.13);
+        ctx.stroke();
+        ctx.strokeStyle = '#a5d6a7'; ctx.lineWidth = u * 0.03; // barriga
+        ctx.beginPath();
+        ctx.moveTo(w * 0.1, h * 0.215);
+        ctx.bezierCurveTo(w * 0.32, h * 0.06, w * 0.55, h * 0.315, w * 0.74, h * 0.155);
+        ctx.stroke();
+        for (let i = 0; i < 9; i++) { // escamas/espinhos nas costas
+          const fx = 0.12 + i * 0.075;
+          const fy = 0.13 - Math.sin(i / 8 * Math.PI) * 0.045 + (i > 5 ? (i - 5) * 0.012 : 0);
+          ctx.fillStyle = '#ffd54f';
+          ctx.beginPath();
+          ctx.moveTo(w * fx - u * 0.02, h * fy);
+          ctx.lineTo(w * fx, h * fy - u * 0.055);
+          ctx.lineTo(w * fx + u * 0.02, h * fy);
+          ctx.closePath(); ctx.fill();
+        }
+        // asa
+        ctx.fillStyle = 'rgba(46,160,90,.92)';
+        ctx.beginPath();
+        ctx.moveTo(w * 0.42, h * 0.12);
+        ctx.quadraticCurveTo(w * 0.3, h * 0.0, w * 0.18, h * 0.02);
+        ctx.quadraticCurveTo(w * 0.28, h * 0.09, w * 0.3, h * 0.15);
+        ctx.quadraticCurveTo(w * 0.37, h * 0.1, w * 0.44, h * 0.16);
+        ctx.closePath(); ctx.fill();
+        // cabeca + focinho + chifres + olho
+        const hx = w * 0.8, hy = h * 0.12;
+        ctx.fillStyle = '#1b7a43';
+        ctx.beginPath(); ctx.ellipse(hx, hy, u * 0.085, u * 0.07, -0.25, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(hx + u * 0.085, hy + u * 0.025, u * 0.06, u * 0.04, 0.15, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#fff8e1';
+        [[-0.05, -0.075, -0.5], [0.01, -0.09, -0.25]].forEach(([dx, dy, rot]) => {
+          ctx.save(); ctx.translate(hx + dx * u, hy + dy * u); ctx.rotate(rot);
+          ctx.beginPath(); ctx.moveTo(-u * 0.016, 0); ctx.lineTo(0, -u * 0.085); ctx.lineTo(u * 0.016, 0);
+          ctx.closePath(); ctx.fill(); ctx.restore();
+        });
+        ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(hx + u * 0.02, hy - u * 0.025, u * 0.022, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(hx + u * 0.027, hy - u * 0.025, u * 0.011, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ffffff'; // dentinhos
+        for (let i = 0; i < 3; i++) {
+          const tx = hx + u * (0.07 + i * 0.035);
+          ctx.beginPath(); ctx.moveTo(tx, hy + u * 0.055); ctx.lineTo(tx + u * 0.014, hy + u * 0.055);
+          ctx.lineTo(tx + u * 0.007, hy + u * 0.09); ctx.closePath(); ctx.fill();
+        }
+        ctx.restore();
+        for (let i = 0; i < 7; i++) { // baforada de fogo
+          drawFlame(ctx, w * (0.9 + rnd() * 0.07), h * (0.16 + rnd() * 0.1),
+            u * (0.07 + rnd() * 0.07) * (1 + Math.sin(t * 4 + i * 2) * 0.18), 0.85);
+        }
+        sparkles(8, '#a5d6a7');
+      } else if (effectId === 'premium-ninja') {
+        const vig = ctx.createRadialGradient(w / 2, h / 2, u * 0.3, w / 2, h / 2, Math.max(w, h) * 0.75);
+        vig.addColorStop(0, 'rgba(0,0,0,0)'); vig.addColorStop(1, 'rgba(5,5,20,.6)');
+        ctx.fillStyle = vig; ctx.fillRect(0, 0, w, h);
+        // faixa na testa com no e pontas voando
+        ctx.save(); ctx.translate(w / 2, h * 0.16 + Math.sin(t * 1.8) * u * 0.006); ctx.rotate(-0.03);
+        ctx.fillStyle = '#c62828';
+        roundRectPath(ctx, -w * 0.34, -u * 0.045, w * 0.68, u * 0.09, u * 0.03); ctx.fill();
+        ctx.fillStyle = '#eceff1'; ctx.strokeStyle = '#90a4ae'; ctx.lineWidth = Math.max(1.2, u * 0.005);
+        roundRectPath(ctx, -u * 0.075, -u * 0.038, u * 0.15, u * 0.076, u * 0.018); ctx.fill(); ctx.stroke();
+        drawFlame(ctx, 0, u * 0.03, u * 0.055, 0); // chama do ChamaAi na plaquinha
+        ctx.strokeStyle = '#c62828'; ctx.lineCap = 'round'; ctx.lineWidth = u * 0.032;
+        for (const side of [-1, 1]) {
+          ctx.beginPath();
+          ctx.moveTo(side * w * 0.34, 0);
+          ctx.quadraticCurveTo(side * w * 0.44, u * 0.05 + Math.sin(t * 3 + side) * u * 0.02,
+            side * w * 0.47, u * 0.16 + Math.cos(t * 2.6 + side) * u * 0.025);
+          ctx.stroke();
+        }
+        ctx.restore();
+        const shuriken = (x, y, s, rot) => {
+          ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
+          ctx.fillStyle = '#cfd8dc'; ctx.strokeStyle = '#607d8b';
+          ctx.lineWidth = Math.max(1.2, s * 0.07);
+          ctx.beginPath();
+          for (let i = 0; i < 8; i++) {
+            const r = i % 2 ? s * 0.32 : s;
+            const a = (i * Math.PI) / 4;
+            const px = Math.cos(a) * r, py = Math.sin(a) * r;
+            if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+          }
+          ctx.closePath(); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#37474f'; ctx.beginPath(); ctx.arc(0, 0, s * 0.16, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        };
+        shuriken(w * 0.1, h * 0.88, u * 0.055, t * 1.4);
+        shuriken(w * 0.9, h * 0.88, u * 0.055, -t * 1.4);
+        shuriken(w * 0.88, h * 0.3, u * 0.04, t * 1.9);
+        sparkles(8, '#ffcdd2');
+      } else if (effectId === 'premium-coroa-ouro') {
+        frame('#8a5a00', '#ffe082', 'rgba(255,200,0,.85)', 0.02);
+        crown(w / 2, h * 0.15 + Math.sin(t * 2) * u * 0.01, u * 0.17);
+        sparkles(20, '#ffe082');
+      } else if (effectId === 'premium-neon-cyber') {
+        const vig = ctx.createRadialGradient(w / 2, h / 2, u * 0.28, w / 2, h / 2, Math.max(w, h) * 0.76);
+        vig.addColorStop(0, 'rgba(0,10,40,0)'); vig.addColorStop(1, 'rgba(10,0,50,.62)');
+        ctx.fillStyle = vig; ctx.fillRect(0, 0, w, h);
+        frame('#00e5ff', '#ff2ec4', 'rgba(0,229,255,.95)', 0.026);
+        ctx.strokeStyle = 'rgba(255,46,196,.9)'; ctx.lineWidth = u * 0.011;
+        ctx.shadowColor = 'rgba(255,46,196,.95)'; ctx.shadowBlur = u * 0.03;
+        roundRectPath(ctx, u * 0.062, u * 0.062, w - u * 0.124, h - u * 0.124, u * 0.04);
+        ctx.stroke(); ctx.shadowBlur = 0;
+        // grade cyber embaixo + circuitos nos cantos
+        ctx.strokeStyle = 'rgba(0,229,255,.55)'; ctx.lineWidth = Math.max(1.2, u * 0.005);
+        for (let i = 0; i <= 8; i++) {
+          ctx.beginPath(); ctx.moveTo(w * (0.5 + (i - 4) * 0.16), h);
+          ctx.lineTo(w * (0.5 + (i - 4) * 0.055), h * 0.8); ctx.stroke();
+        }
+        for (let i = 0; i < 4; i++) {
+          const y = h * (0.84 + i * 0.045);
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+        }
+        [[0.09, 0.09, 1, 1], [0.91, 0.09, -1, 1], [0.09, 0.72, 1, -1], [0.91, 0.72, -1, -1]].forEach(([fx, fy, sx, sy]) => {
+          ctx.strokeStyle = '#00e5ff'; ctx.lineWidth = u * 0.012;
+          ctx.beginPath();
+          ctx.moveTo(w * fx, h * fy);
+          ctx.lineTo(w * fx + sx * u * 0.09, h * fy);
+          ctx.lineTo(w * fx + sx * u * 0.13, h * fy + sy * u * 0.04);
+          ctx.stroke();
+          ctx.fillStyle = '#ff2ec4';
+          ctx.beginPath(); ctx.arc(w * fx + sx * u * 0.13, h * fy + sy * u * 0.04, u * 0.014, 0, Math.PI * 2); ctx.fill();
+        });
+        sparkles(12, '#80f7ff');
+      } else if (effectId === 'premium-cristal-gelo') {
+        frame('#4fc3f7', '#e1f5fe', 'rgba(160,220,255,.95)', 0.03);
+        const crystal = (x, y, s, rot, alpha) => {
+          ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.globalAlpha = alpha;
+          const g = ctx.createLinearGradient(0, -s, 0, s);
+          g.addColorStop(0, '#ffffff'); g.addColorStop(0.55, '#b3e5fc'); g.addColorStop(1, '#4fc3f7');
+          ctx.fillStyle = g; ctx.strokeStyle = 'rgba(255,255,255,.95)';
+          ctx.lineWidth = Math.max(1.2, u * 0.005);
+          ctx.beginPath();
+          ctx.moveTo(0, -s); ctx.lineTo(s * 0.34, -s * 0.25); ctx.lineTo(s * 0.24, s);
+          ctx.lineTo(-s * 0.24, s); ctx.lineTo(-s * 0.34, -s * 0.25);
+          ctx.closePath(); ctx.fill(); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(0, -s); ctx.lineTo(0, s);
+          ctx.moveTo(-s * 0.34, -s * 0.25); ctx.lineTo(s * 0.34, -s * 0.25); ctx.stroke();
+          ctx.restore();
+        };
+        crystal(w * 0.08, h * 0.93, u * 0.16, -0.25, 0.96);
+        crystal(w * 0.17, h * 0.96, u * 0.11, 0.18, 0.9);
+        crystal(w * 0.92, h * 0.93, u * 0.16, 0.25, 0.96);
+        crystal(w * 0.83, h * 0.96, u * 0.11, -0.18, 0.9);
+        crystal(w * 0.07, h * 0.1, u * 0.09, 2.8, 0.85);
+        crystal(w * 0.93, h * 0.1, u * 0.09, -2.8, 0.85);
+        for (let i = 0; i < 36; i++) { // neve caindo
+          const y = ((rnd() + phase * (0.12 + rnd() * 0.22)) % 1) * h;
+          ctx.globalAlpha = 0.5 + rnd() * 0.5; ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(rnd() * w + Math.sin(t * 1.7 + i * 2.2) * u * 0.018, y,
+            u * (0.004 + rnd() * 0.009), 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+        sparkles(14, '#e1f5fe');
+      } else if (effectId === 'premium-brasil-luxo') {
+        frame('#00c853', '#ffea00', 'rgba(255,234,0,.95)', 0.042);
+        ctx.strokeStyle = '#2979ff'; ctx.lineWidth = u * 0.011;
+        roundRectPath(ctx, u * 0.066, u * 0.066, w - u * 0.132, h - u * 0.132, u * 0.04);
+        ctx.stroke();
+        // losango + circulo azul estrelado no topo (cores do Brasil, desenho nosso)
+        const cx = w / 2, cy = h * 0.13 + Math.sin(t * 2) * u * 0.007, s = u * 0.13;
+        ctx.fillStyle = '#ffea00'; ctx.strokeStyle = '#c8a900';
+        ctx.lineWidth = Math.max(1.4, u * 0.006);
+        ctx.shadowColor = 'rgba(255,234,0,.9)'; ctx.shadowBlur = u * 0.03;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - s * 0.72); ctx.lineTo(cx + s * 1.25, cy);
+        ctx.lineTo(cx, cy + s * 0.72); ctx.lineTo(cx - s * 1.25, cy);
+        ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.shadowBlur = 0;
+        ctx.fillStyle = '#1a3fae';
+        ctx.beginPath(); ctx.arc(cx, cy, s * 0.52, 0, Math.PI * 2); ctx.fill();
+        for (let i = 0; i < 9; i++) {
+          drawStar5(ctx, cx + (rnd() - 0.5) * s * 0.75, cy + (rnd() - 0.5) * s * 0.75,
+            s * 0.07, '#ffffff', 0.95, rnd() * 3);
+        }
+        ctx.strokeStyle = 'rgba(255,255,255,.92)'; ctx.lineWidth = s * 0.09;
+        ctx.beginPath(); ctx.arc(cx, cy + s * 0.28, s * 0.62, Math.PI * 1.15, Math.PI * 1.72); ctx.stroke();
+        const colors = ['#00c853', '#ffea00', '#2979ff', '#ffffff'];
+        for (let i = 0; i < 30; i++) { // confete verde e amarelo caindo
+          const y = ((rnd() + phase * (0.14 + rnd() * 0.24)) % 1) * h;
+          ctx.save();
+          ctx.translate(rnd() * w + Math.sin(t * 2 + i * 2.1) * u * 0.02, y);
+          ctx.rotate(rnd() * Math.PI + t * (0.6 + rnd()));
+          ctx.globalAlpha = 0.8; ctx.fillStyle = colors[i % colors.length];
+          ctx.fillRect(-u * 0.016, -u * 0.006, u * 0.032, u * 0.012);
+          ctx.restore();
+        }
+        ctx.globalAlpha = 1;
+        sparkles(12, '#fff9c4');
+      }
     }
     // 'pb' e 'none' não têm camada: só a base (ou nada).
   } finally {
@@ -4923,25 +5295,33 @@ function renderPhotoToCanvas(canvas, img, filter, effectId, opts = {}) {
   return canvas;
 }
 // Botões do seletor (Sem efeito + efeitos; bloqueado mostra 🔒 + nível).
-function photoEffectsHtml(level, selectedId, unlockedAll = false, attr = 'data-effect', compact = false) {
+function photoEffectsHtml(level, selectedId, unlockedAll = false, attr = 'data-effect', compact = false, ownedEffects = []) {
   const names = (typeof LEVEL_NAMES !== 'undefined')
     ? LEVEL_NAMES
     : { 1: 'Iniciante', 2: 'Bronze', 3: 'Prata', 4: 'Ouro', 5: 'Diamante', 6: 'Lenda' };
-  const btn = (id, icon, label, locked, minLevel) =>
+  const btn = (id, icon, label, locked, lockTitle, lockSuffix) =>
     `<button type="button" class="btn small effect-btn${compact ? ' camera-effect-chip' : ''}${selectedId === id ? ' primary' : ''}" ` +
     `${attr}="${id}" ${locked ? 'disabled' : ''} aria-pressed="${selectedId === id}"` +
-    (locked ? ` title="Desbloqueia no nível ${minLevel} (${names[minLevel]}) fazendo missões 🎯"` : '') +
+    (locked ? ` title="${lockTitle}"` : '') +
     `><span class="effect-icon">${icon}</span>${label}` +
-    (locked ? ` 🔒 Nv ${minLevel}${compact ? '' : ' ' + names[minLevel]}` : '') + '</button>';
+    (locked ? lockSuffix : '') + '</button>';
   // unlockedAll: liberação do dono (conta dele, Ana e Jó) — nada bloqueado.
+  // Premium: cadeado + preço (nível não libera; só comprando a unidade).
   // compact: carrossel da câmera do álbum (rótulo curto, rolagem lateral).
-  return btn('none', '🚫', compact ? 'Sem' : 'Sem efeito', false, 1) + PHOTO_EFFECTS.map((e) =>
-    btn(e.id, e.icon, compact ? (e.short || e.label) : e.label,
-      !unlockedAll && level < (e.minLevel || 1), e.minLevel || 1)).join('');
+  return btn('none', '🚫', compact ? 'Sem' : 'Sem efeito', false, '', '') + PHOTO_EFFECTS.map((e) => {
+    const locked = !canUsePhotoEffect(level, e.id, unlockedAll, ownedEffects);
+    return btn(e.id, e.icon, compact ? (e.short || e.label) : e.label, locked,
+      e.premium
+        ? `Efeito Premium: ${e.price} na Loja, por unidade (compra pelo app em breve) 👑`
+        : `Desbloqueia no nível ${e.minLevel || 1} (${names[e.minLevel || 1]}) fazendo missões 🎯`,
+      e.premium ? ` 🔒 👑 ${e.price}` : ` 🔒 Nv ${e.minLevel || 1}${compact ? '' : ' ' + names[e.minLevel || 1]}`);
+  }).join('');
 }
-function canUsePhotoEffect(level, effectId, unlockedAll = false) {
+function canUsePhotoEffect(level, effectId, unlockedAll = false, ownedEffects = []) {
   const e = photoEffectById(effectId);
-  return !e || unlockedAll || level >= (e.minLevel || 1);
+  if (!e || unlockedAll) return true;
+  if (e.premium) return Array.isArray(ownedEffects) && ownedEffects.includes(e.id);
+  return level >= (e.minLevel || 1);
 }
 // === EFEITOS DE FOTO (fim) ===
 function photoBadges(p) {
@@ -4984,7 +5364,8 @@ function renderPhotoPreview() {
 }
 function renderPhotoEffects() {
   $('photo-effects').innerHTML = photoEffectsHtml(levelOf(state.me), state.photoEffect,
-    !!(state.me && (state.me.photoEffectsUnlocked || state.me.fullAccessUnlocked)));
+    !!(state.me && (state.me.photoEffectsUnlocked || state.me.fullAccessUnlocked)),
+    'data-effect', false, (state.me && state.me.ownedPhotoEffects) || []);
 }
 async function applyPostPhotoFile(file, bakedEffect = 'none') {
   if (!file) return;
@@ -5063,9 +5444,12 @@ $('btn-photo-publish').addEventListener('click', async () => {
   const effectiveEffect = state.photoEffect !== 'none'
     ? state.photoEffect : (state.pendingPhotoEffect || 'none');
   if (!canUsePhotoEffect(levelOf(state.me), effectiveEffect,
-    !!(state.me && (state.me.photoEffectsUnlocked || state.me.fullAccessUnlocked)))) {
+    !!(state.me && (state.me.photoEffectsUnlocked || state.me.fullAccessUnlocked)),
+    (state.me && state.me.ownedPhotoEffects) || [])) {
     const e = photoEffectById(effectiveEffect);
-    err.textContent = `O efeito ${e.label} desbloqueia no nível ${e.minLevel} (${LEVEL_NAMES[e.minLevel]}). Faça missões pra subir! 🎯`;
+    err.textContent = e.premium
+      ? `O efeito ${e.label} é Premium (${e.price} na Loja, por unidade). Compra pelo app em breve — nada é cobrado agora. 🛒`
+      : `O efeito ${e.label} desbloqueia no nível ${e.minLevel} (${LEVEL_NAMES[e.minLevel]}). Faça missões pra subir! 🎯`;
     err.classList.remove('hidden');
     return;
   }

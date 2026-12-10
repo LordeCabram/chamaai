@@ -627,6 +627,22 @@ const PHOTO_EFFECTS = [
   { id: 'asas', label: 'Asas', minLevel: 5 },
   { id: 'coroa-flores', label: 'Coroa de flores', minLevel: 5 },
   { id: 'diamante', label: 'Diamante Lenda', minLevel: 6 },
+  // 10 efeitos PREMIUM de camera (wilton, 2026-12-10, "Midia, pode
+  // mandar pra la"): pagos na Loja, preco por UNIDADE (comprou um,
+  // outro paga de novo; ownedPhotoEffects guarda os comprados).
+  // Nivel nao libera premium. Sem pagamento real ainda: a compra e
+  // honesta "em breve" no cliente e ninguem e cobrado. Dono/Ana/Jo:
+  // tudo liberado sem comprar.
+  { id: 'premium-ouro-luxo', label: 'Ouro luxo Premium', premium: true, price: 'R$ 4,99' },
+  { id: 'premium-diamante-azul', label: 'Diamante azul Premium', premium: true, price: 'R$ 4,99' },
+  { id: 'premium-fogo-realista', label: 'Fogo realista Premium', premium: true, price: 'R$ 4,99' },
+  { id: 'premium-galaxia', label: 'Galáxia Premium', premium: true, price: 'R$ 4,99' },
+  { id: 'premium-dragao', label: 'Dragão Premium', premium: true, price: 'R$ 4,99' },
+  { id: 'premium-ninja', label: 'Ninja Premium', premium: true, price: 'R$ 4,99' },
+  { id: 'premium-coroa-ouro', label: 'Coroa de ouro Premium', premium: true, price: 'R$ 4,99' },
+  { id: 'premium-neon-cyber', label: 'Neon cyber Premium', premium: true, price: 'R$ 4,99' },
+  { id: 'premium-cristal-gelo', label: 'Cristal gelo Premium', premium: true, price: 'R$ 4,99' },
+  { id: 'premium-brasil-luxo', label: 'Brasil luxo Premium', premium: true, price: 'R$ 4,99' },
 ];
 function photoEffectById(id) { return PHOTO_EFFECTS.find((e) => e.id === id) || null; }
 // Liberação temporária a pedido do dono (wilton, 2026-12-10): TODOS os
@@ -701,9 +717,18 @@ function hasFullAccess(u) {
 function hasAllPhotoEffects(u) {
   return hasFullAccess(u) || ensurePhotoEffectsUnlocked(u);
 }
+function ownedPhotoEffectsOf(u) {
+  if (!u || !Array.isArray(u.ownedPhotoEffects)) return [];
+  return [...new Set(u.ownedPhotoEffects.filter((id) => {
+    const e = photoEffectById(id);
+    return !!e && e.premium;
+  }))];
+}
 function canUsePhotoEffect(user, effect) {
   if (!user || !effect) return false;
   if (hasAllPhotoEffects(user)) return true; // dono, Ana e Jó: tudo liberado
+  // Premium e por unidade comprada: nivel/missao NAO libera.
+  if (effect.premium) return ownedPhotoEffectsOf(user).includes(effect.id);
   ensureOwnerLevel(user);
   return levelForPoints(user.points || 0).level >= (effect.minLevel || 1);
 }
@@ -1174,6 +1199,7 @@ function missionsPayload(u) {
     border: borderLevelOf(u),
     chosenBorder: chosenBorderOf(u),
     photoEffectsUnlocked: hasAllPhotoEffects(u),
+    ownedPhotoEffects: ownedPhotoEffectsOf(u),
     background: backgroundOf(u),
     ownedBackgrounds: ownedBackgroundsOf(u),
     backgroundsUnlocked: hasFullAccess(u),
@@ -1546,6 +1572,7 @@ function ownProfile(u) {
     chosenBorder: chosenBorderOf(u),
     // Cliente usa para destravar o seletor de efeitos (dono/Ana/Jó).
     photoEffectsUnlocked: hasAllPhotoEffects(u),
+    ownedPhotoEffects: ownedPhotoEffectsOf(u),
     background: backgroundOf(u),
     ownedBackgrounds: ownedBackgroundsOf(u),
     backgroundsUnlocked: hasFullAccess(u),
@@ -1921,7 +1948,7 @@ app.post('/api/register', async (req, res) => {
     radarOptIn: false, lat: null, lng: null, createdAt: now(),
     points: WELCOME_POINTS + (inviter ? INVITE_POINTS_INVITED : 0),
     welcomeBonus: true, missions: null, chosenBorder: null,
-    background: DEFAULT_BACKGROUND, ownedBackgrounds: [], ownedPremiumEmojis: [], ownedStickerKits: [], ownedSignos: [],
+    background: DEFAULT_BACKGROUND, ownedBackgrounds: [], ownedPremiumEmojis: [], ownedStickerKits: [], ownedSignos: [], ownedPhotoEffects: [],
     coverPhoto: '', coverBackground: '', ownedCovers: [], flamesSpent: 0,
     musicTheme: DEFAULT_MUSIC_THEME, ownedMusicThemes: [],
     cardFrame: DEFAULT_CARD_FRAME, ownedCardFrames: [],
@@ -2678,7 +2705,9 @@ app.post('/api/photos', auth, (req, res) => {
   const effect = typeof b.effect === 'string' ? photoEffectById(b.effect) : null;
   if (effect && !canUsePhotoEffect(me, effect)) {
     return res.status(403).json({
-      error: `O efeito ${effect.label} desbloqueia no nível ${effect.minLevel} (${LEVELS[effect.minLevel - 1].name}). Faça missões pra subir! 🎯`,
+      error: effect.premium
+        ? `O efeito ${effect.label} é Premium (${effect.price} na Loja, por unidade). Compra pelo app em breve — nada é cobrado agora. 🛒`
+        : `O efeito ${effect.label} desbloqueia no nível ${effect.minLevel} (${LEVELS[effect.minLevel - 1].name}). Faça missões pra subir! 🎯`,
     });
   }
   const mine = db.photos.filter((p) => p.ownerId === me.id && photoVisible(p));
