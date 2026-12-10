@@ -132,13 +132,15 @@ function cleanMessageText(v) {
 function publicMessage(m) {
   const sticker = m && m.type === 'sticker' ? stickerById(m.sticker) : null;
   const wink = m && m.type === 'wink' ? winkById(m.wink) : null;
+  const premiumEmoji = m && m.type === 'premium-emoji' ? premiumEmojiById(m.premiumEmoji) : null;
   return {
     id: m.id, fromId: m.fromId, toId: m.toId,
-    type: wink ? 'wink' : (sticker ? 'sticker' : 'text'),
-    text: (sticker || wink) ? '' : (typeof m.text === 'string' ? m.text : ''),
+    type: premiumEmoji ? 'premium-emoji' : (wink ? 'wink' : (sticker ? 'sticker' : 'text')),
+    text: (sticker || wink || premiumEmoji) ? '' : (typeof m.text === 'string' ? m.text : ''),
     sticker: sticker ? sticker.id : null,
     wink: wink ? wink.id : null,
-    preview: wink ? `${wink.icon} Wink` : (sticker ? 'Figurinha 📣' : (typeof m.text === 'string' ? m.text.slice(0, 80) : '')),
+    premiumEmoji: premiumEmoji ? premiumEmoji.id : null,
+    preview: premiumEmoji ? '👑 Emoji Premium' : (wink ? `${wink.icon} Wink` : (sticker ? 'Figurinha 📣' : (typeof m.text === 'string' ? m.text.slice(0, 80) : ''))),
     createdAt: m.createdAt, read: !!m.read,
   };
 }
@@ -195,6 +197,39 @@ function canUseSticker(user, sticker) {
   if (hasFullAccess(user)) return true; // dono e Ana: tudo liberado
   ensureOwnerLevel(user);
   return levelForPoints(user.points || 0).level >= (sticker.minLevel || 1);
+}
+
+// ---------- Emojis Premium animados ----------
+// Pedido do wilton (2026-12-10): emojis pagos ANIMADOS (pulsar, brilhar,
+// balançar, chama tremulando — animação CSS própria por emoji no
+// cliente, loop suave). Arte recortada da amostra aprovada por ele.
+// Emojis comuns continuam grátis para todos; estes são Premium, com
+// preço de exemplo e estrutura de compra futura (ownedPremiumEmojis
+// guarda os ids que a conta já comprou). Sem cobrança real ainda:
+// quem não comprou recebe 403 honesto. Dono e Ana: tudo liberado.
+const PREMIUM_EMOJIS = [
+  { id: 'coroa-dourada', label: 'Coroa Dourada', file: 'premium-coroa-dourada.webp', price: 'R$ 4,99', animation: 'brilho' },
+  { id: 'chama-viva', label: 'Chama Viva', file: 'premium-chama-viva.webp', price: 'R$ 3,99', animation: 'chama' },
+  { id: 'coracao-neon', label: 'Coração Neon', file: 'premium-coracao-neon.webp', price: 'R$ 3,99', animation: 'pulso' },
+  { id: 'risada-gigante', label: 'Risada Gigante', file: 'premium-risada-gigante.webp', price: 'R$ 4,99', animation: 'risada' },
+  { id: 'estrela-diamante', label: 'Estrela Diamante', file: 'premium-estrela-diamante.webp', price: 'R$ 4,99', animation: 'cintila' },
+  { id: 'megafone-ouro', label: 'Megafone de Ouro', file: 'premium-megafone-ouro.webp', price: 'R$ 3,99', animation: 'balanco' },
+  { id: 'gol-chamas', label: 'Gol em Chamas', file: 'premium-gol-chamas.webp', price: 'R$ 3,99', animation: 'gol' },
+  { id: 'gato-gold', label: 'Gato Gold', file: 'premium-gato-gold.webp', price: 'R$ 4,99', animation: 'ginga' },
+];
+function premiumEmojiById(id) {
+  return typeof id === 'string' ? (PREMIUM_EMOJIS.find((e) => e.id === id) || null) : null;
+}
+// Emojis premium que a conta já tem (compra futura grava aqui).
+// Banco antigo sem o campo, ou com lixo, vira lista vazia.
+function ownedPremiumEmojisOf(u) {
+  if (!u || !Array.isArray(u.ownedPremiumEmojis)) return [];
+  return u.ownedPremiumEmojis.filter((id) => !!premiumEmojiById(id));
+}
+function canUsePremiumEmoji(user, emoji) {
+  if (!user || !emoji) return false;
+  if (hasFullAccess(user)) return true; // dono e Ana: tudo liberado
+  return ownedPremiumEmojisOf(user).includes(emoji.id);
 }
 // ---------- Winks animados (estilo MSN, visual nosso) ----------
 // Pedido do wilton (2026-12-10): mandou, rola um efeito GRANDE na tela
@@ -564,6 +599,8 @@ function missionsPayload(u) {
     background: backgroundOf(u),
     ownedBackgrounds: ownedBackgroundsOf(u),
     backgroundsUnlocked: hasFullAccess(u),
+    ownedPremiumEmojis: ownedPremiumEmojisOf(u),
+    premiumEmojisUnlocked: hasFullAccess(u),
     fullAccessUnlocked: hasFullAccess(u),
     pointsToday: d.pointsToday,
     maxPointsToday: MAX_POINTS_PER_DAY,
@@ -671,6 +708,8 @@ function ownProfile(u) {
     background: backgroundOf(u),
     ownedBackgrounds: ownedBackgroundsOf(u),
     backgroundsUnlocked: hasFullAccess(u),
+    ownedPremiumEmojis: ownedPremiumEmojisOf(u),
+    premiumEmojisUnlocked: hasFullAccess(u),
     // Cliente usa para não mostrar cadeado nenhum (dono e Ana).
     fullAccessUnlocked: hasFullAccess(u),
   };
@@ -750,7 +789,7 @@ function sendNoCache(res, file) {
 // recarrega uma vez para pegar a versão nova (só precisa de internet).
 function frontendVersion() {
   const hash = crypto.createHash('sha256');
-  for (const file of ['index.html', 'app.js', 'style.css', 'splash.webp', ...STICKERS.map((s) => s.file)]) {
+  for (const file of ['index.html', 'app.js', 'style.css', 'splash.webp', ...STICKERS.map((s) => s.file), ...PREMIUM_EMOJIS.map((e) => e.file)]) {
     try { hash.update(fs.readFileSync(path.join(__dirname, file))); } catch { /* arquivo ausente */ }
   }
   return hash.digest('hex').slice(0, 12);
@@ -772,6 +811,9 @@ app.get('/app.js', (req, res) => sendNoCache(res, 'app.js'));
 app.get('/splash.webp', (req, res) => sendNoCache(res, 'splash.webp'));
 for (const sticker of STICKERS) {
   app.get('/' + sticker.file, (req, res) => sendNoCache(res, sticker.file));
+}
+for (const emoji of PREMIUM_EMOJIS) {
+  app.get('/' + emoji.file, (req, res) => sendNoCache(res, emoji.file));
 }
 app.get('/api/version', (req, res) => {
   res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
@@ -825,7 +867,7 @@ app.post('/api/register', async (req, res) => {
     nowPlaying: '', showNowPlaying: true,
     radarOptIn: false, lat: null, lng: null, createdAt: now(),
     points: WELCOME_POINTS, welcomeBonus: true, missions: null, chosenBorder: null,
-    background: DEFAULT_BACKGROUND, ownedBackgrounds: [],
+    background: DEFAULT_BACKGROUND, ownedBackgrounds: [], ownedPremiumEmojis: [],
     pendingToasts: [{ welcomeBonus: { points: WELCOME_POINTS } }],
   };
   db.users.push(user);
@@ -1088,12 +1130,22 @@ app.post('/api/messages', auth, (req, res) => {
   if (!canMessage(me.id, other)) {
     return res.status(403).json({ error: 'Só dá para mandar mensagem para contatos aceitos.' });
   }
-  const wantsWink = !!(req.body && (req.body.type === 'wink' || req.body.wink));
-  const wantsSticker = !wantsWink && !!(req.body && (req.body.type === 'sticker' || req.body.sticker));
+  const wantsPremiumEmoji = !!(req.body && (req.body.type === 'premium-emoji' || req.body.premiumEmoji));
+  const wantsWink = !wantsPremiumEmoji && !!(req.body && (req.body.type === 'wink' || req.body.wink));
+  const wantsSticker = !wantsPremiumEmoji && !wantsWink && !!(req.body && (req.body.type === 'sticker' || req.body.sticker));
   let text = '';
   let sticker = null;
   let wink = null;
-  if (wantsWink) {
+  let premiumEmoji = null;
+  if (wantsPremiumEmoji) {
+    premiumEmoji = premiumEmojiById(clean(req.body.premiumEmoji, 40));
+    if (!premiumEmoji) return res.status(400).json({ error: 'Emoji Premium inválido.' });
+    if (!canUsePremiumEmoji(me, premiumEmoji)) {
+      return res.status(403).json({
+        error: `🔒 ${premiumEmoji.label} é Emoji Premium (${premiumEmoji.price}). Em breve, compra pelo app!`,
+      });
+    }
+  } else if (wantsWink) {
     wink = winkById(clean(req.body.wink, 40));
     if (!wink) return res.status(400).json({ error: 'Wink inválido.' });
     if (!canUseWink(me, wink)) {
@@ -1114,8 +1166,9 @@ app.post('/api/messages', auth, (req, res) => {
   }
   const message = {
     id: id(), fromId: me.id, toId: other.id,
-    type: wink ? 'wink' : (sticker ? 'sticker' : 'text'), text,
+    type: premiumEmoji ? 'premium-emoji' : (wink ? 'wink' : (sticker ? 'sticker' : 'text')), text,
     sticker: sticker ? sticker.id : null, wink: wink ? wink.id : null,
+    premiumEmoji: premiumEmoji ? premiumEmoji.id : null,
     createdAt: now(), read: false,
   };
   db.messages.push(message);

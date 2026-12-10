@@ -7,7 +7,7 @@ Nenhum asset, logo ou som da Microsoft/MSN é usado.
 
 Interface em pt-BR, pensada para celular.
 
-Este é o **pacote plano**: só 49 arquivos soltos, sem nenhuma subpasta,
+Este é o **pacote plano**: só 57 arquivos soltos, sem nenhuma subpasta,
 para subir pelo navegador do celular (o upload móvel do GitHub não
 preserva pastas).
 
@@ -60,6 +60,14 @@ preserva pastas).
 | `sticker-sapo-opa.webp` | Figurinha do kit Sapo (nível 4): opa |
 | `sticker-sapo-consegui.webp` | Figurinha do kit Sapo (nível 4): consegui |
 | `sticker-sapo-te-adoro.webp` | Figurinha do kit Sapo (nível 4): te-adoro |
+| `premium-coroa-dourada.webp` | Emoji Premium animado: Coroa Dourada |
+| `premium-chama-viva.webp` | Emoji Premium animado: Chama Viva |
+| `premium-coracao-neon.webp` | Emoji Premium animado: Coração Neon |
+| `premium-risada-gigante.webp` | Emoji Premium animado: Risada Gigante |
+| `premium-estrela-diamante.webp` | Emoji Premium animado: Estrela Diamante |
+| `premium-megafone-ouro.webp` | Emoji Premium animado: Megafone de Ouro |
+| `premium-gol-chamas.webp` | Emoji Premium animado: Gol em Chamas |
+| `premium-gato-gold.webp` | Emoji Premium animado: Gato Gold |
 | `package.json` | Dependências e comandos (`npm start`) |
 | `package-lock.json` | Versões exatas das dependências |
 | `render.yaml` | Configura o Render sozinho (Blueprint) |
@@ -88,7 +96,7 @@ as contas em `data/db.json`. Não precisa subir pasta nenhuma.
   **bloquear** (impede contato, chamada, radar e roleta).
 - **Segurança básica**: senha com hash, token com expiração, validação de
   entrada, limites de tamanho e tela de aviso **18+** com regras de uso.
-  O servidor serve só `index.html`, `style.css`, `app.js`, `splash.webp` e as figurinhas `sticker-*.webp` — o código do
+  O servidor serve só `index.html`, `style.css`, `app.js`, `splash.webp` as figurinhas `sticker-*.webp` e os emojis premium `premium-*.webp` — o código do
   servidor e o banco nunca ficam expostos na web.
 
 ## Publicar: GitHub + Render (passo a passo)
@@ -97,7 +105,7 @@ as contas em `data/db.json`. Não precisa subir pasta nenhuma.
 
 1. Crie um repositório público chamado `chamaai` em <https://github.com/new>.
 2. Dentro dele, toque em **Add file → Upload files**.
-3. Selecione os **49 arquivos** deste pacote de uma vez (os arquivos soltos,
+3. Selecione os **57 arquivos** deste pacote de uma vez (os arquivos soltos,
    não um `.zip` fechado) e toque em **Commit changes**.
 
 ### 2. Hospedar no Render

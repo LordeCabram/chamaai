@@ -191,7 +191,8 @@ input[type="text"], input[type="email"], input[type="password"], select {
 /* Bolinha 😀 e painel de emojis/figurinhas da conversa */
 .dm-emoji-btn { border-radius: 999px; width: 46px; height: 46px; padding: 0; font-size: 24px; flex: none; }
 #dm-picker { background: #fff; border: 1px solid #d4e9f4; border-radius: 14px; padding: 8px; margin-bottom: 8px; }
-.dm-picker-tabs { display: flex; gap: 8px; margin-bottom: 8px; }
+.dm-picker-tabs { display: flex; gap: 8px; margin-bottom: 8px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: thin; }
+.dm-picker-tabs .btn { flex: none; white-space: nowrap; }
 /* Categorias de emojis: fileira rolável de lado + grade rolável */
 .dm-emoji-cats { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 4px; scrollbar-width: thin; }
 .dm-emoji-cats .btn { flex: none; white-space: nowrap; }
@@ -211,6 +212,38 @@ input[type="text"], input[type="email"], input[type="password"], select {
 #dm-box .msg.sticker-msg { background: none; border: none; padding: 2px; max-width: 62%; }
 #dm-box .msg.sticker-msg .sticker-img { width: 170px; max-width: 100%; border-radius: 0; filter: drop-shadow(0 3px 5px rgba(0,0,0,.25)); }
 #dm-box .msg.sticker-msg .time { text-align: right; }
+
+/* Emojis Premium ANIMADOS (wilton, 2026-12-10): arte grande na conversa
+   e no painel, cada um com animação CSS própria em loop suave. */
+#dm-premium-note { margin: 2px 0 8px; }
+#dm-premium-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; max-height: 300px; overflow-y: auto; }
+#dm-premium-grid button { position: relative; background: linear-gradient(180deg, #241a3d, #120d24); border: 1px solid #6b4fa1; border-radius: 14px; cursor: pointer; padding: 6px 4px; color: #fff; }
+#dm-premium-grid button:active { background: #37265c; }
+#dm-premium-grid img { width: 100%; height: 76px; object-fit: contain; display: block; }
+#dm-premium-grid .premium-label { display: block; font-size: 11px; font-weight: 700; margin-top: 2px; }
+#dm-premium-grid .premium-price { display: block; font-size: 11px; font-weight: 800; color: #ffd54d; }
+#dm-box .msg.premium-emoji-msg { background: none; border: none; padding: 2px; max-width: 62%; }
+#dm-box .msg.premium-emoji-msg .premium-emoji-img { width: 190px; max-width: 100%; display: block; filter: drop-shadow(0 6px 14px rgba(0,0,0,.4)); }
+#dm-box .msg.premium-emoji-msg .time { text-align: right; }
+.premium-anim-brilho { animation: premium-brilho 2.2s ease-in-out infinite; }
+@keyframes premium-brilho { 0%,100% { transform: scale(1) rotate(-1.5deg); filter: brightness(1) drop-shadow(0 6px 14px rgba(0,0,0,.4)); } 50% { transform: scale(1.07) rotate(1.5deg); filter: brightness(1.35) drop-shadow(0 0 18px rgba(255,193,7,.85)); } }
+.premium-anim-chama { animation: premium-chama .9s ease-in-out infinite; transform-origin: 50% 90%; }
+@keyframes premium-chama { 0%,100% { transform: scale(1,1) skewX(-2deg); } 30% { transform: scale(.97,1.06) skewX(2.5deg); } 60% { transform: scale(1.04,.96) skewX(-3deg); } }
+.premium-anim-pulso { animation: premium-pulso 1.15s ease-in-out infinite; }
+@keyframes premium-pulso { 0%,100% { transform: scale(1); filter: drop-shadow(0 0 6px rgba(255,0,128,.55)); } 18% { transform: scale(1.14); filter: drop-shadow(0 0 20px rgba(255,0,128,.95)); } 36% { transform: scale(1.03); } 54% { transform: scale(1.1); filter: drop-shadow(0 0 16px rgba(168,0,255,.9)); } }
+.premium-anim-risada { animation: premium-risada .55s ease-in-out infinite; }
+@keyframes premium-risada { 0%,100% { transform: translateY(0) rotate(-2deg); } 50% { transform: translateY(-7px) rotate(2deg) scale(1.04); } }
+.premium-anim-cintila { animation: premium-cintila 2.6s ease-in-out infinite; }
+@keyframes premium-cintila { 0%,100% { transform: rotate(-4deg) scale(1); filter: brightness(1) drop-shadow(0 0 8px rgba(64,196,255,.6)); } 50% { transform: rotate(4deg) scale(1.09); filter: brightness(1.45) drop-shadow(0 0 22px rgba(64,196,255,1)); } }
+.premium-anim-balanco { animation: premium-balanco 1.4s ease-in-out infinite; transform-origin: 30% 85%; }
+@keyframes premium-balanco { 0%,100% { transform: rotate(-5deg); } 50% { transform: rotate(6deg) scale(1.05); } }
+.premium-anim-gol { animation: premium-gol 1.1s ease-in-out infinite; }
+@keyframes premium-gol { 0%,100% { transform: translateY(0) rotate(0deg); } 35% { transform: translateY(-12px) rotate(-7deg) scale(1.05); } 65% { transform: translateY(2px) rotate(6deg); } }
+.premium-anim-ginga { animation: premium-ginga 1.8s ease-in-out infinite; }
+@keyframes premium-ginga { 0%,100% { transform: translateX(-3px) rotate(-2deg); } 50% { transform: translateX(3px) rotate(2deg) scale(1.04); } }
+@media (prefers-reduced-motion: reduce) {
+  #dm-premium-grid img, #dm-box .msg.premium-emoji-msg .premium-emoji-img { animation: none; }
+}
 
 /* Palco de vídeo */
 #stage {

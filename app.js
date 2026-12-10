@@ -190,6 +190,28 @@ const STICKERS = [
   { id: 'sapo-te-adoro', label: 'Te adoro!', file: 'sticker-sapo-te-adoro.webp', kit: 'sapo', minLevel: 4 },
 ];
 function stickerById(id) { return STICKERS.find((s) => s.id === id) || null; }
+
+// Emojis Premium ANIMADOS (pedido do wilton, 2026-12-10): arte da
+// amostra aprovada, animação CSS própria por emoji (pulsar, brilhar,
+// balançar, chama tremulando), loop suave. Emojis comuns continuam
+// grátis para todos; estes são pagos (preço de exemplo, compra pelo
+// app em breve). Dono e Ana têm tudo liberado.
+const PREMIUM_EMOJIS = [
+  { id: 'coroa-dourada', label: 'Coroa Dourada', file: 'premium-coroa-dourada.webp', price: 'R$ 4,99', animation: 'brilho' },
+  { id: 'chama-viva', label: 'Chama Viva', file: 'premium-chama-viva.webp', price: 'R$ 3,99', animation: 'chama' },
+  { id: 'coracao-neon', label: 'Coração Neon', file: 'premium-coracao-neon.webp', price: 'R$ 3,99', animation: 'pulso' },
+  { id: 'risada-gigante', label: 'Risada Gigante', file: 'premium-risada-gigante.webp', price: 'R$ 4,99', animation: 'risada' },
+  { id: 'estrela-diamante', label: 'Estrela Diamante', file: 'premium-estrela-diamante.webp', price: 'R$ 4,99', animation: 'cintila' },
+  { id: 'megafone-ouro', label: 'Megafone de Ouro', file: 'premium-megafone-ouro.webp', price: 'R$ 3,99', animation: 'balanco' },
+  { id: 'gol-chamas', label: 'Gol em Chamas', file: 'premium-gol-chamas.webp', price: 'R$ 3,99', animation: 'gol' },
+  { id: 'gato-gold', label: 'Gato Gold', file: 'premium-gato-gold.webp', price: 'R$ 4,99', animation: 'ginga' },
+];
+function premiumEmojiById(id) { return PREMIUM_EMOJIS.find((e) => e.id === id) || null; }
+function canUsePremiumEmoji(emoji) {
+  if (!emoji || !state.me) return false;
+  return hasFullAccess() || !!state.me.premiumEmojisUnlocked
+    || (Array.isArray(state.me.ownedPremiumEmojis) && state.me.ownedPremiumEmojis.includes(emoji.id));
+}
 // Enfeites de apelido estilo MSN (caracteres especiais no nome)
 const NAME_DECOR = ['★','♥','♫','✿','☀','☾','⚡','✚','ღ','ツ','♛','✩','~*','*~','•°','°•'];
 function nameHtml(user) {
@@ -682,6 +704,8 @@ async function loadMissions() {
     if (Array.isArray(data.ownedBackgrounds)) state.me.ownedBackgrounds = data.ownedBackgrounds;
     state.me.backgroundsUnlocked = !!data.backgroundsUnlocked;
     state.me.fullAccessUnlocked = !!data.fullAccessUnlocked;
+    if (Array.isArray(data.ownedPremiumEmojis)) state.me.ownedPremiumEmojis = data.ownedPremiumEmojis;
+    state.me.premiumEmojisUnlocked = !!data.premiumEmojisUnlocked;
     renderPhotoEffects();
     renderMe();
     renderBorderPicker();
@@ -919,7 +943,13 @@ function addDmMsg(m) {
     ? ` <span class="read-status">${m.read ? '✓✓ lida' : '✓ enviada'}</span>` : '';
   const sticker = m.type === 'sticker' ? stickerById(m.sticker) : null;
   const wink = m.type === 'wink' ? winkById(m.wink) : null;
-  if (wink) {
+  const premiumEmoji = m.type === 'premium-emoji' ? premiumEmojiById(m.premiumEmoji) : null;
+  if (premiumEmoji) {
+    div.classList.add('premium-emoji-msg');
+    div.innerHTML = `<img class="premium-emoji-img premium-anim-${premiumEmoji.animation}" src="${premiumEmoji.file}" ` +
+      `alt="Emoji Premium ${esc(premiumEmoji.label)}">` +
+      `<span class="time">${esc(dmTime(m.createdAt))}${status}</span>`;
+  } else if (wink) {
     div.classList.add('wink-msg');
     div.innerHTML = `<button type="button" class="wink-replay" data-wink-replay="${wink.id}" ` +
       `aria-label="Ver o wink ${esc(wink.label)} de novo">${wink.icon} Wink — ${esc(wink.label)}` +
@@ -1066,19 +1096,33 @@ function renderDmWinks() {
       `${locked ? '<span class="sticker-lock">🔒</span>' : ''}</button>`;
   }).join('');
 }
+function renderDmPremium() {
+  $('dm-premium-note').textContent =
+    '👑 Emojis Premium animados: quem comprou manda grande e se mexendo na conversa. Compra pelo app em breve!';
+  $('dm-premium-grid').innerHTML = PREMIUM_EMOJIS.map((e) => {
+    const locked = !canUsePremiumEmoji(e);
+    return `<button type="button" data-dm-premium="${e.id}" ` +
+      `aria-label="Emoji Premium ${esc(e.label)}, ${esc(e.price)}${locked ? ' (bloqueado)' : ''}">` +
+      `<img class="premium-anim-${e.animation}" src="${e.file}" alt="">` +
+      `<span class="premium-label">${esc(e.label)}</span>` +
+      `<span class="premium-price">${locked ? '🔒 ' : '👑 '}${esc(e.price)}</span></button>`;
+  }).join('');
+  $('dm-premium-grid').scrollTop = 0;
+}
 function setDmPickerTab(tab) {
   document.querySelectorAll('[data-picker-tab]').forEach((b) =>
     b.classList.toggle('primary', b.dataset.pickerTab === tab));
   $('dm-emojis').classList.toggle('hidden', tab !== 'emojis');
   $('dm-stickers').classList.toggle('hidden', tab !== 'stickers');
   $('dm-winks').classList.toggle('hidden', tab !== 'winks');
+  $('dm-premium').classList.toggle('hidden', tab !== 'premium');
 }
 $('dm-emoji-btn').addEventListener('click', () => {
   const picker = $('dm-picker');
   const opening = picker.classList.contains('hidden');
   picker.classList.toggle('hidden', !opening);
   $('dm-emoji-btn').setAttribute('aria-expanded', opening ? 'true' : 'false');
-  if (opening) { renderDmStickers(); renderDmWinks(); $('dm-box').scrollTop = $('dm-box').scrollHeight; }
+  if (opening) { renderDmStickers(); renderDmWinks(); renderDmPremium(); $('dm-box').scrollTop = $('dm-box').scrollHeight; }
 });
 document.querySelectorAll('[data-picker-tab]').forEach((b) =>
   b.addEventListener('click', () => setDmPickerTab(b.dataset.pickerTab)));
@@ -1123,6 +1167,28 @@ $('dm-winks').addEventListener('click', async (e) => {
     addDmMsg(data.message);
     showWink(btn.dataset.dmWink); // quem manda também vê o efeito grande
     loadMissions(); // wink conta na missão de conversar
+  } catch (ex) { toast(ex.message); }
+  btn.disabled = false;
+});
+$('dm-premium').addEventListener('click', async (e) => {
+  const btn = e.target.closest('[data-dm-premium]');
+  const conv = state.openConversation;
+  if (!btn || btn.disabled || !conv) return;
+  const emoji = premiumEmojiById(btn.dataset.dmPremium);
+  if (!emoji) return;
+  if (!canUsePremiumEmoji(emoji)) {
+    toast(`🔒 ${emoji.label} é Emoji Premium (${emoji.price}). Em breve, compra pelo app!`);
+    return;
+  }
+  btn.disabled = true;
+  try {
+    const data = await api('/api/messages', {
+      method: 'POST', body: { toUserId: conv.id, type: 'premium-emoji', premiumEmoji: emoji.id },
+    });
+    const empty = $('dm-box').querySelector('.msg.system');
+    if (empty) empty.remove();
+    addDmMsg(data.message);
+    loadMissions(); // emoji premium conta na missão de conversar
   } catch (ex) { toast(ex.message); }
   btn.disabled = false;
 });
@@ -1767,9 +1833,11 @@ function handleWs(msg) {
       } else {
         toast(liveWink
           ? `${liveWink.icon} Wink de ${msg.from ? msg.from.nickname : 'um contato'}`
-          : (msg.message && msg.message.type === 'sticker'
-            ? `📣 Figurinha de ${msg.from ? msg.from.nickname : 'um contato'}`
-            : `💬 Nova mensagem de ${msg.from ? msg.from.nickname : 'um contato'}`));
+          : (msg.message && msg.message.type === 'premium-emoji'
+            ? `👑 Emoji Premium de ${msg.from ? msg.from.nickname : 'um contato'}`
+            : (msg.message && msg.message.type === 'sticker'
+              ? `📣 Figurinha de ${msg.from ? msg.from.nickname : 'um contato'}`
+              : `💬 Nova mensagem de ${msg.from ? msg.from.nickname : 'um contato'}`)));
         loadContacts();
       }
       // Wink ao vivo: efeito grande na tela na hora, esteja onde estiver.

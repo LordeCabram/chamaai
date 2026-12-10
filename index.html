@@ -122,6 +122,7 @@
         <button type="button" class="btn small primary" data-picker-tab="emojis">😀 Emojis</button>
         <button type="button" class="btn small" data-picker-tab="stickers">📣 Figurinhas</button>
         <button type="button" class="btn small" data-picker-tab="winks">😉 Winks</button>
+        <button type="button" class="btn small" data-picker-tab="premium">👑 Premium</button>
       </div>
       <div id="dm-emojis">
         <div class="dm-emoji-cats" role="group" aria-label="Categorias de emojis">
@@ -139,9 +140,13 @@
         <div id="dm-sticker-grid" aria-label="Figurinhas do kit"></div>
       </div>
       <div id="dm-winks" class="hidden"></div>
+      <div id="dm-premium" class="hidden">
+        <p id="dm-premium-note" class="muted"></p>
+        <div id="dm-premium-grid" aria-label="Emojis Premium animados"></div>
+      </div>
     </div>
     <form id="dm-form" class="row">
-      <button id="dm-emoji-btn" class="btn dm-emoji-btn" type="button" aria-label="Emojis, figurinhas e winks" aria-expanded="false">😀</button>
+      <button id="dm-emoji-btn" class="btn dm-emoji-btn" type="button" aria-label="Emojis, figurinhas, winks e emojis premium" aria-expanded="false">😀</button>
       <input id="dm-input" type="text" maxlength="2000" placeholder="Digite sua mensagem…" autocomplete="off" enterkeyhint="send">
       <button class="btn primary" type="submit">Enviar</button>
     </form>
