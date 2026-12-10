@@ -1363,6 +1363,19 @@ function publicProfile(u, includeNowPlaying = false, viewerId = null) {
     followingCount: followingCountOf(u.id),
     isFollowing: viewerId ? isFollowing(viewerId, u.id) : false,
     isContact: viewerId ? areContacts(viewerId, u.id) : false,
+    // Relação de contato com quem está vendo (botão Adicionar na
+    // chamada/perfil): accepted | pending-out | pending-in | null.
+    // Nunca expõe e-mail.
+    ...(() => {
+      if (!viewerId || viewerId === u.id) return { contactStatus: null, contactFriendshipId: null };
+      const f = friendshipBetween(viewerId, u.id);
+      if (!f) return { contactStatus: null, contactFriendshipId: null };
+      return {
+        contactStatus: f.status === 'accepted' ? 'accepted'
+          : (f.fromId === viewerId ? 'pending-out' : 'pending-in'),
+        contactFriendshipId: f.id,
+      };
+    })(),
     nowPlaying: includeNowPlaying && u.showNowPlaying && typeof u.nowPlaying === 'string'
       ? u.nowPlaying.slice(0, 200) : '',
     // Signo ✨: só o signo derivado (emoji/nome/arte), NUNCA a data de
@@ -1437,6 +1450,28 @@ const online = new Map();       // userId -> ws
 const waitingRandom = [];       // fila da roleta
 const partnerOf = new Map();    // userId -> userId (em chamada/conectado)
 const pendingCalls = new Map(); // callId -> { fromId, toId, mode }
+// Parceiros recentes da chamada: depois de encerrar, ainda dá para
+// adicionar a pessoa por um tempinho (botão na tela da chamada).
+const recentCallPartners = new Map(); // userId -> Map(partnerId -> expiraEmMs)
+const RECENT_CALL_PARTNER_MS = 15 * 60 * 1000;
+const CALL_CONTACT_REQUEST_MIN_MS = 2 * 60 * 1000; // por par
+const CALL_CONTACT_REQUEST_MAX_PER_HOUR = 20;
+const lastCallContactRequestAt = new Map(); // "de->para" -> ms
+const callContactRequestLog = new Map();    // userId -> [ms]
+function rememberCallPartners(a, b) {
+  const expires = Date.now() + RECENT_CALL_PARTNER_MS;
+  for (const [uid, pid] of [[a, b], [b, a]]) {
+    if (!recentCallPartners.has(uid)) recentCallPartners.set(uid, new Map());
+    recentCallPartners.get(uid).set(pid, expires);
+  }
+}
+function isCurrentOrRecentCallPartner(uid, otherId) {
+  if (partnerOf.get(uid) === otherId) return true;
+  const expires = recentCallPartners.get(uid)?.get(otherId) || 0;
+  if (expires > Date.now()) return true;
+  if (expires) recentCallPartners.get(uid).delete(otherId);
+  return false;
+}
 
 function send(ws, obj) {
   if (ws && ws.readyState === ws.OPEN) ws.send(JSON.stringify(obj));
@@ -2013,6 +2048,48 @@ app.post('/api/contacts/request', auth, (req, res) => {
   saveDb();
   notifyContactsChanged(me.id, other.id);
   res.status(201).json({ ok: true, friendshipId: f.id });
+});
+
+// Adicionar contato a partir da videochamada (pedido do wilton,
+// 2026-12-10): na chamada aleatória/direta, embaixo da foto/nome da
+// outra pessoa aparece ➕ Adicionar — sem precisar saber o e-mail.
+// Só vale para parceiro atual ou recente da chamada (anti-spam:
+// estranho sem chamada não adiciona ninguém por aqui), bloqueado
+// não entra e o e-mail nunca é exposto.
+app.post('/api/contacts/request-from-call', auth, (req, res) => {
+  const me = req.user;
+  const other = userById(clean(req.body.userId, 60));
+  if (!other) return res.status(404).json({ error: 'Usuário não encontrado.' });
+  if (other.id === me.id) return res.status(400).json({ error: 'Você não pode adicionar você mesmo.' });
+  if (isBlocked(me.id, other.id)) return res.status(403).json({ error: 'Não foi possível adicionar.' });
+  if (!isCurrentOrRecentCallPartner(me.id, other.id)) {
+    return res.status(403).json({ error: 'Só dá para adicionar quem está ou esteve com você numa chamada agora há pouco. 📣' });
+  }
+  const existing = friendshipBetween(me.id, other.id);
+  if (existing) {
+    const status = existing.status === 'accepted' ? 'accepted'
+      : (existing.fromId === me.id ? 'pending-out' : 'pending-in');
+    return res.json({ ok: true, already: true, status, friendshipId: existing.id });
+  }
+  // Anti-spam: intervalo mínimo por par (recusou, não reenvia na hora)
+  // e teto de pedidos novos por hora.
+  const nowMs = Date.now();
+  const pairKey = `${me.id}->${other.id}`;
+  if (nowMs - (lastCallContactRequestAt.get(pairKey) || 0) < CALL_CONTACT_REQUEST_MIN_MS) {
+    return res.status(429).json({ error: 'Calma aí! Espera um pouquinho para pedir de novo. 📣' });
+  }
+  const recent = (callContactRequestLog.get(me.id) || []).filter((t) => nowMs - t < 60 * 60 * 1000);
+  if (recent.length >= CALL_CONTACT_REQUEST_MAX_PER_HOUR) {
+    return res.status(429).json({ error: 'Muitos pedidos de contato por chamada agora. Tente mais tarde. 📣' });
+  }
+  recent.push(nowMs);
+  callContactRequestLog.set(me.id, recent);
+  lastCallContactRequestAt.set(pairKey, nowMs);
+  const f = { id: id(), fromId: me.id, toId: other.id, status: 'pending', createdAt: now(), via: 'call' };
+  db.friendships.push(f);
+  saveDb();
+  notifyContactsChanged(me.id, other.id);
+  res.status(201).json({ ok: true, already: false, status: 'pending-out', friendshipId: f.id });
 });
 
 app.post('/api/contacts/:friendshipId/respond', auth, (req, res) => {
@@ -2664,6 +2741,7 @@ function removeFromRandomQueue(uid) {
 function endPair(uid, reason) {
   const partnerId = partnerOf.get(uid);
   if (!partnerId) return;
+  rememberCallPartners(uid, partnerId); // janela p/ adicionar depois
   partnerOf.delete(uid);
   partnerOf.delete(partnerId);
   sendTo(partnerId, { type: 'call:ended', reason: reason || 'ended' });
@@ -2672,6 +2750,7 @@ function endPair(uid, reason) {
 function pairUp(a, b, mode) {
   partnerOf.set(a, b);
   partnerOf.set(b, a);
+  rememberCallPartners(a, b);
   // Chamada direta aceita ou roleta que conectou: missão de chamada
   // para os dois (uma vez por dia; completeMission trava a repetição).
   for (const uid of [a, b]) {
@@ -2680,8 +2759,10 @@ function pairUp(a, b, mode) {
     ensureDaily(u).call += 1;
     completeMission(u, 'call');
   }
-  sendTo(a, { type: 'call:matched', mode, initiator: true, partner: publicProfile(userById(b)) });
-  sendTo(b, { type: 'call:matched', mode, initiator: false, partner: publicProfile(userById(a)) });
+  // Perfil do parceiro já com a relação (contato/pedido/seguindo)
+  // para o cartão da chamada mostrar Adicionar/Seguir certos.
+  sendTo(a, { type: 'call:matched', mode, initiator: true, partner: publicProfile(userById(b), false, a) });
+  sendTo(b, { type: 'call:matched', mode, initiator: false, partner: publicProfile(userById(a), false, b) });
 }
 function tryRandomMatch(uid) {
   removeFromRandomQueue(uid);
@@ -2756,7 +2837,7 @@ wss.on('connection', (ws, req) => {
       if (partnerOf.has(other.id)) return send(ws, { type: 'error', message: 'A pessoa está em outra chamada.' });
       const callId = id();
       pendingCalls.set(callId, { fromId: me.id, toId: other.id, mode: clean(msg.mode, 20) || 'direct' });
-      sendTo(other.id, { type: 'call:incoming', callId, from: publicProfile(me), mode: msg.mode || 'direct' });
+      sendTo(other.id, { type: 'call:incoming', callId, from: publicProfile(me, false, other.id), mode: msg.mode || 'direct' });
       send(ws, { type: 'call:ringing', callId });
       return;
     }

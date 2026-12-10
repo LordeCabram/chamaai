@@ -2726,6 +2726,21 @@ async function loadContacts() {
     $('outgoing-list').innerHTML = data.outgoing.map((p) => personHtmlSafe(p,
       `<button class="btn small" data-remove="${p.friendshipId}">Cancelar</button>`, ' · aguardando')).join('');
     state.contacts = data.contacts;
+    // Parceiro da chamada aceitou o pedido? Cartão atualiza na hora.
+    if (state.partner) {
+      const nowContact = data.contacts.some((p) => p.id === state.partner.id);
+      const incomingReq = data.incoming.find((p) => p.id === state.partner.id);
+      const outgoingReq = data.outgoing.find((p) => p.id === state.partner.id);
+      const status = nowContact ? 'accepted'
+        : incomingReq ? 'pending-in' : outgoingReq ? 'pending-out' : null;
+      const fid = (incomingReq || outgoingReq || {}).friendshipId || state.partner.contactFriendshipId || null;
+      if (status !== (state.partner.contactStatus || null)) {
+        state.partner.contactStatus = status;
+        state.partner.isContact = nowContact;
+        state.partner.contactFriendshipId = fid;
+        renderCallPartnerCard();
+      }
+    }
     // Sininho em dia + aviso de pedido de contato novo (fora do app).
     bellDmUnread = data.contacts.reduce((sum, p) => sum + (p.unreadCount || 0), 0);
     bellIncoming = data.incoming.length;
@@ -2809,7 +2824,12 @@ async function toggleFollow(userId, btn) {
   try {
     const data = await api(`/api/follow/${userId}`, { method: following ? 'DELETE' : 'POST' });
     if (state.me && typeof data.followingCount === 'number') state.me.followingCount = data.followingCount;
-    toast(data.following ? 'Seguindo! 👥 Você vê as fotos públicas dessa pessoa.' : 'Você deixou de seguir.');
+    if (state.partner && state.partner.id === userId) {
+      state.partner.isFollowing = !!data.following;
+      if (typeof data.followersCount === 'number') state.partner.followersCount = data.followersCount;
+      renderCallPartnerCard();
+    }
+    toast(data.following ? '🔥 Seguindo! Você vê as fotos públicas da galeria. Status, música e signo são só pra contato aceito (➕).' : 'Você deixou de seguir.');
     if (state.contactProfile && state.contactProfile.user.id === userId) {
       await openContactProfile(userId);
     }
@@ -2817,10 +2837,15 @@ async function toggleFollow(userId, btn) {
     loadContacts();
   } catch (ex) { toast(ex.message); }
 }
+// Visual do wilton (2026-12-10): ➕ = adicionar contato (aceito tem
+// privilégios: status, ouvindo, signo, mensagem e chamada);
+// 🔥 = seguir (limitado: fotos públicas da galeria e o básico).
+const FOLLOW_TITLE = '🔥 Seguir: você vê as fotos públicas da galeria e o básico. Status, música, signo, mensagem e chamada são só para contato aceito (➕).';
+const ADD_CONTACT_TITLE = '➕ Adicionar contato: se a pessoa aceitar, você vê status, música e signo, e pode mandar mensagem e chamar.';
 function followButtonHtml(p, small = false) {
   if (!p || (state.me && p.id === state.me.id)) return '';
   const following = !!p.isFollowing;
-  return `<button type="button" class="btn${small ? ' small' : ''}${following ? '' : ' primary'}" data-follow="${p.id}" data-following="${following ? '1' : '0'}">${following ? '✅ Seguindo' : '👥 Seguir'}</button>`;
+  return `<button type="button" class="btn${small ? ' small' : ''}${following ? '' : ' primary'}" data-follow="${p.id}" data-following="${following ? '1' : '0'}" title="${FOLLOW_TITLE}" aria-label="${following ? 'Seguindo' : 'Seguir'}">${following ? '🔥 Seguindo' : '🔥 Seguir'}</button>`;
 }
 
 // ---------- Mensagem normal (texto, mesmo offline) ----------
@@ -4498,6 +4523,7 @@ function resetCallUi(goToContacts) {
   state.partner = null;
   state.remoteConnected = false;
   $('partner-bar').classList.add('hidden');
+  renderCallPartnerCard();
   const remote = $('remote-video');
   remote.srcObject = null;
   stopLocalStream(); // garantia extra: nada de mídia aberta fora da chamada
@@ -4524,6 +4550,7 @@ function teardownPeer() {
   state.inCall = false;
   state.partner = null;
   $('partner-bar').classList.add('hidden');
+  renderCallPartnerCard();
   $('remote-video').srcObject = null;
   stopLocalStream(); // <-- libera câmera e microfone do aparelho
   setCallButtons();
@@ -4538,6 +4565,86 @@ function endCall(silent, goToContacts = true) {
   if (!silent) resetCallUi(goToContacts);
   setTimeout(checkForUpdate, 1500); // atualização esperou a chamada acabar
 }
+
+// ---------- Cartão da outra pessoa na chamada 📣 ----------
+// Pedido do wilton (2026-12-10): na videochamada (principalmente a
+// aleatória), embaixo da foto/nome da outra pessoa tem que aparecer
+// a opção de adicionar contato e seguir, pra um poder adicionar o
+// outro ali mesmo — sem precisar saber o e-mail.
+function callPartnerContactButton(p) {
+  if (p.contactStatus === 'accepted' || p.isContact) {
+    return `<button type="button" class="btn small" disabled title="${ADD_CONTACT_TITLE}">➕ Já é contato</button>`;
+  }
+  if (p.contactStatus === 'pending-out') {
+    return `<button type="button" class="btn small" disabled title="${ADD_CONTACT_TITLE}">➕ Pedido enviado</button>`;
+  }
+  if (p.contactStatus === 'pending-in' && p.contactFriendshipId) {
+    return `<button type="button" class="btn small primary" data-call-accept="${esc(p.contactFriendshipId)}" title="${ADD_CONTACT_TITLE}">➕ Aceitar pedido</button>`;
+  }
+  return `<button type="button" class="btn small primary" data-call-add="${esc(p.id)}" title="${ADD_CONTACT_TITLE}" aria-label="Adicionar contato">➕ Adicionar</button>`;
+}
+function renderCallPartnerCard() {
+  const card = $('call-partner-card');
+  if (!card) return;
+  const p = state.partner;
+  if (!p || !state.inCall) {
+    card.classList.add('hidden');
+    card.innerHTML = '';
+    card.className = 'hidden';
+    return;
+  }
+  card.className = cardFrameClass(p);
+  card.innerHTML = `
+    <div class="call-partner-head">
+      <div class="avatar ${levelClass(p)}">${avatarHtml(p)}</div>
+      <div class="call-partner-info">
+        <div class="call-partner-name">${nameHtml(p)}</div>
+        <div class="call-partner-chips">${levelChipHtml(p)}<span class="call-partner-followers">👥 ${p.followersCount || 0} ${p.followersCount === 1 ? 'seguidor' : 'seguidores'}</span></div>
+      </div>
+    </div>
+    <div class="call-partner-actions">
+      ${callPartnerContactButton(p)}
+      ${followButtonHtml(p, true)}
+    </div>
+    <p class="call-partner-rule">➕ contato aceito: status, música, signo, mensagem e chamada · 🔥 seguir: só fotos públicas</p>`;
+}
+async function addContactFromCall(userId, btn) {
+  if (!userId || !state.partner || state.partner.id !== userId) return;
+  if (btn) btn.disabled = true;
+  try {
+    const data = await api('/api/contacts/request-from-call', { method: 'POST', body: { userId } });
+    state.partner.contactStatus = data.status || 'pending-out';
+    state.partner.contactFriendshipId = data.friendshipId || state.partner.contactFriendshipId;
+    state.partner.isContact = data.status === 'accepted';
+    renderCallPartnerCard();
+    toast(data.status === 'accepted' ? 'Vocês já são contatos! 👥'
+      : data.status === 'pending-in' ? `${state.partner.nickname} já te mandou pedido — aceita aí! 👥`
+      : `Pedido enviado para ${state.partner.nickname}! A pessoa precisa aceitar. 📣`);
+    loadContacts();
+  } catch (ex) {
+    toast(ex.message);
+    renderCallPartnerCard();
+  }
+}
+async function acceptContactFromCall(friendshipId) {
+  try {
+    await api(`/api/contacts/${friendshipId}/respond`, { method: 'POST', body: { accept: true } });
+    if (state.partner) {
+      state.partner.contactStatus = 'accepted';
+      state.partner.isContact = true;
+      renderCallPartnerCard();
+      toast(`Agora ${state.partner.nickname} é seu contato! 👥`);
+    }
+    loadContacts();
+    loadMissions();
+  } catch (ex) { toast(ex.message); }
+}
+document.addEventListener('click', (e) => {
+  const add = e.target.closest('[data-call-add]');
+  if (add) { addContactFromCall(add.dataset.callAdd, add); return; }
+  const accept = e.target.closest('[data-call-accept]');
+  if (accept) acceptContactFromCall(accept.dataset.callAccept);
+});
 async function startPeer(partner, initiator) {
   pauseMusicForCall('🎵 Música pausada para a chamada.');
   const mySeq = state.callSeq;
@@ -4548,6 +4655,7 @@ async function startPeer(partner, initiator) {
   switchTab('video');
   $('partner-bar').classList.remove('hidden');
   $('partner-name').textContent = '🎥 ' + partner.nickname;
+  renderCallPartnerCard();
   setStageText(`Conectando vídeo com ${partner.nickname}… 📡`);
   setCallButtons();
   try {
