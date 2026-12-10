@@ -2054,8 +2054,13 @@ $('name-bar-picker').addEventListener('click', (ev) => {
   if (!btn || !state.me) return;
   chooseNameBar(nameBarById(btn.dataset.nameBar));
 });
-$('btn-profile').addEventListener('click', () => {
+// Editor completo do perfil (formulário). Abre a partir do perfil
+// próprio no design aprovado, já rolando até a seção tocada
+// (foto, frase, moldura, barra, fundo…). Ao fechar/salvar, volta
+// pro perfil próprio se veio de lá.
+function openProfileEditor(targetId) {
   const me = state.me;
+  if (!me) return;
   state.pendingAvatar = me.avatar || '';
   paintAvatar($('profile-avatar-preview'), me);
   $('profile-nickname').value = me.nickname;
@@ -2074,8 +2079,34 @@ $('btn-profile').addEventListener('click', () => {
   renderNotifySetting();
   renderInstallSetting();
   $('profile-modal').classList.remove('hidden');
+  const card = document.querySelector('#profile-modal .card');
+  if (card) card.scrollTop = 0;
+  if (targetId) {
+    const el = $(targetId);
+    if (el) setTimeout(() => {
+      el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      if (/^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName)) el.focus({ preventScroll: true });
+    }, 60);
+  }
+}
+function closeProfileEditor() {
+  $('profile-modal').classList.add('hidden');
+  if (state.returnToOwnProfile && state.me) {
+    state.returnToOwnProfile = false;
+    openContactProfile(state.me.id);
+  }
+}
+$('btn-profile-close').addEventListener('click', closeProfileEditor);
+// Tocar no próprio cartão (ou no botão Perfil) abre o perfil próprio
+// no mesmo design aprovado dos contatos, com ✏️/➕ nas bordinhas.
+function openOwnProfile() {
+  if (state.me) openContactProfile(state.me.id);
+}
+$('btn-profile').addEventListener('click', openOwnProfile);
+$('me-bar').addEventListener('click', (e) => {
+  if (e.target.closest('button')) return; // Perfil/Sair têm ação própria
+  openOwnProfile();
 });
-$('btn-profile-close').addEventListener('click', () => $('profile-modal').classList.add('hidden'));
 $('zodiac-gift-use').addEventListener('click', useZodiacAvatar);
 $('zodiac-gift-keep').addEventListener('click', () => $('zodiac-gift').classList.add('hidden'));
 $('btn-notifications').addEventListener('click', onNotifyButtonClick);
@@ -2137,7 +2168,7 @@ $('btn-profile-save').addEventListener('click', async () => {
     state.me = data.user;
     renderMe();
     sendWs({ type: 'presence', status: state.me.status, nowPlaying: state.me.nowPlaying, showNowPlaying: state.me.showNowPlaying });
-    $('profile-modal').classList.add('hidden');
+    closeProfileEditor();
     toast('Perfil salvo! 📣');
     if (state.me.zodiac && state.me.zodiac.id !== signBefore) showZodiacGift(state.me.zodiac);
   } catch (ex) {
@@ -4028,6 +4059,12 @@ function lockedSectionHtml(icon, title, what) {
     </div>
   </section>`;
 }
+// Botãozinho discreto de editar/adicionar nas bordinhas do perfil
+// próprio (só o dono vê): ✏️ editar, ➕ adicionar.
+function selfEditBtn(action, icon, label, cls = '') {
+  return `<button type="button" class="profile-edit-btn ${cls}" data-self-edit="${action}"
+    title="${label}" aria-label="${label}">${icon}</button>`;
+}
 function renderContactProfile() {
   const cp = state.contactProfile;
   if (!cp || !cp.user) return;
@@ -4049,28 +4086,28 @@ function renderContactProfile() {
   const z = p.zodiac;
   const zodiacSection = locked.zodiac
     ? lockedSectionHtml('✨', 'Signo', 'o signo')
-    : `<section class="profile-section"><h3>✨ Signo</h3>${z
+    : `<section class="profile-section"><h3>✨ Signo${isSelf ? selfEditBtn('signo', '✏️', 'Editar signo e aniversário', 'section') : ''}</h3>${z
         ? `<div class="contact-profile-zodiac">${artImg(z.file, `${z.emoji} ${z.name}`)}
            <span>${esc(z.emoji)} ${esc(z.name)}</span></div>`
         : '<p class="muted">Ainda não informou a data de aniversário. 🎂</p>'}</section>`;
   const musicSection = locked.music
     ? lockedSectionHtml('🎵', 'Música', 'o que a pessoa está ouvindo')
-    : `<section class="profile-section"><h3>🎵 Música <span class="muted">tocando agora</span></h3>${p.nowPlaying
+    : `<section class="profile-section"><h3>🎵 Música <span class="muted">tocando agora</span>${isSelf ? selfEditBtn('music', '➕', 'Adicionar música', 'section') : ''}</h3>${p.nowPlaying
         ? `<div class="contact-profile-music">🎵 ouvindo: ${esc(p.nowPlaying)}
            ${isSelf ? '' : `<button type="button" class="btn small flame-btn" data-flame="${p.id}" aria-label="Dar chama na música de ${esc(p.nickname)}">🔥 Curtir música</button>`}</div>`
         : '<p class="muted">Não está ouvindo nada agora. 🎵</p>'}</section>`;
   const statusSection = locked.status
     ? lockedSectionHtml('⏳', 'Status', 'o status de 24 horas')
-    : `<section class="profile-section"><h3>⏳ Status <span class="muted">${hasStatus ? 'visível agora' : ''}</span></h3>${hasStatus
+    : `<section class="profile-section"><h3>⏳ Status <span class="muted">${hasStatus ? 'visível agora' : ''}</span>${isSelf ? selfEditBtn('status-photo', '➕', 'Adicionar status de 24 horas', 'section') : ''}</h3>${hasStatus
         ? gridHtml(statusPhotos)
         : '<p class="muted">Sem status no ar agora. ⏳</p>'}</section>`;
-  const photosSection = `<section class="profile-section"><h3>📷 ${isContact ? 'Fotos' : 'Fotos públicas'}</h3>${gallery.length
+  const photosSection = `<section class="profile-section"><h3>📷 ${isContact ? 'Fotos' : 'Fotos públicas'}${isSelf ? selfEditBtn('photos', '➕', 'Adicionar foto', 'section') : ''}</h3>${gallery.length
     ? gridHtml(gallery)
     : (isContact || p.isFollowing
       ? '<p class="muted">Ainda não postou fotos na galeria. 📷</p>'
       : '<p class="muted">👥 Siga para ver as fotos públicas dessa pessoa.</p>')}</section>`;
   const accessBanner = isSelf
-    ? '<p class="profile-access-banner">🪞 Seu perfil — é assim que seus contatos te veem.</p>'
+    ? `<p class="profile-access-banner">🪞 Seu perfil — toque nos ✏️/➕ nas bordinhas pra editar. Seus contatos veem tudo liberado; seguidor vê só o básico com cadeado. 🔐 Seus pontos: <strong>${p.points ?? (state.me ? state.me.points || 0 : 0)}</strong> (só você vê).</p>`
     : isContact
       ? '<p class="profile-access-banner ok">✅ Contato aceito — tudo liberado: status, música, signo e fotos.</p>'
       : '<p class="profile-access-banner">👁️ Perfil público básico — seguidor vê foto, nome, nível e fotos públicas. O resto é só pra contato.</p>';
@@ -4078,11 +4115,16 @@ function renderContactProfile() {
     <div class="contact-profile-head ${cardFrameClass(p)}">
       <div class="profile-cover" aria-hidden="true"></div>
       <div class="profile-head-row">
-        <div class="avatar big contact-profile-avatar ${levelClass(p)}${hasStatus ? ' has-status' : ''}">${avatarHtml(p)}</div>
+        <div class="profile-avatar-wrap">
+          <div class="avatar big contact-profile-avatar ${levelClass(p)}${hasStatus ? ' has-status' : ''}">${avatarHtml(p)}</div>
+          ${isSelf ? selfEditBtn('photo', '✏️', 'Trocar foto de exibição', 'avatar-corner') : ''}
+        </div>
         <div class="profile-head-info">
-          <div class="contact-profile-name">${nameHtml(p)}</div>
-          <div class="contact-profile-chips">${levelChipHtml(p)}<span class="sub"><span class="dot ${esc(p.status)}"></span> ${esc(statusLabel(p.status))}</span></div>
-          ${p.phrase ? `<p class="contact-profile-phrase">💭 ${esc(p.phrase)}</p>` : ''}
+          <div class="contact-profile-name">${nameHtml(p)}${isSelf ? selfEditBtn('name', '✏️', 'Editar apelido') : ''}</div>
+          <div class="contact-profile-chips">${levelChipHtml(p)}<span class="sub"><span class="dot ${esc(p.status)}"></span> ${esc(statusLabel(p.status))}</span>${isSelf ? selfEditBtn('presence', '✏️', 'Editar status de presença') : ''}</div>
+          ${p.phrase
+            ? `<p class="contact-profile-phrase">💭 ${esc(p.phrase)}${isSelf ? selfEditBtn('phrase', '✏️', 'Editar frase de status') : ''}</p>`
+            : (isSelf ? `<p class="contact-profile-phrase"><button type="button" class="profile-add-link" data-self-edit="phrase">➕ Adicionar frase</button></p>` : '')}
         </div>
       </div>
       <div class="profile-stats">
@@ -4091,10 +4133,15 @@ function renderContactProfile() {
         <div><strong>🔥 ${p.flames || 0}</strong><span>${p.flames === 1 ? 'chama' : 'chamas'}</span></div>
       </div>
       ${accessBanner}
-      <div class="row contact-profile-actions">
+      ${isSelf ? `<div class="row contact-profile-actions self-profile-actions">
+        <button type="button" class="btn small" data-self-edit="frame">🖼️ Moldura</button>
+        <button type="button" class="btn small" data-self-edit="bar">🏷️ Barra do nome</button>
+        <button type="button" class="btn small" data-self-edit="background">🎨 Fundo</button>
+        <button type="button" class="btn small primary" data-self-edit="profile">✏️ Editar perfil e ajustes</button>
+      </div>` : `<div class="row contact-profile-actions">
         ${profileAddButtonHtml(p)}
         ${followButtonHtml(p)}
-      </div>
+      </div>`}
       ${isContact && !isSelf ? `<div class="row contact-profile-actions">
         <button type="button" class="btn primary" data-profile-call="${p.id}" ${p.online ? '' : 'disabled'}>🎥 Chamar</button>
         <button type="button" class="btn" data-profile-message="${p.id}">💬 Mensagem</button>
@@ -4127,8 +4174,39 @@ async function addContactFromProfile(userId, btn) {
   }
 }
 $('contact-profile-back').addEventListener('click', closeContactProfile);
+// ✏️/➕ do perfil próprio levam às telas existentes de edição.
+function handleSelfEdit(action) {
+  const editorTargets = {
+    photo: 'profile-avatar-preview', name: 'profile-nickname',
+    phrase: 'profile-phrase', presence: 'profile-status',
+    signo: 'profile-birth', frame: 'card-frame-picker',
+    bar: 'name-bar-picker', background: 'background-picker',
+    profile: null,
+  };
+  if (action === 'photos' || action === 'status-photo') {
+    closeContactProfile();
+    switchTab('photos');
+    toast(action === 'status-photo'
+      ? 'Poste a foto com "Status de 24 horas" marcado. ⏳'
+      : 'Toque em Postar foto pra adicionar na galeria. 📷');
+    return;
+  }
+  if (action === 'music') {
+    closeContactProfile();
+    switchTab('music');
+    toast('Toque em Permitir mídia pra adicionar suas músicas. 🎵');
+    return;
+  }
+  if (action in editorTargets) {
+    state.returnToOwnProfile = true;
+    closeContactProfile();
+    openProfileEditor(editorTargets[action]);
+  }
+}
 $('contact-profile').addEventListener('click', (e) => {
   if (e.target === $('contact-profile')) { closeContactProfile(); return; }
+  const selfEdit = e.target.closest('[data-self-edit]');
+  if (selfEdit) { handleSelfEdit(selfEdit.dataset.selfEdit); return; }
   const thumb = e.target.closest('[data-profile-photo]');
   if (thumb && state.contactProfile) {
     openPhotosViewer(state.contactProfile.user.id, Number(thumb.dataset.profilePhoto));

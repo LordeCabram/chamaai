@@ -2520,3 +2520,29 @@ body[data-background="signo-peixes"]::before, .bg-swatch.bg-signo-peixes::after 
 .profile-stats strong { font-size: 17px; }
 .profile-access-banner { margin: 12px 0 0; max-width: none; text-align: left; }
 .contact-profile-actions { justify-content: flex-start; }
+
+/* Perfil próprio no mesmo design (wilton, 2026-12-10): tocar no
+   próprio cartão abre o perfil com ✏️/➕ discretos nas bordinhas —
+   foto, nome, frase, status, fotos, música, moldura, barra, fundo.
+   Quem visita não vê esses botões. */
+#me-bar { cursor: pointer; }
+.profile-avatar-wrap { position: relative; flex: none; }
+.profile-edit-btn {
+  border: 1px solid rgba(153,246,228,.45); background: rgba(4,32,40,.92);
+  color: #eafff8; border-radius: 999px; cursor: pointer;
+  width: 28px; height: 28px; padding: 0; font-size: 13px; line-height: 1;
+  display: inline-flex; align-items: center; justify-content: center;
+  vertical-align: middle; margin-left: 6px; flex: none;
+}
+.profile-edit-btn:hover, .profile-edit-btn:focus-visible { border-color: #2dd4bf; }
+.profile-edit-btn.avatar-corner {
+  position: absolute; right: -5px; bottom: -5px; margin: 0; z-index: 2;
+  width: 30px; height: 30px; box-shadow: 0 4px 12px rgba(0,0,0,.5);
+}
+.profile-edit-btn.section { float: right; margin-left: 0; }
+.profile-add-link {
+  border: none; background: none; color: #5eead4; cursor: pointer;
+  font: inherit; font-size: 14px; font-weight: 700; padding: 2px 0;
+}
+.self-profile-actions { flex-wrap: wrap; gap: 8px; }
+.self-profile-actions .btn { flex: 1 1 auto; padding: 10px 8px; font-size: 14px; }

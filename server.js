@@ -2561,7 +2561,12 @@ app.get('/api/profile/:userId', auth, (req, res) => {
   // ou signo — só diz que é coisa de contato.
   const access = owner.id === me.id ? 'self' : contact ? 'contact' : follower ? 'follower' : 'public';
   res.json({
-    user: publicProfile(owner, contact, me.id),
+    // Pontos são privados: só o dono vê os dele no perfil próprio.
+    user: owner.id === me.id
+      ? { ...publicProfile(owner, contact, me.id),
+          points: (typeof owner.points === 'number' && Number.isFinite(owner.points)) ? owner.points : 0,
+          followerPoints: followerPointsOf(owner.id) }
+      : publicProfile(owner, contact, me.id),
     access,
     isSelf: owner.id === me.id,
     locked: { status: !contact, music: !contact, zodiac: !contact },
