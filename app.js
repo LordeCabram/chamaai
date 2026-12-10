@@ -147,7 +147,9 @@ function appendDmEmoji(text, emoji, maxLen) {
 // (Natal 24–28/dez, libera só dia 24; Ano Novo 26/dez–2/jan). Fora da
 // época, 🔒 com a data de liberação. Servidor valida igual.
 // Heróis: pasta paga ANIMADA, sem nomes na arte; herói do megafone
-// é amostra grátis, os outros 7 pagos. Cada herói se mexe (CSS).
+// é amostra grátis, os outros 7 pagos. Cada herói se mexe (CSS) e,
+// ao mandar/receber na conversa, lança o poder em tela cheia por
+// ~2,5s (fogo incendeia e apaga, gelo congela, raio pisca...).
 // aviso honesto de compra pelo app em breve. Dono e Ana: tudo liberado.
 const STICKER_KITS = [
   { id: 'boas-vindas', label: '📣 ChamaNego', minLevel: 1 },
@@ -422,6 +424,46 @@ function tone(freq, start, dur, type = 'sine', gain = 0.12) {
     osc.start(t); osc.stop(t + dur);
   } catch { /* sem som, sem problema */ }
 }
+// Tom que desliza de uma frequência a outra (poderes dos heróis).
+function toneSlide(from, to, start, dur, type = 'sine', gain = 0.1) {
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const t = audioCtx.currentTime + start;
+    const osc = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(from, t);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(30, to), t + dur);
+    g.gain.setValueAtTime(gain, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    osc.connect(g).connect(audioCtx.destination);
+    osc.start(t); osc.stop(t + dur);
+  } catch { /* sem som, sem problema */ }
+}
+// Ruído filtrado curto e próprio (fogo crepitando, vento soprando),
+// gerado na hora via WebAudio — nenhum arquivo de fora.
+function noiseBurst(start, dur, fromFreq, toFreq, gain = 0.08) {
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const t = audioCtx.currentTime + start;
+    const len = Math.max(1, Math.floor(audioCtx.sampleRate * dur));
+    const buffer = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+    const src = audioCtx.createBufferSource();
+    src.buffer = buffer;
+    const filter = audioCtx.createBiquadFilter();
+    filter.type = 'bandpass'; filter.Q.value = 0.8;
+    filter.frequency.setValueAtTime(fromFreq, t);
+    filter.frequency.exponentialRampToValueAtTime(Math.max(40, toFreq), t + dur);
+    const g = audioCtx.createGain();
+    g.gain.setValueAtTime(0.001, t);
+    g.gain.exponentialRampToValueAtTime(gain, t + dur * 0.3);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    src.connect(filter).connect(g).connect(audioCtx.destination);
+    src.start(t); src.stop(t + dur);
+  } catch { /* sem som, sem problema */ }
+}
 const sounds = {
   login: () => { tone(659, 0, .18); tone(880, .14, .22); tone(1175, .3, .3); },
   message: () => { tone(988, 0, .12, 'triangle'); tone(1319, .09, .16, 'triangle'); },
@@ -437,6 +479,15 @@ const sounds = {
   winkConfete: () => { [784, 988, 1175, 1568].forEach((f, i) => tone(f, i * .09, .18, 'triangle', .1)); },
   // Apito de juiz: dois apitos curtos e agudos, com tremidinha.
   winkCartao: () => { [0, .34].forEach((start) => { for (let i = 0; i < 6; i++) tone(i % 2 ? 2637 : 2217, start + i * .035, .045, 'square', .045); }); },
+  // Som próprio curto do poder de cada herói (WebAudio, sem arquivo).
+  heroMegafone: () => { tone(523, 0, .16, 'square', .08); tone(659, .2, .16, 'square', .08); tone(784, .4, .3, 'square', .09); },
+  heroFogo: () => { noiseBurst(0, 1.6, 400, 1400, .14); toneSlide(160, 620, 0, .7, 'sawtooth', .05); [0, .25, .5, .8].forEach((s, i) => tone(900 + i * 220, s, .07, 'triangle', .05)); },
+  heroGelo: () => { [1568, 2093, 2637, 3136].forEach((f, i) => tone(f, i * .14, .35, 'sine', .07)); toneSlide(2400, 900, .1, .8, 'sine', .04); },
+  heroRaio: () => { toneSlide(1800, 160, 0, .28, 'square', .07); tone(82, .05, .5, 'sine', .16); toneSlide(1400, 220, .55, .22, 'square', .05); },
+  heroNoite: () => { [392, 494, 587].forEach((f, i) => tone(f, i * .22, .6, 'triangle', .07)); },
+  heroFlores: () => { [784, 988, 1175, 1568].forEach((f, i) => tone(f, i * .16, .4, 'sine', .06)); },
+  heroPedra: () => { [0, .3, .62].forEach((s) => { tone(74, s, .34, 'sine', .2); noiseBurst(s, .22, 220, 90, .1); }); },
+  heroVento: () => { noiseBurst(0, 1.5, 500, 1800, .11); toneSlide(320, 880, 0, .8, 'sine', .035); toneSlide(880, 380, .8, .7, 'sine', .03); },
 };
 
 // ---------- Utilidades ----------
@@ -1176,7 +1227,12 @@ function addDmMsg(m) {
       `<span class="time">${esc(dmTime(m.createdAt))}${status}</span>`;
   } else if (sticker) {
     div.classList.add('sticker-msg');
-    div.innerHTML = `<img class="sticker-img${sticker.animation ? ` sticker-anim sticker-anim-${sticker.animation}` : ''}" src="${sticker.file}" alt="Figurinha ${esc(sticker.label)}">` +
+    const img = `<img class="sticker-img${sticker.animation ? ` sticker-anim sticker-anim-${sticker.animation}` : ''}" src="${sticker.file}" alt="Figurinha ${esc(sticker.label)}">`;
+    // Herói no histórico: tocar na figurinha lança o poder de novo.
+    div.innerHTML = (sticker.kit === 'herois'
+      ? `<button type="button" class="hero-sticker-replay" data-hero-replay="${sticker.id}" ` +
+        `aria-label="Ver o poder de ${esc(sticker.label)} de novo">${img}</button>`
+      : img) +
       `<span class="time">${esc(dmTime(m.createdAt))}${status}</span>`;
   } else {
     div.innerHTML = `${esc(m.text)}<span class="time">${esc(dmTime(m.createdAt))}${status}</span>`;
@@ -1230,6 +1286,8 @@ async function openConversation(userId) {
   }
 }
 $('dm-box').addEventListener('click', (e) => {
+  const heroReplay = e.target.closest('[data-hero-replay]');
+  if (heroReplay) { showHeroEffect(heroReplay.dataset.heroReplay); return; }
   const replay = e.target.closest('[data-wink-replay]');
   if (replay) showWink(replay.dataset.winkReplay);
 });
@@ -1383,6 +1441,8 @@ $('dm-stickers').addEventListener('click', async (e) => {
     const empty = $('dm-box').querySelector('.msg.system');
     if (empty) empty.remove();
     addDmMsg(data.message);
+    // Herói: quem manda também vê o poder em tela cheia.
+    if (sticker && sticker.kit === 'herois') showHeroEffect(sticker.id);
     loadMissions(); // figurinha conta na missão de conversar
   } catch (ex) { toast(ex.message); }
   btn.disabled = false;
@@ -2059,6 +2119,9 @@ function handleWs(msg) {
       const fromId = msg.message && msg.message.fromId;
       const liveWink = msg.message && msg.message.type === 'wink'
         ? winkById(msg.message.wink) : null;
+      const liveSticker = msg.message && msg.message.type === 'sticker'
+        ? stickerById(msg.message.sticker) : null;
+      const liveHero = liveSticker && liveSticker.kit === 'herois' ? liveSticker : null;
       if (state.openConversation && state.openConversation.id === fromId) {
         const empty = $('dm-box').querySelector('.msg.system');
         if (empty) empty.remove();
@@ -2067,16 +2130,19 @@ function handleWs(msg) {
       } else {
         toast(liveWink
           ? `${liveWink.icon} Wink de ${msg.from ? msg.from.nickname : 'um contato'}`
-          : (msg.message && msg.message.type === 'premium-emoji'
-            ? `👑 Emoji Premium de ${msg.from ? msg.from.nickname : 'um contato'}`
-            : (msg.message && msg.message.type === 'sticker'
-              ? `📣 Figurinha de ${msg.from ? msg.from.nickname : 'um contato'}`
-              : `💬 Nova mensagem de ${msg.from ? msg.from.nickname : 'um contato'}`)));
+          : (liveHero
+            ? `🦸 ${liveHero.label} de ${msg.from ? msg.from.nickname : 'um contato'}`
+            : (msg.message && msg.message.type === 'premium-emoji'
+              ? `👑 Emoji Premium de ${msg.from ? msg.from.nickname : 'um contato'}`
+              : (msg.message && msg.message.type === 'sticker'
+                ? `📣 Figurinha de ${msg.from ? msg.from.nickname : 'um contato'}`
+                : `💬 Nova mensagem de ${msg.from ? msg.from.nickname : 'um contato'}`))));
         loadContacts();
       }
-      // Wink ao vivo: efeito grande na tela na hora, esteja onde estiver.
-      // (No histórico, ele só reproduz quando a pessoa toca no wink.)
+      // Wink/herói ao vivo: efeito grande na tela na hora, esteja onde
+      // estiver. (No histórico, só reproduz quando a pessoa toca.)
       if (liveWink) showWink(liveWink.id);
+      else if (liveHero) { if (!showHeroEffect(liveHero.id)) sounds.message(); }
       else sounds.message();
       break;
     }
@@ -2583,9 +2649,106 @@ function winkOverlayHtml(wink) {
   return `<div class="wink-stage wink-anim-${wink.id}">${extra}` +
     `<div class="wink-big">${wink.icon}</div></div>`;
 }
+// Poder dos heróis em tela cheia (ideia do wilton, 2026-12-10):
+// mandou a heroína de fogo, ela lança o fogo, a tela entra em chamas
+// e depois apaga. Cada herói tem o seu efeito (~2,5s), tudo desenho
+// nosso em CSS, sem imagem de fora. Um efeito por vez: nada empilha.
+const HERO_EFFECTS = {
+  megafone: { icon: '📣', sound: 'heroMegafone', vibrate: [70, 60, 70, 60, 140], particles: 'ring', count: 4 },
+  fogo: { icon: '🔥', sound: 'heroFogo', vibrate: [90, 50, 90, 50, 160], particles: 'flame', count: 32 },
+  gelo: { icon: '❄️', sound: 'heroGelo', vibrate: [50, 70, 50], particles: 'snow', glyphs: ['❄', '✦', '❅'], count: 34 },
+  raio: { icon: '⚡', sound: 'heroRaio', vibrate: [120, 40, 120], particles: 'bolt', glyphs: ['⚡'], count: 14 },
+  noite: { icon: '🌙', sound: 'heroNoite', vibrate: [45], particles: 'star', glyphs: ['✦', '★', '✧'], count: 44 },
+  flores: { icon: '🌸', sound: 'heroFlores', vibrate: [40, 60, 40], particles: 'petal', count: 30 },
+  pedra: { icon: '🪨', sound: 'heroPedra', vibrate: [140, 60, 140, 60, 180], particles: 'rock', count: 18, shake: true },
+  vento: { icon: '🌬️', sound: 'heroVento', vibrate: [60, 40, 90], particles: 'leaf', glyphs: ['🍃', '🍂'], count: 18 },
+};
+let heroFxActive = false;
+let winkFxActive = false;
+let pendingFullscreenFx = null; // um só na fila: { kind: 'hero'|'wink', id }
+function heroParticlesHtml(fx) {
+  const petalColors = ['#ff8fb8', '#ffb7d1', '#ff6fa5', '#ffd1e3', '#f48fb1'];
+  let html = '';
+  for (let i = 0; i < fx.count; i++) {
+    const left = (i * 37 + 11) % 100;
+    const top = (i * 29 + 7) % 100;
+    const delay = ((i * 13) % 12) / 10;
+    const dur = 1.5 + ((i * 7) % 10) / 10;
+    const size = 14 + ((i * 11) % 30);
+    const drift = ((i * 53) % 161) - 80;
+    const spin = ((i * 97) % 541) - 270;
+    const glyph = fx.glyphs ? fx.glyphs[i % fx.glyphs.length] : '';
+    const bg = fx.particles === 'petal' ? `background:${petalColors[i % petalColors.length]};` : '';
+    html += `<span class="hero-particle hero-particle-${fx.particles}" aria-hidden="true" ` +
+      `style="left:${left}%;top:${top}%;font-size:${size}px;width:${size}px;height:${size}px;${bg}` +
+      `--drift:${drift}px;--spin:${spin}deg;animation-delay:${delay}s;animation-duration:${dur}s">${glyph}</span>`;
+  }
+  if (fx.particles === 'leaf') { // rajadas de vento varrendo a tela
+    for (let i = 0; i < 10; i++) {
+      const top = 6 + ((i * 17) % 86);
+      const delay = ((i * 7) % 10) / 8;
+      const width = 90 + ((i * 31) % 150);
+      html += `<span class="hero-wind-streak" aria-hidden="true" ` +
+        `style="top:${top}%;width:${width}px;animation-delay:${delay}s"></span>`;
+    }
+  }
+  return html;
+}
+function showHeroEffect(stickerId) {
+  const sticker = stickerById(stickerId);
+  if (!sticker || sticker.kit !== 'herois') return false;
+  const fx = HERO_EFFECTS[sticker.animation];
+  if (!fx) return false;
+  if (heroFxActive) return false; // anti-spam visual: um por vez
+  if (winkFxActive) { // espera o wink acabar, sem empilhar
+    pendingFullscreenFx = { kind: 'hero', id: sticker.id };
+    return true;
+  }
+  const overlay = $('hero-fullscreen');
+  if (!overlay) return false;
+  const reduced = !!(window.matchMedia
+    && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  heroFxActive = true;
+  const extra = sticker.animation === 'megafone'
+    ? '<div class="hero-fx-shout">OU, OU, OU!</div>'
+    : sticker.animation === 'noite' ? '<div class="hero-fx-moon" aria-hidden="true">🌙</div>' : '';
+  overlay.innerHTML = `<div class="hero-stage hero-fx-${sticker.animation}${reduced ? ' hero-reduced' : ''}">` +
+    `<div class="hero-fx-bg" aria-hidden="true"></div>` +
+    (reduced ? '' : heroParticlesHtml(fx)) +
+    `<img class="hero-fx-hero" src="${sticker.file}" alt="">${extra}</div>`;
+  overlay.classList.remove('hidden');
+  overlay.classList.remove('play');
+  void overlay.offsetWidth;
+  overlay.classList.add('play');
+  if (fx.shake && !reduced) { // pedra: a tela treme com o impacto
+    document.body.classList.remove('wink-shake');
+    void document.body.offsetWidth;
+    document.body.classList.add('wink-shake');
+    setTimeout(() => document.body.classList.remove('wink-shake'), 900);
+  }
+  (sounds[fx.sound] || sounds.wink)();
+  if (!reduced && navigator.vibrate) navigator.vibrate(fx.vibrate || 60);
+  clearTimeout(showHeroEffect._t);
+  showHeroEffect._t = setTimeout(() => {
+    overlay.classList.add('hidden');
+    overlay.classList.remove('play');
+    overlay.innerHTML = '';
+    heroFxActive = false;
+    const pending = pendingFullscreenFx;
+    pendingFullscreenFx = null;
+    if (pending && pending.kind === 'wink') showWink(pending.id);
+    else if (pending && pending.kind === 'hero') showHeroEffect(pending.id);
+  }, reduced ? 1400 : 2600);
+  return true;
+}
 function showWink(id) {
   const wink = winkById(id);
-  if (!wink) return;
+  if (!wink) return false;
+  if (heroFxActive) { // um efeito de tela cheia por vez
+    pendingFullscreenFx = { kind: 'wink', id: wink.id };
+    return true;
+  }
+  winkFxActive = true;
   const overlay = $('wink-fullscreen');
   overlay.innerHTML = winkOverlayHtml(wink);
   overlay.classList.remove('hidden');
@@ -2607,7 +2770,13 @@ function showWink(id) {
     overlay.classList.add('hidden');
     overlay.classList.remove('play');
     overlay.innerHTML = '';
+    winkFxActive = false;
+    const pending = pendingFullscreenFx;
+    pendingFullscreenFx = null;
+    if (pending && pending.kind === 'hero') showHeroEffect(pending.id);
+    else if (pending && pending.kind === 'wink') showWink(pending.id);
   }, 2700);
+  return true;
 }
 $('input-photo').addEventListener('change', async (e) => {
   const file = e.target.files[0];

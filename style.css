@@ -438,6 +438,248 @@ body.wink-shake { animation: wink-shake .55s ease-in-out; }
   70% { transform: scale(1.1) rotate(0); opacity: 1; }
   100% { transform: scale(.5) translateY(50px); opacity: 0; } /* diminui e some */
 }
+/* Poder dos heróis em tela cheia (wilton, 2026-12-10): mandou o
+   herói, ele lança o poder na tela toda por ~2,5s e depois some —
+   a heroína de fogo incendeia a tela e apaga, o de gelo congela... */
+#hero-fullscreen {
+  position: fixed; inset: 0; z-index: 210; pointer-events: none;
+  overflow: hidden;
+}
+#hero-fullscreen.hidden { display: none; }
+.hero-stage {
+  position: absolute; inset: 0; display: flex;
+  align-items: center; justify-content: center;
+}
+#hero-fullscreen.play .hero-stage { animation: hero-stage-life 2.6s ease forwards; }
+@keyframes hero-stage-life {
+  0% { opacity: 0; } 10% { opacity: 1; } 78% { opacity: 1; } 100% { opacity: 0; }
+}
+.hero-fx-bg { position: absolute; inset: -6%; opacity: 0; }
+#hero-fullscreen.play .hero-fx-bg { animation: hero-bg-life 2.6s ease forwards; }
+@keyframes hero-bg-life {
+  0% { opacity: 0; } 16% { opacity: 1; } 72% { opacity: 1; } 100% { opacity: 0; }
+}
+.hero-fx-fogo .hero-fx-bg {
+  background:
+    radial-gradient(ellipse 120% 65% at 50% 108%, rgba(255,122,0,.85), rgba(230,59,18,.45) 45%, transparent 72%),
+    linear-gradient(180deg, rgba(60,8,0,.28), rgba(120,25,0,.5));
+  box-shadow: inset 0 -18vh 18vh rgba(255,90,0,.75), inset 0 0 18vw rgba(255,60,0,.45);
+}
+#hero-fullscreen.play .hero-fx-fogo .hero-fx-bg { animation: hero-fire-bg 2.6s ease forwards; }
+@keyframes hero-fire-bg {
+  0% { opacity: 0; } 14% { opacity: .95; } 30% { opacity: .7; }
+  46% { opacity: 1; } 62% { opacity: .75; } 78% { opacity: .55; } 100% { opacity: 0; }
+}
+.hero-fx-gelo .hero-fx-bg {
+  background:
+    radial-gradient(circle at 0 0, rgba(255,255,255,.95), transparent 42%),
+    radial-gradient(circle at 100% 0, rgba(255,255,255,.9), transparent 42%),
+    radial-gradient(circle at 0 100%, rgba(220,245,255,.95), transparent 46%),
+    radial-gradient(circle at 100% 100%, rgba(220,245,255,.9), transparent 46%),
+    linear-gradient(180deg, rgba(140,215,255,.42), rgba(70,150,230,.5));
+  box-shadow: inset 0 0 16vw rgba(200,240,255,.95), inset 0 0 4vw rgba(255,255,255,.9);
+}
+.hero-fx-raio .hero-fx-bg {
+  background: radial-gradient(circle at 50% 38%, rgba(255,245,150,.95), rgba(168,0,255,.4) 55%, rgba(20,0,50,.55));
+}
+#hero-fullscreen.play .hero-fx-raio .hero-fx-bg { animation: hero-flash-bg 2.6s ease forwards; }
+@keyframes hero-flash-bg {
+  0% { opacity: 0; } 8% { opacity: .8; } 15% { opacity: .12; }
+  24% { opacity: .65; } 33% { opacity: .1; } 46% { opacity: .5; }
+  62% { opacity: .16; } 100% { opacity: 0; }
+}
+.hero-fx-noite .hero-fx-bg {
+  background: linear-gradient(180deg, rgba(4,8,40,.88), rgba(16,24,80,.78) 60%, rgba(30,16,70,.85));
+}
+.hero-fx-flores .hero-fx-bg {
+  background: radial-gradient(circle at 50% 42%, rgba(255,183,209,.5), rgba(255,105,180,.22) 58%, transparent 82%);
+}
+.hero-fx-pedra .hero-fx-bg {
+  background:
+    radial-gradient(ellipse 120% 55% at 50% 112%, rgba(160,120,80,.8), transparent 68%),
+    linear-gradient(180deg, rgba(70,55,40,.3), rgba(90,65,40,.55));
+  box-shadow: inset 0 -14vh 16vh rgba(150,110,70,.7);
+}
+.hero-fx-vento .hero-fx-bg {
+  background: linear-gradient(100deg, rgba(64,224,208,.34), rgba(120,240,230,.14) 55%, rgba(64,180,208,.3));
+}
+.hero-fx-megafone .hero-fx-bg {
+  background: radial-gradient(circle at 50% 50%, rgba(255,213,0,.42), rgba(26,158,75,.26) 58%, transparent 84%);
+}
+.hero-fx-hero {
+  position: relative; z-index: 3; width: min(68vw, 340px);
+  max-height: 64dvh; object-fit: contain;
+  filter: drop-shadow(0 16px 30px rgba(0,0,0,.45));
+}
+#hero-fullscreen.play .hero-fx-hero { animation: hero-launch 2.6s ease forwards; }
+@keyframes hero-launch {
+  0% { transform: scale(.35) translateY(80px); opacity: 0; }
+  18% { transform: scale(1.14) translateY(0); opacity: 1; }
+  30% { transform: scale(1); }
+  52% { transform: scale(1.06) rotate(-1.5deg); }
+  72% { transform: scale(1.02); opacity: 1; }
+  100% { transform: scale(.62) translateY(-36px); opacity: 0; }
+}
+.hero-fx-fogo .hero-fx-hero { filter: drop-shadow(0 0 34px rgba(255,110,0,.95)); }
+.hero-fx-gelo .hero-fx-hero { filter: drop-shadow(0 0 30px rgba(120,220,255,.95)); }
+.hero-fx-raio .hero-fx-hero { filter: drop-shadow(0 0 30px rgba(255,235,59,.95)); }
+.hero-fx-noite .hero-fx-hero { filter: drop-shadow(0 0 28px rgba(140,160,255,.9)); }
+.hero-fx-flores .hero-fx-hero { filter: drop-shadow(0 0 28px rgba(255,105,180,.85)); }
+.hero-fx-vento .hero-fx-hero { filter: drop-shadow(0 0 28px rgba(64,224,208,.9)); }
+.hero-particle {
+  position: absolute; z-index: 2; opacity: 0; pointer-events: none;
+  line-height: 1; will-change: transform, opacity;
+}
+#hero-fullscreen.play .hero-particle {
+  animation-timing-function: ease-out; animation-fill-mode: forwards;
+}
+/* 🔥 Chamas subindo pela tela toda, tremulando, e apagando no fim */
+.hero-particle-flame {
+  background: radial-gradient(circle at 50% 78%, #fff3b0 0 18%, #ffc400 38%, #ff7a00 68%, #e63b12 100%);
+  clip-path: polygon(50% 0, 82% 38%, 100% 72%, 80% 100%, 20% 100%, 0 72%, 18% 38%);
+  filter: drop-shadow(0 0 12px rgba(255,110,0,.85));
+}
+#hero-fullscreen.play .hero-particle-flame { animation-name: hero-flame-rise; }
+@keyframes hero-flame-rise {
+  0% { transform: translate(0, 58vh) scale(.7, 1.1) skewX(-4deg); opacity: 0; }
+  16% { opacity: 1; }
+  45% { transform: translate(calc(var(--drift) * .5), 8vh) scale(1.15, 1.85) skewX(5deg); opacity: 1; }
+  75% { transform: translate(var(--drift), -38vh) scale(.95, 1.6) skewX(-5deg); opacity: .9; }
+  100% { transform: translate(var(--drift), -72vh) scale(.45, .9) skewX(3deg); opacity: 0; }
+}
+/* ❄️ Neve e cristais caindo sobre a tela congelada, depois derrete */
+.hero-particle-snow { color: #eaf8ff; text-shadow: 0 0 10px rgba(120,220,255,.95), 0 2px 4px rgba(30,90,160,.5); }
+#hero-fullscreen.play .hero-particle-snow { animation-name: hero-snow-fall; }
+@keyframes hero-snow-fall {
+  0% { transform: translate(0, -24vh) rotate(0); opacity: 0; }
+  16% { opacity: 1; }
+  100% { transform: translate(var(--drift), 88vh) rotate(var(--spin)); opacity: .15; }
+}
+/* ⚡ Relâmpagos estalando pela tela */
+.hero-particle-bolt { color: #ffeb3b; text-shadow: 0 0 18px rgba(255,235,59,1), 0 0 42px rgba(168,0,255,.8); }
+#hero-fullscreen.play .hero-particle-bolt { animation-name: hero-bolt-pop; }
+@keyframes hero-bolt-pop {
+  0% { transform: scale(.3) rotate(-14deg); opacity: 0; }
+  12% { transform: scale(1.5) rotate(6deg); opacity: 1; }
+  24% { transform: scale(.8); opacity: .25; }
+  38% { transform: scale(1.35) rotate(-5deg); opacity: 1; }
+  58% { transform: scale(1); opacity: .7; }
+  100% { transform: translateY(-40px) scale(.6); opacity: 0; }
+}
+/* 🌙 Estrelas cintilando no escuro */
+.hero-particle-star { color: #ffe082; text-shadow: 0 0 12px rgba(255,224,130,.95); }
+#hero-fullscreen.play .hero-particle-star { animation-name: hero-star-twinkle; }
+@keyframes hero-star-twinkle {
+  0% { transform: scale(.3); opacity: 0; }
+  25% { transform: scale(1.25); opacity: 1; }
+  48% { transform: scale(.7); opacity: .45; }
+  70% { transform: scale(1.15); opacity: 1; }
+  100% { transform: scale(.5); opacity: 0; }
+}
+.hero-fx-moon {
+  position: absolute; z-index: 2; top: 5%; right: 7%;
+  font-size: min(24vw, 120px); line-height: 1;
+  filter: drop-shadow(0 0 26px rgba(255,240,180,.9));
+}
+#hero-fullscreen.play .hero-fx-moon { animation: hero-moon-glow 2.6s ease forwards; }
+@keyframes hero-moon-glow {
+  0% { transform: scale(.5) translateY(-30px); opacity: 0; }
+  22% { transform: scale(1.12) translateY(0); opacity: 1; }
+  70% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(.8) translateY(-18px); opacity: 0; }
+}
+/* 🌸 Pétalas caindo e balançando */
+.hero-particle-petal {
+  border-radius: 85% 6% 85% 6%;
+  box-shadow: 0 3px 8px rgba(180,40,110,.35);
+}
+#hero-fullscreen.play .hero-particle-petal { animation-name: hero-petal-fall; }
+@keyframes hero-petal-fall {
+  0% { transform: translate(0, -24vh) rotate(0); opacity: 0; }
+  14% { opacity: 1; }
+  48% { transform: translate(calc(var(--drift) * .6), 26vh) rotate(calc(var(--spin) * .55)); opacity: 1; }
+  100% { transform: translate(var(--drift), 92vh) rotate(var(--spin)); opacity: .1; }
+}
+/* 🪨 Pedras caindo com poeira (a tela treme junto, via JS) */
+.hero-particle-rock {
+  background: linear-gradient(145deg, #b8a894, #7a6a58 55%, #54463a);
+  clip-path: polygon(22% 4%, 74% 0, 100% 34%, 90% 82%, 55% 100%, 10% 90%, 0 42%);
+  filter: drop-shadow(0 6px 8px rgba(60,45,30,.5));
+}
+#hero-fullscreen.play .hero-particle-rock { animation-name: hero-rock-fall; }
+@keyframes hero-rock-fall {
+  0% { transform: translate(0, -26vh) rotate(0); opacity: 0; }
+  14% { opacity: 1; }
+  62% { transform: translate(calc(var(--drift) * .7), 52vh) rotate(calc(var(--spin) * .7)); opacity: 1; }
+  78% { transform: translate(var(--drift), 44vh) rotate(var(--spin)); opacity: .95; }
+  100% { transform: translate(var(--drift), 96vh) rotate(var(--spin)); opacity: 0; }
+}
+/* 🌬️ Folhas voando e rajadas varrendo a tela */
+.hero-particle-leaf { filter: drop-shadow(0 4px 6px rgba(20,90,60,.45)); }
+#hero-fullscreen.play .hero-particle-leaf { animation-name: hero-leaf-fly; }
+@keyframes hero-leaf-fly {
+  0% { transform: translate(-62vw, 18vh) rotate(0); opacity: 0; }
+  14% { opacity: 1; }
+  52% { transform: translate(0, -8vh) rotate(calc(var(--spin) * .6)); opacity: 1; }
+  100% { transform: translate(68vw, -30vh) rotate(var(--spin)); opacity: 0; }
+}
+.hero-wind-streak {
+  position: absolute; z-index: 2; left: -34%; height: 4px; border-radius: 99px;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.9), transparent);
+  opacity: 0; pointer-events: none;
+}
+#hero-fullscreen.play .hero-wind-streak { animation: hero-wind-sweep 1.5s ease-out forwards; }
+@keyframes hero-wind-sweep {
+  0% { transform: translateX(0); opacity: 0; }
+  18% { opacity: .95; }
+  100% { transform: translateX(165vw); opacity: 0; }
+}
+/* 📣 Ondas de som do megafone + OU, OU, OU! gigante */
+.hero-particle-ring {
+  left: 50% !important; top: 50% !important;
+  width: 36vmin !important; height: 36vmin !important;
+  border: 7px solid rgba(255,213,0,.9); border-radius: 50%;
+  box-shadow: 0 0 0 4px rgba(26,158,75,.45), inset 0 0 34px rgba(255,213,0,.4);
+}
+#hero-fullscreen.play .hero-particle-ring { animation-name: hero-ring-expand; }
+@keyframes hero-ring-expand {
+  0% { transform: translate(-50%, -50%) scale(.22); opacity: 0; }
+  18% { opacity: .95; }
+  100% { transform: translate(-50%, -50%) scale(3.1); opacity: 0; }
+}
+.hero-fx-shout {
+  position: absolute; z-index: 4; left: 0; right: 0; bottom: 11%;
+  text-align: center; font-size: clamp(38px, 12vw, 72px); font-weight: 900;
+  letter-spacing: 1px; color: #ffd500;
+  text-shadow: 0 3px 0 #1a9e4b, 0 10px 26px rgba(0,0,0,.45);
+}
+#hero-fullscreen.play .hero-fx-shout { animation: hero-shout-pop 2.6s ease forwards; }
+@keyframes hero-shout-pop {
+  0% { transform: scale(.4); opacity: 0; }
+  16% { transform: scale(1.22) rotate(-2deg); opacity: 1; }
+  30% { transform: scale(1); }
+  46% { transform: scale(1.16) rotate(2deg); }
+  62% { transform: scale(1.02); opacity: 1; }
+  100% { transform: scale(.65) translateY(24px); opacity: 0; }
+}
+/* Herói no histórico: tocar na figurinha lança o poder de novo */
+.hero-sticker-replay {
+  background: none; border: none; padding: 0; cursor: pointer;
+  display: block; max-width: 100%;
+}
+.hero-sticker-replay img { display: block; }
+.hero-sticker-replay:focus-visible { outline: 3px solid #ffd500; outline-offset: 3px; border-radius: 12px; }
+/* Movimento reduzido: sem partículas, tremida nem piscada — só o
+   herói aparecendo e sumindo de leve (JS também encurta o efeito). */
+.hero-stage.hero-reduced .hero-fx-bg { animation: none; opacity: .45; }
+#hero-fullscreen.play .hero-stage.hero-reduced { animation: hero-stage-life 1.4s ease forwards; }
+#hero-fullscreen.play .hero-stage.hero-reduced .hero-fx-hero { animation: hero-reduced-hero 1.4s ease forwards; }
+@keyframes hero-reduced-hero {
+  0% { opacity: 0; } 22% { opacity: 1; } 74% { opacity: 1; } 100% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #hero-fullscreen .hero-particle, #hero-fullscreen .hero-wind-streak { animation: none !important; }
+}
 /* Aba Winks do painel da conversa + wink no histórico */
 #dm-winks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; max-height: 260px; overflow-y: auto; }
 #dm-winks button {
