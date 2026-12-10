@@ -3883,6 +3883,11 @@ $('input-music').addEventListener('change', async (e) => {
 function renderMusicList() {
   const list = $('music-list');
   if (!list) return;
+  // Ação principal da aba: "Permitir mídia" (lista vazia) vira
+  // "Adicionar mais músicas" depois que a pessoa já permitiu.
+  const allowLabel = $('music-allow-label');
+  if (allowLabel) allowLabel.textContent = state.music.tracks.length
+    ? '🎵 Adicionar mais músicas' : '🎵 Permitir mídia';
   if (!state.music.tracks.length) {
     list.innerHTML = '<li class="muted">Nenhuma música ainda. Toque em "Adicionar músicas do aparelho" e escolha as que você tem baixadas no celular. 🎵</li>';
     return;
@@ -3924,15 +3929,16 @@ $('music-list').addEventListener('click', async (e) => {
 });
 
 function renderMusicPlayer() {
-  const has = state.music.tracks.length > 0;
-  $('music-player').classList.toggle('hidden', !has);
+  // Palco sempre visível ao abrir Músicas (wilton quer ver o design
+  // ao clicar no botão), mesmo antes de adicionar a primeira música.
+  $('music-player').classList.remove('hidden');
   // Arte do tema só se mexe tocando (vinil gira, ondas/equalizador dançam).
   $('music-player').classList.toggle('playing', !musicAudio.paused && !musicAudio.ended);
   applyMusicThemeVisual();
   const track = state.music.tracks[state.music.index];
   $('music-now-title').textContent = track
     ? (musicAudio.paused ? '⏸️ ' : '🎵 ') + track.title
-    : 'Escolha uma música da lista ▶️';
+    : (state.music.tracks.length ? 'Escolha uma música da lista ▶️' : 'Adicione suas músicas 🎵');
   $('music-play').textContent = (!musicAudio.paused && !musicAudio.ended) ? '⏸️' : '▶️';
   const sh = $('music-shuffle');
   sh.setAttribute('aria-pressed', state.music.shuffle ? 'true' : 'false');

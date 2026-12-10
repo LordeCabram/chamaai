@@ -230,20 +230,58 @@
 
   <!-- Músicas do aparelho: ficam só no celular (IndexedDB), nada sobe -->
   <div id="tab-music" class="tab-page hidden">
-    <label class="btn primary file-btn">🎵 Adicionar músicas do aparelho<input id="input-music" type="file" accept="audio/*" multiple hidden></label>
-    <p class="muted">Suas músicas baixadas, pra ouvir sem fechar o ChamaAí. Elas ficam guardadas <strong>só no seu aparelho</strong> — nenhum arquivo sobe para o servidor. Só o nome da música que você está ouvindo aparece para seus contatos (se você deixar essa opção ligada no perfil). 🔒</p>
+    <label class="btn primary file-btn music-allow-btn"><span id="music-allow-label">🎵 Permitir mídia</span><input id="input-music" type="file" accept="audio/*" multiple hidden></label>
+    <p class="muted music-allow-note">Toque em <strong>Permitir mídia</strong> e escolha suas músicas baixadas — pode selecionar várias de uma vez, e tocar de novo pra adicionar mais. No site, o aparelho pede pra você escolher; no futuro APK, com a sua permissão, ele lê a biblioteca direto. Elas ficam guardadas <strong>só no seu aparelho</strong> — nenhum arquivo sobe para o servidor. Só o nome da música que você está ouvindo aparece para seus contatos (se você deixar essa opção ligada no perfil). 🔒</p>
     <p id="music-msg" class="muted"></p>
 
-    <div id="music-player" class="hidden">
+    <div id="music-player">
       <div id="music-stage" class="music-stage theme-vinil" aria-hidden="true">
         <div class="music-art">
-          <div class="music-disc"><span class="music-disc-label">📣</span></div>
-          <div class="music-waves"><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
-          <div class="music-cassette"><span class="music-reel"></span><span class="music-tape-window"></span><span class="music-reel"></span></div>
-          <div class="music-stage-lights"><span class="music-beam beam-left"></span><span class="music-beam beam-right"></span><span class="music-mic">🎤</span></div>
-          <div class="music-eq"><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+          <div class="music-vinyl">
+            <div class="music-disc"><span class="music-disc-shine"></span><span class="music-disc-label"><b>🔥📣</b><strong>ChamaAí</strong><small>LADO A · 33 RPM</small></span></div>
+            <div class="music-tonearm"><span class="tonearm-base"></span><span class="tonearm-arm"></span><span class="tonearm-head"></span></div>
+            <div class="music-floor-flames"><i></i><i></i><i></i><i></i><i></i></div>
+          </div>
+          <div class="music-waves">
+            <svg class="neon-svg" viewBox="0 0 340 190" preserveAspectRatio="none" aria-hidden="true">
+              <defs><linearGradient id="neonGrad" x1="0" x2="1"><stop offset="0" stop-color="#00f0ff"/><stop offset=".55" stop-color="#2bff88"/><stop offset="1" stop-color="#ff2fb3"/></linearGradient></defs>
+              <path class="neon-line l1" d="M0 95 Q22 95 34 60 T68 95 T102 30 T136 95 T170 15 T204 95 T238 38 T272 95 T306 62 T340 95"/>
+              <path class="neon-line l2" d="M0 95 Q26 95 42 72 T84 95 T126 48 T168 95 T210 42 T252 95 T294 70 T340 95"/>
+              <path class="neon-line l3" d="M0 95 Q30 95 48 82 T96 95 T144 62 T192 95 T240 58 T288 95 T340 95"/>
+              <path class="neon-line l4" d="M0 95 Q34 95 54 88 T108 95 T162 76 T216 95 T270 80 T340 95"/>
+              <path class="neon-line l5" d="M0 108 Q40 108 60 128 T120 108 T180 140 T240 108 T300 126 T340 108"/>
+            </svg>
+            <span class="neon-mega">📣</span>
+            <div class="music-floor-flames"><i></i><i></i><i></i><i></i><i></i></div>
+          </div>
+          <div class="music-cassette">
+            <span class="screw tl"></span><span class="screw tr"></span><span class="screw bl"></span><span class="screw br"></span>
+            <div class="cassette-label">
+              <div class="cassette-top"><small>SIDE A</small><strong>ChamaAí</strong><small>LADO A</small></div>
+              <div class="cassette-stripes"><i></i><i></i><i></i></div>
+              <div class="cassette-window"><span class="music-reel"></span><span class="cassette-tape"></span><span class="music-reel"></span></div>
+              <div class="cassette-bottom"><small>RETRÔ 2000</small><strong>ChamaAí</strong><small>CrO₂ 90</small></div>
+            </div>
+            <div class="cassette-holes"><i></i><i></i><i></i><i></i></div>
+          </div>
+          <div class="music-stage-lights">
+            <div class="stage-truss"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+            <span class="music-beam b1"></span><span class="music-beam b2"></span><span class="music-beam b3"></span><span class="music-beam b4"></span>
+            <span class="stage-screen left">🔥📣<small>ChamaAí</small></span>
+            <span class="stage-screen right">🔥📣<small>ChamaAí</small></span>
+            <div class="stage-logo"><b>🔥📣</b><strong>ChamaAí</strong><small>AO VIVO</small></div>
+            <span class="music-mic">🎤</span>
+            <div class="stage-crowd"><span>🖐️</span><span>🙌</span><span>🖐️</span><span>🙌</span><span>🖐️</span><span>🙌</span><span>🖐️</span></div>
+          </div>
+          <div class="music-eq">
+            <span class="eq-mega">🔥📣</span>
+            <div class="eq-bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+            <div class="eq-particles"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+            <div class="eq-floor"></div>
+          </div>
         </div>
       </div>
+      <div class="music-kicker">TOCANDO AGORA</div>
       <div id="music-now-title">Nenhuma música tocando</div>
       <div class="music-progress-row">
         <span id="music-time-now">0:00</span>
