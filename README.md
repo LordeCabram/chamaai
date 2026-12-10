@@ -7,7 +7,7 @@ Nenhum asset, logo ou som da Microsoft/MSN é usado.
 
 Interface em pt-BR, pensada para celular.
 
-Este é o **pacote plano**: só 215 arquivos soltos, sem nenhuma subpasta,
+Este é o **pacote plano**: só 263 arquivos soltos, sem nenhuma subpasta,
 para subir pelo navegador do celular (o upload móvel do GitHub não
 preserva pastas).
 
@@ -182,6 +182,54 @@ preserva pastas).
 | `sticker-chile-brava.webp` | Figurinha da pasta paga 🇨🇱 Chile (R$ 4,99 a pasta): brava |
 | `sticker-chile-vergonha.webp` | Figurinha da pasta paga 🇨🇱 Chile (R$ 4,99 a pasta): vergonha |
 | `sticker-chile-coracao.webp` | Figurinha da pasta paga 🇨🇱 Chile (R$ 4,99 a pasta): coracao |
+| `sticker-brasil-menino-chorando.webp` | Figurinha da pasta paga 🇧🇷 Brasil 🧢 (R$ 4,99 a pasta): chorando |
+| `sticker-brasil-menino-alegre.webp` | Figurinha da pasta paga 🇧🇷 Brasil 🧢 (R$ 4,99 a pasta): alegre |
+| `sticker-brasil-menino-autoestima.webp` | Figurinha da pasta paga 🇧🇷 Brasil 🧢 (R$ 4,99 a pasta): autoestima |
+| `sticker-brasil-menino-beijo.webp` | Figurinha da pasta paga 🇧🇷 Brasil 🧢 (R$ 4,99 a pasta): beijo |
+| `sticker-brasil-menino-apaixonado.webp` | Figurinha da pasta paga 🇧🇷 Brasil 🧢 (R$ 4,99 a pasta): apaixonado |
+| `sticker-brasil-menino-bravo.webp` | Figurinha da pasta paga 🇧🇷 Brasil 🧢 (R$ 4,99 a pasta): bravo |
+| `sticker-brasil-menino-vergonha.webp` | Figurinha da pasta paga 🇧🇷 Brasil 🧢 (R$ 4,99 a pasta): vergonha |
+| `sticker-brasil-menino-coracao.webp` | Figurinha da pasta paga 🇧🇷 Brasil 🧢 (R$ 4,99 a pasta): coracao |
+| `sticker-japao-menino-chorando.webp` | Figurinha da pasta paga 🇯🇵 Japão 🧢 (R$ 4,99 a pasta): chorando |
+| `sticker-japao-menino-alegre.webp` | Figurinha da pasta paga 🇯🇵 Japão 🧢 (R$ 4,99 a pasta): alegre |
+| `sticker-japao-menino-autoestima.webp` | Figurinha da pasta paga 🇯🇵 Japão 🧢 (R$ 4,99 a pasta): autoestima |
+| `sticker-japao-menino-beijo.webp` | Figurinha da pasta paga 🇯🇵 Japão 🧢 (R$ 4,99 a pasta): beijo |
+| `sticker-japao-menino-apaixonado.webp` | Figurinha da pasta paga 🇯🇵 Japão 🧢 (R$ 4,99 a pasta): apaixonado |
+| `sticker-japao-menino-bravo.webp` | Figurinha da pasta paga 🇯🇵 Japão 🧢 (R$ 4,99 a pasta): bravo |
+| `sticker-japao-menino-vergonha.webp` | Figurinha da pasta paga 🇯🇵 Japão 🧢 (R$ 4,99 a pasta): vergonha |
+| `sticker-japao-menino-coracao.webp` | Figurinha da pasta paga 🇯🇵 Japão 🧢 (R$ 4,99 a pasta): coracao |
+| `sticker-tailandia-menino-chorando.webp` | Figurinha da pasta paga 🇹🇭 Tailândia 🧢 (R$ 4,99 a pasta): chorando |
+| `sticker-tailandia-menino-alegre.webp` | Figurinha da pasta paga 🇹🇭 Tailândia 🧢 (R$ 4,99 a pasta): alegre |
+| `sticker-tailandia-menino-autoestima.webp` | Figurinha da pasta paga 🇹🇭 Tailândia 🧢 (R$ 4,99 a pasta): autoestima |
+| `sticker-tailandia-menino-beijo.webp` | Figurinha da pasta paga 🇹🇭 Tailândia 🧢 (R$ 4,99 a pasta): beijo |
+| `sticker-tailandia-menino-apaixonado.webp` | Figurinha da pasta paga 🇹🇭 Tailândia 🧢 (R$ 4,99 a pasta): apaixonado |
+| `sticker-tailandia-menino-bravo.webp` | Figurinha da pasta paga 🇹🇭 Tailândia 🧢 (R$ 4,99 a pasta): bravo |
+| `sticker-tailandia-menino-vergonha.webp` | Figurinha da pasta paga 🇹🇭 Tailândia 🧢 (R$ 4,99 a pasta): vergonha |
+| `sticker-tailandia-menino-coracao.webp` | Figurinha da pasta paga 🇹🇭 Tailândia 🧢 (R$ 4,99 a pasta): coracao |
+| `sticker-vietna-menino-chorando.webp` | Figurinha da pasta paga 🇻🇳 Vietnã 🧢 (R$ 4,99 a pasta): chorando |
+| `sticker-vietna-menino-alegre.webp` | Figurinha da pasta paga 🇻🇳 Vietnã 🧢 (R$ 4,99 a pasta): alegre |
+| `sticker-vietna-menino-autoestima.webp` | Figurinha da pasta paga 🇻🇳 Vietnã 🧢 (R$ 4,99 a pasta): autoestima |
+| `sticker-vietna-menino-beijo.webp` | Figurinha da pasta paga 🇻🇳 Vietnã 🧢 (R$ 4,99 a pasta): beijo |
+| `sticker-vietna-menino-apaixonado.webp` | Figurinha da pasta paga 🇻🇳 Vietnã 🧢 (R$ 4,99 a pasta): apaixonado |
+| `sticker-vietna-menino-bravo.webp` | Figurinha da pasta paga 🇻🇳 Vietnã 🧢 (R$ 4,99 a pasta): bravo |
+| `sticker-vietna-menino-vergonha.webp` | Figurinha da pasta paga 🇻🇳 Vietnã 🧢 (R$ 4,99 a pasta): vergonha |
+| `sticker-vietna-menino-coracao.webp` | Figurinha da pasta paga 🇻🇳 Vietnã 🧢 (R$ 4,99 a pasta): coracao |
+| `sticker-coreia-menino-chorando.webp` | Figurinha da pasta paga 🇰🇷 Coreia 🧢 (R$ 4,99 a pasta): chorando |
+| `sticker-coreia-menino-alegre.webp` | Figurinha da pasta paga 🇰🇷 Coreia 🧢 (R$ 4,99 a pasta): alegre |
+| `sticker-coreia-menino-autoestima.webp` | Figurinha da pasta paga 🇰🇷 Coreia 🧢 (R$ 4,99 a pasta): autoestima |
+| `sticker-coreia-menino-beijo.webp` | Figurinha da pasta paga 🇰🇷 Coreia 🧢 (R$ 4,99 a pasta): beijo |
+| `sticker-coreia-menino-apaixonado.webp` | Figurinha da pasta paga 🇰🇷 Coreia 🧢 (R$ 4,99 a pasta): apaixonado |
+| `sticker-coreia-menino-bravo.webp` | Figurinha da pasta paga 🇰🇷 Coreia 🧢 (R$ 4,99 a pasta): bravo |
+| `sticker-coreia-menino-vergonha.webp` | Figurinha da pasta paga 🇰🇷 Coreia 🧢 (R$ 4,99 a pasta): vergonha |
+| `sticker-coreia-menino-coracao.webp` | Figurinha da pasta paga 🇰🇷 Coreia 🧢 (R$ 4,99 a pasta): coracao |
+| `sticker-china-menino-chorando.webp` | Figurinha da pasta paga 🇨🇳 China 🧢 (R$ 4,99 a pasta): chorando |
+| `sticker-china-menino-alegre.webp` | Figurinha da pasta paga 🇨🇳 China 🧢 (R$ 4,99 a pasta): alegre |
+| `sticker-china-menino-autoestima.webp` | Figurinha da pasta paga 🇨🇳 China 🧢 (R$ 4,99 a pasta): autoestima |
+| `sticker-china-menino-beijo.webp` | Figurinha da pasta paga 🇨🇳 China 🧢 (R$ 4,99 a pasta): beijo |
+| `sticker-china-menino-apaixonado.webp` | Figurinha da pasta paga 🇨🇳 China 🧢 (R$ 4,99 a pasta): apaixonado |
+| `sticker-china-menino-bravo.webp` | Figurinha da pasta paga 🇨🇳 China 🧢 (R$ 4,99 a pasta): bravo |
+| `sticker-china-menino-vergonha.webp` | Figurinha da pasta paga 🇨🇳 China 🧢 (R$ 4,99 a pasta): vergonha |
+| `sticker-china-menino-coracao.webp` | Figurinha da pasta paga 🇨🇳 China 🧢 (R$ 4,99 a pasta): coracao |
 | `sticker-halloween-vampiro.webp` | Figurinha da pasta 🎃 Halloween (missão, nível 4): vampiro |
 | `sticker-halloween-vampira.webp` | Figurinha da pasta 🎃 Halloween (missão, nível 4): vampira |
 | `sticker-halloween-bruxa.webp` | Figurinha da pasta 🎃 Halloween (missão, nível 4): bruxa |
@@ -263,7 +311,7 @@ as contas em `data/db.json`. Não precisa subir pasta nenhuma.
 
 1. Crie um repositório público chamado `chamaai` em <https://github.com/new>.
 2. Dentro dele, toque em **Add file → Upload files**.
-3. Selecione os **193 arquivos** deste pacote de uma vez (os arquivos soltos,
+3. Selecione os **263 arquivos** deste pacote de uma vez (os arquivos soltos,
    não um `.zip` fechado) e toque em **Commit changes**.
 
 ### 2. Hospedar no Render

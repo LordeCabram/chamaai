@@ -141,7 +141,8 @@ function appendDmEmoji(text, emoji, maxLen) {
 // ChamaNego e Futebol livres; Gato Nv2, Cachorro Nv3, Sapo Nv4 por
 // nível/missão; Menina Nv3. Pastas por país (Japão, Tailândia,
 // Vietnã, Filipinas, Coreia, China, Indonésia, Brasil, México,
-// EUA) são PAGAS: R$ 4,99 a pasta, 🔒 sem compra,
+// EUA, Mongólia, Chile) e as masculinas 🧢 (Brasil, Japão,
+// Tailândia, Vietnã, Coreia, China) são PAGAS: R$ 4,99 a pasta,
 // Halloween é de missão (Nv4 Ouro), não paga. Natal e Ano Novo são
 // SAZONAIS: liberados de acordo com os dias deles, grátis na época
 // (Natal 24–28/dez, libera só dia 24; Ano Novo 26/dez–2/jan). Fora da
@@ -170,6 +171,12 @@ const STICKER_KITS = [
   { id: 'eua', label: '🇺🇸 EUA', minLevel: 1, paid: true, price: 'R$ 4,99' },
   { id: 'mongolia', label: '🇲🇳 Mongólia', minLevel: 1, paid: true, price: 'R$ 4,99' },
   { id: 'chile', label: '🇨🇱 Chile', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'brasil-menino', label: '🇧🇷 Brasil 🧢', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'japao-menino', label: '🇯🇵 Japão 🧢', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'tailandia-menino', label: '🇹🇭 Tailândia 🧢', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'vietna-menino', label: '🇻🇳 Vietnã 🧢', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'coreia-menino', label: '🇰🇷 Coreia 🧢', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'china-menino', label: '🇨🇳 China 🧢', minLevel: 1, paid: true, price: 'R$ 4,99' },
   { id: 'halloween', label: '🎃 Halloween', minLevel: 4 },
   { id: 'natal', label: '🎄 Natal', minLevel: 1, seasonal: { start: [12, 24], end: [12, 28], seasonLabel: '24 a 28 de dezembro', shortLabel: '24–28 dez', opensLabel: '24 de dezembro' } },
   { id: 'ano-novo', label: '🥂 Ano Novo', minLevel: 1, seasonal: { start: [12, 26], end: [1, 2], seasonLabel: '26 de dezembro a 2 de janeiro', shortLabel: '26 dez–2 jan', opensLabel: '26 de dezembro' } },
@@ -331,6 +338,54 @@ const STICKERS = [
   { id: 'chile-brava', label: 'Tô brava, tá?!', file: 'sticker-chile-brava.webp', kit: 'chile', minLevel: 1, paid: true, price: 'R$ 4,99' },
   { id: 'chile-vergonha', label: 'Ai, que vergonha…', file: 'sticker-chile-vergonha.webp', kit: 'chile', minLevel: 1, paid: true, price: 'R$ 4,99' },
   { id: 'chile-coracao', label: 'Te amo, chama aí!', file: 'sticker-chile-coracao.webp', kit: 'chile', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'brasil-menino-chorando', label: 'Chorei, mano…', file: 'sticker-brasil-menino-chorando.webp', kit: 'brasil-menino', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'brasil-menino-alegre', label: 'Kkkk boa demais!', file: 'sticker-brasil-menino-alegre.webp', kit: 'brasil-menino', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'brasil-menino-autoestima', label: 'Sou eu, né?', file: 'sticker-brasil-menino-autoestima.webp', kit: 'brasil-menino', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'brasil-menino-beijo', label: 'Um beijo pra você!', file: 'sticker-brasil-menino-beijo.webp', kit: 'brasil-menino', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'brasil-menino-apaixonado', label: 'Tô apaixonado!', file: 'sticker-brasil-menino-apaixonado.webp', kit: 'brasil-menino', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'brasil-menino-bravo', label: 'Tô brabo, véi!', file: 'sticker-brasil-menino-bravo.webp', kit: 'brasil-menino', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'brasil-menino-vergonha', label: 'Putz… que vergonha', file: 'sticker-brasil-menino-vergonha.webp', kit: 'brasil-menino', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'brasil-menino-coracao', label: 'Pra você!', file: 'sticker-brasil-menino-coracao.webp', kit: 'brasil-menino', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'japao-menino-chorando', label: 'Snif… não consigo…', file: 'sticker-japao-menino-chorando.webp', kit: 'japao-menino', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'japao-menino-alegre', label: 'HAHAHA! Isso aí é bom demais!', file: 'sticker-japao-menino-alegre.webp', kit: 'japao-menino', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'japao-menino-autoestima', label: 'Estilo é tudo', file: 'sticker-japao-menino-autoestima.webp', kit: 'japao-menino', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'japao-menino-beijo', label: 'Um beijo pra você!', file: 'sticker-japao-menino-beijo.webp', kit: 'japao-menino', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'japao-menino-apaixonado', label: 'Me apaixonei…', file: 'sticker-japao-menino-apaixonado.webp', kit: 'japao-menino', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'japao-menino-bravo', label: 'NÃO mexe comigo!', file: 'sticker-japao-menino-bravo.webp', kit: 'japao-menino', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'japao-menino-vergonha', label: 'Ah… para…', file: 'sticker-japao-menino-vergonha.webp', kit: 'japao-menino', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'japao-menino-coracao', label: 'Pra você, de coração!', file: 'sticker-japao-menino-coracao.webp', kit: 'japao-menino', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'tailandia-menino-chorando', label: 'Só choro por você…', file: 'sticker-tailandia-menino-chorando.webp', kit: 'tailandia-menino', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'tailandia-menino-alegre', label: 'Muito feliz!', file: 'sticker-tailandia-menino-alegre.webp', kit: 'tailandia-menino', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'tailandia-menino-autoestima', label: 'Sou o cara!', file: 'sticker-tailandia-menino-autoestima.webp', kit: 'tailandia-menino', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'tailandia-menino-beijo', label: 'Beijo pra você!', file: 'sticker-tailandia-menino-beijo.webp', kit: 'tailandia-menino', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'tailandia-menino-apaixonado', label: 'Tô apaixonado…', file: 'sticker-tailandia-menino-apaixonado.webp', kit: 'tailandia-menino', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'tailandia-menino-bravo', label: 'Tô puto!', file: 'sticker-tailandia-menino-bravo.webp', kit: 'tailandia-menino', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'tailandia-menino-vergonha', label: 'Fiquei com vergonha…', file: 'sticker-tailandia-menino-vergonha.webp', kit: 'tailandia-menino', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'tailandia-menino-coracao', label: 'Tudo por você!', file: 'sticker-tailandia-menino-coracao.webp', kit: 'tailandia-menino', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'vietna-menino-chorando', label: 'Chorei…', file: 'sticker-vietna-menino-chorando.webp', kit: 'vietna-menino', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'vietna-menino-alegre', label: 'Kkkkk, tô rindo demais!', file: 'sticker-vietna-menino-alegre.webp', kit: 'vietna-menino', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'vietna-menino-autoestima', label: 'Só sucesso!', file: 'sticker-vietna-menino-autoestima.webp', kit: 'vietna-menino', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'vietna-menino-beijo', label: 'Um beijo pra você!', file: 'sticker-vietna-menino-beijo.webp', kit: 'vietna-menino', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'vietna-menino-apaixonado', label: 'Tô apaixonado!', file: 'sticker-vietna-menino-apaixonado.webp', kit: 'vietna-menino', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'vietna-menino-bravo', label: 'Tô bravo!', file: 'sticker-vietna-menino-bravo.webp', kit: 'vietna-menino', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'vietna-menino-vergonha', label: 'Que vergonha…', file: 'sticker-vietna-menino-vergonha.webp', kit: 'vietna-menino', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'vietna-menino-coracao', label: 'Feito pra você!', file: 'sticker-vietna-menino-coracao.webp', kit: 'vietna-menino', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'coreia-menino-chorando', label: 'Snif… me desculpa…', file: 'sticker-coreia-menino-chorando.webp', kit: 'coreia-menino', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'coreia-menino-alegre', label: 'Hahaha! Muito bom!', file: 'sticker-coreia-menino-alegre.webp', kit: 'coreia-menino', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'coreia-menino-autoestima', label: 'Sou diferenciado', file: 'sticker-coreia-menino-autoestima.webp', kit: 'coreia-menino', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'coreia-menino-beijo', label: 'Um beijo pra você!', file: 'sticker-coreia-menino-beijo.webp', kit: 'coreia-menino', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'coreia-menino-apaixonado', label: 'Tô apaixonado por você', file: 'sticker-coreia-menino-apaixonado.webp', kit: 'coreia-menino', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'coreia-menino-bravo', label: 'Não mexe comigo!', file: 'sticker-coreia-menino-bravo.webp', kit: 'coreia-menino', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'coreia-menino-vergonha', label: 'Ai… fiquei sem jeito…', file: 'sticker-coreia-menino-vergonha.webp', kit: 'coreia-menino', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'coreia-menino-coracao', label: 'Meu coração é seu', file: 'sticker-coreia-menino-coracao.webp', kit: 'coreia-menino', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'china-menino-chorando', label: 'Snif… não acredito…', file: 'sticker-china-menino-chorando.webp', kit: 'china-menino', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'china-menino-alegre', label: 'HAHAHA, muito bom!', file: 'sticker-china-menino-alegre.webp', kit: 'china-menino', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'china-menino-autoestima', label: 'Sou o cara, respeita o estilo', file: 'sticker-china-menino-autoestima.webp', kit: 'china-menino', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'china-menino-beijo', label: 'Um beijo pra você', file: 'sticker-china-menino-beijo.webp', kit: 'china-menino', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'china-menino-apaixonado', label: 'Tô apaixonado por você', file: 'sticker-china-menino-apaixonado.webp', kit: 'china-menino', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'china-menino-bravo', label: 'Tô muito bravo!', file: 'sticker-china-menino-bravo.webp', kit: 'china-menino', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'china-menino-vergonha', label: 'Ai… fiquei sem jeito', file: 'sticker-china-menino-vergonha.webp', kit: 'china-menino', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'china-menino-coracao', label: 'Meu coração é seu', file: 'sticker-china-menino-coracao.webp', kit: 'china-menino', minLevel: 1, paid: true, price: 'R$ 4,99' },
   { id: 'halloween-vampira', label: 'Sangue doce, coração selvagem!', file: 'sticker-halloween-vampira.webp', kit: 'halloween', minLevel: 4 },
   { id: 'halloween-bruxa', label: 'Na minha, só magia boa!', file: 'sticker-halloween-bruxa.webp', kit: 'halloween', minLevel: 4 },
   { id: 'halloween-mago', label: 'Segredo? É truque… ou não?', file: 'sticker-halloween-mago.webp', kit: 'halloween', minLevel: 4 },
@@ -397,6 +452,21 @@ function canUseStickerItem(sticker, kit) {
   if (!sticker) return false;
   if (sticker.sample) return true;
   return canUseStickerKit(kit || STICKER_KITS.find((k) => k.id === sticker.kit));
+}
+// Loja 🛒 (wilton, 2026-12-10): a lista do emoji ficou gigante, então
+// pasta paga NÃO comprada sai do painel da conversa e fica só na Loja,
+// separada por categoria e com valor. Comprou (ou dono/Ana, tudo
+// liberado), a pasta aparece direto na lista do 😀. No painel ficam só
+// as grátis, de missão/nível e sazonais + as pagas já compradas.
+function visibleStickerKits() {
+  return STICKER_KITS.filter((k) => !k.paid || canUseStickerKit(k));
+}
+function paidStickerKits() {
+  return STICKER_KITS.filter((k) => k.paid);
+}
+function ownsStickerKit(kit) {
+  return !!(kit && state.me && Array.isArray(state.me.ownedStickerKits)
+    && state.me.ownedStickerKits.includes(kit.id));
 }
 
 // Emojis Premium ANIMADOS (pedido do wilton, 2026-12-10): arte da
@@ -1077,6 +1147,7 @@ function renderMe() {
   applyBackground(me.background);
   renderBorderPicker();
   renderBackgroundPicker();
+  renderShop(); // selos da Loja 🛒 acompanham o que já está liberado
 }
 
 // ---------- Minha borda (escolher entre as desbloqueadas) ----------
@@ -1108,10 +1179,8 @@ function renderBorderPicker() {
   }).join('');
   box.innerHTML = auto + options;
 }
-$('border-picker').addEventListener('click', async (ev) => {
-  const btn = ev.target.closest('[data-border]');
-  if (!btn || btn.disabled || !state.me) return;
-  const value = btn.dataset.border === 'auto' ? null : Number(btn.dataset.border);
+// Escolher a borda em uso (Missões e Loja 🛒 usam o mesmo caminho).
+async function chooseBorderValue(value) {
   try {
     const data = await api('/api/me', { method: 'PATCH', body: { chosenBorder: value } });
     state.me = { ...state.me, ...data.user };
@@ -1123,6 +1192,11 @@ $('border-picker').addEventListener('click', async (ev) => {
   } catch (ex) {
     toast(ex.message);
   }
+}
+$('border-picker').addEventListener('click', (ev) => {
+  const btn = ev.target.closest('[data-border]');
+  if (!btn || btn.disabled || !state.me) return;
+  chooseBorderValue(btn.dataset.border === 'auto' ? null : Number(btn.dataset.border));
 });
 // ---------- Plano de fundo (grátis + Premium em breve) ----------
 function renderBackgroundPicker() {
@@ -1143,14 +1217,12 @@ function renderBackgroundPicker() {
     </button>`;
   }).join('');
 }
-$('background-picker').addEventListener('click', async (ev) => {
-  const btn = ev.target.closest('[data-background]');
-  if (!btn || !state.me) return;
-  const bg = backgroundById(btn.dataset.background);
-  if (!bg) return;
+// Aplicar um fundo liberado (Perfil e Loja 🛒 usam o mesmo caminho).
+async function applyBackgroundChoice(bg) {
+  if (!bg || !state.me) return;
   if (!canUseBackground(bg)) {
     // Premium sem liberação: aviso honesto, nada é cobrado nem aplicado.
-    toast(`🔒 Fundo ${bg.label} é Premium (${bg.price}). Em breve, compra pelo app!`);
+    toast(`🔒 Fundo ${bg.label} é Premium (${bg.price}) e fica na 🛒 Loja. Em breve, compra pelo app!`);
     return;
   }
   try {
@@ -1161,6 +1233,11 @@ $('background-picker').addEventListener('click', async (ev) => {
   } catch (ex) {
     toast(ex.message);
   }
+}
+$('background-picker').addEventListener('click', (ev) => {
+  const btn = ev.target.closest('[data-background]');
+  if (!btn || !state.me) return;
+  applyBackgroundChoice(backgroundById(btn.dataset.background));
 });
 $('btn-profile').addEventListener('click', () => {
   const me = state.me;
@@ -1188,6 +1265,11 @@ $('flame-alert').addEventListener('click', () => {
   hideFlameAlert();
   if (data) handleNotifyClick(data);
 });
+// Carrinho 🛒 no topo, do lado do sininho: abre a Loja. Fica em cima
+// pra não apertar a barra de baixo (5 itens com o fogo no meio).
+$('btn-shop').addEventListener('click', () => switchTab('shop'));
+// Atalho no painel de figurinhas: pasta paga mora na Loja.
+$('dm-shop-shortcut').addEventListener('click', () => switchTab('shop'));
 // Sininho: leva pra conversa não lida ou pros pedidos pendentes.
 $('btn-bell').addEventListener('click', () => {
   if (bellFirstUnreadId) openConversation(bellFirstUnreadId);
@@ -1335,6 +1417,8 @@ async function loadMissions() {
     renderPhotoEffects();
     renderMe();
     renderBorderPicker();
+    renderDmStickers(); // pasta comprada/liberada entra na lista do 😀
+    renderShop();
     paintAvatar($('level-avatar'), state.me);
     $('level-title').innerHTML = `🎯 Nível ${data.level} — ${esc(data.levelName)}`;
     $('level-points').textContent = `${data.points} pontos no total`;
@@ -1402,7 +1486,9 @@ function switchTab(name) {
   document.querySelectorAll('#main-tabs .tab').forEach((t) => t.classList.toggle('active', t.dataset.tab === name));
   // Vídeo e Radar moram no botão de fogo: ele acende quando estão abertos.
   $('btn-fire').classList.toggle('active', name === 'video' || name === 'radar');
-  for (const page of ['contacts', 'radar', 'video', 'conversation', 'photos', 'missions', 'music']) {
+  // Loja mora no carrinho do topo: ele acende quando ela está aberta.
+  $('btn-shop').classList.toggle('active', name === 'shop');
+  for (const page of ['contacts', 'radar', 'video', 'conversation', 'photos', 'missions', 'music', 'shop']) {
     $('tab-' + page).classList.toggle('hidden', page !== name);
   }
   // Saiu da conversa de texto: mensagem nova volta a contar como não lida.
@@ -1411,7 +1497,164 @@ function switchTab(name) {
   if (name === 'photos' && state.me) loadMyPhotos();
   if (name === 'missions' && state.me) { loadMissions(); loadFlames(); }
   if (name === 'music' && state.me) loadMusicLibrary();
+  if (name === 'shop') renderShop();
 }
+
+// ---------- Loja 🛒 ----------
+// Tudo que é pago/premium separado por categoria e com valor, pra
+// lista do emoji não ficar gigante (wilton, 2026-12-10): figurinhas
+// (pastas pagas), fundos premium, emojis premium, bordas e efeitos.
+// Botão de comprar é honesto: "em breve, compra pelo app", sem
+// cobrança fake. A estrutura de compra futura já existe
+// (ownedStickerKits, ownedBackgrounds, ownedPremiumEmojis): comprou,
+// o item ganha selo Comprado e a pasta de figurinhas aparece direto
+// na lista do 😀 da conversa. Dono e Ana veem tudo Liberado.
+// Bordas e efeitos pagos futuros entram nestes catálogos e aparecem
+// na Loja sozinhos (hoje são por nível/missão, grátis).
+const PAID_BORDERS = []; // { id, label, icon, price } — futuras
+const PAID_PHOTO_EFFECTS = []; // { id, label, icon, price } — futuros
+function shopBadge(owned, price) {
+  if (hasFullAccess()) return '<span class="shop-badge liberado">✅ Liberado</span>';
+  if (owned) return '<span class="shop-badge comprado">✅ Comprado</span>';
+  return `<span class="shop-badge preco">🔒 ${esc(price)}</span>`;
+}
+function shopBuyButton(kind, label, price) {
+  return `<button type="button" class="btn primary shop-buy" data-shop-buy="${kind}" ` +
+    `aria-label="Comprar ${esc(label)} por ${esc(price)} (compra pelo app em breve)">🛒 Comprar · ${esc(price)}</button>`;
+}
+function shopOwnedButton(text) {
+  return `<button type="button" class="btn shop-buy" disabled>${text}</button>`;
+}
+function renderShop() {
+  const stickersBox = $('shop-stickers');
+  if (!stickersBox) return;
+  const me = state.me;
+  const myLevel = levelOf(me);
+
+  // 📣 Figurinhas: só as pastas pagas, com prévia de 4 figurinhas.
+  stickersBox.innerHTML = paidStickerKits().map((kit) => {
+    const items = STICKERS.filter((s) => s.kit === kit.id);
+    const owned = ownsStickerKit(kit);
+    const liberado = canUseStickerKit(kit);
+    const preview = items.slice(0, 4).map((s) =>
+      `<img${s.animation ? ` class="sticker-anim sticker-anim-${s.animation}"` : ''} src="${s.file}" alt="">`).join('');
+    const sample = items.some((s) => s.sample)
+      ? '<span class="shop-sub">🎁 1 figurinha grátis de amostra</span>' : '';
+    return `<article class="shop-card">
+      <div class="shop-preview">${preview}</div>
+      <div class="shop-name">${esc(kit.label)}</div>
+      <span class="shop-sub">${items.length} figurinhas${kit.animated ? ' animadas' : ''} · pasta</span>${sample}
+      ${shopBadge(owned, kit.price)}
+      ${liberado
+        ? shopOwnedButton(owned && !hasFullAccess() ? '✅ Comprado — já está no 😀' : '✅ Liberado — já está no 😀')
+        : shopBuyButton(`figurinhas:${kit.id}`, `pasta ${kit.label}`, kit.price)}
+    </article>`;
+  }).join('');
+
+  // 🎨 Fundos premium: prévia do tema; liberado aplica no toque.
+  const currentBg = me && backgroundById(me.background) ? me.background : 'azul-classico';
+  $('shop-backgrounds').innerHTML = BACKGROUNDS.filter((bg) => bg.premium).map((bg) => {
+    const owned = !!(me && Array.isArray(me.ownedBackgrounds) && me.ownedBackgrounds.includes(bg.id));
+    const liberado = canUseBackground(bg);
+    const emUso = currentBg === bg.id;
+    return `<article class="shop-card">
+      <span class="bg-swatch shop-swatch bg-${bg.id}" aria-hidden="true"></span>
+      <div class="shop-name">${bg.icon} ${esc(bg.label)}</div>
+      <span class="shop-sub">Plano de fundo</span>
+      ${shopBadge(owned, bg.price)}
+      ${liberado
+        ? `<button type="button" class="btn${emUso ? '' : ' primary'} shop-buy" data-shop-background="${bg.id}" ${emUso ? 'disabled' : ''}>${emUso ? '✅ Fundo em uso' : '🎨 Aplicar fundo'}</button>`
+        : shopBuyButton(`fundo:${bg.id}`, `fundo ${bg.label}`, bg.price)}
+    </article>`;
+  }).join('');
+
+  // 👑 Emojis Premium animados.
+  $('shop-premium').innerHTML = PREMIUM_EMOJIS.map((e) => {
+    const owned = !!(me && Array.isArray(me.ownedPremiumEmojis) && me.ownedPremiumEmojis.includes(e.id));
+    const liberado = canUsePremiumEmoji(e);
+    return `<article class="shop-card shop-card-premium">
+      <img class="shop-premium-img premium-anim-${e.animation}" src="${e.file}" alt="">
+      <div class="shop-name">${esc(e.label)}</div>
+      <span class="shop-sub">Emoji Premium animado</span>
+      ${shopBadge(owned, e.price)}
+      ${liberado
+        ? shopOwnedButton(owned && !hasFullAccess() ? '✅ Comprado' : '✅ Liberado')
+        : shopBuyButton(`premium:${e.id}`, e.label, e.price)}
+    </article>`;
+  }).join('');
+
+  // 🖼️ Bordas: as de nível (grátis por missão) + pagas futuras.
+  const chosenBorder = me && me.chosenBorder >= 1 && me.chosenBorder <= 6 ? me.chosenBorder : null;
+  const borderPreview = (border) => {
+    const fake = { ...(me || {}), border };
+    return `<span class="avatar border-preview shop-border-preview lvl-${border}">${avatarHtml(fake)}</span>`;
+  };
+  $('shop-borders').innerHTML = [1, 2, 3, 4, 5, 6].map((n) => {
+    const locked = !hasFullAccess() && n > myLevel;
+    const emUso = chosenBorder === n || (chosenBorder === null && borderOf(me) === n);
+    return `<article class="shop-card">
+      ${borderPreview(n)}
+      <div class="shop-name">${n === 6 ? '👑 ' : ''}${LEVEL_NAMES[n]}</div>
+      <span class="shop-sub">Borda de nível ${n} · ${LEVEL_POINTS[n - 1]} pts</span>
+      ${locked
+        ? `<span class="shop-badge preco">🔒 Nível ${n}</span>`
+        : '<span class="shop-badge liberado">✅ Desbloqueada</span>'}
+      ${locked
+        ? `<button type="button" class="btn shop-buy" data-shop-missions="1">🎯 Fazer missões</button>`
+        : `<button type="button" class="btn${emUso ? '' : ' primary'} shop-buy" data-shop-border="${n}" ${emUso ? 'disabled' : ''}>${emUso ? '✅ Borda em uso' : '🖼️ Usar esta borda'}</button>`}
+    </article>`;
+  }).join('') + PAID_BORDERS.map((b) => `<article class="shop-card">
+      <div class="shop-big-icon" aria-hidden="true">${b.icon}</div>
+      <div class="shop-name">${esc(b.label)}</div>
+      <span class="shop-sub">Borda Premium</span>
+      ${shopBadge(false, b.price)}
+      ${hasFullAccess() ? shopOwnedButton('✅ Liberado') : shopBuyButton(`borda:${b.id}`, `borda ${b.label}`, b.price)}
+    </article>`).join('');
+
+  // ✨ Efeitos de foto: grátis, por nível e pagos futuros.
+  const effectsUnlocked = !!(me && (me.photoEffectsUnlocked || me.fullAccessUnlocked));
+  $('shop-effects').innerHTML = PHOTO_EFFECTS.map((e) => {
+    const locked = !effectsUnlocked && myLevel < (e.minLevel || 1);
+    return `<article class="shop-card">
+      <div class="shop-big-icon" aria-hidden="true">${e.icon}</div>
+      <div class="shop-name">${esc(e.label)}</div>
+      <span class="shop-sub">Efeito de foto</span>
+      ${locked
+        ? `<span class="shop-badge preco">🔒 Nível ${e.minLevel} · ${LEVEL_NAMES[e.minLevel]}</span>`
+        : `<span class="shop-badge liberado">✅ ${e.minLevel <= 1 ? 'Grátis' : 'Desbloqueado'}</span>`}
+      ${locked
+        ? `<button type="button" class="btn shop-buy" data-shop-missions="1">🎯 Fazer missões</button>`
+        : `<button type="button" class="btn primary shop-buy" data-shop-photos="1">📷 Usar em Fotos</button>`}
+    </article>`;
+  }).join('') + PAID_PHOTO_EFFECTS.map((e) => `<article class="shop-card">
+      <div class="shop-big-icon" aria-hidden="true">${e.icon}</div>
+      <div class="shop-name">${esc(e.label)}</div>
+      <span class="shop-sub">Efeito Premium</span>
+      ${shopBadge(false, e.price)}
+      ${hasFullAccess() ? shopOwnedButton('✅ Liberado') : shopBuyButton(`efeito:${e.id}`, `efeito ${e.label}`, e.price)}
+    </article>`).join('');
+}
+// Toques da Loja: comprar (honesto, em breve), aplicar fundo/borda
+// liberados e atalhos pra missões/fotos.
+$('tab-shop').addEventListener('click', (ev) => {
+  const cat = ev.target.closest('[data-shop-cat]');
+  if (cat) {
+    const sec = $(cat.dataset.shopCat);
+    if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    return;
+  }
+  const buy = ev.target.closest('[data-shop-buy]');
+  if (buy) {
+    toast('🛒 Em breve, compra pelo app! Nada é cobrado agora. Quando abrir, comprou aqui e aparece direto onde você usa. 📣');
+    return;
+  }
+  const bgBtn = ev.target.closest('[data-shop-background]');
+  if (bgBtn && !bgBtn.disabled) { applyBackgroundChoice(backgroundById(bgBtn.dataset.shopBackground)); return; }
+  const borderBtn = ev.target.closest('[data-shop-border]');
+  if (borderBtn && !borderBtn.disabled) { chooseBorderValue(Number(borderBtn.dataset.shopBorder)); return; }
+  if (ev.target.closest('[data-shop-missions]')) { switchTab('missions'); return; }
+  if (ev.target.closest('[data-shop-photos]')) switchTab('photos');
+});
 
 // ---------- Contatos ----------
 // "Ouvindo agora" só aparece na lista de contatos aceitos (showNowPlaying),
@@ -1740,16 +1983,18 @@ function renderDmEmojis() {
 renderDmEmojis();
 // Pastas/kits de figurinhas: fileira de kits em cima, grade do kit
 // escolhido embaixo. Kit por nível mostra 🔒 e o nível necessário;
-// pasta paga por país mostra 🔒 + preço e aviso de compra em breve;
 // pasta sazonal mostra o selo da época e 🔒 fora dela, com a data;
-// dono e Ana veem tudo destravado.
+// pasta paga não comprada NÃO aparece aqui (fica só na 🛒 Loja, com
+// atalho embaixo da fileira); comprou, ela entra nesta lista direto.
+// Dono e Ana veem tudo destravado.
 let dmStickerKit = 'boas-vindas';
 function renderDmStickers() {
-  const kit = STICKER_KITS.find((k) => k.id === dmStickerKit) || STICKER_KITS[0];
+  const visible = visibleStickerKits();
+  const kit = visible.find((k) => k.id === dmStickerKit) || visible[0] || STICKER_KITS[0];
   dmStickerKit = kit.id;
   const myLevel = levelOf(state.me);
   const kitLocked = !canUseStickerKit(kit);
-  $('dm-sticker-kits').innerHTML = STICKER_KITS.map((k) => {
+  $('dm-sticker-kits').innerHTML = visible.map((k) => {
     const locked = !canUseStickerKit(k);
     const active = k.id === kit.id;
     return `<button type="button" class="btn small${active ? ' primary' : ''}" data-sticker-kit="${k.id}" ` +
@@ -1785,7 +2030,7 @@ function renderDmWinks() {
 }
 function renderDmPremium() {
   $('dm-premium-note').textContent =
-    '👑 Emojis Premium animados: quem comprou manda grande e se mexendo na conversa. Compra pelo app em breve!';
+    '👑 Emojis Premium animados: quem comprou manda grande e se mexendo na conversa. Eles ficam na 🛒 Loja; compra pelo app em breve!';
   $('dm-premium-grid').innerHTML = PREMIUM_EMOJIS.map((e) => {
     const locked = !canUsePremiumEmoji(e);
     return `<button type="button" data-dm-premium="${e.id}" ` +
@@ -1834,7 +2079,7 @@ $('dm-stickers').addEventListener('click', async (e) => {
     return;
   }
   if (sticker && sticker.paid && !canUseStickerKit(STICKER_KITS.find((k) => k.id === sticker.kit))) {
-    toast(`🔒 Essa pasta de figurinhas é Premium (${sticker.price} a pasta). Em breve, compra pelo app!`);
+    toast(`🔒 Essa pasta de figurinhas é Premium (${sticker.price} a pasta) e fica na 🛒 Loja. Em breve, compra pelo app!`);
     return;
   }
   btn.disabled = true;

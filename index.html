@@ -79,6 +79,7 @@
        topo, cartão do perfil grande e opções na barra inferior. -->
   <div class="app-brand" aria-label="ChamaAí"><span id="brand-flame" class="brand-flame" aria-hidden="true">🔥</span>Chama<span class="brand-ai">Aí</span>
     <button id="flame-alert" class="flame-alert hidden" type="button" aria-label="Aviso novo: tocar para abrir"></button>
+    <button id="btn-shop" type="button" aria-label="Loja do ChamaAí: figurinhas, fundos, emojis premium, bordas e efeitos">🛒<span class="shop-btn-label">Loja</span></button>
     <button id="btn-bell" type="button" aria-label="Notificações: mensagens não lidas e pedidos de contato">🔔<span id="bell-badge" class="bell-badge hidden"></span></button>
   </div>
   <header id="me-bar">
@@ -142,6 +143,7 @@
       </div>
       <div id="dm-stickers" class="hidden">
         <div id="dm-sticker-kits" class="dm-sticker-kits" role="group" aria-label="Kits de figurinhas"></div>
+        <button id="dm-shop-shortcut" class="btn small shop-shortcut" type="button">🛒 Ver na Loja — pastas pagas e novidades</button>
         <p id="dm-sticker-note" class="muted hidden"></p>
         <div id="dm-sticker-grid" aria-label="Figurinhas do kit"></div>
       </div>
@@ -247,6 +249,43 @@
     <h3>Minha lista</h3>
     <ul id="music-list" class="music-list"></ul>
     <p class="muted">Limite: até 100 músicas, 25 MB cada. Se o navegador limpar os dados do site, pode ser preciso escolher as músicas de novo.</p>
+  </div>
+
+  <!-- Loja 🛒 (wilton, 2026-12-10): tudo que é pago/premium separado
+       por categoria, com valor. A lista do emoji fica só com o que a
+       pessoa já tem; comprou, a pasta aparece lá direto. O carrinho
+       fica no topo, do lado do sininho, pra não apertar a barra de
+       baixo (que já tem o fogo no meio). -->
+  <div id="tab-shop" class="tab-page hidden">
+    <h3 class="shop-title">🛒 Loja do ChamaAí</h3>
+    <p class="muted">Figurinhas, planos de fundo, emojis premium, bordas e efeitos, cada um com seu valor. Comprou, aparece direto onde você usa. A compra pelo app chega em breve — por enquanto, nada é cobrado. 📣</p>
+    <div class="shop-cats" role="group" aria-label="Categorias da Loja">
+      <button type="button" class="btn small" data-shop-cat="shop-sec-stickers">📣 Figurinhas</button>
+      <button type="button" class="btn small" data-shop-cat="shop-sec-backgrounds">🎨 Fundos</button>
+      <button type="button" class="btn small" data-shop-cat="shop-sec-premium">👑 Emojis Premium</button>
+      <button type="button" class="btn small" data-shop-cat="shop-sec-borders">🖼️ Bordas</button>
+      <button type="button" class="btn small" data-shop-cat="shop-sec-effects">✨ Efeitos</button>
+    </div>
+
+    <h3 id="shop-sec-stickers">📣 Figurinhas</h3>
+    <p class="muted">Pastas pagas: comprou, a pasta entra direto na lista do 😀 da conversa.</p>
+    <div id="shop-stickers" class="shop-grid"></div>
+
+    <h3 id="shop-sec-backgrounds">🎨 Planos de fundo Premium</h3>
+    <p class="muted">Fundos desenhados e frenéticos. Os simples de cor continuam grátis no Perfil.</p>
+    <div id="shop-backgrounds" class="shop-grid"></div>
+
+    <h3 id="shop-sec-premium">👑 Emojis Premium</h3>
+    <p class="muted">Animados, mandam grande e se mexendo na conversa. Emoji comum continua grátis pra todo mundo.</p>
+    <div id="shop-premium" class="shop-grid"></div>
+
+    <h3 id="shop-sec-borders">🖼️ Bordas</h3>
+    <p class="muted">Bordas de nível são grátis: subiu de nível nas missões, desbloqueou. Bordas pagas novas vão aparecer aqui na Loja. 🛒</p>
+    <div id="shop-borders" class="shop-grid"></div>
+
+    <h3 id="shop-sec-effects">✨ Efeitos de foto</h3>
+    <p class="muted">Efeitos pra foto ficar elegante. Os primeiros são grátis; os outros desbloqueiam por nível, e efeitos pagos novos vão aparecer aqui.</p>
+    <div id="shop-effects" class="shop-grid"></div>
   </div>
 
   <!-- Radar -->
@@ -411,7 +450,7 @@
       <p class="muted">Não achou? Toque nos três pontinhos ⋮ do navegador → Configurações → Configurações do site → Notificações → permita o ChamaAí.</p>
     </div>
     <h3>🎨 Plano de fundo</h3>
-    <p class="muted">Escolha o fundo do seu ChamaAí. Os grátis são pra todo mundo; os Premium chegam com a compra pelo app, em breve. 🔒</p>
+    <p class="muted">Escolha o fundo do seu ChamaAí. Os grátis são pra todo mundo; os Premium ficam na 🛒 Loja, com a compra pelo app em breve. 🔒</p>
     <div id="background-picker" class="background-picker"></div>
     <p id="profile-error" class="error hidden"></p>
     <div class="row">
