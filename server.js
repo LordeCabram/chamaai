@@ -401,9 +401,21 @@ const STICKERS = [
   { id: 'heroi-flora', label: 'Heroína das flores', file: 'sticker-heroi-flora.webp', kit: 'herois', minLevel: 1, paid: true, price: 'R$ 4,99', animation: 'flores' },
   { id: 'heroi-rocha', label: 'Herói de pedra', file: 'sticker-heroi-rocha.webp', kit: 'herois', minLevel: 1, paid: true, price: 'R$ 4,99', animation: 'pedra' },
   { id: 'heroi-ventania', label: 'Heroína do vento', file: 'sticker-heroi-ventania.webp', kit: 'herois', minLevel: 1, paid: true, price: 'R$ 4,99', animation: 'vento' },
+  { id: 'signos-aries', label: '♈ Áries', file: 'sticker-signo-aries.webp', kit: 'signos', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'signos-touro', label: '♉ Touro', file: 'sticker-signo-touro.webp', kit: 'signos', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'signos-gemeos', label: '♊ Gêmeos', file: 'sticker-signo-gemeos.webp', kit: 'signos', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'signos-cancer', label: '♋ Câncer', file: 'sticker-signo-cancer.webp', kit: 'signos', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'signos-leao', label: '♌ Leão', file: 'sticker-signo-leao.webp', kit: 'signos', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'signos-virgem', label: '♍ Virgem', file: 'sticker-signo-virgem.webp', kit: 'signos', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'signos-libra', label: '♎ Libra', file: 'sticker-signo-libra.webp', kit: 'signos', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'signos-escorpiao', label: '♏ Escorpião', file: 'sticker-signo-escorpiao.webp', kit: 'signos', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'signos-sagitario', label: '♐ Sagitário', file: 'sticker-signo-sagitario.webp', kit: 'signos', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'signos-capricornio', label: '♑ Capricórnio', file: 'sticker-signo-capricornio.webp', kit: 'signos', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'signos-aquario', label: '♒ Aquário', file: 'sticker-signo-aquario.webp', kit: 'signos', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'signos-peixes', label: '♓ Peixes', file: 'sticker-signo-peixes.webp', kit: 'signos', minLevel: 1, paid: true, price: 'R$ 4,99' },
 ];
 function stickerById(id) { return STICKERS.find((s) => s.id === id) || null; }
-const PAID_STICKER_KITS = ['japao', 'tailandia', 'vietna', 'filipinas', 'coreia', 'china', 'indonesia', 'brasil', 'mexico', 'eua', 'mongolia', 'chile', 'brasil-menino', 'japao-menino', 'tailandia-menino', 'vietna-menino', 'coreia-menino', 'china-menino', 'herois'];
+const PAID_STICKER_KITS = ['japao', 'tailandia', 'vietna', 'filipinas', 'coreia', 'china', 'indonesia', 'brasil', 'mexico', 'eua', 'mongolia', 'chile', 'brasil-menino', 'japao-menino', 'tailandia-menino', 'vietna-menino', 'coreia-menino', 'china-menino', 'herois', 'signos'];
 function ownedStickerKitsOf(u) {
   if (!u || !Array.isArray(u.ownedStickerKits)) return [];
   return u.ownedStickerKits.filter((id) => PAID_STICKER_KITS.includes(id));
@@ -659,6 +671,19 @@ const BACKGROUNDS = [
   { id: 'luxo', label: 'Luxo preto e dourado', premium: true, price: 'R$ 9,99' },
   { id: 'carnaval', label: 'Carnaval', premium: true, price: 'R$ 4,99' },
   { id: 'ouro-lenda', label: 'Ouro Lenda', premium: true, price: 'R$ 9,99' },
+  // Signos do zodíaco (premium, pedido do wilton 2026-12-10)
+  { id: 'signo-aries', label: 'Áries', premium: true, price: 'R$ 4,99' },
+  { id: 'signo-touro', label: 'Touro', premium: true, price: 'R$ 4,99' },
+  { id: 'signo-gemeos', label: 'Gêmeos', premium: true, price: 'R$ 4,99' },
+  { id: 'signo-cancer', label: 'Câncer', premium: true, price: 'R$ 4,99' },
+  { id: 'signo-leao', label: 'Leão', premium: true, price: 'R$ 4,99' },
+  { id: 'signo-virgem', label: 'Virgem', premium: true, price: 'R$ 4,99' },
+  { id: 'signo-libra', label: 'Libra', premium: true, price: 'R$ 4,99' },
+  { id: 'signo-escorpiao', label: 'Escorpião', premium: true, price: 'R$ 4,99' },
+  { id: 'signo-sagitario', label: 'Sagitário', premium: true, price: 'R$ 4,99' },
+  { id: 'signo-capricornio', label: 'Capricórnio', premium: true, price: 'R$ 4,99' },
+  { id: 'signo-aquario', label: 'Aquário', premium: true, price: 'R$ 4,99' },
+  { id: 'signo-peixes', label: 'Peixes', premium: true, price: 'R$ 4,99' },
 ];
 const DEFAULT_BACKGROUND = 'azul-classico';
 function backgroundById(id) {

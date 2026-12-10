@@ -93,6 +93,19 @@ const BACKGROUNDS = [
   { id: 'luxo', label: 'Luxo preto e dourado', icon: '🥂', premium: true, price: 'R$ 9,99' },
   { id: 'carnaval', label: 'Carnaval', icon: '🎭', premium: true, price: 'R$ 4,99' },
   { id: 'ouro-lenda', label: 'Ouro Lenda', icon: '👑', premium: true, price: 'R$ 9,99' },
+  // Signos do zodíaco ♈–♓ (premium, pedido do wilton 2026-12-10)
+  { id: 'signo-aries', label: 'Áries', icon: '♈', premium: true, price: 'R$ 4,99', signo: true },
+  { id: 'signo-touro', label: 'Touro', icon: '♉', premium: true, price: 'R$ 4,99', signo: true },
+  { id: 'signo-gemeos', label: 'Gêmeos', icon: '♊', premium: true, price: 'R$ 4,99', signo: true },
+  { id: 'signo-cancer', label: 'Câncer', icon: '♋', premium: true, price: 'R$ 4,99', signo: true },
+  { id: 'signo-leao', label: 'Leão', icon: '♌', premium: true, price: 'R$ 4,99', signo: true },
+  { id: 'signo-virgem', label: 'Virgem', icon: '♍', premium: true, price: 'R$ 4,99', signo: true },
+  { id: 'signo-libra', label: 'Libra', icon: '♎', premium: true, price: 'R$ 4,99', signo: true },
+  { id: 'signo-escorpiao', label: 'Escorpião', icon: '♏', premium: true, price: 'R$ 4,99', signo: true },
+  { id: 'signo-sagitario', label: 'Sagitário', icon: '♐', premium: true, price: 'R$ 4,99', signo: true },
+  { id: 'signo-capricornio', label: 'Capricórnio', icon: '♑', premium: true, price: 'R$ 4,99', signo: true },
+  { id: 'signo-aquario', label: 'Aquário', icon: '♒', premium: true, price: 'R$ 4,99', signo: true },
+  { id: 'signo-peixes', label: 'Peixes', icon: '♓', premium: true, price: 'R$ 4,99', signo: true },
 ];
 function backgroundById(id) { return BACKGROUNDS.find((b) => b.id === id) || null; }
 // Liberação total (dono e Ana, regra do wilton): nada bloqueado.
@@ -147,6 +160,7 @@ function appendDmEmoji(text, emoji, maxLen) {
 // SAZONAIS: liberados de acordo com os dias deles, grátis na época
 // (Natal 24–28/dez, libera só dia 24; Ano Novo 26/dez–2/jan). Fora da
 // época, 🔒 com a data de liberação. Servidor valida igual.
+// Signos: pasta paga ✨ realista/adulta (12 signos do zodíaco).
 // Heróis: pasta paga ANIMADA, sem nomes na arte; herói do megafone
 // é amostra grátis, os outros 7 pagos. Cada herói se mexe (CSS) e,
 // ao mandar/receber na conversa, lança o poder em tela cheia por
@@ -181,6 +195,7 @@ const STICKER_KITS = [
   { id: 'natal', label: '🎄 Natal', minLevel: 1, seasonal: { start: [12, 24], end: [12, 28], seasonLabel: '24 a 28 de dezembro', shortLabel: '24–28 dez', opensLabel: '24 de dezembro' } },
   { id: 'ano-novo', label: '🥂 Ano Novo', minLevel: 1, seasonal: { start: [12, 26], end: [1, 2], seasonLabel: '26 de dezembro a 2 de janeiro', shortLabel: '26 dez–2 jan', opensLabel: '26 de dezembro' } },
   { id: 'herois', label: '🦸 Heróis', minLevel: 1, paid: true, price: 'R$ 4,99', animated: true },
+  { id: 'signos', label: '✨ Signos', minLevel: 1, paid: true, price: 'R$ 4,99' },
 ];
 const STICKERS = [
   { id: 'oi', label: 'Oi!', file: 'sticker-oi.webp', kit: 'boas-vindas', minLevel: 1 },
@@ -421,6 +436,18 @@ const STICKERS = [
   { id: 'heroi-flora', label: 'Heroína das flores', file: 'sticker-heroi-flora.webp', kit: 'herois', minLevel: 1, paid: true, price: 'R$ 4,99', animation: 'flores' },
   { id: 'heroi-rocha', label: 'Herói de pedra', file: 'sticker-heroi-rocha.webp', kit: 'herois', minLevel: 1, paid: true, price: 'R$ 4,99', animation: 'pedra' },
   { id: 'heroi-ventania', label: 'Heroína do vento', file: 'sticker-heroi-ventania.webp', kit: 'herois', minLevel: 1, paid: true, price: 'R$ 4,99', animation: 'vento' },
+  { id: 'signos-aries', label: '♈ Áries', file: 'sticker-signo-aries.webp', kit: 'signos', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'signos-touro', label: '♉ Touro', file: 'sticker-signo-touro.webp', kit: 'signos', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'signos-gemeos', label: '♊ Gêmeos', file: 'sticker-signo-gemeos.webp', kit: 'signos', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'signos-cancer', label: '♋ Câncer', file: 'sticker-signo-cancer.webp', kit: 'signos', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'signos-leao', label: '♌ Leão', file: 'sticker-signo-leao.webp', kit: 'signos', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'signos-virgem', label: '♍ Virgem', file: 'sticker-signo-virgem.webp', kit: 'signos', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'signos-libra', label: '♎ Libra', file: 'sticker-signo-libra.webp', kit: 'signos', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'signos-escorpiao', label: '♏ Escorpião', file: 'sticker-signo-escorpiao.webp', kit: 'signos', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'signos-sagitario', label: '♐ Sagitário', file: 'sticker-signo-sagitario.webp', kit: 'signos', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'signos-capricornio', label: '♑ Capricórnio', file: 'sticker-signo-capricornio.webp', kit: 'signos', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'signos-aquario', label: '♒ Aquário', file: 'sticker-signo-aquario.webp', kit: 'signos', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'signos-peixes', label: '♓ Peixes', file: 'sticker-signo-peixes.webp', kit: 'signos', minLevel: 1, paid: true, price: 'R$ 4,99' },
 ];
 function stickerById(id) { return STICKERS.find((s) => s.id === id) || null; }
 // Pasta sazonal: janela de datas (mês/dia, America/Sao_Paulo) liberada
@@ -1560,7 +1587,7 @@ function renderShop() {
     return `<article class="shop-card">
       <span class="bg-swatch shop-swatch bg-${bg.id}" aria-hidden="true"></span>
       <div class="shop-name">${bg.icon} ${esc(bg.label)}</div>
-      <span class="shop-sub">Plano de fundo</span>
+      <span class="shop-sub">${bg.signo ? 'Signo do zodíaco · ' : ''}Plano de fundo</span>
       ${shopBadge(owned, bg.price)}
       ${liberado
         ? `<button type="button" class="btn${emUso ? '' : ' primary'} shop-buy" data-shop-background="${bg.id}" ${emUso ? 'disabled' : ''}>${emUso ? '✅ Fundo em uso' : '🎨 Aplicar fundo'}</button>`

@@ -7,7 +7,7 @@ Nenhum asset, logo ou som da Microsoft/MSN é usado.
 
 Interface em pt-BR, pensada para celular.
 
-Este é o **pacote plano**: só 263 arquivos soltos, sem nenhuma subpasta,
+Este é o **pacote plano**: só 275 arquivos soltos, sem nenhuma subpasta,
 para subir pelo navegador do celular (o upload móvel do GitHub não
 preserva pastas).
 
@@ -266,6 +266,18 @@ preserva pastas).
 | `sticker-heroi-flora.webp` | Figurinha animada da pasta 🦸 Heróis (paga R$ 4,99 a pasta, sem nome na arte): flora |
 | `sticker-heroi-rocha.webp` | Figurinha animada da pasta 🦸 Heróis (paga R$ 4,99 a pasta, sem nome na arte): rocha |
 | `sticker-heroi-ventania.webp` | Figurinha animada da pasta 🦸 Heróis (paga R$ 4,99 a pasta, sem nome na arte): ventania |
+| `sticker-signo-aries.webp` | Figurinha realista da pasta paga ✨ Signos (R$ 4,99 a pasta): áries |
+| `sticker-signo-touro.webp` | Figurinha realista da pasta paga ✨ Signos (R$ 4,99 a pasta): touro |
+| `sticker-signo-gemeos.webp` | Figurinha realista da pasta paga ✨ Signos (R$ 4,99 a pasta): gêmeos |
+| `sticker-signo-cancer.webp` | Figurinha realista da pasta paga ✨ Signos (R$ 4,99 a pasta): câncer |
+| `sticker-signo-leao.webp` | Figurinha realista da pasta paga ✨ Signos (R$ 4,99 a pasta): leão |
+| `sticker-signo-virgem.webp` | Figurinha realista da pasta paga ✨ Signos (R$ 4,99 a pasta): virgem |
+| `sticker-signo-libra.webp` | Figurinha realista da pasta paga ✨ Signos (R$ 4,99 a pasta): libra |
+| `sticker-signo-escorpiao.webp` | Figurinha realista da pasta paga ✨ Signos (R$ 4,99 a pasta): escorpião |
+| `sticker-signo-sagitario.webp` | Figurinha realista da pasta paga ✨ Signos (R$ 4,99 a pasta): sagitário |
+| `sticker-signo-capricornio.webp` | Figurinha realista da pasta paga ✨ Signos (R$ 4,99 a pasta): capricórnio |
+| `sticker-signo-aquario.webp` | Figurinha realista da pasta paga ✨ Signos (R$ 4,99 a pasta): aquário |
+| `sticker-signo-peixes.webp` | Figurinha realista da pasta paga ✨ Signos (R$ 4,99 a pasta): peixes |
 | `premium-coroa-dourada.webp` | Emoji Premium animado: Coroa Dourada |
 | `premium-chama-viva.webp` | Emoji Premium animado: Chama Viva |
 | `premium-coracao-neon.webp` | Emoji Premium animado: Coração Neon |
@@ -311,7 +323,7 @@ as contas em `data/db.json`. Não precisa subir pasta nenhuma.
 
 1. Crie um repositório público chamado `chamaai` em <https://github.com/new>.
 2. Dentro dele, toque em **Add file → Upload files**.
-3. Selecione os **263 arquivos** deste pacote de uma vez (os arquivos soltos,
+3. Selecione os **275 arquivos** deste pacote de uma vez (os arquivos soltos,
    não um `.zip` fechado) e toque em **Commit changes**.
 
 ### 2. Hospedar no Render
