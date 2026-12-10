@@ -4181,13 +4181,26 @@ const PHOTO_EFFECTS = [
   { id: 'megafone', label: 'Megafone OU OU OU', short: 'OU OU OU', icon: '📣', minLevel: 1 },
   { id: 'retro', label: 'Retrô anos 2000', short: 'Retrô', icon: '📸', minLevel: 1 },
   { id: 'confete', label: 'Confete de festa', short: 'Confete', icon: '🎉', minLevel: 1 },
+  // 10 efeitos novos gratis por missao (wilton, 2026-12-10): nao sao
+  // pagos; desbloqueiam por nivel/missao (Nv1-Nv5), na camera ao
+  // vivo, no editor e na Loja. Premium pago fica pra depois.
+  { id: 'arco-iris', label: 'Arco-íris', short: 'Arco-íris', icon: '🌈', minLevel: 1 },
+  { id: 'bolhas', label: 'Bolhas', short: 'Bolhas', icon: '🫧', minLevel: 1 },
   { id: 'pb', label: 'Preto e branco', short: 'P&B', icon: '🖤', minLevel: 2 },
   { id: 'gelo', label: 'Gelo e neve', short: 'Gelo', icon: '❄️', minLevel: 2 },
+  { id: 'estrelas-douradas', label: 'Estrelas douradas', short: 'Estrelas', icon: '🌟', minLevel: 2 },
+  { id: 'flores', label: 'Flores', short: 'Flores', icon: '🌸', minLevel: 2 },
   { id: 'neon', label: 'Neon', short: 'Neon', icon: '💜', minLevel: 3 },
+  { id: 'nuvem-fofa', label: 'Nuvem fofa', short: 'Nuvem', icon: '☁️', minLevel: 3 },
+  { id: 'brilho-rosa', label: 'Brilho rosa', short: 'Rosa', icon: '💗', minLevel: 3 },
   { id: 'borboleta', label: 'Borboletas', short: 'Borboletas', icon: '🦋', minLevel: 4 },
   { id: 'ouro', label: 'Ouro luxo', short: 'Ouro', icon: '👑', minLevel: 4 },
+  { id: 'raio', label: 'Raio', short: 'Raio', icon: '⚡', minLevel: 4 },
+  { id: 'confete-colorido', label: 'Confete colorido', short: 'Confete+', icon: '🎊', minLevel: 4 },
   { id: 'anime', label: 'Anime', short: 'Anime', icon: '🎌', minLevel: 5 },
   { id: 'galaxia', label: 'Galáxia', short: 'Galáxia', icon: '🌌', minLevel: 5 },
+  { id: 'asas', label: 'Asas', short: 'Asas', icon: '🪽', minLevel: 5 },
+  { id: 'coroa-flores', label: 'Coroa de flores', short: 'Coroa flores', icon: '🌺', minLevel: 5 },
   { id: 'diamante', label: 'Diamante Lenda', short: 'Diamante', icon: '💎', minLevel: 6 },
 ];
 function photoEffectById(id) { return PHOTO_EFFECTS.find((e) => e.id === id) || null; }
@@ -4202,6 +4215,16 @@ const PHOTO_EFFECT_BASE = {
   ouro: 'sepia(0.28) saturate(1.35) brightness(1.05)',
   galaxia: 'saturate(1.35) contrast(1.15) brightness(0.94) hue-rotate(-12deg)',
   diamante: 'saturate(1.15) brightness(1.08) contrast(1.08) hue-rotate(8deg)',
+  'arco-iris': 'saturate(1.45) contrast(1.08) brightness(1.05)',
+  bolhas: 'saturate(1.2) brightness(1.1) contrast(1.02)',
+  'estrelas-douradas': 'sepia(0.22) saturate(1.35) brightness(1.06)',
+  flores: 'saturate(1.35) brightness(1.07) hue-rotate(-6deg)',
+  'nuvem-fofa': 'saturate(0.92) brightness(1.14) contrast(0.96)',
+  'brilho-rosa': 'saturate(1.3) brightness(1.08) hue-rotate(-10deg)',
+  raio: 'saturate(1.25) contrast(1.22) brightness(1.02)',
+  'confete-colorido': 'saturate(1.6) contrast(1.12) brightness(1.04)',
+  asas: 'saturate(1.12) brightness(1.12) contrast(1.02)',
+  'coroa-flores': 'saturate(1.4) brightness(1.06)',
 };
 function photoBaseFilter(filter, effectId) {
   const parts = [];
@@ -4286,6 +4309,102 @@ function drawButterfly(ctx, x, y, s, color, angle) {
     ctx.moveTo(0, -s * 0.42);
     ctx.quadraticCurveTo(side * s * 0.3, -s * 0.75, side * s * 0.45, -s * 0.8);
     ctx.stroke();
+  }
+  ctx.restore();
+}
+function drawStar5(ctx, x, y, s, color, alpha, angle = 0) {
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = color;
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const r = i % 2 ? s * 0.45 : s;
+    const a = -Math.PI / 2 + (i * Math.PI) / 5;
+    const px = Math.cos(a) * r, py = Math.sin(a) * r;
+    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+function drawFlower(ctx, x, y, s, petal, center, angle = 0, alpha = 1) {
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  ctx.fillStyle = petal;
+  for (let i = 0; i < 5; i++) {
+    const a = (i * Math.PI * 2) / 5;
+    ctx.beginPath();
+    ctx.ellipse(Math.cos(a) * s * 0.55, Math.sin(a) * s * 0.55,
+      s * 0.5, s * 0.32, a, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.fillStyle = center;
+  ctx.beginPath();
+  ctx.arc(0, 0, s * 0.34, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+function drawCloud(ctx, x, y, s, alpha = 0.95) {
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = '#ffffff';
+  for (const [dx, dy, r] of [[-0.55, 0.12, 0.42], [-0.18, -0.14, 0.55],
+    [0.28, -0.08, 0.48], [0.62, 0.14, 0.36], [0.05, 0.18, 0.5]]) {
+    ctx.beginPath();
+    ctx.arc(x + dx * s, y + dy * s, r * s, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+function drawBolt(ctx, x, y, s, alpha = 1) {
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = '#ffd600';
+  ctx.strokeStyle = '#ff8f00';
+  ctx.lineWidth = Math.max(1.5, s * 0.05);
+  ctx.shadowColor = 'rgba(255,214,0,.95)';
+  ctx.shadowBlur = s * 0.22;
+  ctx.beginPath();
+  ctx.moveTo(x + s * 0.18, y - s);
+  ctx.lineTo(x - s * 0.42, y + s * 0.12);
+  ctx.lineTo(x - s * 0.02, y + s * 0.12);
+  ctx.lineTo(x - s * 0.22, y + s);
+  ctx.lineTo(x + s * 0.48, y - s * 0.18);
+  ctx.lineTo(x + s * 0.06, y - s * 0.18);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}
+function drawWing(ctx, x, y, s, side, flap = 0) {
+  // Asa de penas em camadas (desenho proprio), abrindo pra fora.
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(side, 1);
+  ctx.rotate(-0.18 - flap);
+  for (let row = 0; row < 3; row++) {
+    const n = 5 - row;
+    for (let i = 0; i < n; i++) {
+      const fx = s * (0.18 + i * 0.17);
+      const fy = s * (row * 0.16 - i * 0.045);
+      const len = s * (0.52 - row * 0.1 - i * 0.035);
+      ctx.save();
+      ctx.translate(fx, fy);
+      ctx.rotate(-0.5 + i * 0.13 + row * 0.1);
+      ctx.globalAlpha = 0.92 - row * 0.14;
+      ctx.fillStyle = row === 0 ? '#ffffff' : (row === 1 ? '#e3f2fd' : '#bbdefb');
+      ctx.strokeStyle = 'rgba(144,202,249,.8)';
+      ctx.lineWidth = Math.max(1, s * 0.012);
+      ctx.beginPath();
+      ctx.ellipse(len / 2, 0, len / 2, s * 0.085, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
   }
   ctx.restore();
 }
@@ -4543,6 +4662,234 @@ function drawPhotoEffect(ctx, w, h, effectId, opts = {}) {
       for (let i = 0; i < 8; i++) {
         drawSparkle(ctx, rnd() * w, rnd() * h * 0.8, u * (0.016 + rnd() * 0.03), '#e1bee7', 0.85);
       }
+    } else if (effectId === 'arco-iris') {
+      const bands = ['#ff1744', '#ff9100', '#ffea00', '#00c853', '#00b0ff', '#7c4dff'];
+      const cx = w / 2, cy = h * 0.34 + Math.sin(t) * u * 0.008;
+      ctx.lineCap = 'round';
+      bands.forEach((color, i) => {
+        ctx.globalAlpha = 0.82;
+        ctx.strokeStyle = color;
+        ctx.lineWidth = u * 0.032;
+        ctx.shadowColor = color;
+        ctx.shadowBlur = u * 0.018;
+        ctx.beginPath();
+        ctx.arc(cx, cy, u * (0.52 - i * 0.034), Math.PI * 1.04, Math.PI * 1.96);
+        ctx.stroke();
+      });
+      ctx.globalAlpha = 1;
+      ctx.shadowBlur = 0;
+      drawCloud(ctx, cx - u * 0.52, cy - u * 0.02, u * 0.13);
+      drawCloud(ctx, cx + u * 0.52, cy - u * 0.02, u * 0.13);
+      for (let i = 0; i < 10; i++) {
+        drawSparkle(ctx, rnd() * w, rnd() * h * 0.55,
+          u * (0.014 + rnd() * 0.026) * (1 + Math.sin(t * 2 + i * 2.3) * 0.3),
+          '#ffffff', 0.85);
+      }
+    } else if (effectId === 'bolhas') {
+      for (let i = 0; i < 26; i++) {
+        const rise = ((rnd() - phase * (0.18 + rnd() * 0.3)) % 1 + 1) % 1;
+        const x = rnd() * w + Math.sin(t * 1.6 + i * 2.1) * u * 0.016;
+        const y = rise * (h + u * 0.12) - u * 0.06;
+        const r = u * (0.018 + rnd() * 0.05);
+        ctx.globalAlpha = 0.5 + rnd() * 0.4;
+        ctx.strokeStyle = i % 3 ? '#b3e5fc' : '#f8bbd0';
+        ctx.lineWidth = Math.max(1.4, r * 0.14);
+        ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke();
+        ctx.globalAlpha *= 0.55;
+        ctx.fillStyle = '#e1f5fe';
+        ctx.beginPath(); ctx.arc(x, y, r * 0.92, 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha = 0.95;
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(x - r * 0.36, y - r * 0.38, Math.max(1.2, r * 0.16), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    } else if (effectId === 'estrelas-douradas') {
+      const glow = ctx.createRadialGradient(w / 2, h * 0.3, u * 0.1, w / 2, h * 0.3, Math.max(w, h) * 0.72);
+      glow.addColorStop(0, 'rgba(255,213,79,.22)');
+      glow.addColorStop(1, 'rgba(255,143,0,0)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, w, h);
+      for (let i = 0; i < 18; i++) {
+        drawStar5(ctx, rnd() * w, rnd() * h,
+          u * (0.026 + rnd() * 0.05) * (1 + Math.sin(t * 2 + i * 1.8) * 0.22),
+          i % 3 ? '#ffd700' : '#ffb300', 0.7 + rnd() * 0.3, rnd() * 0.7 + t * 0.08);
+      }
+      for (let i = 0; i < 12; i++) {
+        drawSparkle(ctx, rnd() * w, rnd() * h, u * (0.012 + rnd() * 0.024),
+          '#fff3b0', 0.85);
+      }
+    } else if (effectId === 'flores') {
+      const petals = ['#ff8fab', '#ffb7d5', '#c39bff', '#ffd166', '#ffffff', '#ff9f68'];
+      for (let i = 0; i < 20; i++) {
+        const edge = rnd();
+        const x = edge < 0.55 ? rnd() * w : (rnd() < 0.5 ? rnd() * w * 0.18 : w - rnd() * w * 0.18);
+        const y = edge < 0.55 ? (rnd() < 0.6 ? rnd() * h * 0.24 : h - rnd() * h * 0.2) : rnd() * h;
+        drawFlower(ctx, x + Math.sin(t * 1.4 + i * 1.9) * u * 0.01,
+          y + Math.cos(t + i) * u * 0.01,
+          u * (0.032 + rnd() * 0.045), petals[i % petals.length],
+          i % 2 ? '#ffea00' : '#ff9100', rnd() * Math.PI + t * 0.06, 0.88);
+      }
+      ctx.fillStyle = '#81c784';
+      for (let i = 0; i < 12; i++) { // folhinhas caindo
+        const y = ((rnd() + phase * (0.1 + rnd() * 0.18)) % 1) * h;
+        ctx.save();
+        ctx.translate(rnd() * w, y);
+        ctx.rotate(rnd() * Math.PI + t * 0.4);
+        ctx.globalAlpha = 0.75;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, u * 0.026, u * 0.012, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      ctx.globalAlpha = 1;
+    } else if (effectId === 'nuvem-fofa') {
+      const soft = ctx.createLinearGradient(0, 0, 0, h);
+      soft.addColorStop(0, 'rgba(179,229,252,.30)');
+      soft.addColorStop(0.45, 'rgba(255,255,255,0)');
+      soft.addColorStop(1, 'rgba(248,187,208,.26)');
+      ctx.fillStyle = soft;
+      ctx.fillRect(0, 0, w, h);
+      drawCloud(ctx, w * 0.16 + Math.sin(t * 0.8) * u * 0.02, h * 0.09, u * 0.2, 0.96);
+      drawCloud(ctx, w * 0.86 + Math.cos(t * 0.7) * u * 0.02, h * 0.13, u * 0.16, 0.92);
+      drawCloud(ctx, w * 0.12 + Math.cos(t) * u * 0.016, h * 0.93, u * 0.18, 0.9);
+      drawCloud(ctx, w * 0.9 + Math.sin(t * 0.9) * u * 0.016, h * 0.95, u * 0.22, 0.94);
+      for (let i = 0; i < 12; i++) {
+        drawSparkle(ctx, rnd() * w, rnd() * h,
+          u * (0.012 + rnd() * 0.024) * (1 + Math.sin(t * 2 + i * 2.6) * 0.3),
+          i % 2 ? '#ffffff' : '#f8bbd0', 0.85);
+      }
+    } else if (effectId === 'brilho-rosa') {
+      const vig = ctx.createRadialGradient(w / 2, h / 2, u * 0.3, w / 2, h / 2, Math.max(w, h) * 0.74);
+      vig.addColorStop(0, 'rgba(255,64,129,0)');
+      vig.addColorStop(1, 'rgba(194,24,91,.42)');
+      ctx.fillStyle = vig;
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = 'rgba(255,143,171,.95)';
+      ctx.lineWidth = u * 0.016;
+      ctx.shadowColor = 'rgba(255,64,129,.95)';
+      ctx.shadowBlur = u * 0.032;
+      roundRectPath(ctx, u * 0.03, u * 0.03, w - u * 0.06, h - u * 0.06, u * 0.05);
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+      for (let i = 0; i < 20; i++) {
+        drawSparkle(ctx, rnd() * w, rnd() * h,
+          u * (0.016 + rnd() * 0.04) * (1 + Math.sin(t * 2.4 + i * 2.2) * 0.32),
+          i % 3 ? '#ff8fab' : '#ffffff', 0.6 + rnd() * 0.4);
+      }
+      for (let i = 0; i < 7; i++) {
+        drawHeart(ctx, rnd() * w, rnd() * h * 0.5 + Math.sin(t * 1.5 + i * 2) * u * 0.014,
+          u * (0.035 + rnd() * 0.04), '#ff5c8a', 0.75);
+      }
+    } else if (effectId === 'raio') {
+      const vig = ctx.createRadialGradient(w / 2, h / 2, u * 0.3, w / 2, h / 2, Math.max(w, h) * 0.74);
+      vig.addColorStop(0, 'rgba(10,10,60,0)');
+      vig.addColorStop(1, 'rgba(10,10,70,.5)');
+      ctx.fillStyle = vig;
+      ctx.fillRect(0, 0, w, h);
+      const flicker = phase ? 0.72 + Math.abs(Math.sin(t * 5)) * 0.28 : 1;
+      drawBolt(ctx, w * 0.1, h * 0.17, u * 0.13, flicker);
+      drawBolt(ctx, w * 0.91, h * 0.2, u * 0.16, flicker);
+      drawBolt(ctx, w * 0.84, h * 0.78, u * 0.1, 0.85 * flicker);
+      drawBolt(ctx, w * 0.14, h * 0.82, u * 0.09, 0.8 * flicker);
+      for (let i = 0; i < 14; i++) {
+        drawSparkle(ctx, rnd() * w, rnd() * h, u * (0.012 + rnd() * 0.026),
+          i % 2 ? '#fff59d' : '#82b1ff', 0.85);
+      }
+    } else if (effectId === 'confete-colorido') {
+      const colors = ['#ff1744', '#ff9100', '#ffea00', '#00c853', '#00b0ff', '#d500f9', '#ff4081'];
+      for (let i = 0; i < 34; i++) { // serpentinas ondulando
+        const x = rnd() * w;
+        const y = ((rnd() + phase * (0.22 + rnd() * 0.35)) % 1) * (h + u * 0.16) - u * 0.08;
+        const len = u * (0.09 + rnd() * 0.08);
+        ctx.save();
+        ctx.strokeStyle = colors[i % colors.length];
+        ctx.globalAlpha = 0.9;
+        ctx.lineWidth = Math.max(2, u * 0.011);
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.bezierCurveTo(x + Math.sin(t * 3 + i) * u * 0.05, y + len * 0.35,
+          x - Math.sin(t * 3 + i * 1.7) * u * 0.05, y + len * 0.7,
+          x + Math.sin(t * 2 + i * 2.3) * u * 0.03, y + len);
+        ctx.stroke();
+        ctx.restore();
+      }
+      for (let i = 0; i < 70; i++) {
+        const x = rnd() * w;
+        const y = ((rnd() + phase * (0.3 + rnd() * 0.45)) % 1) * (h + u * 0.1) - u * 0.05;
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(rnd() * Math.PI + t * (0.6 + rnd()));
+        ctx.globalAlpha = 0.8 + rnd() * 0.2;
+        ctx.fillStyle = colors[(i + 3) % colors.length];
+        if (i % 3 === 0) { ctx.beginPath(); ctx.arc(0, 0, u * 0.012, 0, Math.PI * 2); ctx.fill(); }
+        else if (i % 3 === 1) ctx.fillRect(-u * 0.017, -u * 0.007, u * 0.034, u * 0.014);
+        else { ctx.beginPath(); ctx.moveTo(0, -u * 0.016); ctx.lineTo(u * 0.014, u * 0.012); ctx.lineTo(-u * 0.014, u * 0.012); ctx.closePath(); ctx.fill(); }
+        ctx.restore();
+      }
+      ctx.globalAlpha = 1;
+    } else if (effectId === 'asas') {
+      const halo = ctx.createRadialGradient(w / 2, h * 0.16, u * 0.04, w / 2, h * 0.16, u * 0.55);
+      halo.addColorStop(0, 'rgba(255,236,179,.4)');
+      halo.addColorStop(1, 'rgba(255,236,179,0)');
+      ctx.fillStyle = halo;
+      ctx.fillRect(0, 0, w, h);
+      const flap = Math.sin(t * 2.2) * 0.07;
+      drawWing(ctx, w * 0.3, h * 0.42, u * 0.62, -1, flap);
+      drawWing(ctx, w * 0.7, h * 0.42, u * 0.62, 1, flap);
+      ctx.strokeStyle = 'rgba(255,213,79,.95)';
+      ctx.lineWidth = Math.max(2.5, u * 0.014);
+      ctx.shadowColor = 'rgba(255,213,79,.95)';
+      ctx.shadowBlur = u * 0.03;
+      ctx.beginPath();
+      ctx.ellipse(w / 2, h * 0.1 + Math.sin(t * 2) * u * 0.008,
+        u * 0.13, u * 0.038, -0.06, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+      for (let i = 0; i < 12; i++) {
+        drawSparkle(ctx, rnd() * w, rnd() * h,
+          u * (0.012 + rnd() * 0.026) * (1 + Math.sin(t * 2 + i * 2.4) * 0.3),
+          '#fff8e1', 0.85);
+      }
+    } else if (effectId === 'coroa-flores') {
+      const petals = ['#ff8fab', '#ffffff', '#ffd166', '#c39bff', '#ff9f68', '#f8bbd0'];
+      const cx = w / 2, cy = h * 0.3, rx = w * 0.4, ry = h * 0.24;
+      ctx.strokeStyle = 'rgba(56,142,60,.9)';
+      ctx.lineWidth = Math.max(2, u * 0.012);
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, rx, ry, 0, Math.PI * 1.06, Math.PI * 1.94);
+      ctx.stroke();
+      for (let i = 0; i <= 14; i++) {
+        const a = Math.PI * (1.06 + (0.88 * i) / 14);
+        const x = cx + Math.cos(a) * rx;
+        const y = cy + Math.sin(a) * ry + Math.sin(t * 1.6 + i * 1.4) * u * 0.006;
+        ctx.save(); // folhinha atras da flor
+        ctx.translate(x, y);
+        ctx.rotate(a + Math.PI / 2);
+        ctx.fillStyle = i % 2 ? '#66bb6a' : '#43a047';
+        ctx.beginPath();
+        ctx.ellipse(u * 0.035, 0, u * 0.04, u * 0.016, 0.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+        drawFlower(ctx, x, y, u * (0.042 + (i % 3) * 0.009),
+          petals[i % petals.length], i % 2 ? '#ffea00' : '#ff9100',
+          i * 0.7 + t * 0.05, 0.97);
+      }
+      for (let i = 0; i < 8; i++) { // petalas soltas caindo
+        const y = ((rnd() + phase * (0.08 + rnd() * 0.14)) % 1) * h;
+        ctx.save();
+        ctx.translate(rnd() * w + Math.sin(t * 1.8 + i * 2.2) * u * 0.02, y);
+        ctx.rotate(rnd() * Math.PI + t * 0.5);
+        ctx.globalAlpha = 0.8;
+        ctx.fillStyle = petals[i % petals.length];
+        ctx.beginPath();
+        ctx.ellipse(0, 0, u * 0.028, u * 0.015, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      ctx.globalAlpha = 1;
     }
     // 'pb' e 'none' não têm camada: só a base (ou nada).
   } finally {

@@ -606,13 +606,26 @@ const PHOTO_EFFECTS = [
   { id: 'megafone', label: 'Megafone OU OU OU', minLevel: 1 },
   { id: 'retro', label: 'Retrô anos 2000', minLevel: 1 },
   { id: 'confete', label: 'Confete de festa', minLevel: 1 },
+  // 10 efeitos novos gratis por missao (wilton, 2026-12-10): nao sao
+  // pagos; desbloqueiam por nivel/missao, espalhados do Nv1 ao Nv5.
+  // Premium pago fica pra depois. Dono/Ana/Jo: tudo liberado.
+  { id: 'arco-iris', label: 'Arco-íris', minLevel: 1 },
+  { id: 'bolhas', label: 'Bolhas', minLevel: 1 },
   { id: 'pb', label: 'Preto e branco', minLevel: 2 },
   { id: 'gelo', label: 'Gelo e neve', minLevel: 2 },
+  { id: 'estrelas-douradas', label: 'Estrelas douradas', minLevel: 2 },
+  { id: 'flores', label: 'Flores', minLevel: 2 },
   { id: 'neon', label: 'Neon', minLevel: 3 },
+  { id: 'nuvem-fofa', label: 'Nuvem fofa', minLevel: 3 },
+  { id: 'brilho-rosa', label: 'Brilho rosa', minLevel: 3 },
   { id: 'borboleta', label: 'Borboletas', minLevel: 4 },
   { id: 'ouro', label: 'Ouro luxo', minLevel: 4 },
+  { id: 'raio', label: 'Raio', minLevel: 4 },
+  { id: 'confete-colorido', label: 'Confete colorido', minLevel: 4 },
   { id: 'anime', label: 'Anime', minLevel: 5 },
   { id: 'galaxia', label: 'Galáxia', minLevel: 5 },
+  { id: 'asas', label: 'Asas', minLevel: 5 },
+  { id: 'coroa-flores', label: 'Coroa de flores', minLevel: 5 },
   { id: 'diamante', label: 'Diamante Lenda', minLevel: 6 },
 ];
 function photoEffectById(id) { return PHOTO_EFFECTS.find((e) => e.id === id) || null; }
