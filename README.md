@@ -7,7 +7,7 @@ Nenhum asset, logo ou som da Microsoft/MSN é usado.
 
 Interface em pt-BR, pensada para celular.
 
-Este é o **pacote plano**: só 109 arquivos soltos, sem nenhuma subpasta,
+Este é o **pacote plano**: só 117 arquivos soltos, sem nenhuma subpasta,
 para subir pelo navegador do celular (o upload móvel do GitHub não
 preserva pastas).
 
@@ -112,6 +112,14 @@ preserva pastas).
 | `sticker-filipinas-brava.webp` | Figurinha da pasta paga 🇵🇭 Filipinas (R$ 4,99 a pasta): brava |
 | `sticker-filipinas-vergonha.webp` | Figurinha da pasta paga 🇵🇭 Filipinas (R$ 4,99 a pasta): vergonha |
 | `sticker-filipinas-coracao.webp` | Figurinha da pasta paga 🇵🇭 Filipinas (R$ 4,99 a pasta): coracao |
+| `sticker-halloween-vampiro.webp` | Figurinha da pasta 🎃 Halloween (missão, nível 4): vampiro |
+| `sticker-halloween-vampira.webp` | Figurinha da pasta 🎃 Halloween (missão, nível 4): vampira |
+| `sticker-halloween-bruxa.webp` | Figurinha da pasta 🎃 Halloween (missão, nível 4): bruxa |
+| `sticker-halloween-mago.webp` | Figurinha da pasta 🎃 Halloween (missão, nível 4): mago |
+| `sticker-halloween-fantasma.webp` | Figurinha da pasta 🎃 Halloween (missão, nível 4): fantasma |
+| `sticker-halloween-abobora.webp` | Figurinha da pasta 🎃 Halloween (missão, nível 4): abobora |
+| `sticker-halloween-esqueleto.webp` | Figurinha da pasta 🎃 Halloween (missão, nível 4): esqueleto |
+| `sticker-halloween-lobisomem.webp` | Figurinha da pasta 🎃 Halloween (missão, nível 4): lobisomem |
 | `premium-coroa-dourada.webp` | Emoji Premium animado: Coroa Dourada |
 | `premium-chama-viva.webp` | Emoji Premium animado: Chama Viva |
 | `premium-coracao-neon.webp` | Emoji Premium animado: Coração Neon |
@@ -157,7 +165,7 @@ as contas em `data/db.json`. Não precisa subir pasta nenhuma.
 
 1. Crie um repositório público chamado `chamaai` em <https://github.com/new>.
 2. Dentro dele, toque em **Add file → Upload files**.
-3. Selecione os **77 arquivos** deste pacote de uma vez (os arquivos soltos,
+3. Selecione os **117 arquivos** deste pacote de uma vez (os arquivos soltos,
    não um `.zip` fechado) e toque em **Commit changes**.
 
 ### 2. Hospedar no Render

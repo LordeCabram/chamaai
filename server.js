@@ -151,6 +151,7 @@ function publicMessage(m) {
 // Pastas por país (Japão, Tailândia, Vietnã, Filipinas) são PAGAS
 // (correção do wilton, 2026-12-10): R$ 4,99 a pasta, estrutura de
 // compra futura ownedStickerKits; sem compra, 403 honesto.
+// Halloween é de missão (Nv4 Ouro), não paga.
 // Dono e Ana sempre têm tudo liberado (regra do dono).
 const STICKERS = [
   { id: 'oi', label: 'Oi!', file: 'sticker-oi.webp', kit: 'boas-vindas', minLevel: 1 },
@@ -243,7 +244,14 @@ const STICKERS = [
   { id: 'filipinas-apaixonada', label: 'Tô apaixonada!', file: 'sticker-filipinas-apaixonada.webp', kit: 'filipinas', minLevel: 1, paid: true, price: 'R$ 4,99' },
   { id: 'filipinas-brava', label: 'Tô brava, tá?!', file: 'sticker-filipinas-brava.webp', kit: 'filipinas', minLevel: 1, paid: true, price: 'R$ 4,99' },
   { id: 'filipinas-vergonha', label: 'Ai, que vergonha…', file: 'sticker-filipinas-vergonha.webp', kit: 'filipinas', minLevel: 1, paid: true, price: 'R$ 4,99' },
-  { id: 'filipinas-coracao', label: 'Coração das Filipinas!', file: 'sticker-filipinas-coracao.webp', kit: 'filipinas', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'filipinas-coracao', label: 'Coração das Filipinas!', file: 'sticker-filipinas-coracao.webp', kit: 'filipinas', minLevel: 1, paid: true, price: 'R$ 4,99' },  { id: 'halloween-vampiro', label: 'Só apareço depois das 18h!', file: 'sticker-halloween-vampiro.webp', kit: 'halloween', minLevel: 4 },
+  { id: 'halloween-vampira', label: 'Sangue doce, coração selvagem!', file: 'sticker-halloween-vampira.webp', kit: 'halloween', minLevel: 4 },
+  { id: 'halloween-bruxa', label: 'Na minha, só magia boa!', file: 'sticker-halloween-bruxa.webp', kit: 'halloween', minLevel: 4 },
+  { id: 'halloween-mago', label: 'Segredo? É truque… ou não?', file: 'sticker-halloween-mago.webp', kit: 'halloween', minLevel: 4 },
+  { id: 'halloween-fantasma', label: 'Tô só de passagem por aí!', file: 'sticker-halloween-fantasma.webp', kit: 'halloween', minLevel: 4 },
+  { id: 'halloween-abobora', label: 'Tô quente e assustador!', file: 'sticker-halloween-abobora.webp', kit: 'halloween', minLevel: 4 },
+  { id: 'halloween-esqueleto', label: 'Vida boa é outra história!', file: 'sticker-halloween-esqueleto.webp', kit: 'halloween', minLevel: 4 },
+  { id: 'halloween-lobisomem', label: 'Lua cheia, eu mudo!', file: 'sticker-halloween-lobisomem.webp', kit: 'halloween', minLevel: 4 },
 ];
 function stickerById(id) { return STICKERS.find((s) => s.id === id) || null; }
 const PAID_STICKER_KITS = ['japao', 'tailandia', 'vietna', 'filipinas'];

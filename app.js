@@ -141,6 +141,7 @@ function appendDmEmoji(text, emoji, maxLen) {
 // ChamaNego e Futebol livres; Gato Nv2, Cachorro Nv3, Sapo Nv4 por
 // nível/missão; Menina Nv3. Pastas por país (Japão, Tailândia,
 // Vietnã, Filipinas) são PAGAS: R$ 4,99 a pasta, 🔒 sem compra,
+// Halloween é de missão (Nv4 Ouro), não paga.
 // aviso honesto de compra pelo app em breve. Dono e Ana: tudo liberado.
 const STICKER_KITS = [
   { id: 'boas-vindas', label: '📣 ChamaNego', minLevel: 1 },
@@ -153,6 +154,7 @@ const STICKER_KITS = [
   { id: 'tailandia', label: '🇹🇭 Tailândia', minLevel: 1, paid: true, price: 'R$ 4,99' },
   { id: 'vietna', label: '🇻🇳 Vietnã', minLevel: 1, paid: true, price: 'R$ 4,99' },
   { id: 'filipinas', label: '🇵🇭 Filipinas', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'halloween', label: '🎃 Halloween', minLevel: 4 },
 ];
 const STICKERS = [
   { id: 'oi', label: 'Oi!', file: 'sticker-oi.webp', kit: 'boas-vindas', minLevel: 1 },
@@ -245,7 +247,14 @@ const STICKERS = [
   { id: 'filipinas-apaixonada', label: 'Tô apaixonada!', file: 'sticker-filipinas-apaixonada.webp', kit: 'filipinas', minLevel: 1, paid: true, price: 'R$ 4,99' },
   { id: 'filipinas-brava', label: 'Tô brava, tá?!', file: 'sticker-filipinas-brava.webp', kit: 'filipinas', minLevel: 1, paid: true, price: 'R$ 4,99' },
   { id: 'filipinas-vergonha', label: 'Ai, que vergonha…', file: 'sticker-filipinas-vergonha.webp', kit: 'filipinas', minLevel: 1, paid: true, price: 'R$ 4,99' },
-  { id: 'filipinas-coracao', label: 'Coração das Filipinas!', file: 'sticker-filipinas-coracao.webp', kit: 'filipinas', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'filipinas-coracao', label: 'Coração das Filipinas!', file: 'sticker-filipinas-coracao.webp', kit: 'filipinas', minLevel: 1, paid: true, price: 'R$ 4,99' },  { id: 'halloween-vampiro', label: 'Só apareço depois das 18h!', file: 'sticker-halloween-vampiro.webp', kit: 'halloween', minLevel: 4 },
+  { id: 'halloween-vampira', label: 'Sangue doce, coração selvagem!', file: 'sticker-halloween-vampira.webp', kit: 'halloween', minLevel: 4 },
+  { id: 'halloween-bruxa', label: 'Na minha, só magia boa!', file: 'sticker-halloween-bruxa.webp', kit: 'halloween', minLevel: 4 },
+  { id: 'halloween-mago', label: 'Segredo? É truque… ou não?', file: 'sticker-halloween-mago.webp', kit: 'halloween', minLevel: 4 },
+  { id: 'halloween-fantasma', label: 'Tô só de passagem por aí!', file: 'sticker-halloween-fantasma.webp', kit: 'halloween', minLevel: 4 },
+  { id: 'halloween-abobora', label: 'Tô quente e assustador!', file: 'sticker-halloween-abobora.webp', kit: 'halloween', minLevel: 4 },
+  { id: 'halloween-esqueleto', label: 'Vida boa é outra história!', file: 'sticker-halloween-esqueleto.webp', kit: 'halloween', minLevel: 4 },
+  { id: 'halloween-lobisomem', label: 'Lua cheia, eu mudo!', file: 'sticker-halloween-lobisomem.webp', kit: 'halloween', minLevel: 4 },
 ];
 function stickerById(id) { return STICKERS.find((s) => s.id === id) || null; }
 function canUseStickerKit(kit) {
