@@ -1339,6 +1339,10 @@ function publicProfile(u, includeNowPlaying = false, viewerId = null) {
     nickname: typeof u.nickname === 'string' ? u.nickname.slice(0, 80) : '',
     nameColor: NAME_COLORS.includes(u.nameColor) ? u.nameColor : '',
     phrase: typeof u.phrase === 'string' ? u.phrase.slice(0, 200) : '',
+    // Cidade 📍 (wilton, 2026-12-10): opcional, a pessoa escreve e
+    // escolhe mostrar — igual à amostra (ex.: Rio de Janeiro, Vitória).
+    // Só o texto que ela escreveu; nunca coordenada/localização real.
+    city: u.showCity === false ? '' : (typeof u.city === 'string' ? u.city.slice(0, 60) : ''),
     // Foto antiga acima do teto nao entra: resposta gigante pode falhar
     // no celular/proxy e esvaziar a lista inteira por causa de um contato.
     avatar: cleanAvatar(u),
@@ -1395,6 +1399,8 @@ function ownProfile(u) {
     status: u.status || 'online',
     nowPlaying: u.nowPlaying || '',
     showNowPlaying: u.showNowPlaying !== false,
+    city: u.city || '',
+    showCity: u.showCity !== false,
     radarOptIn: !!u.radarOptIn,
     chosenBorder: chosenBorderOf(u),
     // Cliente usa para destravar o seletor de efeitos (dono/Ana/Jó).
@@ -1762,7 +1768,7 @@ app.post('/api/register', async (req, res) => {
   try { birth = parseBirth(req.body); } catch (e) { return res.status(400).json({ error: e.message }); }
   const user = {
     id: id(), email, passwordHash: await bcrypt.hash(password, 10),
-    nickname, nameColor: '', phrase: '', avatar: '', status: 'online',
+    nickname, nameColor: '', phrase: '', city: '', showCity: true, avatar: '', status: 'online',
     nowPlaying: '', showNowPlaying: true,
     radarOptIn: false, lat: null, lng: null, createdAt: now(),
     points: WELCOME_POINTS + (inviter ? INVITE_POINTS_INVITED : 0),
@@ -1904,6 +1910,8 @@ app.patch('/api/me', auth, (req, res) => {
     u.nameColor = b.nameColor;
   }
   if (b.phrase !== undefined) u.phrase = clean(b.phrase, 120);
+  if (b.city !== undefined) u.city = clean(b.city, 60);
+  if (b.showCity !== undefined) u.showCity = !!b.showCity;
   if (b.status !== undefined) {
     if (!STATUSES.includes(b.status)) return res.status(400).json({ error: 'Status inválido.' });
     u.status = b.status;

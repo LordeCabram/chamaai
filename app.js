@@ -400,6 +400,10 @@ function previewOwnFrame(frameId) {
   if (head && state.me) {
     head.className = 'contact-profile-head ' + cardFrameClass({ ...state.me, cardFrame: frameId });
   }
+  const sheet = document.querySelector('#contact-profile-body .profile-sheet');
+  if (sheet && state.me) {
+    sheet.className = 'profile-sheet ' + cardFrameClass({ ...state.me, cardFrame: frameId });
+  }
   document.querySelectorAll('[data-palette-frame]').forEach((btn) => {
     const on = btn.dataset.paletteFrame === frameId;
     btn.classList.toggle('selected', on);
@@ -2163,6 +2167,8 @@ function openProfileEditor(targetId) {
   $('profile-namecolor').value = me.nameColor || '';
   updateNamePreview();
   $('profile-phrase').value = me.phrase || '';
+  $('profile-city').value = me.city || '';
+  $('profile-show-city').checked = me.showCity !== false;
   $('profile-status').value = me.status || 'online';
   $('profile-nowplaying').value = me.nowPlaying || '';
   $('profile-show-nowplaying').checked = me.showNowPlaying !== false;
@@ -2254,6 +2260,8 @@ $('btn-profile-save').addEventListener('click', async () => {
         nickname: $('profile-nickname').value,
         nameColor: $('profile-namecolor').value,
         phrase: $('profile-phrase').value,
+        city: $('profile-city').value,
+        showCity: $('profile-show-city').checked,
         status: $('profile-status').value,
         avatar: state.pendingAvatar ?? state.me.avatar,
         nowPlaying: $('profile-nowplaying').value,
@@ -4146,7 +4154,7 @@ function profileAddButtonHtml(p) {
 }
 function lockedSectionHtml(icon, title, what) {
   return `<section class="profile-section profile-locked">
-    <h3>${icon} ${title} <span class="profile-lock" aria-hidden="true">🔒</span></h3>
+    <div class="profile-section-head"><h3>${icon} ${title}</h3><span class="profile-lock" aria-hidden="true">🔒</span></div>
     <div class="profile-locked-card">
       <div class="profile-locked-icon" aria-hidden="true">🔒</div>
       <strong>Conteúdo restrito</strong>
@@ -4154,6 +4162,59 @@ function lockedSectionHtml(icon, title, what) {
       <span class="profile-locked-badge">🔒 Bloqueado</span>
     </div>
   </section>`;
+}
+// Capa desenhada do perfil (pôr-do-sol original em SVG, sem foto de
+// banco de imagem): céu laranja, sol, mar, morros e prédios com
+// janelinhas acesas — igual ao clima da amostra aprovada.
+const PROFILE_COVER_SVG = `<svg viewBox="0 0 440 170" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
+  <defs>
+    <linearGradient id="pc-sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#123a4a"/><stop offset=".45" stop-color="#7c3a2d"/>
+      <stop offset=".78" stop-color="#e86a17"/><stop offset="1" stop-color="#ffb347"/>
+    </linearGradient>
+    <linearGradient id="pc-sea" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f59e0b"/><stop offset="1" stop-color="#0b3d44"/>
+    </linearGradient>
+    <radialGradient id="pc-sun" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#fff7d6"/><stop offset=".55" stop-color="#ffd54d"/>
+      <stop offset="1" stop-color="#ff9100" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="440" height="118" fill="url(#pc-sky)"/>
+  <circle cx="322" cy="104" r="52" fill="url(#pc-sun)"/>
+  <circle cx="322" cy="104" r="17" fill="#ffe9a8"/>
+  <rect y="112" width="440" height="58" fill="url(#pc-sea)"/>
+  <g stroke="#ffd54d" stroke-width="2" stroke-linecap="round" opacity=".65">
+    <path d="M292 124h60M302 134h42M310 144h28M296 154h50"/>
+  </g>
+  <path d="M0 118 L70 88 L150 106 L215 92 L300 112 L440 100 L440 170 L0 170 Z" fill="#0a2e35" opacity=".82"/>
+  <path d="M0 170 L0 138 L60 122 L130 140 L210 126 L300 146 L370 132 L440 146 L440 170 Z" fill="#04181d"/>
+  <g fill="#06222a">
+    <rect x="18" y="104" width="20" height="42"/><rect x="44" y="94" width="16" height="52"/>
+    <rect x="66" y="110" width="24" height="36"/><rect x="96" y="100" width="15" height="46"/>
+    <rect x="352" y="108" width="22" height="40"/><rect x="380" y="98" width="16" height="50"/>
+    <rect x="402" y="114" width="26" height="34"/>
+  </g>
+  <g fill="#ffd54d">
+    <rect x="24" y="112" width="3" height="4"/><rect x="31" y="122" width="3" height="4"/>
+    <rect x="49" y="104" width="3" height="4"/><rect x="49" y="116" width="3" height="4"/>
+    <rect x="74" y="118" width="3" height="4"/><rect x="82" y="128" width="3" height="4"/>
+    <rect x="101" y="110" width="3" height="4"/><rect x="358" y="116" width="3" height="4"/>
+    <rect x="366" y="126" width="3" height="4"/><rect x="386" y="108" width="3" height="4"/>
+    <rect x="410" y="122" width="3" height="4"/><rect x="418" y="132" width="3" height="4"/>
+  </g>
+  <g fill="#eafff8" opacity=".8">
+    <circle cx="40" cy="22" r="1.4"/><circle cx="120" cy="14" r="1.1"/>
+    <circle cx="205" cy="26" r="1.3"/><circle cx="388" cy="18" r="1.2"/>
+  </g>
+</svg>`;
+// Cartão de estado vazio bonito (ícone em círculo + título + dica),
+// no lugar do texto solto que o wilton achou sem graça no print.
+function profileEmptyCard(icon, title, sub) {
+  return `<div class="profile-empty-card">
+    <span class="profile-empty-icon" aria-hidden="true">${icon}</span>
+    <span class="profile-empty-text"><strong>${title}</strong><small>${sub}</small></span>
+  </div>`;
 }
 // Botãozinho discreto de editar/adicionar nas bordinhas do perfil
 // próprio (só o dono vê): ✏️ editar, ➕ adicionar.
@@ -4180,40 +4241,78 @@ function renderContactProfile() {
   };
   const gridHtml = (list) => `<div class="contact-profile-grid">${list.map(thumbHtml).join('')}</div>`;
   const z = p.zodiac;
+  // Seções em cartões como na amostra aprovada (wilton, 2026-12-10):
+  // título forte à esquerda, detalhe à direita, conteúdo em cartão
+  // escuro — nada de texto solto, nem quando está vazio.
+  const sectionHead = (title, sub, right) => `<div class="profile-section-head">
+      <h3>${title}${sub ? ` <span class="muted">${sub}</span>` : ''}</h3>${right || ''}</div>`;
   const zodiacSection = locked.zodiac
     ? lockedSectionHtml('✨', 'Signo', 'o signo')
-    : `<section class="profile-section"><h3>✨ Signo${isSelf ? selfEditBtn('signo', '✏️', 'Editar signo e aniversário', 'section') : ''}</h3>${z
-        ? `<div class="contact-profile-zodiac">${artImg(z.file, `${z.emoji} ${z.name}`)}
-           <span>${esc(z.emoji)} ${esc(z.name)}</span></div>`
-        : '<p class="muted">Ainda não informou a data de aniversário. 🎂</p>'}</section>`;
+    : `<section class="profile-section">${sectionHead('✨ Signo', '', isSelf ? selfEditBtn('signo', '✏️', 'Editar signo e aniversário', 'section') : '')}${z
+        ? `<div class="profile-info-card contact-profile-zodiac">${artImg(z.file, `${z.emoji} ${z.name}`)}
+           <span class="profile-info-text"><strong>${esc(z.emoji)} ${esc(z.name)}</strong>
+           <small>Signo de ${esc(p.nickname)} · a data nunca aparece 🎂</small></span></div>`
+        : profileEmptyCard('🎂', 'Signo ainda não informado', isSelf
+          ? 'Toque no ✏️ e coloque seu aniversário pra ganhar seu signo de presente.'
+          : 'Ainda não informou a data de aniversário.')}</section>`;
+  // Quadrado da música ao lado da grade de fotos (wilton, 2026-12-10).
   const musicSection = locked.music
-    ? lockedSectionHtml('🎵', 'Música', 'o que a pessoa está ouvindo')
-    : `<section class="profile-section"><h3>🎵 Música <span class="muted">tocando agora</span>${isSelf ? selfEditBtn('music', '➕', 'Adicionar música', 'section') : ''}</h3>${p.nowPlaying
-        ? `<div class="contact-profile-music">🎵 ouvindo: ${esc(p.nowPlaying)}
+    ? `<section class="profile-section profile-locked profile-music-section">
+        <div class="profile-section-head"><h3>🎵 Música</h3><span class="profile-lock" aria-hidden="true">🔒</span></div>
+        <div class="profile-locked-card profile-music-square">
+          <div class="profile-locked-icon" aria-hidden="true">🔒</div>
+          <strong>Conteúdo restrito</strong>
+          <p>Só contato vê o que a pessoa está ouvindo — toque em ➕ pra pedir.</p>
+          <span class="profile-locked-badge">🔒 Bloqueado</span>
+        </div>
+      </section>`
+    : `<section class="profile-section profile-music-section">${sectionHead('🎵 Música', '',
+        `${p.nowPlaying ? '<span class="profile-eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>' : ''}${isSelf ? selfEditBtn('music', '➕', 'Adicionar música', 'section') : ''}`)}${p.nowPlaying
+        ? `<div class="profile-music-square contact-profile-music">
+           <span class="profile-music-cover" aria-hidden="true">🎵</span>
+           <strong>${esc(p.nowPlaying)}</strong>
+           <small>🎵 ouvindo agora · só contato vê</small>
            ${isSelf ? '' : `<button type="button" class="btn small flame-btn" data-flame="${p.id}" aria-label="Dar chama na música de ${esc(p.nickname)}">🔥 Curtir música</button>`}</div>`
-        : '<p class="muted">Não está ouvindo nada agora. 🎵</p>'}</section>`;
+        : `<div class="profile-music-square profile-music-empty">
+           <span class="profile-empty-icon" aria-hidden="true">🎵</span>
+           <strong>Não está ouvindo nada agora</strong>
+           <small>${isSelf ? 'Toque no ➕ e coloque suas músicas pra tocar.' : 'Quando tocar uma música, aparece aqui pra contato.'}</small>
+          </div>`}</section>`;
   const statusSection = locked.status
     ? lockedSectionHtml('⏳', 'Status', 'o status de 24 horas')
-    : `<section class="profile-section"><h3>⏳ Status <span class="muted">${hasStatus ? 'visível agora' : ''}</span>${isSelf ? selfEditBtn('status-photo', '➕', 'Adicionar status de 24 horas', 'section') : ''}</h3>${hasStatus
-        ? gridHtml(statusPhotos)
-        : '<p class="muted">Sem status no ar agora. ⏳</p>'}</section>`;
-  const photosSection = `<section class="profile-section"><h3>📷 ${isContact ? 'Fotos' : 'Fotos públicas'}${isSelf ? selfEditBtn('photos', '➕', 'Adicionar foto', 'section') : ''}</h3>${gallery.length
+    : `<section class="profile-section">${sectionHead('⏳ Status', hasStatus ? 'visível agora' : '',
+        isSelf ? selfEditBtn('status-photo', '➕', 'Adicionar status de 24 horas', 'section') : '')}${hasStatus
+        ? `<button type="button" class="profile-info-card profile-status-card" data-profile-photo="${cp.photos.indexOf(statusPhotos[0])}" aria-label="Ver status de ${esc(p.nickname)}">
+           <img src="${esc(statusPhotos[0].image)}" alt="">
+           <span class="profile-info-text"><strong>Status de 24h ⏳</strong>
+           <small>Apenas contatos · toque pra ver</small></span>
+           <span class="profile-status-eye" aria-hidden="true">👁️</span></button>
+           ${statusPhotos.length > 1 ? gridHtml(statusPhotos.slice(1)) : ''}`
+        : profileEmptyCard('⏳', 'Sem status no ar agora', isSelf
+          ? 'Toque no ➕ e poste um status de 24 horas.'
+          : 'Quando postar um status, aparece aqui pra contato.')}</section>`;
+  const photosSection = `<section class="profile-section">${sectionHead(`📷 ${isContact ? 'Fotos' : 'Fotos públicas'}`, '',
+      `${gallery.length ? `<span class="profile-section-link">${gallery.length} ${gallery.length === 1 ? 'foto' : 'fotos'} ›</span>` : ''}${isSelf ? selfEditBtn('photos', '➕', 'Adicionar foto', 'section') : ''}`)}${gallery.length
     ? gridHtml(gallery)
     : (isContact || p.isFollowing
-      ? '<p class="muted">Ainda não postou fotos na galeria. 📷</p>'
-      : '<p class="muted">👥 Siga para ver as fotos públicas dessa pessoa.</p>')}</section>`;
+      ? profileEmptyCard('📷', 'Ainda não postou fotos na galeria', isSelf
+        ? 'Toque no ➕ e poste sua primeira foto.'
+        : 'As fotos públicas aparecem aqui.')
+      : profileEmptyCard('👥', 'Fotos públicas', 'Siga para ver as fotos públicas dessa pessoa.'))}</section>`;
   const accessBanner = isSelf
     ? `<p class="profile-access-banner">🪞 Seu perfil — toque nos ✏️/➕ nas bordinhas pra editar. Seus contatos veem tudo liberado; seguidor vê só o básico com cadeado. 🔐 Seus pontos: <strong>${p.points ?? (state.me ? state.me.points || 0 : 0)}</strong> (só você vê).</p>`
     : isContact
       ? '<p class="profile-access-banner ok">✅ Contato aceito — tudo liberado: status, música, signo e fotos.</p>'
       : '<p class="profile-access-banner">👁️ Perfil público básico — seguidor vê foto, nome, nível e fotos públicas. O resto é só pra contato.</p>';
   $('contact-profile-body').innerHTML = `
+  <div class="profile-sheet ${cardFrameClass(p)}">
     <div class="contact-profile-head ${cardFrameClass(p)}">
-      <div class="profile-cover" aria-hidden="true"></div>
+      <div class="profile-cover" aria-hidden="true">${PROFILE_COVER_SVG}<span class="profile-cover-title">perfil</span></div>
       ${isSelf ? ownProfilePaletteHtml() : ''}
       <div class="profile-head-row">
         <div class="profile-avatar-wrap">
           <div class="avatar big contact-profile-avatar ${levelClass(p)}${hasStatus ? ' has-status' : ''}">${avatarHtml(p)}</div>
+          <span class="profile-flame-badge" aria-hidden="true">🔥</span>
           ${isSelf ? selfEditBtn('photo', '✏️', 'Trocar foto de exibição', 'avatar-corner') : ''}
         </div>
         <div class="profile-head-info">
@@ -4222,6 +4321,9 @@ function renderContactProfile() {
           ${p.phrase
             ? `<p class="contact-profile-phrase">💭 ${esc(p.phrase)}${isSelf ? selfEditBtn('phrase', '✏️', 'Editar frase de status') : ''}</p>`
             : (isSelf ? `<p class="contact-profile-phrase"><button type="button" class="profile-add-link" data-self-edit="phrase">➕ Adicionar frase</button></p>` : '')}
+          ${p.city
+            ? `<p class="contact-profile-city">📍 ${esc(p.city)}${isSelf ? selfEditBtn('city', '✏️', 'Editar cidade') : ''}</p>`
+            : (isSelf ? `<p class="contact-profile-city"><button type="button" class="profile-add-link" data-self-edit="city">➕ Adicionar cidade 📍</button></p>` : '')}
         </div>
       </div>
       <div class="profile-stats">
@@ -4245,8 +4347,13 @@ function renderContactProfile() {
       </div>
       ${p.online ? '' : '<p class="muted">Offline agora — a mensagem chega quando entrar. 💬</p>'}` : ''}
     </div>
-    ${isContact ? `${statusSection}${musicSection}${photosSection}` : `${photosSection}${statusSection}${musicSection}`}
-    ${zodiacSection}`;
+    <div class="profile-sections">
+    ${isContact
+      ? `${statusSection}<div class="profile-media-row">${photosSection}${musicSection}</div>`
+      : `<div class="profile-media-row">${photosSection}${musicSection}</div>${statusSection}`}
+    ${zodiacSection}
+    </div>
+  </div>`;
 }
 async function addContactFromProfile(userId, btn) {
   if (!userId) return;
@@ -4275,7 +4382,7 @@ $('contact-profile-back').addEventListener('click', closeContactProfile);
 function handleSelfEdit(action) {
   const editorTargets = {
     photo: 'profile-avatar-preview', name: 'profile-nickname',
-    phrase: 'profile-phrase', presence: 'profile-status',
+    phrase: 'profile-phrase', presence: 'profile-status', city: 'profile-city',
     signo: 'profile-birth', frame: 'card-frame-picker',
     bar: 'name-bar-picker', background: 'background-picker',
     profile: null,
