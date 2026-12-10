@@ -7,7 +7,7 @@ Nenhum asset, logo ou som da Microsoft/MSN é usado.
 
 Interface em pt-BR, pensada para celular.
 
-Este é o **pacote plano**: só 194 arquivos soltos, sem nenhuma subpasta,
+Este é o **pacote plano**: só 199 arquivos soltos, sem nenhuma subpasta,
 para subir pelo navegador do celular (o upload móvel do GitHub não
 preserva pastas).
 
@@ -19,7 +19,12 @@ preserva pastas).
 | `index.html` | Telas: aviso 18+, login, contatos, radar, vídeo |
 | `style.css` | Visual retrô + mascote megafone (SVG) |
 | `app.js` | WebRTC, chat, acessórios, sons WebAudio |
-| `sw.js` | Service worker das notificações 🔔 (sem cache; preparado p/ push) |
+| `sw.js` | Service worker: notificações 🔔 + instalável 📲 (sem cache; preparado p/ push) |
+| `manifest.webmanifest` | Manifesto do aplicativo instalável (PWA): nome, tema, ícones |
+| `icon-192.png` | Ícone do aplicativo 192×192 (ChamaNego) |
+| `icon-512.png` | Ícone do aplicativo 512×512 (ChamaNego) |
+| `icon-maskable-512.png` | Ícone maskable 512×512 (recorte redondo do Android) |
+| `apple-touch-icon.png` | Ícone 180×180 para tela inicial do iPhone |
 | `splash.webp` | Imagem da tela de entrada (ChamaNego) |
 | `sticker-oi.webp` | Figurinha do ChamaNego: Oi! |
 | `sticker-ououou.webp` | Figurinha do ChamaNego: OU OU OU! |

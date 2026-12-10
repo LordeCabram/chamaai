@@ -1,5 +1,5 @@
 'use strict';
-/* ChamaAí — service worker das notificações 🔔
+/* ChamaAí — service worker: notificações 🔔 + aplicativo instalável 📲
    Serve para mostrar notificação do sistema (principalmente no
    Android, onde só o service worker pode mostrar) e para trazer o
    app pra frente quando a pessoa toca na notificação.
@@ -43,4 +43,11 @@ self.addEventListener('notificationclick', (event) => {
     }
     if (self.clients.openWindow) await self.clients.openWindow('/');
   })());
+});
+
+// Instalável (PWA): o fetch passa direto pra rede, SEM cache —
+// requisito de instalação em navegadores mais antigos e a
+// atualização automática continua pegando sempre a versão nova.
+self.addEventListener('fetch', (event) => {
+  event.respondWith(fetch(event.request));
 });

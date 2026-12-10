@@ -4,6 +4,13 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#06333a">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ChamaAí">
 <title>ChamaAí 📣 — vídeo chat</title>
 <link rel="stylesheet" href="style.css?v=20261209c">
 </head>
@@ -16,6 +23,7 @@
     <div class="splash-actions" id="splash-actions">
       <button id="splash-login" class="splash-btn splash-btn-login" type="button">Entrar</button>
       <button id="splash-register" class="splash-btn splash-btn-register" type="button">Criar conta</button>
+      <button id="splash-install" class="splash-install hidden" type="button">📲 Instalar o aplicativo no celular</button>
     </div>
   </div>
 </section>
@@ -376,6 +384,18 @@
     </label>
     <label>O que estou ouvindo<input id="profile-nowplaying" type="text" maxlength="120" placeholder="Nome da música"></label>
     <label class="check"><input type="checkbox" id="profile-show-nowplaying"> Mostrar para meus contatos</label>
+    <h3>📲 Aplicativo no celular</h3>
+    <p class="muted">Instala o ChamaAí na tela inicial, com ícone do ChamaNego e abrindo em tela cheia, igual aplicativo. 📣</p>
+    <button id="btn-install" class="btn primary notify-btn" type="button">📲 Instalar aplicativo</button>
+    <p id="install-status" class="muted"></p>
+    <div id="install-help" class="notify-help hidden">
+      <strong>📲 Para instalar pelo navegador:</strong>
+      <ol>
+        <li>Toque nos três pontinhos ⋮ do navegador, lá em cima.</li>
+        <li>Toque em <strong>Instalar e criar atalho</strong> (ou <strong>Adicionar à tela inicial</strong>).</li>
+        <li>Confirme em <strong>Instalar</strong>. O ícone do ChamaAí aparece na tela do celular. 🎉</li>
+      </ol>
+    </div>
     <h3>🔔 Notificações</h3>
     <p class="muted">Avisa no aparelho quando chegar mensagem, chamada de vídeo, pedido de contato, chama na música ou missão completa — quando você estiver fora do ChamaAí. Funciona com o app aberto ou em segundo plano; com o navegador totalmente fechado ainda não (isso vem com o aplicativo de verdade). 📣</p>
     <button id="btn-notifications" class="btn primary notify-btn" type="button">🔔 Ativar notificações</button>

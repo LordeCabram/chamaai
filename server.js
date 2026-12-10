@@ -977,7 +977,7 @@ function sendNoCache(res, file) {
 // recarrega uma vez para pegar a versão nova (só precisa de internet).
 function frontendVersion() {
   const hash = crypto.createHash('sha256');
-  for (const file of ['index.html', 'app.js', 'style.css', 'splash.webp', 'sw.js', ...STICKERS.map((s) => s.file), ...PREMIUM_EMOJIS.map((e) => e.file)]) {
+  for (const file of ['index.html', 'app.js', 'style.css', 'splash.webp', 'sw.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', ...STICKERS.map((s) => s.file), ...PREMIUM_EMOJIS.map((e) => e.file)]) {
     try { hash.update(fs.readFileSync(path.join(__dirname, file))); } catch { /* arquivo ausente */ }
   }
   return hash.digest('hex').slice(0, 12);
@@ -997,7 +997,14 @@ app.get('/index.html', sendIndex);
 app.get('/style.css', (req, res) => sendNoCache(res, 'style.css'));
 app.get('/app.js', (req, res) => sendNoCache(res, 'app.js'));
 app.get('/splash.webp', (req, res) => sendNoCache(res, 'splash.webp'));
-app.get('/sw.js', (req, res) => sendNoCache(res, 'sw.js')); // service worker das notificações
+app.get('/sw.js', (req, res) => sendNoCache(res, 'sw.js')); // service worker (notificações + instalável)
+app.get('/manifest.webmanifest', (req, res) => { // PWA instalável 📲
+  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+  res.type('application/manifest+json').sendFile(path.join(__dirname, 'manifest.webmanifest'));
+});
+for (const icon of ['icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png']) {
+  app.get('/' + icon, (req, res) => sendNoCache(res, icon));
+}
 for (const sticker of STICKERS) {
   app.get('/' + sticker.file, (req, res) => sendNoCache(res, sticker.file));
 }

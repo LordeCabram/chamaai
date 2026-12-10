@@ -631,6 +631,77 @@ if ('serviceWorker' in navigator && navigator.serviceWorker.addEventListener) {
   });
 }
 registerServiceWorker();
+
+// ---------- Instalar aplicativo (PWA, caminho pro APK) ----------
+// O navegador oferece a instalação pelo evento beforeinstallprompt:
+// guardamos o convite e o botão do Perfil (e o da tela de entrada)
+// chamam a instalação de verdade. Sem convite, mostramos o passo a
+// passo manual. Já instalado (standalone), o botão vira ✅.
+let deferredInstallPrompt = null;
+function appInstalled() {
+  try {
+    return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)
+      || window.navigator.standalone === true;
+  } catch { return false; }
+}
+function renderInstallSetting() {
+  const btn = $('btn-install');
+  const status = $('install-status');
+  const splashBtn = $('splash-install');
+  const installed = appInstalled();
+  if (splashBtn) splashBtn.classList.toggle('hidden', installed || !deferredInstallPrompt);
+  if (!btn || !status) return;
+  btn.disabled = installed;
+  btn.classList.toggle('is-on', installed);
+  btn.classList.toggle('primary', !installed);
+  if (installed) {
+    btn.textContent = '✅ Aplicativo instalado neste aparelho';
+    status.textContent = '✅ Você já está usando o ChamaAí instalado. Quem chama, resolve! 📣';
+    const help = $('install-help');
+    if (help) help.classList.add('hidden');
+  } else if (deferredInstallPrompt) {
+    btn.textContent = '📲 Instalar aplicativo';
+    status.textContent = 'Toque para instalar na tela inicial do celular.';
+  } else {
+    btn.textContent = '📲 Instalar aplicativo';
+    status.textContent = 'Se o navegador não oferecer a instalação aqui, siga o passo a passo abaixo.';
+  }
+}
+async function onInstallButtonClick() {
+  if (appInstalled()) { renderInstallSetting(); return; }
+  if (deferredInstallPrompt) {
+    const promptEvent = deferredInstallPrompt;
+    deferredInstallPrompt = null;
+    try {
+      await promptEvent.prompt();
+      const choice = await promptEvent.userChoice;
+      if (choice && choice.outcome === 'accepted') {
+        toast('Instalando o ChamaAí… 📲');
+      } else {
+        toast('Instalação cancelada. Dá pra instalar depois no Perfil. 📣');
+      }
+    } catch { /* convite expirou: cai no passo a passo */ }
+    renderInstallSetting();
+    return;
+  }
+  const help = $('install-help');
+  if (help) {
+    help.classList.remove('hidden');
+    if (help.scrollIntoView) help.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+  toast('Segue o passo a passo pra instalar pelo navegador. 📲');
+}
+window.addEventListener('beforeinstallprompt', (ev) => {
+  ev.preventDefault(); // o convite aparece no nosso botão, na hora certa
+  deferredInstallPrompt = ev;
+  renderInstallSetting();
+});
+window.addEventListener('appinstalled', () => {
+  deferredInstallPrompt = null;
+  renderInstallSetting();
+  toast('ChamaAí instalado! 🎉 Procura o ChamaNego na tela inicial.');
+});
+renderInstallSetting();
 // Ajuste no Perfil: BOTÃO grande (não checkbox). O toque no botão é
 // o gesto que faz o navegador mostrar o pedido de permissão; com a
 // permissão já negada o navegador não pergunta de novo, então o
@@ -1086,10 +1157,13 @@ $('btn-profile').addEventListener('click', () => {
   $('profile-show-nowplaying').checked = me.showNowPlaying !== false;
   $('profile-error').classList.add('hidden');
   renderNotifySetting();
+  renderInstallSetting();
   $('profile-modal').classList.remove('hidden');
 });
 $('btn-profile-close').addEventListener('click', () => $('profile-modal').classList.add('hidden'));
 $('btn-notifications').addEventListener('click', onNotifyButtonClick);
+$('btn-install').addEventListener('click', onInstallButtonClick);
+$('splash-install').addEventListener('click', onInstallButtonClick);
 // Balãozinho do foguinho: tocar abre a conversa/pedidos do aviso.
 $('flame-alert').addEventListener('click', () => {
   const data = flameAlertData;
