@@ -3816,3 +3816,243 @@ button.profile-status-card { cursor: pointer; font: inherit; }
 .video-record-badge.hidden { display: none; }
 #video-record-preview { width: 100%; height: 100%; object-fit: cover; display: block; }
 #video-record-preview.camera-mirror { transform: scaleX(-1); }
+
+/* ===== Sala de bate-papo — design opção 2 (wilton, 2026-12-11) =====
+   Fundo escuro #12131A, roxo #7C3AED, rosa #E93D82, laranja
+   #FF7A18: bolhas arredondadas, presença e membros. Vale pra sala
+   de grupo E pra conversa normal; faixa de membros só no grupo.
+   O painel é translúcido escuro: o plano de fundo da pessoa
+   continua aparecendo em volta (nunca fundo branco). */
+:root {
+  --gr-bg: #12131a;
+  --gr-purple: #7c3aed;
+  --gr-pink: #e93d82;
+  --gr-orange: #ff7a18;
+  --gr-light: #f4f4f8;
+  --gr-grad: linear-gradient(92deg, #7c3aed, #e93d82 55%, #ff7a18);
+}
+.group-online-now { color: #4ade80; font-weight: 700; }
+.group-online-pill { color: #4ade80; font-weight: 800; }
+.group-presence {
+  position: absolute; right: 0; bottom: 0; width: 13px; height: 13px;
+  border-radius: 50%; border: 2.5px solid var(--gr-bg); background: #6b7280;
+}
+.group-presence.on { background: #22c55e; }
+
+/* Lista de grupos no mesmo visual */
+.group-person {
+  background: linear-gradient(165deg, rgba(124,58,237,.22), rgba(18,19,26,.92) 55%);
+  border: 1px solid rgba(233,61,130,.4);
+}
+.group-person .avatar {
+  border-radius: 16px; background: var(--gr-grad); color: #fff;
+}
+.group-person .avatar img { border-radius: 16px; }
+.group-person .actions .btn.primary {
+  background: var(--gr-grad); border: none; color: #fff; font-weight: 800;
+}
+
+/* Painel da sala */
+#tab-conversation.chat-room {
+  background:
+    radial-gradient(70% 40% at 90% 0%, rgba(255,122,24,.16), transparent 60%),
+    radial-gradient(70% 45% at 0% 100%, rgba(124,58,237,.2), transparent 62%),
+    rgba(18,19,26,.94);
+  border: 1px solid rgba(124,58,237,.45);
+  color: var(--gr-light);
+}
+#tab-conversation.chat-room .dm-head { gap: 8px; margin-bottom: 6px; }
+#tab-conversation.chat-room #dm-back,
+#tab-conversation.chat-room #dm-group-video,
+#tab-conversation.chat-room #dm-group-info {
+  background: none; border: none; box-shadow: none; color: var(--gr-light);
+  font-size: 26px; line-height: 1; padding: 4px 8px; flex: none;
+}
+#tab-conversation.chat-room #dm-group-video { font-size: 20px; }
+#tab-conversation.chat-room #dm-avatar {
+  width: 46px; height: 46px; flex: none; font-size: 24px;
+}
+#tab-conversation.group-room #dm-avatar {
+  border-radius: 14px; background: var(--gr-grad); color: #fff;
+}
+#tab-conversation.group-room #dm-avatar img { border-radius: 14px; }
+#tab-conversation.chat-room .dm-head .name { font-size: 17px; color: #fff; }
+#tab-conversation.chat-room .dm-head .sub { color: #a7a9bb; font-size: 12.5px; }
+#tab-conversation.chat-room #dm-dot { display: none; }
+#tab-conversation.chat-room #dm-note { display: none; }
+
+/* Faixa de membros com presença (só grupo) */
+.group-room-strip {
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 2px 10px; overflow-x: auto; scrollbar-width: none;
+}
+.group-room-strip.hidden { display: none !important; }
+.group-strip-member {
+  position: relative; flex: none; background: none; border: none;
+  padding: 0; cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.group-strip-member .avatar { width: 46px; height: 46px; font-size: 22px; display: flex; }
+.group-strip-more {
+  flex: none; width: 46px; height: 46px; border-radius: 50%; cursor: pointer;
+  background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.18);
+  color: var(--gr-light); font: inherit; font-weight: 800; font-size: 14px;
+}
+.group-strip-all {
+  flex: none; margin-left: auto; background: none; border: none; cursor: pointer;
+  color: #a7a9bb; font: inherit; font-size: 13.5px; font-weight: 700; padding: 6px 2px;
+}
+
+/* Bolhas */
+#tab-conversation.chat-room #dm-box {
+  background: transparent; border: none; border-radius: 0;
+  height: 50dvh; padding: 6px 2px; gap: 10px;
+}
+#tab-conversation.chat-room .msg-day {
+  align-self: center; flex: none; padding: 3px 14px; border-radius: 999px;
+  background: rgba(255,255,255,.09); color: #c9cbd8;
+  font-size: 12px; font-weight: 700;
+}
+#tab-conversation.chat-room .msg.chat-msg {
+  position: relative; border-radius: 20px; padding: 10px 14px;
+  font-size: 15px; line-height: 1.4; box-shadow: 0 4px 14px rgba(0,0,0,.35);
+}
+#tab-conversation.chat-room .msg.chat-msg.them {
+  align-self: flex-start; max-width: 76%; margin-left: 48px;
+  background: #23242f; border: 1px solid rgba(255,255,255,.07);
+  border-bottom-left-radius: 6px; color: var(--gr-light);
+}
+#tab-conversation.chat-room .msg.chat-msg.me {
+  align-self: flex-end; max-width: 82%;
+  background: var(--gr-grad); border: none;
+  border-bottom-right-radius: 6px; color: #fff;
+}
+#tab-conversation.chat-room .msg-sender {
+  display: flex; align-items: baseline; gap: 7px; margin-bottom: 3px;
+  font-size: 13px; font-weight: 800;
+}
+#tab-conversation.chat-room .msg-avatar {
+  position: absolute; left: -48px; top: 0;
+  width: 38px; height: 38px; font-size: 18px; flex: none;
+}
+#tab-conversation.chat-room .msg-sender-time {
+  font-size: 11px; font-weight: 600; color: #8b8da3;
+}
+#tab-conversation.chat-room .msg.chat-msg.them:not(.sticker-msg):not(.premium-emoji-msg):not(.wink-msg) .time { display: none; }
+#tab-conversation.chat-room .msg.chat-msg.me .time {
+  display: inline-block; margin: 0 0 0 10px; float: right;
+  color: rgba(255,255,255,.88); font-size: 11px;
+}
+#tab-conversation.chat-room .msg.chat-msg.me .read-status { color: #fff; }
+#tab-conversation.chat-room .msg.chat-msg.them .time { color: #8b8da3; }
+#tab-conversation.chat-room .msg.sticker-msg,
+#tab-conversation.chat-room .msg.premium-emoji-msg {
+  background: none; border: none; box-shadow: none; padding: 2px;
+}
+#tab-conversation.chat-room .msg.chat-msg.wink-msg {
+  background: linear-gradient(165deg, rgba(124,58,237,.35), rgba(35,36,47,.95));
+  border: 1px solid rgba(233,61,130,.5); color: #ffe9f3;
+}
+#tab-conversation.chat-room .msg.system {
+  background: rgba(255,255,255,.09); border: 1px solid rgba(255,255,255,.14);
+  color: #c9cbd8; border-radius: 999px;
+}
+
+/* Reações rápidas + campo de mensagem em pílula */
+.group-quick {
+  display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 8px;
+  scrollbar-width: none;
+}
+.group-quick.hidden { display: none !important; }
+.group-quick button {
+  flex: none; cursor: pointer; font: inherit; font-size: 13.5px; font-weight: 700;
+  color: var(--gr-light); background: rgba(255,255,255,.07);
+  border: 1px solid rgba(255,255,255,.16); border-radius: 999px; padding: 7px 14px;
+  -webkit-tap-highlight-color: transparent;
+}
+.group-quick button:active { background: rgba(233,61,130,.35); }
+.group-quick button:disabled { opacity: .5; }
+#tab-conversation.chat-room #dm-form {
+  background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.14);
+  border-radius: 999px; padding: 4px; margin: 0; gap: 4px;
+}
+#tab-conversation.chat-room #dm-emoji-btn {
+  width: 42px; height: 42px; background: none; border: none; box-shadow: none;
+}
+#tab-conversation.chat-room #dm-input {
+  flex: 1; min-width: 0; background: transparent; border: none; margin: 0;
+  color: var(--gr-light); padding: 10px 4px;
+}
+#tab-conversation.chat-room #dm-input::placeholder { color: #8b8da3; }
+#tab-conversation.chat-room #dm-input:focus { outline: none; }
+#tab-conversation.chat-room #dm-send {
+  flex: none; width: 44px; height: 44px; padding: 0; border-radius: 50%;
+  background: var(--gr-grad); border: none; color: #fff;
+  font-size: 18px; font-weight: 900; box-shadow: 0 6px 16px rgba(233,61,130,.45);
+}
+#tab-conversation.chat-room #dm-picker {
+  background: rgba(24,25,36,.97); border: 1px solid rgba(124,58,237,.45);
+  border-radius: 18px; color: var(--gr-light);
+}
+#tab-conversation.chat-room #dm-sticker-grid button {
+  background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.14);
+}
+
+/* Membros do grupo + criar grupo (opção 2) */
+#group-info .card, #group-create .card {
+  background:
+    radial-gradient(80% 35% at 90% 0%, rgba(255,122,24,.14), transparent 60%),
+    linear-gradient(170deg, #1a1b26, var(--gr-bg) 60%);
+  border: 1px solid rgba(124,58,237,.5); color: var(--gr-light);
+}
+#group-info h2, #group-info h3, #group-create h2, #group-create h3 { color: #fff; }
+#group-info .muted, #group-create .muted { color: #a7a9bb; }
+.group-info-head { text-align: center; margin-bottom: 6px; }
+.group-info-avatar {
+  margin: 0 auto; border-radius: 20px; background: var(--gr-grad); color: #fff;
+}
+.group-info-avatar img { border-radius: 20px; }
+.group-info-name { font-size: 20px; font-weight: 900; color: #fff; margin-top: 8px; }
+.group-info-head .sub { color: #a7a9bb; font-size: 13px; }
+.group-members-head {
+  display: flex; align-items: baseline; justify-content: space-between;
+}
+.group-members-head h3 { margin-bottom: 8px; }
+.group-members-total { color: #a7a9bb; font-weight: 800; }
+.group-members-tabs {
+  display: flex; gap: 8px; margin-bottom: 10px;
+}
+.group-members-tabs button {
+  flex: 1; cursor: pointer; font: inherit; font-weight: 800; font-size: 14px;
+  padding: 10px; border-radius: 999px; color: #c9cbd8;
+  background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.14);
+  -webkit-tap-highlight-color: transparent;
+}
+.group-members-tabs button.active {
+  background: var(--gr-grad); border: none; color: #fff;
+}
+.group-members-list { list-style: none; margin: 0; padding: 0; }
+.group-member-row {
+  display: flex; align-items: center; gap: 12px; padding: 8px 4px;
+  background: none; border: none; box-shadow: none; border-radius: 0;
+}
+.group-member-avatar-wrap { position: relative; flex: none; }
+.group-member-avatar-wrap .avatar { width: 50px; height: 50px; font-size: 24px; }
+.group-member-row .info { flex: 1; min-width: 0; }
+.group-member-row .name { color: #fff; font-weight: 800; font-size: 15.5px; }
+.group-member-row .sub { color: #8b8da3; font-size: 12.5px; }
+.group-invite-btn {
+  width: 100%; margin: 12px 0 4px; padding: 14px; border: none; color: #fff;
+  background: var(--gr-grad); font-weight: 900; font-size: 16px;
+  box-shadow: 0 8px 20px rgba(233,61,130,.4);
+}
+#group-create-avatar {
+  border-radius: 20px; background: var(--gr-grad); color: #fff; margin: 0 auto;
+}
+#group-create-avatar img { border-radius: 20px; }
+#btn-group-create {
+  background: var(--gr-grad); border: none; color: #fff; font-weight: 900;
+}
+#group-info input[type="text"], #group-create input[type="text"] {
+  background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.16);
+  color: var(--gr-light);
+}

@@ -5952,17 +5952,63 @@ function dmTime(iso) {
     d.getFullYear() === hoje.getFullYear();
   return mesmoDia ? hora : `${d.toLocaleDateString('pt-BR')} ${hora}`;
 }
+// Cor do nome de quem mandou no grupo (opção 2): cada pessoa ganha
+// uma cor da paleta, sempre a mesma pra ela (pelo id).
+const GROUP_NAME_COLORS = ['#ff7eb6', '#7dd3fc', '#fbbf24', '#a78bfa', '#4ade80', '#fb923c', '#f472b6', '#38bdf8'];
+function groupNameColor(user) {
+  const key = String((user && (user.id || user.nickname)) || '');
+  let h = 0;
+  for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) >>> 0;
+  return GROUP_NAME_COLORS[h % GROUP_NAME_COLORS.length];
+}
+// Divisor "Hoje / Ontem / data" da sala de grupo (opção 2).
+function groupDayLabel(iso) {
+  const d = new Date(iso);
+  if (isNaN(d)) return '';
+  const hoje = new Date();
+  const ontem = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() - 1);
+  const mesmoDia = (a, b) => a.getDate() === b.getDate() && a.getMonth() === b.getMonth()
+    && a.getFullYear() === b.getFullYear();
+  if (mesmoDia(d, hoje)) return 'Hoje';
+  if (mesmoDia(d, ontem)) return 'Ontem';
+  return d.toLocaleDateString('pt-BR');
+}
 function addDmMsg(m) {
   if (document.querySelector(`#dm-box [data-msg-id="${m.id}"]`)) return; // sem duplicar
   const mine = state.me && m.fromId === state.me.id;
+  // Sala opção 2 (grupo e conversa normal): divisor de dia.
+  {
+    const day = groupDayLabel(m.createdAt);
+    const box = $('dm-box');
+    if (day && box.dataset.lastDay !== day) {
+      box.dataset.lastDay = day;
+      const sep = document.createElement('div');
+      sep.className = 'msg-day';
+      sep.textContent = day;
+      box.appendChild(sep);
+    }
+  }
   const div = document.createElement('div');
-  div.className = 'msg ' + (mine ? 'me' : 'them');
+  div.className = 'msg ' + (mine ? 'me' : 'them') + ' chat-msg';
   div.dataset.msgId = m.id;
-  const status = mine && !m.groupId
-    ? ` <span class="read-status">${m.read ? '✓✓ lida' : '✓ enviada'}</span>` : '';
-  // No grupo, quem mandou aparece com foto e nome (regra do wilton).
+  // DM: ✓ enviada / ✓✓ lida. Grupo: só ✓ (chegou no servidor) —
+  // sem inventar "lida" que o grupo não confirma por membro.
+  const status = mine
+    ? (m.groupId
+      ? ' <span class="read-status">✓</span>'
+      : ` <span class="read-status">${m.read ? '✓✓ lida' : '✓ enviada'}</span>`)
+    : '';
+  // No grupo, quem mandou aparece com foto e nome (regra do wilton);
+  // na sala opção 2 a foto fica ao lado da bolha e o nome é colorido.
+  const dmPeer = !m.groupId && !mine && state.openConversation
+    && state.openConversation.id === m.fromId ? state.openConversation : null;
   const senderHead = m.groupId && !mine && m.from
-    ? `<span class="msg-sender"><span class="avatar mini ${levelClass(m.from)}">${avatarHtml(m.from)}</span>${nameHtml(m.from)}</span>` : '';
+    ? `<span class="msg-sender"><span class="avatar msg-avatar ${levelClass(m.from)}">${avatarHtml(m.from)}</span>` +
+      `<span class="msg-sender-name" style="color:${groupNameColor(m.from)}">${nameHtml(m.from)}</span>` +
+      `<span class="msg-sender-time">${esc(dmTime(m.createdAt))}</span></span>`
+    : (dmPeer
+      ? `<span class="msg-sender dm-sender"><span class="avatar msg-avatar ${levelClass(dmPeer)}">${avatarHtml(dmPeer)}</span></span>`
+      : '');
   const sticker = m.type === 'sticker' ? stickerById(m.sticker) : null;
   const wink = m.type === 'wink' ? winkById(m.wink) : null;
   const premiumEmoji = m.type === 'premium-emoji' ? premiumEmojiById(m.premiumEmoji) : null;
@@ -6005,6 +6051,7 @@ async function markConversationRead(userId) {
 }
 function renderDmHead(contact) {
   if (!contact) return;
+  setGroupRoomMode(false); // conversa normal: mesmo design, sem faixa de membros
   $('dm-group-video').classList.add('hidden');
   $('dm-group-info').classList.add('hidden');
   $('dm-note').textContent = 'Mensagem normal, sem videochamada: se a pessoa estiver offline, ela vê quando entrar. 💬';
@@ -6012,8 +6059,8 @@ function renderDmHead(contact) {
   $('dm-name').innerHTML = nameHtml(contact) +
     ` <span class="flame-count" data-flame-count="${contact.id}">🔥 ${contact.flames || 0}</span>`;
   $('dm-dot').className = 'dot ' + (contact.status || 'offline');
-  $('dm-status').textContent = contact.online
-    ? statusLabel(contact.status)
+  $('dm-status').innerHTML = contact.online
+    ? `<span class="group-online-now">● ${esc(statusLabel(contact.status))} agora</span>`
     : 'Offline — a pessoa vê a mensagem quando entrar';
   const np = $('dm-nowplaying');
   if (contact.nowPlaying) {
@@ -6031,6 +6078,7 @@ async function openConversation(userId) {
   state.openConversation = contact;
   renderDmHead(contact);
   $('dm-box').innerHTML = '<div class="msg system">Carregando conversa…</div>';
+  delete $('dm-box').dataset.lastDay;
   switchTab('conversation');
   state.openConversation = contact; // switchTab limpa ao sair; aqui estamos entrando
   try {
@@ -6346,7 +6394,7 @@ function renderGroups() {
       <div class="info clickable" data-group-open="${g.id}">
         <div class="name">👥 ${esc(g.name)}${g.isAdmin ? ' <span class="level-chip lvl-4">👑 admin</span>' : ''}</div>
         <div class="sub">${esc(groupSubText(g))}</div>
-        <div class="sub">${g.memberCount} ${g.memberCount === 1 ? 'membro' : 'membros'} · ${g.onlineCount} online</div>
+        <div class="sub">${g.memberCount} ${g.memberCount === 1 ? 'membro' : 'membros'} · <span class="group-online-pill">● ${g.onlineCount} online</span></div>
       </div>
       <div class="actions compact">
         <button class="btn small primary" data-group-open="${g.id}">💬 Abrir${g.unreadCount ? ` <span class="badge">${g.unreadCount > 99 ? '99+' : g.unreadCount}</span>` : ''}</button>
@@ -6374,18 +6422,85 @@ async function loadGroups() {
     }
   } catch { /* grupos são bônus na lista: se falhar, tenta na próxima */ }
 }
+// Sala de bate-papo no design opção 2 (wilton, 2026-12-11): fundo
+// escuro, bolhas arredondadas e presença — vale pro grupo E pra
+// conversa normal. A faixa de membros é só do grupo.
+function setGroupRoomMode(isGroup) {
+  const tab = $('tab-conversation');
+  if (tab) {
+    tab.classList.add('chat-room');
+    tab.classList.toggle('group-room', !!isGroup);
+  }
+  const strip = $('group-room-strip');
+  if (strip) strip.classList.toggle('hidden', !isGroup);
+  const quick = $('group-quick');
+  if (quick) quick.classList.remove('hidden');
+  const back = $('dm-back');
+  if (back) {
+    back.textContent = '‹';
+    back.setAttribute('aria-label', isGroup ? 'Voltar do grupo' : 'Voltar da conversa');
+  }
+  const send = $('dm-send');
+  if (send) {
+    send.textContent = '➤';
+    send.setAttribute('aria-label', 'Enviar mensagem');
+  }
+  const info = $('dm-group-info');
+  if (info) info.textContent = '⋮';
+}
+// Faixa de membros da sala: fotos com bolinha de presença, +N e
+// "Ver todos" (abre Membros). Online primeiro; dados reais do grupo.
+function renderGroupStrip(g) {
+  const strip = $('group-room-strip');
+  if (!strip || !g) return;
+  const members = [...(g.members || [])]
+    .sort((a, b) => Number(!!b.online) - Number(!!a.online));
+  if (!members.length) { strip.innerHTML = ''; return; }
+  const shown = members.slice(0, 4);
+  const rest = members.length - shown.length;
+  strip.innerHTML = shown.map((m) =>
+    `<button type="button" class="group-strip-member" data-group-members ` +
+    `aria-label="Membros do grupo — ${esc(m.nickname)} ${m.online ? 'online' : 'offline'}">` +
+    `<span class="avatar ${levelClass(m)}">${avatarHtml(m)}</span>` +
+    `<span class="group-presence ${m.online ? 'on' : 'off'}" aria-hidden="true"></span></button>`).join('')
+    + (rest > 0 ? `<button type="button" class="group-strip-more" data-group-members aria-label="Ver todos os membros">+${rest}</button>` : '')
+    + '<button type="button" class="group-strip-all" data-group-members>Ver todos ›</button>';
+}
 function renderGroupHead(g) {
   if (!g) return;
+  setGroupRoomMode(true);
   paintGroupAvatar($('dm-avatar'), g);
-  $('dm-name').textContent = '👥 ' + g.name;
+  $('dm-name').textContent = g.name + ' 🔥';
   $('dm-dot').className = 'dot ' + (g.onlineCount > 1 ? 'online' : 'offline');
-  $('dm-status').textContent = `${g.memberCount} ${g.memberCount === 1 ? 'membro' : 'membros'} · ${g.onlineCount} online`;
+  $('dm-status').innerHTML = `<span class="group-online-now">● ${g.onlineCount} online agora</span>` +
+    ` · ${g.memberCount} ${g.memberCount === 1 ? 'membro' : 'membros'}`;
   $('dm-nowplaying').classList.add('hidden');
   $('dm-flame').classList.add('hidden');
   $('dm-group-video').classList.remove('hidden');
   $('dm-group-info').classList.remove('hidden');
   $('dm-note').textContent = 'Grupo 👥: quem está offline vê as mensagens quando entrar.';
+  renderGroupStrip(g);
 }
+// Faixa de membros / Ver todos abre a tela de Membros do grupo.
+$('group-room-strip').addEventListener('click', (e) => {
+  if (e.target.closest('[data-group-members]')) openGroupInfo();
+});
+// Reações rápidas da sala (opção 2, grupo e DM): manda a frase na
+// hora pelo mesmo caminho da mensagem; "+" abre o painel 😀.
+$('group-quick').addEventListener('click', async (e) => {
+  if (e.target.closest('#group-quick-more')) { $('dm-emoji-btn').click(); return; }
+  const btn = e.target.closest('[data-group-quick]');
+  if (!btn || btn.disabled || !chatOpen()) return;
+  btn.disabled = true;
+  try {
+    const data = await sendChatMessage({ text: btn.dataset.groupQuick });
+    const empty = $('dm-box').querySelector('.msg.system');
+    if (empty) empty.remove();
+    addDmMsg(data.message);
+    loadMissions();
+  } catch (ex) { toast(ex.message); }
+  btn.disabled = false;
+});
 async function markGroupRead(groupId) {
   try { await api(`/api/groups/${groupId}/read`, { method: 'POST', body: {} }); } catch { /* segue */ }
 }
@@ -6396,6 +6511,7 @@ async function openGroup(groupId) {
   state.openGroup = known;
   renderGroupHead(known);
   $('dm-box').innerHTML = '<div class="msg system">Carregando grupo…</div>';
+  delete $('dm-box').dataset.lastDay;
   switchTab('conversation');
   state.openGroup = known; // switchTab limpa ao sair; aqui estamos entrando
   try {
@@ -6525,24 +6641,67 @@ async function openGroupInfo() {
     }
   }
 }
+let groupInfoTab = 'online'; // aba da tela Membros: 'online' | 'todos'
+function groupMembersSorted(g) {
+  const meId = state.me && state.me.id;
+  return [...(g.members || [])].sort((a, b) =>
+    Number(b.id === meId) - Number(a.id === meId)
+    || Number(!!b.online) - Number(!!a.online)
+    || String(a.nickname || '').localeCompare(String(b.nickname || ''), 'pt-BR'));
+}
+function renderGroupMembersList() {
+  const g = state.openGroup;
+  const list = $('group-members-list');
+  if (!g || !list) return;
+  const meId = state.me && state.me.id;
+  const all = groupMembersSorted(g);
+  const shown = groupInfoTab === 'online' ? all.filter((m) => m.online) : all;
+  document.querySelectorAll('[data-group-members-tab]').forEach((b) => {
+    const active = b.dataset.groupMembersTab === groupInfoTab;
+    b.classList.toggle('active', active);
+    b.setAttribute('aria-pressed', active ? 'true' : 'false');
+  });
+  list.innerHTML = shown.length ? shown.map((m) => `
+      <li class="person group-member-row">
+        <div class="group-member-avatar-wrap">
+          <div class="avatar ${levelClass(m)}">${avatarHtml(m)}</div>
+          <span class="group-presence ${m.online ? 'on' : 'off'}" aria-hidden="true"></span>
+        </div>
+        <div class="info">
+          <div class="name">${m.id === meId ? 'Você' : nameHtml(m)}${m.isAdmin ? ' <span class="level-chip lvl-4">👑 admin</span>' : ''}</div>
+          <div class="sub ${m.online ? 'group-online-now' : ''}">${m.online ? '● Online agora' : esc(statusLabel(m.status))}</div>
+        </div>
+        <div class="actions compact">${g.isAdmin && m.id !== meId
+          ? `<button class="btn small danger" data-group-remove="${m.id}">Remover</button>` : ''}</div>
+      </li>`).join('')
+    : '<li class="muted">Ninguém online agora. Toque em Todos pra ver todo mundo. 👥</li>';
+}
 function renderGroupInfo() {
   const g = state.openGroup;
   if (!g) return;
-  const meId = state.me && state.me.id;
   const memberIds = new Set((g.members || []).map((m) => m.id));
   const addable = state.contacts.filter((p) => !memberIds.has(p.id));
   $('group-info-body').innerHTML = `
-    <div class="contact-profile-head">
-      <div class="avatar big contact-profile-avatar">${groupAvatarHtml(g)}</div>
-      <div class="contact-profile-name">👥 ${esc(g.name)}</div>
-      <div class="sub">${g.memberCount} ${g.memberCount === 1 ? 'membro' : 'membros'} · ${g.onlineCount} online</div>
+    <div class="group-info-head">
+      <div class="avatar big group-info-avatar">${groupAvatarHtml(g)}</div>
+      <div class="group-info-name">${esc(g.name)} 🔥</div>
+      <div class="sub"><span class="group-online-now">● ${g.onlineCount} online agora</span> · ${g.memberCount} ${g.memberCount === 1 ? 'membro' : 'membros'}</div>
     </div>
+    <div class="group-members-head">
+      <h3>Membros</h3><span class="group-members-total">${g.memberCount}</span>
+    </div>
+    <div class="group-members-tabs" role="group" aria-label="Filtrar membros">
+      <button type="button" data-group-members-tab="online" aria-pressed="true">Online • ${g.onlineCount}</button>
+      <button type="button" data-group-members-tab="todos" aria-pressed="false">Todos</button>
+    </div>
+    <ul id="group-members-list" class="people group-members-list"></ul>
+    <button id="btn-group-invite" class="btn group-invite-btn" type="button">➕ Convidar pessoas</button>
     ${g.isAdmin ? `
     <h3>⚙️ Admin do grupo</h3>
     <label>Nome do grupo<input id="group-info-name" type="text" maxlength="60" value="${esc(g.name)}"></label>
     <label>Emoji do grupo<input id="group-info-emoji" type="text" maxlength="8" value="${esc(g.emoji || '👥')}"></label>
     <button id="btn-group-rename" class="btn primary" type="button">Salvar nome/emoji</button>
-    <h3>➕ Adicionar membros</h3>
+    <h3 id="group-add-title">➕ Adicionar membros</h3>
     <div class="group-member-picker">${addable.length ? addable.map((p) => `
       <label class="check group-member-check">
         <input type="checkbox" data-group-add="${p.id}">
@@ -6552,17 +6711,6 @@ function renderGroupInfo() {
       : '<p class="muted">Todos os seus contatos aceitos já estão no grupo.</p>'}</div>
     ${addable.length ? '<button id="btn-group-add" class="btn primary" type="button">Adicionar ao grupo</button>' : ''}
     ` : ''}
-    <h3>👥 Membros</h3>
-    <ul class="people">${(g.members || []).map((m) => `
-      <li class="person">
-        <div class="avatar ${levelClass(m)}">${avatarHtml(m)}</div>
-        <div class="info">
-          <div class="name"><span class="dot ${esc(m.status)}"></span>${nameHtml(m)}${m.isAdmin ? ' <span class="level-chip lvl-4">👑 admin</span>' : ''}${m.id === meId ? ' <span class="muted">(você)</span>' : ''}</div>
-          <div class="sub">${esc(statusLabel(m.status))}</div>
-        </div>
-        <div class="actions compact">${g.isAdmin && m.id !== meId
-          ? `<button class="btn small danger" data-group-remove="${m.id}">Remover</button>` : ''}</div>
-      </li>`).join('')}</ul>
     <div class="row wrap">
       <button id="btn-group-video-info" class="btn" type="button">🎥 Vídeo em grupo (em breve)</button>
       <button id="btn-group-leave" class="btn danger" type="button">🚪 Sair do grupo</button>
@@ -6596,17 +6744,17 @@ function renderGroupInfo() {
       toast('Membro adicionado ao grupo! 👥');
     } catch (ex) { toast(ex.message); }
   });
-  $('group-info-body').querySelectorAll('[data-group-remove]').forEach((btn) =>
-    btn.addEventListener('click', async () => {
-      try {
-        const data = await api(`/api/groups/${g.id}/members/${btn.dataset.groupRemove}`, { method: 'DELETE' });
-        if (data.group) state.openGroup = data.group;
-        renderGroupHead(state.openGroup);
-        renderGroupInfo();
-        loadGroups();
-        toast('Membro removido do grupo.');
-      } catch (ex) { toast(ex.message); }
+  renderGroupMembersList();
+  $('group-info-body').querySelectorAll('[data-group-members-tab]').forEach((btn) =>
+    btn.addEventListener('click', () => {
+      groupInfoTab = btn.dataset.groupMembersTab;
+      renderGroupMembersList();
     }));
+  $('btn-group-invite').addEventListener('click', () => {
+    const addTitle = $('group-add-title');
+    if (addTitle) addTitle.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    else toast('Só o admin do grupo pode adicionar membros. 👑');
+  });
   $('btn-group-video-info').addEventListener('click', () =>
     toast('🎥 Chamada de vídeo em grupo em breve! Por enquanto, o grupo é de conversa. 👥'));
   $('btn-group-leave').addEventListener('click', async (e) => {
@@ -6641,6 +6789,19 @@ function renderGroupInfo() {
     } catch (ex) { toast(ex.message); }
   });
 }
+$('group-info-body').addEventListener('click', async (e) => {
+  const btn = e.target.closest('[data-group-remove]');
+  const g = state.openGroup;
+  if (!btn || !g) return;
+  try {
+    const data = await api(`/api/groups/${g.id}/members/${btn.dataset.groupRemove}`, { method: 'DELETE' });
+    if (data.group) state.openGroup = data.group;
+    renderGroupHead(state.openGroup);
+    renderGroupInfo();
+    loadGroups();
+    toast('Membro removido do grupo.');
+  } catch (ex) { toast(ex.message); }
+});
 $('group-info-back').addEventListener('click', () =>
   navBackOr(() => $('group-info').classList.add('hidden'),
     (cur, prev) => cur.layers.includes('group-info') && !prev.layers.includes('group-info')));

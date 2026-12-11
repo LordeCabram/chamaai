@@ -216,6 +216,9 @@
       <button id="dm-group-video" class="btn small hidden" type="button" aria-label="Chamada de vídeo em grupo (em breve)">🎥</button>
       <button id="dm-group-info" class="btn small hidden" type="button" aria-label="Informações e membros do grupo">⚙️ Grupo</button>
     </div>
+    <!-- Sala de grupo (design opção 2, wilton 2026-12-11): membros
+         com presença; só aparece dentro de grupo, nunca na DM. -->
+    <div id="group-room-strip" class="group-room-strip hidden" aria-label="Membros do grupo"></div>
     <div id="dm-box"></div>
     <p id="dm-note" class="muted">Mensagem normal, sem videochamada: se a pessoa estiver offline, ela vê quando entrar. 💬</p>
     <div id="dm-picker" class="hidden">
@@ -247,10 +250,18 @@
         <div id="dm-premium-grid" aria-label="Emojis Premium animados"></div>
       </div>
     </div>
+    <!-- Reações rápidas da sala de grupo (opção 2): tocam e mandam
+         a frase na hora, pelo mesmo caminho da mensagem normal. -->
+    <div id="group-quick" class="group-quick hidden" aria-label="Reações rápidas do grupo">
+      <button type="button" data-group-quick="🔥 Demais">🔥 Demais</button>
+      <button type="button" data-group-quick="😂 Kkkk">😂 Kkkk</button>
+      <button type="button" data-group-quick="❤️ Amei">❤️ Amei</button>
+      <button type="button" id="group-quick-more" aria-label="Mais emojis, figurinhas e winks">+</button>
+    </div>
     <form id="dm-form" class="row">
       <button id="dm-emoji-btn" class="btn dm-emoji-btn" type="button" aria-label="Emojis, figurinhas, winks e emojis premium" aria-expanded="false">😀</button>
       <input id="dm-input" type="text" maxlength="2000" placeholder="Digite sua mensagem…" autocomplete="off" enterkeyhint="send">
-      <button class="btn primary" type="submit">Enviar</button>
+      <button id="dm-send" class="btn primary" type="submit">Enviar</button>
     </form>
   </div>
 
