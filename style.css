@@ -62,18 +62,35 @@ body {
   border: 2px solid #e6a800;
 }
 
-/* Aviso discreto de instalação na tela de entrada (só aparece
-   quando o navegador oferece instalar e ainda não está instalado). */
+/* Barra de baixar aplicativo embaixo da tela de entrada, no
+   verde-azulado oficial (sem fundo branco). Some quando o app já
+   está instalado neste aparelho. */
 .splash-install {
-  position: absolute; left: 50%; top: 95.2%; transform: translateX(-50%);
+  position: absolute; left: 0; right: 0; bottom: 0; width: 100%;
   appearance: none; cursor: pointer; white-space: nowrap;
-  padding: 7px 16px; border-radius: 999px;
-  background: rgba(6,51,58,.85); color: #d9fff5;
-  border: 1.5px solid rgba(94,234,212,.8);
-  font-size: clamp(13px, 3.8vw, 16px); font-weight: 700;
-  box-shadow: 0 4px 14px rgba(0,0,0,.4);
+  padding: 11px 16px calc(11px + env(safe-area-inset-bottom));
+  background: linear-gradient(180deg, rgba(10,69,76,.97), rgba(4,38,43,.99));
+  color: #d9fff5;
+  border: none; border-top: 1.5px solid rgba(94,234,212,.8);
+  border-radius: 0;
+  font-size: clamp(16px, 4.6vw, 20px); font-weight: 800; letter-spacing: .3px;
+  box-shadow: 0 -6px 18px rgba(0,0,0,.45);
 }
-.splash-install:active { transform: translateX(-50%) scale(.97); }
+.splash-install:active { filter: brightness(1.25); }
+/* Orientação de instalação (sem convite do navegador / iPhone),
+   cartão escuro acima da barra, no mesmo design oficial. */
+.splash-install-help {
+  position: absolute; left: 50%; bottom: calc(58px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  width: min(92%, 430px);
+  background: linear-gradient(165deg, rgba(16,74,79,.97), rgba(6,38,43,.98));
+  color: #eafff8;
+  border: 1px solid rgba(94,234,212,.7); border-radius: 16px;
+  padding: 14px 16px;
+  font-size: clamp(14px, 4vw, 16px); line-height: 1.45;
+  box-shadow: 0 10px 30px rgba(0,0,0,.5);
+}
+.splash-install-help p { margin: 8px 0 0; }
 #install-status { min-height: 1.2em; }
 .screen { max-width: 560px; margin: 0 auto; padding: 16px 12px 40px; }
 .card {

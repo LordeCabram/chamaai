@@ -2031,9 +2031,12 @@ registerServiceWorker();
 
 // ---------- Instalar aplicativo (PWA, caminho pro APK) ----------
 // O navegador oferece a instalação pelo evento beforeinstallprompt:
-// guardamos o convite e o botão do Perfil (e o da tela de entrada)
-// chamam a instalação de verdade. Sem convite, mostramos o passo a
-// passo manual. Já instalado (standalone), o botão vira ✅.
+// guardamos o convite e o botão do Perfil (e a barra 📲 Baixar
+// aplicativo embaixo da tela de entrada) chamam a instalação de
+// verdade. A barra da entrada fica sempre visível até instalar;
+// sem convite (ex.: iPhone), ela abre a orientação de Adicionar
+// à Tela de Início. Já instalado (standalone), a barra some e o
+// botão do Perfil vira ✅.
 let deferredInstallPrompt = null;
 function appInstalled() {
   try {
@@ -2046,7 +2049,9 @@ function renderInstallSetting() {
   const status = $('install-status');
   const splashBtn = $('splash-install');
   const installed = appInstalled();
-  if (splashBtn) splashBtn.classList.toggle('hidden', installed || !deferredInstallPrompt);
+  if (splashBtn) splashBtn.classList.toggle('hidden', installed);
+  const splashHelp = $('splash-install-help');
+  if (splashHelp && installed) splashHelp.classList.add('hidden');
   if (!btn || !status) return;
   btn.disabled = installed;
   btn.classList.toggle('is-on', installed);
@@ -2064,7 +2069,7 @@ function renderInstallSetting() {
     status.textContent = 'Se o navegador não oferecer a instalação aqui, siga o passo a passo abaixo.';
   }
 }
-async function onInstallButtonClick() {
+async function onInstallButtonClick(fromSplash) {
   if (appInstalled()) { renderInstallSetting(); return; }
   if (deferredInstallPrompt) {
     const promptEvent = deferredInstallPrompt;
@@ -2079,6 +2084,14 @@ async function onInstallButtonClick() {
       }
     } catch { /* convite expirou: cai no passo a passo */ }
     renderInstallSetting();
+    return;
+  }
+  if (fromSplash) {
+    // Barra da entrada sem convite do navegador (ex.: iPhone):
+    // orienta a Adicionar à Tela de Início ali mesmo na entrada.
+    const splashHelp = $('splash-install-help');
+    if (splashHelp) splashHelp.classList.toggle('hidden');
+    toast('Segue a orientação pra baixar pelo navegador. 📲');
     return;
   }
   const help = $('install-help');
@@ -3228,8 +3241,8 @@ $('zodiac-gift-keep').addEventListener('click', () =>
   navBackOr(() => $('zodiac-gift').classList.add('hidden'),
     (cur, prev) => cur.layers.includes('zodiac-gift') && !prev.layers.includes('zodiac-gift')));
 $('btn-notifications').addEventListener('click', onNotifyButtonClick);
-$('btn-install').addEventListener('click', onInstallButtonClick);
-$('splash-install').addEventListener('click', onInstallButtonClick);
+$('btn-install').addEventListener('click', () => onInstallButtonClick(false));
+$('splash-install').addEventListener('click', () => onInstallButtonClick(true));
 // Balãozinho do foguinho: tocar abre a conversa/pedidos do aviso.
 $('flame-alert').addEventListener('click', () => {
   const data = flameAlertData;
