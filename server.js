@@ -1023,12 +1023,19 @@ function vipRemovableOf(u) {
 // guardado e aparece quando entrar. Sem dado pessoal de ninguém.
 function notifyOwnerGift(u, notice) {
   if (!u || !notice) return;
-  if (online.has(u.id)) {
-    sendTo(u.id, { type: 'missions:update', ...notice, missions: missionsPayload(u) });
-  } else {
-    if (!Array.isArray(u.pendingToasts)) u.pendingToasts = [];
-    u.pendingToasts.push(notice);
+  // O aviso NUNCA derruba a bênção/VIP já concedido: se montar o
+  // payload falhar (conta antiga/malformada), guarda o aviso pra
+  // entregar quando a pessoa entrar, em vez de responder erro.
+  try {
+    if (online.has(u.id)) {
+      sendTo(u.id, { type: 'missions:update', ...notice, missions: missionsPayload(u) });
+      return;
+    }
+  } catch (err) {
+    console.error('[ChamaAí] Aviso do dono guardado (falha ao enviar na hora):', err.message);
   }
+  if (!Array.isArray(u.pendingToasts)) u.pendingToasts = [];
+  u.pendingToasts.push(notice);
 }
 function hasAllPhotoEffects(u) {
   return hasFullAccess(u) || ensurePhotoEffectsUnlocked(u);
@@ -3432,13 +3439,15 @@ app.post('/api/owner/bless', auth, (req, res) => {
   }
   const target = userById(clean(req.body && req.body.userId, 60));
   if (!target) return res.status(404).json({ error: 'Pessoa não encontrada na base.' });
-  const raw = req.body && Array.isArray(req.body.items) ? req.body.items : [];
+  const raw = req.body && Array.isArray(req.body.items) ? req.body.items
+    : (req.body && typeof req.body.items === 'string' ? [req.body.items] : []);
   const keys = [...new Set(raw.filter((k) => typeof k === 'string'))].slice(0, 20);
   if (!keys.length) return res.status(400).json({ error: 'Escolha pelo menos um item pra abençoar. 🙏' });
   const items = keys.map(blessItemOf);
   if (items.some((i) => !i)) {
     return res.status(400).json({ error: 'Item inválido na bênção. Confira a lista e tenta de novo.' });
   }
+  try {
   for (const item of items) grantBlessItem(target, item);
   // Abençoado sai do carrinho/desejos (já é dela, não compra de novo).
   const blessed = new Set(keys);
@@ -3451,6 +3460,12 @@ app.post('/api/owner/bless', auth, (req, res) => {
   notifyOwnerGift(target, { ownerBlessing: { items: items.map((i) => i.label) } });
   saveDb();
   res.json({ ok: true, granted: items.map((i) => ({ key: i.key, label: i.label })) });
+  } catch (err) {
+    console.error('[ChamaAí] Erro ao abençoar:', err.message);
+    if (!res.headersSent) {
+      res.status(500).json({ error: 'Deu um erro aqui no servidor ao abençoar. Tenta de novo em instantes. 🙏' });
+    }
+  }
 });
 
 // Missões de hoje, nível e pontos. Entrega (e limpa) os avisos guardados

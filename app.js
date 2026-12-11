@@ -2964,35 +2964,52 @@ function renderOwnerGiftPanel() {
   if (blessBtn) blessBtn.disabled = !person || !ownerBlessItemKey;
 }
 async function ownerVipAction(btn) {
+  // Lê a pessoa direto da tela: se o painel re-renderizou depois da
+  // escolha, a variável pode ter dessincronizado do select.
+  const personSel = $('owner-gift-person');
+  if (personSel && personSel.value) ownerGiftUserId = personSel.value;
   const person = ownerGiftPerson();
-  if (!person) return;
+  if (!person) { toast('Escolha a pessoa na lista primeiro. 👑'); return; }
   const grant = !(btn && btn.dataset.grant === '0');
   if (!grant && !window.confirm(`Tirar a carta VIP de ${person.nickname || 'essa pessoa'}? Ela volta ao normal (item comprado ou abençoado continua dela).`)) return;
   if (btn) btn.disabled = true;
   try {
-    const data = await api('/api/owner/vip', { method: 'POST', body: { userId: person.id, grant } });
+    // Idempotente: repetir não duplica nada; servidor acordando/
+    // reiniciando (plano grátis) não pode virar erro na tela do dono.
+    const data = await api('/api/owner/vip', { method: 'POST', idempotent: true, body: { userId: person.id, grant } });
     toast(grant
       ? (data.already ? `${person.nickname} já era VIP 👑` : `Carta VIP dada pra ${person.nickname}! 👑 Tudo liberado pra ela.`)
       : `VIP tirado de ${person.nickname}. Voltou ao normal.`);
     loadOwnerProfiles();
   } catch (ex) {
-    toast(ex.message);
+    toast(`Não deu pra ${grant ? 'dar' : 'tirar'} o VIP agora: ${ex.message}`);
     if (btn) btn.disabled = false;
   }
 }
 async function ownerBlessAction(btn) {
+  // Lê pessoa e item direto da tela (select), não só das variáveis:
+  // re-render do painel não pode dessincronizar a escolha do dono.
+  const personSel = $('owner-gift-person');
+  const itemSel = $('owner-bless-item');
+  if (personSel && personSel.value) ownerGiftUserId = personSel.value;
+  if (itemSel && itemSel.value) ownerBlessItemKey = itemSel.value;
   const person = ownerGiftPerson();
-  if (!person || !ownerBlessItemKey) return;
+  if (!person) { toast('Escolha a pessoa na lista primeiro. 🙏'); return; }
+  if (!ownerBlessItemKey) { toast('Escolha o item pra abençoar primeiro. 🙏'); return; }
   if (btn) btn.disabled = true;
   try {
+    // Idempotente: abençoar o mesmo item de novo não duplica nada,
+    // então pode repetir em falha passageira (servidor acordando/
+    // reiniciando no plano grátis) em vez de mostrar erro pro dono.
     const data = await api('/api/owner/bless', {
-      method: 'POST', body: { userId: person.id, items: [ownerBlessItemKey] },
+      method: 'POST', idempotent: true,
+      body: { userId: person.id, items: [ownerBlessItemKey] },
     });
     const label = data.granted && data.granted[0] ? data.granted[0].label : 'item';
     toast(`🙏 ${label} abençoado pra ${person.nickname}! Já tá liberado na conta dela.`);
     loadOwnerProfiles();
   } catch (ex) {
-    toast(ex.message);
+    toast(`Não deu pra abençoar agora: ${ex.message}`);
     if (btn) btn.disabled = false;
   }
 }
