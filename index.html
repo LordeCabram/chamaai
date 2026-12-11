@@ -405,9 +405,63 @@
        fica no topo, do lado do sininho, pra não apertar a barra de
        baixo (que já tem o fogo no meio). -->
   <div id="tab-shop" class="tab-page hidden">
-    <h3 class="shop-title">🛒 Loja do ChamaAí</h3>
-    <p class="muted">Figurinhas, planos de fundo, temas de música, emojis premium, bordas e efeitos, cada um com seu valor. Comprou, aparece direto onde você usa. A compra pelo app chega em breve — por enquanto, nada é cobrado. 📣</p>
+    <h3 class="shop-title">📣 Loja do ChamaAí</h3>
+    <p class="muted">Sua loja, seu estilo! 🔥 Coloque no carrinho ou na lista de desejos, finalize, pague no Pix, envie o recibo aqui e o dono libera na sua conta. Comprou, aparece direto onde você usa.</p>
+    <div class="shop-hero" aria-label="Ofertas da Loja">
+      <div class="shop-hero-text">
+        <strong>🔥 OFERTAS</strong>
+        <span>Pacotes com desconto de verdade</span>
+        <button type="button" class="btn small shop-hero-btn" data-shop-cat="shop-sec-packs">Ver pacotes &gt;</button>
+      </div>
+      <div class="shop-hero-tag" aria-hidden="true">🎁<span>PACK</span></div>
+    </div>
+    <div class="shop-quick">
+      <button type="button" class="shop-quick-card cart" data-shop-cat="shop-sec-cart">
+        <span class="shop-quick-icon">🛒</span>
+        <strong>Carrinho</strong>
+        <small id="shop-cart-count">0 itens</small>
+      </button>
+      <button type="button" class="shop-quick-card wish" data-shop-cat="shop-sec-wishlist">
+        <span class="shop-quick-icon">❤️</span>
+        <strong>Lista de desejos</strong>
+        <small id="shop-wish-count">0 favoritos</small>
+      </button>
+      <button type="button" class="shop-quick-card orders" data-shop-cat="shop-sec-orders">
+        <span class="shop-quick-icon">🧾</span>
+        <strong>Meus pedidos</strong>
+        <small>Pix + recibo</small>
+      </button>
+    </div>
+    <h3 id="shop-sec-packs">🎁 Ofertas e pacotes</h3>
+    <p class="muted">Pacote junta itens da Loja por menos que a soma. O desconto é calculado do preço de cada item.</p>
+    <div id="shop-packs" class="shop-grid"><p class="muted">Carregando pacotes… 🎁</p></div>
+    <h3 id="shop-sec-cart">🛒 Meu carrinho</h3>
+    <div id="shop-cart"><p class="muted">Carregando carrinho… 🛒</p></div>
+    <h3 id="shop-sec-wishlist">❤️ Lista de desejos</h3>
+    <div id="shop-wishlist"><p class="muted">Carregando desejos… ❤️</p></div>
+    <h3 id="shop-sec-orders">🧾 Meus pedidos</h3>
+    <p class="muted">Finalizou, o pedido aparece aqui: pague o Pix, envie a foto do recibo e aguarde o dono aprovar. Aprovou, libera na hora na sua conta. ✅</p>
+    <div id="shop-orders"><p class="muted">Carregando pedidos… 🧾</p></div>
+    <div id="shop-owner" class="hidden">
+      <h3 id="shop-sec-owner">👑 Pedidos pra aprovar (dono)</h3>
+      <p class="muted">Só você vê aqui, dono. Confira o recibo no seu PicPay e aprove pra liberar os itens na conta da pessoa.</p>
+      <div class="shop-pix-form">
+        <label>Chave Pix que o comprador vai ver no pedido
+          <input id="shop-pix-key" type="text" autocomplete="off" placeholder="Sua chave Pix (só aparece no pedido de quem comprou)">
+        </label>
+        <label>Nome que aparece no Pix
+          <input id="shop-pix-name" type="text" autocomplete="off" placeholder="Ex.: seu nome no PicPay">
+        </label>
+        <button type="button" class="btn primary" data-shop-pix-save="1">💾 Salvar chave Pix</button>
+        <span id="shop-pix-status" class="muted"></span>
+      </div>
+      <div id="shop-owner-orders"><p class="muted">Carregando pedidos… 👑</p></div>
+    </div>
+    <input id="shop-receipt-file" type="file" accept="image/*" class="hidden">
     <div class="shop-cats" role="group" aria-label="Categorias da Loja">
+      <button type="button" class="btn small" data-shop-cat="shop-sec-packs">🔥 Ofertas</button>
+      <button type="button" class="btn small" data-shop-cat="shop-sec-cart">🛒 Carrinho</button>
+      <button type="button" class="btn small" data-shop-cat="shop-sec-wishlist">❤️ Desejos</button>
       <button type="button" class="btn small" data-shop-cat="shop-sec-stickers">📣 Figurinhas</button>
       <button type="button" class="btn small" data-shop-cat="shop-sec-backgrounds">🎨 Fundos</button>
       <button type="button" class="btn small" data-shop-cat="shop-sec-music">🎵 Temas de música</button>

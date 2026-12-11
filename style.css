@@ -1703,6 +1703,79 @@ input:focus, select:focus { outline: 2px solid rgba(45, 212, 191, .65); outline-
 .shop-buy { width: 100%; margin-top: auto; padding: 10px 6px; font-weight: 800; font-size: 14px; }
 .shop-buy:disabled { opacity: .75; cursor: default; }
 
+/* Loja nova (wilton, 2026-12-10): ofertas/pacotes, carrinho, desejos
+   e pedidos Pix manual no design verde/amarelo da amostra aprovada,
+   sobre o fundo do tema da pessoa (nunca branco). */
+.shop-hero {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  margin: 10px 0; padding: 16px; border-radius: 20px; color: #10240a;
+  background: linear-gradient(120deg, #ffe600, #7CFC00 55%, #00c853);
+  box-shadow: 0 8px 24px rgba(0,0,0,.35);
+}
+.shop-hero-text { display: flex; flex-direction: column; gap: 2px; align-items: flex-start; }
+.shop-hero-text strong { font-size: 30px; line-height: 1; letter-spacing: .5px; }
+.shop-hero-text span { font-weight: 700; }
+.shop-hero-btn { background: #10240a; color: #ffe600; border: none; font-weight: 800; }
+.shop-hero-tag {
+  flex: none; width: 76px; height: 76px; border-radius: 18px; transform: rotate(6deg);
+  background: rgba(16,36,10,.92); color: #ffe600; font-size: 34px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+}
+.shop-hero-tag span { font-size: 13px; font-weight: 900; letter-spacing: 2px; }
+.shop-quick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 8px 0 4px; }
+.shop-quick-card {
+  font: inherit; cursor: pointer; text-align: left; color: #f2fffc;
+  display: flex; flex-direction: column; gap: 2px; padding: 12px 10px;
+  border-radius: 18px; background: linear-gradient(165deg, rgba(255,255,255,.08), rgba(255,255,255,.03));
+  border: 1px solid rgba(124,252,0,.45); box-shadow: 0 6px 18px rgba(0,0,0,.28);
+}
+.shop-quick-card.wish { border-color: rgba(255,77,109,.6); }
+.shop-quick-card.orders { border-color: rgba(255,213,0,.6); }
+.shop-quick-card:active { transform: scale(.97); }
+.shop-quick-icon { font-size: 26px; }
+.shop-quick-card strong { font-size: 15px; line-height: 1.15; }
+.shop-quick-card small { color: var(--muted); font-weight: 700; }
+.shop-pack { position: relative; border-color: rgba(255,230,0,.65); }
+.shop-pack-off {
+  position: absolute; top: 8px; left: 8px; padding: 2px 8px; border-radius: 999px;
+  background: #e5383b; color: #fff; font-weight: 900; font-size: 13px;
+}
+.shop-actions { width: 100%; margin-top: auto; display: flex; flex-direction: column; gap: 6px; }
+.shop-actions .shop-buy { margin-top: 0; }
+.shop-wish { width: 100%; padding: 8px 6px; font-weight: 800; }
+.shop-wish.wished { border-color: rgba(255,77,109,.8); color: #ffb3c1; }
+.shop-lines { list-style: none; margin: 8px 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.shop-lines li {
+  display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 14px;
+  background: linear-gradient(165deg, rgba(255,255,255,.07), rgba(255,255,255,.025));
+  border: 1px solid rgba(45,212,191,.25);
+}
+.shop-lines li span:first-child { flex: 1; font-weight: 700; }
+.shop-cart-total, .shop-order-total { font-size: 17px; margin: 8px 0; }
+.shop-checkout { width: 100%; padding: 14px; font-size: 16px; font-weight: 900; }
+.shop-order {
+  margin: 10px 0; padding: 14px; border-radius: 18px;
+  background: linear-gradient(165deg, rgba(255,255,255,.07), rgba(255,255,255,.025));
+  border: 1px solid rgba(255,213,0,.4); box-shadow: 0 6px 18px rgba(0,0,0,.28);
+}
+.shop-order-head { display: flex; justify-content: space-between; gap: 8px; }
+.shop-order-head span { color: var(--muted); font-size: 12px; font-weight: 700; }
+.shop-order-items { margin: 8px 0 0; padding-left: 18px; }
+.shop-order-status { font-weight: 800; margin: 6px 0; }
+.shop-pix-box {
+  margin: 10px 0; padding: 12px; border-radius: 14px; line-height: 1.45;
+  background: rgba(0,200,83,.14); border: 1px dashed rgba(124,252,0,.7);
+}
+.shop-pix-key { display: block; margin: 8px 0; word-break: break-all; font-weight: 800; }
+.shop-order-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.shop-receipt-img { width: 100%; max-height: 420px; object-fit: contain; border-radius: 14px; margin-top: 10px; }
+.shop-pix-form { display: flex; flex-direction: column; gap: 10px; margin: 10px 0; }
+.shop-pix-form label { display: flex; flex-direction: column; gap: 4px; font-weight: 700; }
+.shop-pix-form input {
+  font: inherit; padding: 12px; border-radius: 12px; color: inherit;
+  background: rgba(255,255,255,.07); border: 1px solid rgba(45,212,191,.4);
+}
+
 /* Premium: Signos do zodíaco ♈–♓ (pedido do wilton, 2026-12-10) —
    temas originais em CSS: cores de cada signo (como na amostra),
    estrelas/constelação em pontos de luz e o símbolo grande atrás do

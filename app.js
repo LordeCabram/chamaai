@@ -783,7 +783,7 @@ async function chooseMusicTheme(theme) {
   if (!theme || !state.me) return;
   if (!canUseMusicTheme(theme)) {
     // Premium sem liberação: aviso honesto, nada é cobrado nem aplicado.
-    toast(`🔒 Tema ${theme.label} é Premium (${theme.price}) e fica na 🛒 Loja. Em breve, compra pelo app!`);
+    toast(`🔒 Tema ${theme.label} é Premium (${theme.price}) e fica na 🛒 Loja. Coloque no carrinho da Loja e pague no Pix!`);
     return;
   }
   try {
@@ -919,7 +919,7 @@ function renderNameBarPicker() {
 async function chooseCardFrame(frame) {
   if (!frame || !state.me) return false;
   if (!canUseCardFrame(frame)) {
-    toast(`🔒 Moldura ${frame.label}: destrava com ${frame.followers} seguidores 👥 (você tem ${state.me.followersCount || 0}) ou na 🛒 Loja por ${frame.price}. Em breve, compra pelo app!`);
+    toast(`🔒 Moldura ${frame.label}: destrava com ${frame.followers} seguidores 👥 (você tem ${state.me.followersCount || 0}) ou na 🛒 Loja por ${frame.price}. Coloque no carrinho da Loja e pague no Pix!`);
     return false;
   }
   const previous = state.me.cardFrame;
@@ -941,7 +941,7 @@ async function chooseCardFrame(frame) {
 async function chooseNameBar(bar) {
   if (!bar || !state.me) return false;
   if (!canUseNameBar(bar)) {
-    toast(`🔒 Barra ${bar.label}: destrava com ${bar.invites} convidados pelo seu link 🎁 (você tem ${myInvitedCount()}) ou na 🛒 Loja por ${bar.price}. Em breve, compra pelo app!`);
+    toast(`🔒 Barra ${bar.label}: destrava com ${bar.invites} convidados pelo seu link 🎁 (você tem ${myInvitedCount()}) ou na 🛒 Loja por ${bar.price}. Coloque no carrinho da Loja e pague no Pix!`);
     return false;
   }
   const previous = state.me.nameBar;
@@ -3127,7 +3127,7 @@ async function applyBackgroundChoice(bg) {
   if (!bg || !state.me) return;
   if (!canUseBackground(bg)) {
     // Premium sem liberação: aviso honesto, nada é cobrado nem aplicado.
-    toast(`🔒 Fundo ${bg.label} é Premium (${bg.price}) e fica na 🛒 Loja. Em breve, compra pelo app!`);
+    toast(`🔒 Fundo ${bg.label} é Premium (${bg.price}) e fica na 🛒 Loja. Coloque no carrinho da Loja e pague no Pix!`);
     return;
   }
   try {
@@ -3511,7 +3511,7 @@ async function setCameraEffect(effectId) {
     (state.me && state.me.ownedPhotoEffects) || [])) {
     const e = photoEffectById(effectId);
     if (e && e.seasonal) toast(seasonalPhotoEffectLockedNote(e));
-    else if (e && e.premium) toast(`👑 O efeito ${e.label} é Premium: ${e.price} na 🛒 Loja, por unidade. Compra pelo app em breve — nada é cobrado agora.`);
+    else if (e && e.premium) toast(`👑 O efeito ${e.label} é Premium: ${e.price} na 🛒 Loja, por unidade. Na Loja: carrinho, Pix e recibo pro dono aprovar.`);
     else if (e) toast(`🔒 O efeito ${e.label} desbloqueia no nível ${e.minLevel} (${LEVEL_NAMES[e.minLevel]}). Faça missões pra subir! 🎯`);
     return;
   }
@@ -3794,6 +3794,13 @@ function missionNoticeToasts(notice) {
   if (notice.inviteBonus) {
     queueToast(`🎁 Você entrou pelo convite${notice.inviteBonus.inviterNickname ? ` de ${notice.inviteBonus.inviterNickname}` : ''} e ganhou +${notice.inviteBonus.points} pontos extras!`);
   }
+  if (notice.shopApproved) {
+    queueToast(`✅ Pedido ${notice.shopApproved.code} aprovado! Seus itens da Loja foram liberados. 🛒`);
+    sounds.wink();
+  }
+  if (notice.shopRejected) {
+    queueToast(`🧾 Pedido ${notice.shopRejected.code} recusado. Confira o recibo e envie de novo na Loja.`);
+  }
   if (notice.inviteReward) {
     const r = notice.inviteReward;
     queueToast(`🎁 ${r.nickname || 'Alguém'} entrou pelo seu convite! +${r.points} pontos`);
@@ -3989,7 +3996,7 @@ function switchTab(name, opts = {}) {
   if (name === 'photos' && state.me) loadMyPhotos();
   if (name === 'missions' && state.me) { loadMissions(); loadFlames(); }
   if (name === 'music' && state.me) loadMusicLibrary();
-  if (name === 'shop') renderShop();
+  if (name === 'shop') { renderShop(); loadShop(); }
   if (name === 'base') loadOwnerProfiles();
   if (name === 'home' && state.me) loadFeed();
   // Cada aba vira uma entrada do histórico interno: o voltar do
@@ -4200,13 +4207,195 @@ function shopBadge(owned, price, unlocked = false) {
   return `<span class="shop-badge preco">🔒 ${esc(price)}</span>`;
 }
 function shopBuyButton(kind, label, price) {
-  return `<button type="button" class="btn primary shop-buy" data-shop-buy="${kind}" ` +
-    `aria-label="Comprar ${esc(label)} por ${esc(price)} (compra pelo app em breve)">🛒 Comprar · ${esc(price)}</button>`;
+  const inCart = shopInCart(kind);
+  return `<div class="shop-actions">` +
+    `<button type="button" class="btn primary shop-buy" data-shop-buy="${kind}" ${inCart ? 'disabled' : ''} ` +
+    `aria-label="Adicionar ${esc(label)} ao carrinho por ${esc(price)}">${inCart ? '✅ No carrinho' : `🛒 Adicionar · ${esc(price)}`}</button>` +
+    shopWishButton(kind) + `</div>`;
 }
 function shopOwnedButton(text) {
   return `<button type="button" class="btn shop-buy" disabled>${text}</button>`;
 }
+
+// ---------- Loja nova: carrinho, desejos, pacotes, Pix manual ----------
+// Design aprovado pelo wilton (2026-12-10, amostra verde/amarelo):
+// ofertas/pacotes, carrinho e lista de desejos por conta, finalizar
+// gera pedido Pix manual, recibo enviado aqui, dono aprova/recusa e
+// os itens liberam. A chave Pix só aparece no pedido de quem comprou
+// (e só depois que o dono cadastrar — nunca fica no código).
+let shopState = null;      // { cart, wishlist, packs, orders, pixConfigured, isOwner }
+let shopOwnerState = null; // pedidos de todo mundo (só dono)
+let shopReceiptOrderId = null;
+function shopInCart(key) {
+  return !!(shopState && shopState.cart.some((i) => i.key === key));
+}
+function shopInWishlist(key) {
+  return !!(shopState && shopState.wishlist.some((i) => i.key === key));
+}
+function shopWishButton(kind) {
+  const wished = shopInWishlist(kind);
+  return `<button type="button" class="btn shop-wish${wished ? ' wished' : ''}" data-shop-wish="${kind}" ` +
+    `aria-label="${wished ? 'Tirar da' : 'Colocar na'} lista de desejos">${wished ? '❤️ Na lista' : '🤍 Desejos'}</button>`;
+}
+async function loadShop() {
+  if (!state.me) return;
+  try {
+    shopState = await api('/api/shop');
+    renderShopTop();
+    if (shopState.isOwner || (state.me && state.me.isOwner)) loadShopOwnerOrders();
+  } catch { /* Loja é bônus: se falhar, o resto do app segue normal */ }
+}
+async function loadShopOwnerOrders() {
+  try {
+    shopOwnerState = await api('/api/owner/shop/orders');
+    renderShopOwner();
+  } catch { /* só dono; outra conta nem chama */ }
+}
+async function shopPost(path, body, okToast) {
+  try {
+    const data = await api(path, { method: 'POST', body });
+    if (data.shop) shopState = data.shop;
+    if (okToast) toast(okToast);
+    renderShop();
+    return data;
+  } catch (ex) {
+    toast(ex.message);
+    return null;
+  }
+}
+function shopOrderStatusLabel(status) {
+  return {
+    'aguardando-pagamento': '⏳ Aguardando pagamento Pix',
+    'recibo-enviado': '🧾 Recibo enviado — aguardando o dono aprovar',
+    aprovado: '✅ Aprovado — itens liberados na sua conta!',
+    recusado: '❌ Recusado pelo dono',
+    cancelado: '🚫 Cancelado',
+  }[status] || status;
+}
+function shopOrderHtml(order, ownerView = false) {
+  const items = (order.items || []).map((i) =>
+    `<li>${esc(i.label)} <strong>${esc(i.price)}</strong></li>`).join('');
+  const when = order.createdAt ? esc(dmTime(order.createdAt)) : '';
+  let actions = '';
+  if (!ownerView && (order.status === 'aguardando-pagamento' || order.status === 'recusado')) {
+    const pixLine = order.pixKey
+      ? `<div class="shop-pix-box">💸 Pague <strong>${esc(order.total)}</strong> no Pix` +
+        `${order.pixName ? ` de <strong>${esc(order.pixName)}</strong>` : ''}:` +
+        `<code class="shop-pix-key">${esc(order.pixKey)}</code>` +
+        `<button type="button" class="btn small" data-shop-copy-pix="${esc(order.pixKey)}">📋 Copiar chave Pix</button></div>`
+      : '<div class="shop-pix-box">💸 A chave Pix ainda não foi cadastrada pelo dono. Aguarde ele informar pra pagar este pedido.</div>';
+    actions = pixLine +
+      `<div class="shop-order-actions">
+        <button type="button" class="btn primary" data-shop-receipt="${order.id}">🧾 Enviar foto do recibo</button>
+        <button type="button" class="btn" data-shop-cancel-order="${order.id}">Cancelar pedido</button>
+      </div>`;
+  }
+  if (!ownerView && order.status === 'recibo-enviado') {
+    actions = `<div class="shop-order-actions">
+        <button type="button" class="btn" data-shop-receipt="${order.id}">🧾 Trocar foto do recibo</button>
+        <button type="button" class="btn" data-shop-cancel-order="${order.id}">Cancelar pedido</button>
+      </div>`;
+  }
+  if (ownerView && order.status === 'recibo-enviado') {
+    actions = `<div class="shop-order-actions">
+        <button type="button" class="btn primary" data-shop-approve="${order.id}">✅ Aprovar e liberar</button>
+        <button type="button" class="btn" data-shop-reject="${order.id}">❌ Recusar</button>
+      </div>`;
+  }
+  const receipt = order.receiptImage
+    ? `<img class="shop-receipt-img" src="${order.receiptImage}" alt="Foto do recibo do pedido ${esc(order.code)}">`
+    : '';
+  const buyer = ownerView && order.buyer
+    ? `<div class="shop-sub">👤 ${esc(order.buyer.nickname)}</div>` : '';
+  const note = order.receiptNote ? `<div class="shop-sub">📝 ${esc(order.receiptNote)}</div>` : '';
+  const decision = order.decisionNote ? `<div class="shop-sub">👑 Dono: ${esc(order.decisionNote)}</div>` : '';
+  return `<article class="shop-order">
+    <div class="shop-order-head"><strong>🧾 Pedido ${esc(order.code)}</strong><span>${when}</span></div>
+    ${buyer}
+    <ul class="shop-order-items">${items}</ul>
+    <div class="shop-order-total">Total: <strong>${esc(order.total)}</strong></div>
+    <div class="shop-order-status">${esc(shopOrderStatusLabel(order.status))}</div>
+    ${note}${decision}${receipt}${actions}
+  </article>`;
+}
+function renderShopTop() {
+  const packsBox = $('shop-packs');
+  if (!packsBox || !shopState) return;
+  const cartCount = $('shop-cart-count');
+  if (cartCount) cartCount.textContent = `${shopState.cart.length} ${shopState.cart.length === 1 ? 'item' : 'itens'} · ${shopState.cartTotal}`;
+  const wishCount = $('shop-wish-count');
+  if (wishCount) wishCount.textContent = `${shopState.wishlist.length} ${shopState.wishlist.length === 1 ? 'favorito' : 'favoritos'}`;
+  packsBox.innerHTML = shopState.packs.map((pack) => `<article class="shop-card shop-pack">
+      <span class="shop-pack-off">-${pack.discountPercent}%</span>
+      <div class="shop-big-icon" aria-hidden="true">${esc(pack.icon || '🎁')}</div>
+      <div class="shop-name">${esc(pack.label)}</div>
+      <span class="shop-sub">${(pack.itemLabels || []).map(esc).join(' + ')}</span>
+      <span class="shop-sub">Separado: <s>${esc(pack.sumPrice)}</s></span>
+      ${pack.owned
+        ? '<span class="shop-badge liberado">✅ Liberado</span>' + shopOwnedButton('✅ Já está na sua conta')
+        : `<span class="shop-badge preco">🔥 ${esc(pack.price)}</span>` + shopBuyButton(pack.key, pack.label, pack.price)}
+    </article>`).join('') || '<p class="muted">Nenhum pacote agora. 🎁</p>';
+  $('shop-cart').innerHTML = shopState.cart.length
+    ? `<ul class="shop-lines">${shopState.cart.map((i) => `<li>
+        <span>${esc(i.label)}</span><strong>${esc(i.price)}</strong>
+        <button type="button" class="btn small" data-shop-cart-remove="${i.key}" aria-label="Tirar ${esc(i.label)} do carrinho">✕</button>
+      </li>`).join('')}</ul>
+      <div class="shop-cart-total">Total: <strong>${esc(shopState.cartTotal)}</strong></div>
+      <p class="muted">Finalizar gera o pedido: você paga no Pix, envia o recibo aqui e o dono aprova pra liberar. 💸</p>
+      <button type="button" class="btn primary shop-checkout" data-shop-checkout="1">🛒 Finalizar compra · ${esc(shopState.cartTotal)}</button>`
+    : '<p class="muted">Carrinho vazio. Toque em 🛒 Adicionar num item aqui embaixo. 👇</p>';
+  $('shop-wishlist').innerHTML = shopState.wishlist.length
+    ? `<ul class="shop-lines">${shopState.wishlist.map((i) => `<li>
+        <span>❤️ ${esc(i.label)}</span><strong>${esc(i.price)}</strong>
+        ${i.owned
+          ? '<span class="shop-badge liberado">✅ Liberado</span>'
+          : `<button type="button" class="btn small primary" data-shop-wish-to-cart="${i.key}">🛒 Carrinho</button>`}
+        <button type="button" class="btn small" data-shop-wish="${i.key}" aria-label="Tirar ${esc(i.label)} dos desejos">✕</button>
+      </li>`).join('')}</ul>`
+    : '<p class="muted">Nenhum favorito ainda. Toque em 🤍 Desejos num item pra guardar aqui. ❤️</p>';
+  $('shop-orders').innerHTML = shopState.orders.length
+    ? shopState.orders.map((o) => shopOrderHtml(o)).join('')
+    : '<p class="muted">Nenhum pedido ainda. Finalize uma compra no carrinho. 🛒</p>';
+  renderShopOwner();
+}
+function renderShopOwner() {
+  const box = $('shop-owner');
+  if (!box) return;
+  const isOwner = !!(shopState && shopState.isOwner) || !!(state.me && state.me.isOwner);
+  box.classList.toggle('hidden', !isOwner);
+  if (!isOwner || !shopOwnerState) return;
+  const status = $('shop-pix-status');
+  if (status) status.textContent = shopOwnerState.pixConfigured
+    ? `✅ Chave cadastrada${shopOwnerState.pixName ? ` (${shopOwnerState.pixName})` : ''} — só quem compra vê, no pedido.`
+    : '⚠️ Sem chave cadastrada: quem finalizar não tem pra onde pagar ainda.';
+  $('shop-owner-orders').innerHTML = shopOwnerState.orders.length
+    ? shopOwnerState.orders.map((o) => shopOrderHtml(o, true)).join('')
+    : '<p class="muted">Nenhum pedido ainda, dono. 👑</p>';
+}
+// Foto do recibo: comprime no aparelho (máx. 1000px, JPEG) antes de
+// enviar, igual foto de perfil — recibo legível sem pesar o servidor.
+function shopReceiptFileToDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const scale = Math.min(1, 1000 / Math.max(img.width, img.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+        URL.revokeObjectURL(url);
+        resolve(canvas.toDataURL('image/jpeg', 0.82));
+      } catch (ex) { URL.revokeObjectURL(url); reject(ex); }
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Não consegui ler essa foto.')); };
+    img.src = url;
+  });
+}
+
 function renderShop() {
+  renderShopTop();
   const stickersBox = $('shop-stickers');
   if (!stickersBox) return;
   const me = state.me;
@@ -4462,9 +4651,57 @@ $('tab-shop').addEventListener('click', (ev) => {
     if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
     return;
   }
+  const wish = ev.target.closest('[data-shop-wish]');
+  if (wish) { shopPost('/api/shop/wishlist', { key: wish.dataset.shopWish, action: 'toggle' }); return; }
+  const cartRemove = ev.target.closest('[data-shop-cart-remove]');
+  if (cartRemove) { shopPost('/api/shop/cart', { key: cartRemove.dataset.shopCartRemove, action: 'remove' }, 'Tirado do carrinho. 🛒'); return; }
+  const wishToCart = ev.target.closest('[data-shop-wish-to-cart]');
+  if (wishToCart) { shopPost('/api/shop/cart', { key: wishToCart.dataset.shopWishToCart, action: 'add' }, '🛒 Foi pro carrinho!'); return; }
+  if (ev.target.closest('[data-shop-checkout]')) {
+    shopPost('/api/shop/checkout', {}, '🧾 Pedido gerado! Pague o Pix e envie o recibo aqui em Meus pedidos.').then((data) => {
+      if (data) { const sec = $('shop-sec-orders'); if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+    });
+    return;
+  }
+  const copyPix = ev.target.closest('[data-shop-copy-pix]');
+  if (copyPix) {
+    const key = copyPix.dataset.shopCopyPix;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(key).then(() => toast('📋 Chave Pix copiada!')).catch(() => toast(key));
+    } else toast(key);
+    return;
+  }
+  const receiptBtn = ev.target.closest('[data-shop-receipt]');
+  if (receiptBtn) {
+    shopReceiptOrderId = receiptBtn.dataset.shopReceipt;
+    const input = $('shop-receipt-file');
+    if (input) input.click();
+    return;
+  }
+  const cancelOrder = ev.target.closest('[data-shop-cancel-order]');
+  if (cancelOrder) { shopPost(`/api/shop/orders/${cancelOrder.dataset.shopCancelOrder}/cancel`, {}, 'Pedido cancelado. 🚫'); return; }
+  const approve = ev.target.closest('[data-shop-approve]');
+  if (approve) {
+    shopPost(`/api/owner/shop/orders/${approve.dataset.shopApprove}/decide`, { decision: 'approve' },
+      '✅ Pedido aprovado e itens liberados!').then(() => loadShopOwnerOrders());
+    return;
+  }
+  const reject = ev.target.closest('[data-shop-reject]');
+  if (reject) {
+    shopPost(`/api/owner/shop/orders/${reject.dataset.shopReject}/decide`, { decision: 'reject' },
+      'Pedido recusado. A pessoa pode enviar o recibo de novo.').then(() => loadShopOwnerOrders());
+    return;
+  }
+  if (ev.target.closest('[data-shop-pix-save]')) {
+    const pixKey = ($('shop-pix-key') || {}).value || '';
+    const pixName = ($('shop-pix-name') || {}).value || '';
+    shopPost('/api/owner/shop/pix', { pixKey, pixName }, '💾 Chave Pix salva! Só quem compra vê, no pedido.')
+      .then((data) => { if (data) loadShopOwnerOrders(); });
+    return;
+  }
   const buy = ev.target.closest('[data-shop-buy]');
-  if (buy) {
-    toast('🛒 Em breve, compra pelo app! Nada é cobrado agora. Quando abrir, comprou aqui e aparece direto onde você usa. 📣');
+  if (buy && !buy.disabled) {
+    shopPost('/api/shop/cart', { key: buy.dataset.shopBuy, action: 'add' }, '🛒 Foi pro carrinho!');
     return;
   }
   const bgBtn = ev.target.closest('[data-shop-background]');
@@ -4491,6 +4728,18 @@ $('tab-shop').addEventListener('click', (ev) => {
   }
   if (ev.target.closest('[data-shop-missions]')) { switchTab('missions'); return; }
   if (ev.target.closest('[data-shop-photos]')) switchTab('photos');
+});
+
+$('shop-receipt-file').addEventListener('change', async (ev) => {
+  const file = ev.target.files && ev.target.files[0];
+  ev.target.value = '';
+  if (!file || !shopReceiptOrderId) return;
+  try {
+    toast('🧾 Enviando recibo…');
+    const image = await shopReceiptFileToDataUrl(file);
+    await shopPost(`/api/shop/orders/${shopReceiptOrderId}/receipt`, { image },
+      '🧾 Recibo enviado! Agora é aguardar o dono aprovar.');
+  } catch (ex) { toast(ex.message || 'Não consegui enviar o recibo.'); }
 });
 
 // ---------- Contatos ----------
@@ -5068,7 +5317,7 @@ function renderDmStickers() {
     ? (kit.seasonal
       ? seasonalLockedNote(kit)
       : (kit.paid
-        ? `🔒 Pasta ${kit.label} é Premium (${kit.price} a pasta). Em breve, compra pelo app!${kit.animated ? ' O herói do megafone é grátis de amostra! 🦸' : ''}`
+        ? `🔒 Pasta ${kit.label} é Premium (${kit.price} a pasta). Coloque no carrinho da Loja e pague no Pix!${kit.animated ? ' O herói do megafone é grátis de amostra! 🦸' : ''}`
         : `🔒 Kit ${kit.label} desbloqueia no nível ${kit.minLevel} (${LEVEL_NAMES[kit.minLevel]}). Faça missões pra subir! 🎯`))
     : (kit.signos
       ? '✨ Seus signos: o do seu aniversário é presente 🎂; os outros são por unidade na 🛒 Loja (R$ 1,99 cada).'
@@ -5095,7 +5344,7 @@ function renderDmWinks() {
 }
 function renderDmPremium() {
   $('dm-premium-note').textContent =
-    '👑 Emojis Premium animados: quem comprou manda grande e se mexendo na conversa. Eles ficam na 🛒 Loja; compra pelo app em breve!';
+    '👑 Emojis Premium animados: quem comprou manda grande e se mexendo na conversa. Eles ficam na 🛒 Loja; na Loja tem carrinho e pagamento no Pix!';
   $('dm-premium-grid').innerHTML = PREMIUM_EMOJIS.map((e) => {
     const locked = !canUsePremiumEmoji(e);
     return `<button type="button" data-dm-premium="${e.id}" ` +
@@ -5152,11 +5401,11 @@ $('dm-stickers').addEventListener('click', async (e) => {
     return;
   }
   if (sticker && sticker.signo && !canUseSignoSticker(sticker)) {
-    toast(`🔒 ${sticker.label} é vendido por unidade (${SIGNO_PRICE} cada signo) e fica na 🛒 Loja. Em breve, compra pelo app! O signo do seu aniversário é presente 🎂`);
+    toast(`🔒 ${sticker.label} é vendido por unidade (${SIGNO_PRICE} cada signo) e fica na 🛒 Loja. Coloque no carrinho da Loja e pague no Pix! O signo do seu aniversário é presente 🎂`);
     return;
   }
   if (sticker && sticker.paid && !sticker.signo && !canUseStickerKit(STICKER_KITS.find((k) => k.id === sticker.kit))) {
-    toast(`🔒 Essa pasta de figurinhas é Premium (${sticker.price} a pasta) e fica na 🛒 Loja. Em breve, compra pelo app!`);
+    toast(`🔒 Essa pasta de figurinhas é Premium (${sticker.price} a pasta) e fica na 🛒 Loja. Coloque no carrinho da Loja e pague no Pix!`);
     return;
   }
   btn.disabled = true;
@@ -5195,7 +5444,7 @@ $('dm-premium').addEventListener('click', async (e) => {
   const emoji = premiumEmojiById(btn.dataset.dmPremium);
   if (!emoji) return;
   if (!canUsePremiumEmoji(emoji)) {
-    toast(`🔒 ${emoji.label} é Emoji Premium (${emoji.price}). Em breve, compra pelo app!`);
+    toast(`🔒 ${emoji.label} é Emoji Premium (${emoji.price}). Coloque no carrinho da Loja e pague no Pix!`);
     return;
   }
   btn.disabled = true;
@@ -7348,7 +7597,7 @@ function photoEffectsHtml(level, selectedId, unlockedAll = false, attr = 'data-e
       win
         ? `Efeito de época: libera dia ${win.opensLabel} (grátis de ${win.seasonLabel})`
         : (e.premium
-          ? `Efeito Premium: ${e.price} na Loja, por unidade (compra pelo app em breve) 👑`
+          ? `Efeito Premium: ${e.price} na Loja, por unidade (na Loja, pelo carrinho) 👑`
           : `Desbloqueia no nível ${e.minLevel || 1} (${names[e.minLevel || 1]}) fazendo missões 🎯`),
       win ? ` 🔒 ${win.shortLabel}` : (e.premium ? ` 🔒 👑 ${e.price}` : ` 🔒 Nv ${e.minLevel || 1}${compact ? '' : ' ' + names[e.minLevel || 1]}`));
   }).join('');
@@ -7494,7 +7743,7 @@ $('btn-photo-publish').addEventListener('click', async () => {
     err.textContent = e.seasonal
       ? seasonalPhotoEffectLockedNote(e)
       : (e.premium
-        ? `O efeito ${e.label} é Premium (${e.price} na Loja, por unidade). Compra pelo app em breve — nada é cobrado agora. 🛒`
+        ? `O efeito ${e.label} é Premium (${e.price} na Loja, por unidade). Na Loja: carrinho, Pix e recibo pro dono aprovar. 🛒`
         : `O efeito ${e.label} desbloqueia no nível ${e.minLevel} (${LEVEL_NAMES[e.minLevel]}). Faça missões pra subir! 🎯`);
     err.classList.remove('hidden');
     return;

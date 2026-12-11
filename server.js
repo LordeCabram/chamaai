@@ -41,7 +41,7 @@ const STATUSES = ['online', 'ausente', 'ocupado'];
 const NAME_COLORS = ['', 'verde', 'amarelo', 'azul', 'vermelho', 'roxo', 'rosa', 'laranja'];
 
 // ---------- Banco em arquivo JSON (escrita atômica) ----------
-let db = { users: [], friendships: [], blocks: [], reports: [], messages: [], groups: [], groupMessages: [], photos: [], flames: [], follows: [], followRewards: [], scoredFriendPairs: [], photoEffectGrants: {}, fullAccessGrants: {}, posts: [], feedLikes: [], feedComments: [], pollVotes: [] };
+let db = { users: [], friendships: [], blocks: [], reports: [], messages: [], groups: [], groupMessages: [], photos: [], flames: [], follows: [], followRewards: [], scoredFriendPairs: [], photoEffectGrants: {}, fullAccessGrants: {}, posts: [], feedLikes: [], feedComments: [], pollVotes: [], shopOrders: [], shopConfig: {} };
 function loadDb() {
   try {
     fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -66,6 +66,9 @@ function loadDb() {
         feedLikes: listOf(parsed.feedLikes),
         feedComments: listOf(parsed.feedComments),
         pollVotes: listOf(parsed.pollVotes),
+        shopOrders: listOf(parsed.shopOrders),
+        shopConfig: (parsed.shopConfig && typeof parsed.shopConfig === 'object'
+          && !Array.isArray(parsed.shopConfig)) ? parsed.shopConfig : {},
         flames: listOf(parsed.flames),
         follows: listOf(parsed.follows),
         followRewards: Array.isArray(parsed.followRewards)
@@ -1242,6 +1245,215 @@ function unlockedCardFrames(u) {
 }
 function unlockedNameBars(u) {
   return NAME_BARS.filter((f) => f.premium && canUseNameBar(u, f)).map((f) => f.id);
+}
+
+// ---------- Loja 🛒: carrinho, desejos, pacotes e Pix manual ----------
+// Novo design aprovado pelo wilton (2026-12-10): carrinho e lista de
+// desejos por conta, ofertas/pacotes e compra MANUAL por Pix — a
+// pessoa finaliza, gera o pedido, paga no Pix do dono (PicPay, conta
+// normal, sem MEI/automático por decisão dele), envia o recibo aqui,
+// o dono confere, aprova/recusa e só então os itens liberam na conta.
+// A chave Pix NÃO fica no código nem aparece pra ninguém até o dono
+// cadastrar (POST /api/owner/shop/pix, só ele) — e mesmo cadastrada,
+// só quem fez o pedido vê a chave, no pedido dele.
+const SHOP_KIT_LABELS = {
+  japao: '🇯🇵 Japão', tailandia: '🇹🇭 Tailândia', vietna: '🇻🇳 Vietnã',
+  filipinas: '🇵🇭 Filipinas', coreia: '🇰🇷 Coreia', china: '🇨🇳 China',
+  indonesia: '🇮🇩 Indonésia', brasil: '🇧🇷 Brasil', mexico: '🇲🇽 México',
+  eua: '🇺🇸 EUA', mongolia: '🇲🇳 Mongólia', chile: '🇨🇱 Chile',
+  'brasil-menino': '🇧🇷 Brasil 🧢', 'japao-menino': '🇯🇵 Japão 🧢',
+  'tailandia-menino': '🇹🇭 Tailândia 🧢', 'vietna-menino': '🇻🇳 Vietnã 🧢',
+  'coreia-menino': '🇰🇷 Coreia 🧢', 'china-menino': '🇨🇳 China 🧢',
+  herois: '🦸 Heróis',
+};
+// Pacotes/ofertas: juntam itens que já existem na Loja por menos que
+// a soma (desconto de verdade, calculado da soma — nada de -70% fake).
+const SHOP_PACKS = [
+  { id: 'brasil-frenetico', label: '🇧🇷 Pack Brasil Frenético', icon: '🇧🇷',
+    priceCents: 999,
+    items: ['figurinhas:brasil', 'figurinhas:brasil-menino', 'fundo:brasil'] },
+  { id: 'herois-premium', label: '🦸 Pack Heróis Premium', icon: '🦸',
+    priceCents: 999,
+    items: ['figurinhas:herois', 'premium:megafone-ouro', 'efeito:premium-fogo-realista'] },
+  { id: 'perfil-lenda', label: '👑 Pack Perfil Lenda', icon: '👑',
+    priceCents: 1499,
+    items: ['fundo:luxo', 'moldura:ouro', 'barra-nome:ouro'] },
+];
+function priceToCents(price) {
+  const m = String(price || '').replace(/\./g, '').match(/(\d+),(\d{2})/);
+  return m ? Number(m[1]) * 100 + Number(m[2]) : 0;
+}
+function formatBRL(cents) {
+  const v = Math.max(0, Math.round(Number(cents) || 0));
+  return `R$ ${Math.floor(v / 100)},${String(v % 100).padStart(2, '0')}`;
+}
+// Catálogo vendável único: chave "tipo:id" igual à que o cliente já
+// usava no botão Comprar. Preço/label sempre do servidor — o cliente
+// nunca manda preço, total é somado aqui.
+function shopCatalog() {
+  const map = new Map();
+  const add = (kind, itemId, label, priceCents, extra = {}) => {
+    if (!itemId || !(priceCents > 0)) return;
+    const key = `${kind}:${itemId}`;
+    map.set(key, { key, kind, id: itemId, label, priceCents, price: formatBRL(priceCents), ...extra });
+  };
+  for (const kitId of PAID_STICKER_KITS) {
+    add('figurinhas', kitId, `Pasta ${SHOP_KIT_LABELS[kitId] || kitId}`, priceToCents('R$ 4,99'));
+  }
+  for (const signoId of SIGNO_IDS) {
+    const s = STICKERS.find((x) => x.signo === signoId);
+    add('signo', signoId, `Signo ${s ? s.label : signoId}`, priceToCents(SIGNO_PRICE));
+  }
+  for (const bg of BACKGROUNDS) if (bg.premium) add('fundo', bg.id, `Fundo ${bg.label}`, priceToCents(bg.price));
+  for (const t of MUSIC_THEMES) if (t.premium) add('tema-musica', t.id, `Tema de música ${t.label}`, priceToCents(t.price));
+  for (const f of CARD_FRAMES) if (f.premium) add('moldura', f.id, `Moldura ${f.label}`, priceToCents(f.price));
+  for (const b of NAME_BARS) if (b.premium) add('barra-nome', b.id, `Barra de nome ${b.label}`, priceToCents(b.price));
+  for (const e of PREMIUM_EMOJIS) add('premium', e.id, `Emoji Premium ${e.label}`, priceToCents(e.price));
+  for (const e of PHOTO_EFFECTS) if (e.premium) add('efeito', e.id, `Efeito ${e.label}`, priceToCents(e.price));
+  for (const pack of SHOP_PACKS) {
+    const parts = pack.items.map((k) => map.get(k)).filter(Boolean);
+    if (parts.length !== pack.items.length) continue;
+    const sumCents = parts.reduce((s, p) => s + p.priceCents, 0);
+    add('pacote', pack.id, pack.label, pack.priceCents, {
+      icon: pack.icon, items: pack.items.slice(),
+      itemLabels: parts.map((p) => p.label),
+      sumCents, sumPrice: formatBRL(sumCents),
+      discountPercent: sumCents > pack.priceCents
+        ? Math.round((1 - pack.priceCents / sumCents) * 100) : 0,
+    });
+  }
+  return map;
+}
+function shopItemOf(key) {
+  return typeof key === 'string' ? (shopCatalog().get(key) || null) : null;
+}
+// Já tem / já liberado (comprado, presente, por seguidor/convite ou
+// liberação total)? Então não vende de novo pra essa conta.
+function shopItemOwned(u, item) {
+  if (!u || !item) return false;
+  if (hasFullAccess(u)) return true; // dono/Ana/VIPs: tudo liberado
+  switch (item.kind) {
+    case 'figurinhas': return hasAllPremiumStickers(u) || ownedStickerKitsOf(u).includes(item.id);
+    case 'signo': {
+      if (hasAllPremiumStickers(u) || ownedSignosOf(u).includes(item.id)) return true;
+      const mine = zodiacOf(u);
+      return !!mine && mine.id === item.id; // presente do aniversário 🎂
+    }
+    case 'fundo': return canUseBackground(u, backgroundById(item.id));
+    case 'tema-musica': return canUseMusicTheme(u, musicThemeById(item.id));
+    case 'moldura': return canUseCardFrame(u, cardFrameById(item.id));
+    case 'barra-nome': return canUseNameBar(u, nameBarById(item.id));
+    case 'premium': return canUsePremiumEmoji(u, premiumEmojiById(item.id));
+    case 'efeito': return hasAllPhotoEffects(u) || ownedPhotoEffectsOf(u).includes(item.id);
+    case 'pacote': return (item.items || []).every((k) => {
+      const part = shopItemOf(k);
+      return !!part && shopItemOwned(u, part);
+    });
+    default: return false;
+  }
+}
+function grantShopItem(u, item) {
+  if (!u || !item) return;
+  const push = (field, value) => {
+    if (!Array.isArray(u[field])) u[field] = [];
+    if (!u[field].includes(value)) u[field].push(value);
+  };
+  switch (item.kind) {
+    case 'figurinhas': push('ownedStickerKits', item.id); break;
+    case 'signo': push('ownedSignos', item.id); break;
+    case 'fundo': push('ownedBackgrounds', item.id); break;
+    case 'tema-musica': push('ownedMusicThemes', item.id); break;
+    case 'moldura': push('ownedCardFrames', item.id); break;
+    case 'barra-nome': push('ownedNameBars', item.id); break;
+    case 'premium': push('ownedPremiumEmojis', item.id); break;
+    case 'efeito': push('ownedPhotoEffects', item.id); break;
+    case 'pacote':
+      for (const k of item.items || []) grantShopItem(u, shopItemOf(k));
+      break;
+    default: break;
+  }
+}
+// Carrinho/desejos guardados NA CONTA (seguem a pessoa em qualquer
+// aparelho), só chaves válidas do catálogo, sem repetir.
+function shopListOf(u, field) {
+  const catalog = shopCatalog();
+  const raw = u && Array.isArray(u[field]) ? u[field] : [];
+  return [...new Set(raw.filter((k) => typeof k === 'string' && catalog.has(k)))].slice(0, 60);
+}
+function shopItemPayload(u, item) {
+  return {
+    key: item.key, kind: item.kind, id: item.id, label: item.label,
+    priceCents: item.priceCents, price: item.price,
+    owned: shopItemOwned(u, item),
+    ...(item.kind === 'pacote' ? {
+      icon: item.icon, items: item.items, itemLabels: item.itemLabels,
+      sumCents: item.sumCents, sumPrice: item.sumPrice,
+      discountPercent: item.discountPercent,
+    } : {}),
+  };
+}
+function shopPixConfig() {
+  const cfg = (db.shopConfig && typeof db.shopConfig === 'object' && !Array.isArray(db.shopConfig))
+    ? db.shopConfig : {};
+  const pixKey = typeof cfg.pixKey === 'string' ? cfg.pixKey.trim().slice(0, 140) : '';
+  const pixName = typeof cfg.pixName === 'string' ? cfg.pixName.trim().slice(0, 80) : '';
+  return { pixKey, pixName, configured: !!pixKey };
+}
+const SHOP_ORDER_STATUSES = ['aguardando-pagamento', 'recibo-enviado', 'aprovado', 'recusado', 'cancelado'];
+function shopOrdersOf(userId) {
+  if (!Array.isArray(db.shopOrders)) db.shopOrders = [];
+  return db.shopOrders.filter((o) => o && o.userId === userId);
+}
+// Pedido pro dono/comprador: a chave Pix só entra pra quem fez o
+// pedido (e pro dono), nunca em lista pública nem no catálogo.
+function shopOrderPayload(order, viewer) {
+  const buyer = userById(order.userId);
+  const pix = shopPixConfig();
+  const canSeePix = !!viewer && (viewer.id === order.userId || isOwnerAccount(viewer));
+  return {
+    id: order.id,
+    code: order.code,
+    status: SHOP_ORDER_STATUSES.includes(order.status) ? order.status : 'aguardando-pagamento',
+    items: Array.isArray(order.items) ? order.items : [],
+    totalCents: order.totalCents || 0,
+    total: formatBRL(order.totalCents || 0),
+    createdAt: order.createdAt || null,
+    updatedAt: order.updatedAt || null,
+    receiptAt: order.receiptAt || null,
+    receiptNote: typeof order.receiptNote === 'string' ? order.receiptNote : '',
+    receiptImage: typeof order.receiptImage === 'string' ? order.receiptImage : '',
+    decidedAt: order.decidedAt || null,
+    decisionNote: typeof order.decisionNote === 'string' ? order.decisionNote : '',
+    buyer: buyer ? {
+      id: buyer.id,
+      nickname: typeof buyer.nickname === 'string' ? buyer.nickname.slice(0, 80) : '',
+      avatar: cleanAvatar(buyer),
+    } : null,
+    pixConfigured: pix.configured,
+    ...(canSeePix && pix.configured ? { pixKey: pix.pixKey, pixName: pix.pixName } : {}),
+  };
+}
+function shopPayload(u) {
+  const catalog = shopCatalog();
+  const cartKeys = shopListOf(u, 'shopCart')
+    .filter((k) => !shopItemOwned(u, catalog.get(k)));
+  const wishlistKeys = shopListOf(u, 'shopWishlist');
+  const cart = cartKeys.map((k) => shopItemPayload(u, catalog.get(k)));
+  const packs = SHOP_PACKS.map((p) => catalog.get(`pacote:${p.id}`)).filter(Boolean)
+    .map((item) => shopItemPayload(u, item));
+  const orders = shopOrdersOf(u.id).slice()
+    .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))
+    .slice(0, 30).map((o) => shopOrderPayload(o, u));
+  return {
+    cart,
+    cartTotalCents: cart.reduce((s, i) => s + i.priceCents, 0),
+    cartTotal: formatBRL(cart.reduce((s, i) => s + i.priceCents, 0)),
+    wishlist: wishlistKeys.map((k) => shopItemPayload(u, catalog.get(k))),
+    packs,
+    orders,
+    pixConfigured: shopPixConfig().configured,
+    isOwner: isOwnerAccount(u),
+  };
 }
 
 function unreadFrom(meId, otherId) {
@@ -2471,7 +2683,7 @@ app.post('/api/register', async (req, res) => {
     coverPhoto: '', coverBackground: '', ownedCovers: [], flamesSpent: 0,
     musicTheme: DEFAULT_MUSIC_THEME, ownedMusicThemes: [],
     cardFrame: DEFAULT_CARD_FRAME, ownedCardFrames: [],
-    nameBar: DEFAULT_NAME_BAR, ownedNameBars: [],
+    nameBar: DEFAULT_NAME_BAR, ownedNameBars: [], shopCart: [], shopWishlist: [],
     birthDay: birth ? birth.day : null, birthMonth: birth ? birth.month : null,
     inviteCode: '', invitedById: null, inviteRewarded: false,
     animalStats: { calls: 0, photos: 0, statuses: 0, friends: 0, chatPeople: [], loginDays: [] },
@@ -3966,6 +4178,202 @@ app.post('/api/report', auth, (req, res) => {
   });
   saveDb();
   res.status(201).json({ ok: true });
+});
+
+
+// ---------- Loja 🛒: carrinho/desejos/pedido Pix manual ----------
+// Compra manual (wilton, 2026-12-10): finalizar gera pedido, pessoa
+// paga o Pix na conta normal do dono, envia o recibo, dono aprova e
+// os itens liberam. Sem sistema automático, sem cartão, sem MEI.
+app.get('/api/shop', auth, (req, res) => {
+  res.json(shopPayload(req.user));
+});
+app.post('/api/shop/cart', auth, (req, res) => {
+  const item = shopItemOf(clean(req.body && req.body.key, 80));
+  if (!item) return res.status(400).json({ error: 'Item da Loja inválido.' });
+  const action = clean(req.body && req.body.action, 20) || 'add';
+  let cart = shopListOf(req.user, 'shopCart');
+  if (action === 'remove') {
+    cart = cart.filter((k) => k !== item.key);
+  } else if (action === 'add') {
+    if (shopItemOwned(req.user, item)) {
+      return res.status(400).json({ error: 'Você já tem esse item liberado. ✅' });
+    }
+    // Pacote e item dele junto no carrinho = pagar duas vezes: o
+    // pacote substitui os itens soltos dele, e item já dentro de um
+    // pacote do carrinho não entra de novo.
+    if (item.kind === 'pacote') {
+      cart = cart.filter((k) => !(item.items || []).includes(k));
+    } else if (cart.some((k) => {
+      const inCart = shopItemOf(k);
+      return inCart && inCart.kind === 'pacote' && (inCart.items || []).includes(item.key);
+    })) {
+      return res.status(400).json({ error: 'Esse item já está dentro de um pacote no seu carrinho. 🎁' });
+    }
+    if (!cart.includes(item.key)) cart.push(item.key);
+  } else {
+    return res.status(400).json({ error: 'Ação do carrinho inválida.' });
+  }
+  req.user.shopCart = cart.slice(0, 60);
+  saveDb();
+  res.json(shopPayload(req.user));
+});
+app.post('/api/shop/wishlist', auth, (req, res) => {
+  const item = shopItemOf(clean(req.body && req.body.key, 80));
+  if (!item) return res.status(400).json({ error: 'Item da Loja inválido.' });
+  const action = clean(req.body && req.body.action, 20) || 'toggle';
+  let wishlist = shopListOf(req.user, 'shopWishlist');
+  if (action === 'remove' || (action === 'toggle' && wishlist.includes(item.key))) {
+    wishlist = wishlist.filter((k) => k !== item.key);
+  } else if (action === 'add' || action === 'toggle') {
+    if (!wishlist.includes(item.key)) wishlist.push(item.key);
+  } else {
+    return res.status(400).json({ error: 'Ação da lista de desejos inválida.' });
+  }
+  req.user.shopWishlist = wishlist.slice(0, 60);
+  saveDb();
+  res.json(shopPayload(req.user));
+});
+app.post('/api/shop/checkout', auth, (req, res) => {
+  const catalog = shopCatalog();
+  const keys = shopListOf(req.user, 'shopCart')
+    .filter((k) => !shopItemOwned(req.user, catalog.get(k)));
+  if (!keys.length) {
+    return res.status(400).json({ error: 'Seu carrinho está vazio. Coloque um item pra finalizar. 🛒' });
+  }
+  const items = keys.map((k) => {
+    const item = catalog.get(k);
+    return { key: item.key, label: item.label, priceCents: item.priceCents, price: item.price };
+  });
+  const order = {
+    id: id(),
+    code: 'CH-' + crypto.randomBytes(3).toString('hex').toUpperCase(),
+    userId: req.user.id,
+    items,
+    totalCents: items.reduce((s, i) => s + i.priceCents, 0),
+    status: 'aguardando-pagamento',
+    receiptImage: '', receiptNote: '', receiptAt: null,
+    decisionNote: '', decidedAt: null,
+    createdAt: now(), updatedAt: now(),
+  };
+  if (!Array.isArray(db.shopOrders)) db.shopOrders = [];
+  db.shopOrders.push(order);
+  req.user.shopCart = [];
+  saveDb();
+  res.status(201).json({ order: shopOrderPayload(order, req.user), shop: shopPayload(req.user) });
+});
+app.post('/api/shop/orders/:orderId/receipt', auth, (req, res) => {
+  if (!Array.isArray(db.shopOrders)) db.shopOrders = [];
+  const order = db.shopOrders.find((o) => o && o.id === req.params.orderId);
+  if (!order || order.userId !== req.user.id) {
+    return res.status(404).json({ error: 'Pedido não encontrado.' });
+  }
+  if (order.status === 'aprovado') return res.status(400).json({ error: 'Esse pedido já foi aprovado. ✅' });
+  if (order.status === 'cancelado') return res.status(400).json({ error: 'Esse pedido foi cancelado.' });
+  const image = typeof (req.body && req.body.image) === 'string' ? req.body.image : '';
+  const note = clean(req.body && req.body.note, 300);
+  if (image) {
+    if (!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(image)
+        || image.length > 900 * 1024) {
+      return res.status(400).json({ error: 'Foto do recibo inválida ou grande demais. Tente outra foto.' });
+    }
+    order.receiptImage = image;
+  }
+  if (!order.receiptImage && !note) {
+    return res.status(400).json({ error: 'Envie a foto do recibo ou escreva os dados do Pix.' });
+  }
+  if (note) order.receiptNote = note;
+  order.receiptAt = now();
+  order.status = 'recibo-enviado';
+  order.updatedAt = now();
+  saveDb();
+  res.json({ order: shopOrderPayload(order, req.user), shop: shopPayload(req.user) });
+});
+app.post('/api/shop/orders/:orderId/cancel', auth, (req, res) => {
+  if (!Array.isArray(db.shopOrders)) db.shopOrders = [];
+  const order = db.shopOrders.find((o) => o && o.id === req.params.orderId);
+  if (!order || order.userId !== req.user.id) {
+    return res.status(404).json({ error: 'Pedido não encontrado.' });
+  }
+  if (order.status === 'aprovado') return res.status(400).json({ error: 'Pedido aprovado não cancela.' });
+  order.status = 'cancelado';
+  order.updatedAt = now();
+  saveDb();
+  res.json({ order: shopOrderPayload(order, req.user), shop: shopPayload(req.user) });
+});
+// Dono: pedidos pra conferir recibo e aprovar/recusar + cadastrar a
+// chave Pix dele (só ele; a chave nunca vai no código).
+app.get('/api/owner/shop/orders', auth, (req, res) => {
+  if (!isOwnerAccount(req.user)) {
+    return res.status(403).json({ error: 'Pedidos da Loja só do dono do ChamaAí. 👑' });
+  }
+  if (!Array.isArray(db.shopOrders)) db.shopOrders = [];
+  const orders = db.shopOrders.slice()
+    .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))
+    .slice(0, 100).map((o) => shopOrderPayload(o, req.user));
+  const pix = shopPixConfig();
+  res.json({
+    orders,
+    pendingCount: orders.filter((o) => o.status === 'recibo-enviado').length,
+    pixConfigured: pix.configured,
+    pixName: pix.pixName,
+  });
+});
+app.post('/api/owner/shop/pix', auth, (req, res) => {
+  if (!isOwnerAccount(req.user)) {
+    return res.status(403).json({ error: 'Chave Pix só o dono cadastra. 👑' });
+  }
+  const pixKey = clean(req.body && req.body.pixKey, 140);
+  const pixName = clean(req.body && req.body.pixName, 80);
+  if (!pixKey) return res.status(400).json({ error: 'Informe a chave Pix.' });
+  db.shopConfig = { pixKey, pixName, updatedAt: now() };
+  saveDb();
+  res.json({ ok: true, pixConfigured: true, pixName });
+});
+app.post('/api/owner/shop/orders/:orderId/decide', auth, (req, res) => {
+  if (!isOwnerAccount(req.user)) {
+    return res.status(403).json({ error: 'Aprovar pedido só o dono do ChamaAí. 👑' });
+  }
+  if (!Array.isArray(db.shopOrders)) db.shopOrders = [];
+  const order = db.shopOrders.find((o) => o && o.id === req.params.orderId);
+  if (!order) return res.status(404).json({ error: 'Pedido não encontrado.' });
+  const decision = clean(req.body && req.body.decision, 20);
+  if (decision !== 'approve' && decision !== 'reject') {
+    return res.status(400).json({ error: 'Decisão inválida.' });
+  }
+  if (order.status === 'aprovado') {
+    return res.json({ order: shopOrderPayload(order, req.user), already: true });
+  }
+  if (order.status === 'cancelado') return res.status(400).json({ error: 'Esse pedido foi cancelado.' });
+  if (decision === 'approve' && order.status !== 'recibo-enviado') {
+    return res.status(400).json({ error: 'A pessoa ainda não enviou o recibo desse pedido.' });
+  }
+  const buyer = userById(order.userId);
+  if (!buyer) return res.status(404).json({ error: 'Conta do comprador não encontrada.' });
+  order.decisionNote = clean(req.body && req.body.note, 300);
+  order.decidedAt = now();
+  order.updatedAt = now();
+  if (decision === 'approve') {
+    for (const line of order.items || []) grantShopItem(buyer, shopItemOf(line.key));
+    // Comprou: sai do carrinho e da lista de desejos da conta.
+    const bought = new Set((order.items || []).map((i) => i.key));
+    // Item comprado dentro de pacote também sai solto das listas.
+    for (const line of order.items || []) {
+      const item = shopItemOf(line.key);
+      if (item && item.kind === 'pacote') for (const k of item.items || []) bought.add(k);
+    }
+    buyer.shopCart = shopListOf(buyer, 'shopCart').filter((k) => !bought.has(k));
+    buyer.shopWishlist = shopListOf(buyer, 'shopWishlist').filter((k) => !bought.has(k));
+    order.status = 'aprovado';
+    if (!Array.isArray(buyer.pendingToasts)) buyer.pendingToasts = [];
+    buyer.pendingToasts.push({ shopApproved: { code: order.code } });
+  } else {
+    order.status = 'recusado';
+    if (!Array.isArray(buyer.pendingToasts)) buyer.pendingToasts = [];
+    buyer.pendingToasts.push({ shopRejected: { code: order.code } });
+  }
+  saveDb();
+  res.json({ order: shopOrderPayload(order, req.user) });
 });
 
 // Erro inesperado responde JSON em pt-BR (nunca a página HTML de erro
