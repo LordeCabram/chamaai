@@ -313,6 +313,7 @@ function navRestoreSnapshot(rawSnap) {
       if (el) el.classList.add('hidden');
     }
     if (snap.screen !== 'app') {
+      document.body.classList.remove('conversation-open');
       for (const id of NAV_LAYERS) navCloseLayerDom(id);
       closeContactProfile();
       stopPhotoMusic();
@@ -3245,6 +3246,7 @@ $('btn-logout').addEventListener('click', () => {
   renderBell();
   renderOwnerBase(); // state.me já é null: botão da Base some
   localStorage.removeItem('chamaai_token');
+  document.body.classList.remove('conversation-open');
   applyBackground('azul-classico');
   $('app').classList.add('hidden');
   $('auth').classList.remove('hidden');
@@ -4391,6 +4393,18 @@ function switchTab(name, opts = {}) {
   if (btnBase) btnBase.classList.toggle('active', name === 'base');
   for (const page of ['home', 'contacts', 'radar', 'video', 'live', 'conversation', 'photos', 'missions', 'music', 'shop', 'base']) {
     $('tab-' + page).classList.toggle('hidden', page !== name);
+  }
+  // Mensagem em tela toda (wilton, 2026-12-11): dentro da conversa
+  // (DM ou grupo) some a marca do topo e o cartão do próprio perfil;
+  // em cima fica no máximo a foto/nome de quem conversa, e só a
+  // barrinha inferior do app continua. Sair pra outra aba ou voltar
+  // pros contatos traz o topo de volta.
+  document.body.classList.toggle('conversation-open', name === 'conversation');
+  if (name === 'conversation') {
+    requestAnimationFrame(() => {
+      const box = $('dm-box');
+      if (box) box.scrollTop = box.scrollHeight;
+    });
   }
   // Saiu da conversa de texto: mensagem nova volta a contar como não lida.
   if (name !== 'conversation') { state.openConversation = null; state.openGroup = null; }

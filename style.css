@@ -4118,3 +4118,51 @@ img, video { max-width: 100%; }
   #me-avatar { width: 80px; height: 80px; font-size: 44px; }
   .me-name { font-size: 23px; }
 }
+
+/* ===== Mensagem em tela toda (wilton, 2026-12-11) =====
+   Entrou na mensagem (DM ou grupo), a tela toda vira a mensagem:
+   some a marca do topo (Base/Loja/sininho) e o cartão do próprio
+   perfil ocupando espaço. Em cima fica no máximo a foto e o nome
+   da pessoa (ou do grupo) com quem conversa; embaixo só continua
+   a barrinha tradicional do app, pra sair pra outra aba. Voltar
+   (‹ ou botão do aparelho) retorna pros contatos com o topo de
+   volta. Design opção 2 mantido dentro da sala. */
+body.conversation-open { overflow: hidden; }
+body.conversation-open .app-brand,
+body.conversation-open #me-bar { display: none !important; }
+body.conversation-open #app {
+  padding-top: calc(6px + env(safe-area-inset-top));
+  padding-left: 6px; padding-right: 6px;
+  /* Só a barrinha de baixo (com o fogo elevado) fica fora da sala */
+  padding-bottom: calc(96px + env(safe-area-inset-bottom));
+}
+body.conversation-open #tab-conversation:not(.hidden) {
+  display: flex; flex-direction: column;
+  margin-top: 0; width: 100%; min-height: 0;
+  height: calc(100dvh - 102px
+    - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  padding: 10px 10px 8px;
+}
+/* Cabeçalho enxuto: voltar + foto da pessoa/grupo + nome/presença */
+body.conversation-open #tab-conversation .dm-head { flex: none; }
+body.conversation-open #tab-conversation .dm-head .info { min-width: 0; }
+body.conversation-open #tab-conversation #dm-name {
+  min-width: 0; overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap;
+}
+body.conversation-open #tab-conversation .dm-head .sub {
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+body.conversation-open #tab-conversation .group-room-strip { flex: none; }
+/* As mensagens ocupam todo o meio da tela e rolam só aqui dentro */
+body.conversation-open #tab-conversation.chat-room #dm-box {
+  flex: 1 1 auto; min-height: 0; height: auto;
+  overflow-y: auto; overscroll-behavior: contain;
+}
+/* Painel de emojis/figurinhas encolhe sem empurrar o campo pra fora */
+body.conversation-open #tab-conversation #dm-picker {
+  flex: 0 1 auto; min-height: 0; max-height: 40dvh;
+  overflow-y: auto; margin-bottom: 8px;
+}
+body.conversation-open #tab-conversation .group-quick { flex: none; }
+body.conversation-open #tab-conversation #dm-form { flex: none; }
