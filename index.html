@@ -108,7 +108,7 @@
 
   <!-- Página principal / Início 🏠 (wilton, 2026-12-10): status no
        topo só pra contato mútuo; embaixo o feed público de todo mundo
-       (foto, texto e enquete). Vídeo postado: em breve. -->
+       (foto, texto, enquete e vídeo 🎬 de até 3 minutos). -->
   <div id="tab-home" class="tab-page hidden">
     <section aria-label="Status dos contatos">
       <h3>⭕ Status <span class="muted">(só contatos)</span></h3>
@@ -139,7 +139,29 @@
         <p id="feed-error" class="error hidden"></p>
         <button class="btn primary" type="submit">Publicar 📣</button>
       </form>
-      <p class="muted">Foto pública: poste na aba 📷 Fotos marcando a galeria — ela aparece aqui pra todo mundo. Vídeo postado em breve 🎬.</p>
+      <div id="video-post-panel" class="video-post-panel hidden">
+        <p class="video-limits">🎬 Vídeo de <strong>até 3 minutos</strong> e até <strong>8 MB</strong>
+          (limite técnico do servidor grátis). Gravando aqui, para sozinho em 3:00.</p>
+        <div class="row wrap">
+          <button type="button" class="btn primary" id="btn-video-record">🔴 Gravar vídeo</button>
+          <button type="button" class="btn" id="btn-video-choose">🖼️ Escolher vídeo</button>
+          <input id="video-post-file" type="file" accept="video/*" class="hidden" aria-label="Escolher vídeo do aparelho">
+        </div>
+        <video id="video-post-preview" class="feed-video hidden" controls playsinline preload="metadata"></video>
+        <p id="video-post-info" class="muted"></p>
+        <input id="video-post-caption" type="text" maxlength="200" autocomplete="off"
+          placeholder="Legenda do vídeo (opcional)" aria-label="Legenda do vídeo">
+        <div class="row wrap video-dest">
+          <label><input type="checkbox" id="video-post-feed" checked> 🏠 Feed público</label>
+          <label><input type="checkbox" id="video-post-status"> ⭕ Status 24h (só contatos)</label>
+        </div>
+        <p id="video-post-error" class="error hidden" role="alert"></p>
+        <div class="row wrap">
+          <button type="button" class="btn primary" id="btn-video-post" disabled>Postar vídeo 🎬</button>
+          <button type="button" class="btn" id="btn-video-clear">Cancelar</button>
+        </div>
+      </div>
+      <p class="muted">Foto pública: poste na aba 📷 Fotos marcando a galeria — ela aparece aqui pra todo mundo. Vídeo: grave ou escolha aqui em 🎬 Vídeo, pro feed e/ou status.</p>
     </section>
     <div class="row feed-head">
       <h3>🏠 Página principal</h3>
@@ -900,6 +922,7 @@
   <div class="card">
     <h2 id="photos-viewer-title">Fotos</h2>
     <img id="photos-viewer-img" alt="Foto">
+    <video id="photos-viewer-video" class="feed-video hidden" controls playsinline preload="metadata"></video>
     <div id="photos-viewer-phrase" class="viewer-phrase hidden"></div>
     <p id="photos-viewer-caption"></p>
     <div id="photos-viewer-music" class="hidden">
@@ -914,6 +937,7 @@
         <button id="viewer-like" class="btn small" type="button" aria-pressed="false">🤍 0</button>
         <span id="viewer-comments-count" class="muted">💬 0</span>
         <button id="viewer-delete-phrase" class="btn small danger hidden" type="button">Apagar frase</button>
+        <button id="viewer-delete-video" class="btn small danger hidden" type="button">Apagar vídeo</button>
       </div>
       <div id="viewer-comments" class="feed-comments"></div>
       <form id="viewer-comment-form" class="row feed-comment-form">
@@ -954,6 +978,28 @@
       <button id="btn-camera-retake" class="btn hidden" type="button">↩️ Refazer</button>
       <button id="btn-camera-gallery" class="btn" type="button" aria-label="Galeria">🖼️<span class="btn-label"> Galeria</span></button>
       <button id="btn-camera-cancel" class="btn" type="button" aria-label="Fechar câmera">✖️<span class="btn-label"> Cancelar</span></button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: gravar vídeo 🎬 (wilton, 2026-12-11): até 3 minutos,
+     para sozinho em 3:00; teto técnico de 8 MB avisado na tela.
+     Câmera/microfone sempre liberados ao parar/cancelar/fechar. -->
+<div id="video-record-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="video-record-title">
+  <div class="card camera-card">
+    <h2 id="video-record-title">🎬 Gravar vídeo</h2>
+    <p class="muted">Até <strong>3 minutos</strong> e até <strong>8 MB</strong> (limite técnico do servidor).
+      Em 3:00 a gravação para sozinha e o vídeo fica pronto pra postar.</p>
+    <div class="camera-stage">
+      <video id="video-record-preview" autoplay playsinline muted aria-label="Prévia da câmera pra gravar"></video>
+      <div id="video-record-badge" class="video-record-badge hidden">🔴 <span id="video-record-time">0:00</span> / 3:00</div>
+    </div>
+    <p id="video-record-error" class="error hidden" role="alert"></p>
+    <div class="row wrap camera-actions">
+      <button id="btn-video-rec-flip" class="btn" type="button">🔄 Virar câmera</button>
+      <button id="btn-video-rec-start" class="btn primary" type="button" disabled>🔴 Começar a gravar</button>
+      <button id="btn-video-rec-stop" class="btn primary hidden" type="button">⏹️ Parar</button>
+      <button id="btn-video-rec-cancel" class="btn" type="button">✖️ Cancelar</button>
     </div>
   </div>
 </div>

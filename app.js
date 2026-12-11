@@ -78,7 +78,7 @@ const NAV_TABS = ['home', 'contacts', 'radar', 'video', 'live', 'conversation',
 const NAV_LAYERS = ['fire-menu', 'dm-picker', 'emoticons', 'call-winks',
   'call-effects', 'photo-editor', 'photo-music-list', 'group-create',
   'group-info', 'profile-modal', 'zodiac-gift', 'incoming-call',
-  'camera-modal'];
+  'camera-modal', 'video-record-modal'];
 function navNormalizeSnapshot(snap) {
   const s = snap || {};
   const screen = ['splash', 'gate', 'auth', 'app'].includes(s.screen) ? s.screen : 'app';
@@ -261,6 +261,7 @@ function navCloseLayerDom(id) {
   const el = $(id);
   if (!el) return;
   if (id === 'camera-modal') { closeCamera(); return; }
+  if (id === 'video-record-modal') { closeVideoRecorder(); return; }
   el.classList.add('hidden');
   if (id === 'fire-menu') $('btn-fire').setAttribute('aria-expanded', 'false');
   if (id === 'dm-picker') $('dm-emoji-btn').setAttribute('aria-expanded', 'false');
@@ -285,6 +286,7 @@ function navOpenLayerDom(id, snap) {
     }
     return;
   }
+  if (id === 'video-record-modal') return; // gravador não reabre sozinho (câmera)
   if (id === 'call-effects' && !state.inCall) return;
   if (id === 'photo-editor' && !state.pendingPhoto) return;
   if (id === 'group-info' && state.openGroup
@@ -4411,9 +4413,9 @@ function switchTab(name, opts = {}) {
 
 // ---------- Página principal / feed público 🏠 (wilton, 2026-12-10) ----------
 // Status no topo SÓ pra contato mútuo (como já era); embaixo, feed
-// público de todo mundo: foto da galeria, texto e enquete, com
-// curtir ❤️ e comentar 💬. Vídeo postado ainda não tem caminho:
-// botão honesto "em breve". Foto pública continua nascendo na aba
+// público de todo mundo: foto da galeria, texto, enquete e vídeo 🎬
+// (até 3 minutos), com curtir ❤️ e comentar 💬. Foto pública
+// continua nascendo na aba
 // Fotos (galeria) e aparece aqui sozinha.
 function feedStatusHtml(entry) {
   const u = entry.user;
@@ -4447,7 +4449,13 @@ function feedItemHtml(item) {
     ? `<img class="feed-photo" src="${esc(item.photo.image)}" alt="Foto de ${esc(u.nickname || '')}">
        ${item.photo.music ? `<span class="photo-music-badge">🎵 ${esc(item.photo.music.title)}${item.photo.music.artist ? ' — ' + esc(item.photo.music.artist) : ''}</span>` : ''}
        ${item.photo.caption ? `<p class="feed-text">${esc(item.photo.caption)}</p>` : ''}`
-    : `<p class="feed-text">${esc(item.text || '')}</p>${item.kind === 'poll' ? feedPollHtml(item) : ''}`;
+    : item.kind === 'video' && item.video
+      ? `<button type="button" class="feed-video-load" data-feed-video-load="${esc(item.video.id)}">
+           ▶️ Assistir vídeo${item.video.durationSeconds ? ` · ${videoFmtTime(item.video.durationSeconds)}` : ''}</button>
+         <video class="feed-video hidden" controls playsinline preload="metadata"
+           data-feed-video-el="${esc(item.video.id)}"></video>
+         ${item.video.caption ? `<p class="feed-text">${esc(item.video.caption)}</p>` : ''}`
+      : `<p class="feed-text">${esc(item.text || '')}</p>${item.kind === 'poll' ? feedPollHtml(item) : ''}`;
   const comments = (item.comments || []).map((c) => `
     <div class="feed-comment">
       <span class="avatar mini ${levelClass(c.author)}">${avatarHtml(c.author)}</span>
@@ -4482,6 +4490,7 @@ function feedItemHtml(item) {
   </article>`;
 }
 function renderFeed(data) {
+  revokeVideoBlobUrls();
   const statusBox = $('feed-status');
   const itemsBox = $('feed-items');
   if (!statusBox || !itemsBox) return;
@@ -4510,8 +4519,9 @@ function setFeedType(type) {
 document.querySelectorAll('[data-feed-type]').forEach((b) =>
   b.addEventListener('click', () => setFeedType(b.dataset.feedType)));
 document.querySelector('[data-feed-photo]').addEventListener('click', () => switchTab('photos'));
-document.querySelector('[data-feed-video]').addEventListener('click', () =>
-  toast('🎬 Vídeo postado em breve! Por enquanto foto, texto e enquete. 📣'));
+document.querySelector('[data-feed-video]').addEventListener('click', () => {
+  $('video-post-panel').classList.toggle('hidden');
+});
 $('btn-feed-refresh').addEventListener('click', loadFeed);
 $('feed-form').addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -4557,11 +4567,32 @@ $('tab-home').addEventListener('click', async (e) => {
     } catch (ex) { toast(ex.message); }
     return;
   }
+  const videoLoad = e.target.closest('[data-feed-video-load]');
+  if (videoLoad) {
+    const videoId = videoLoad.dataset.feedVideoLoad;
+    const videoEl = document.querySelector(`[data-feed-video-el="${videoId}"]`);
+    videoLoad.disabled = true; videoLoad.textContent = 'Carregando vídeo… 🎬';
+    try {
+      await loadVideoInto(videoEl, videoId);
+      videoLoad.classList.add('hidden');
+      videoEl.classList.remove('hidden');
+      await videoEl.play().catch(() => {});
+    } catch (ex) {
+      videoLoad.disabled = false;
+      videoLoad.textContent = '▶️ Assistir vídeo';
+      toast(ex.message);
+    }
+    return;
+  }
   const delPost = e.target.closest('[data-feed-del-post]');
   if (delPost) {
-    const postId = delPost.dataset.feedDelPost.replace(/^post:/, '');
+    const rawId = delPost.dataset.feedDelPost;
     try {
-      await api(`/api/feed/posts/${encodeURIComponent(postId)}`, { method: 'DELETE' });
+      if (rawId.startsWith('video:')) {
+        await api(`/api/videos/${encodeURIComponent(rawId.slice(6))}`, { method: 'DELETE' });
+      } else {
+        await api(`/api/feed/posts/${encodeURIComponent(rawId.replace(/^post:/, ''))}`, { method: 'DELETE' });
+      }
       toast('Postagem apagada.');
       loadFeed();
     } catch (ex) { toast(ex.message); }
@@ -4600,6 +4631,349 @@ $('tab-home').addEventListener('submit', async (e) => {
     input.value = '';
     loadFeed();
   } catch (ex) { toast(ex.message); }
+});
+
+// ---------- Vídeo postado 🎬 (wilton, 2026-12-11) ----------
+// Gravar pela câmera ou escolher do aparelho e postar no feed
+// público e/ou status de 24h, com curtir/comentar igual foto.
+// Limites na tela: até 3 minutos (escolha do wilton; gravando aqui
+// para sozinho em 3:00) e até 8 MB (teto técnico do servidor grátis).
+const VIDEO_MAX_SECONDS = 180;
+const VIDEO_MAX_BYTES = 8 * 1024 * 1024;
+const VIDEO_MIME_OK = ['video/webm', 'video/mp4', 'video/quicktime', 'video/ogg', 'video/3gpp'];
+const videoPost = { blob: null, url: '', duration: null, uploading: false };
+function videoFmtTime(sec) {
+  const s = Math.max(0, Math.floor(Number(sec) || 0));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+function videoFmtSize(bytes) {
+  return `${((Number(bytes) || 0) / (1024 * 1024)).toFixed(1).replace('.', ',')} MB`;
+}
+function videoBaseMime(type) { return String(type || '').split(';')[0].trim().toLowerCase(); }
+function videoPostError(text) {
+  const err = $('video-post-error');
+  err.textContent = text || '';
+  err.classList.toggle('hidden', !text);
+}
+function clearVideoPost(hidePanel = false) {
+  if (videoPost.url) URL.revokeObjectURL(videoPost.url);
+  videoPost.blob = null; videoPost.url = ''; videoPost.duration = null;
+  const preview = $('video-post-preview');
+  preview.pause(); preview.removeAttribute('src'); preview.load();
+  preview.classList.add('hidden');
+  $('video-post-info').textContent = '';
+  $('video-post-file').value = '';
+  $('btn-video-post').disabled = true;
+  videoPostError('');
+  if (hidePanel) $('video-post-panel').classList.add('hidden');
+}
+function probeVideoDuration(url) {
+  return new Promise((resolve) => {
+    const v = document.createElement('video');
+    let done = false;
+    const finish = (d) => { if (!done) { done = true; resolve(Number.isFinite(d) && d > 0 ? d : null); } };
+    v.preload = 'metadata';
+    v.onloadedmetadata = () => {
+      if (Number.isFinite(v.duration)) finish(v.duration);
+      else {
+        // WebM gravado às vezes vem com duração infinita nos metadados:
+        // pular pro fim força o navegador a revelar a duração real.
+        v.ondurationchange = () => { if (Number.isFinite(v.duration)) finish(v.duration); };
+        try { v.currentTime = Number.MAX_SAFE_INTEGER; } catch { finish(null); }
+        setTimeout(() => finish(null), 2500);
+      }
+    };
+    v.onerror = () => finish(null);
+    setTimeout(() => finish(null), 4000);
+    v.src = url;
+  });
+}
+async function setVideoPost(blob, knownDuration = null) {
+  videoPostError('');
+  const mime = videoBaseMime(blob && blob.type);
+  if (!blob || !VIDEO_MIME_OK.includes(mime)) {
+    videoPostError('Vídeo inválido. Grave pela câmera ou escolha um vídeo do aparelho. 🎬');
+    return false;
+  }
+  if (blob.size > VIDEO_MAX_BYTES) {
+    videoPostError(`Esse vídeo tem ${videoFmtSize(blob.size)}, acima dos 8 MB do limite técnico do servidor. Reduza a qualidade/tamanho ou grave outro (até 3 minutos). 🎬`);
+    return false;
+  }
+  if (videoPost.url) URL.revokeObjectURL(videoPost.url);
+  videoPost.blob = blob;
+  videoPost.url = URL.createObjectURL(blob);
+  videoPost.duration = knownDuration;
+  if (videoPost.duration == null) videoPost.duration = await probeVideoDuration(videoPost.url);
+  if (videoPost.duration != null && videoPost.duration > VIDEO_MAX_SECONDS + 0.5) {
+    const dur = videoPost.duration;
+    clearVideoPost();
+    videoPostError(`Esse vídeo tem ${videoFmtTime(dur)} e o limite é 3 minutos. 🎬 Grave ou escolha um vídeo de até 3 minutos.`);
+    return false;
+  }
+  const preview = $('video-post-preview');
+  preview.src = videoPost.url;
+  preview.classList.remove('hidden');
+  $('video-post-info').textContent =
+    `🎬 Pronto pra postar${videoPost.duration != null ? ` · ${videoFmtTime(videoPost.duration)}` : ''} · ${videoFmtSize(blob.size)} de 8 MB`;
+  $('btn-video-post').disabled = false;
+  $('video-post-panel').classList.remove('hidden');
+  return true;
+}
+async function uploadVideoPost() {
+  if (!videoPost.blob || videoPost.uploading) return;
+  const inFeed = $('video-post-feed').checked;
+  const isStatus = $('video-post-status').checked;
+  if (!inFeed && !isStatus) {
+    videoPostError('Escolha feed público, status de 24h, ou os dois.');
+    return;
+  }
+  videoPost.uploading = true;
+  const btn = $('btn-video-post');
+  btn.disabled = true; btn.textContent = 'Postando vídeo… 🎬';
+  videoPostError('');
+  try {
+    const q = new URLSearchParams({
+      feed: inFeed ? '1' : '0', status: isStatus ? '1' : '0',
+      caption: $('video-post-caption').value.trim().slice(0, 200),
+    });
+    if (videoPost.duration != null) q.set('duration', String(Math.round(videoPost.duration)));
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), 180000) : null;
+    let res;
+    try {
+      res = await fetch('/api/videos?' + q.toString(), {
+        method: 'POST', cache: 'no-store',
+        signal: ctrl ? ctrl.signal : undefined,
+        headers: {
+          'Content-Type': videoBaseMime(videoPost.blob.type),
+          ...(state.token ? { Authorization: 'Bearer ' + state.token } : {}),
+        },
+        body: videoPost.blob,
+      });
+    } finally { if (timer) clearTimeout(timer); }
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Não consegui postar o vídeo. Tente de novo. 🎬');
+    $('video-post-caption').value = '';
+    clearVideoPost(true);
+    toast(isStatus && inFeed ? 'Vídeo postado no feed e no status! 🎬'
+      : isStatus ? 'Vídeo no seu status por 24h! 🎬 Só contatos veem.'
+        : 'Vídeo publicado na página principal! 🎬');
+    loadFeed();
+  } catch (ex) {
+    videoPostError(ex && ex.name === 'AbortError'
+      ? 'A internet demorou demais pra subir o vídeo. Tente de novo. 🎬'
+      : (ex.message || 'Não consegui postar o vídeo. Tente de novo. 🎬'));
+  } finally {
+    videoPost.uploading = false;
+    btn.textContent = 'Postar vídeo 🎬';
+    btn.disabled = !videoPost.blob;
+  }
+}
+// Assistir: busca o binário com o token e toca via blob (o arquivo
+// nunca fica em link público). Só carrega quando a pessoa toca.
+const videoBlobUrls = new Set();
+async function loadVideoInto(videoEl, videoId) {
+  const res = await fetch(`/api/videos/${encodeURIComponent(videoId)}/stream`, {
+    cache: 'no-store',
+    headers: state.token ? { Authorization: 'Bearer ' + state.token } : {},
+  });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data.error || 'Não consegui carregar o vídeo. 🎬');
+  }
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  videoBlobUrls.add(url);
+  videoEl.src = url;
+  return url;
+}
+function revokeVideoBlobUrls() {
+  for (const url of videoBlobUrls) URL.revokeObjectURL(url);
+  videoBlobUrls.clear();
+}
+
+// Gravador 🎬: câmera + microfone, para sozinho em 3:00 (e se bater
+// o teto de 8 MB, para guardando o que já gravou). Câmera/mic sempre
+// liberados ao parar, cancelar, fechar ou trocar de app.
+const videoRec = {
+  stream: null, recorder: null, chunks: [], bytes: 0,
+  startedAt: 0, timer: 0, facing: 'user', seq: 0, recording: false,
+};
+function stopVideoRecStream() {
+  if (videoRec.stream) {
+    videoRec.stream.getTracks().forEach((t) => { try { t.stop(); } catch { /* já parou */ } });
+    videoRec.stream = null;
+  }
+  const preview = $('video-record-preview');
+  if (preview) preview.srcObject = null;
+}
+function setVideoRecUi(mode, errorText) {
+  // mode: 'starting' | 'ready' | 'recording' | 'error'
+  $('btn-video-rec-start').classList.toggle('hidden', mode === 'recording');
+  $('btn-video-rec-start').disabled = mode !== 'ready';
+  $('btn-video-rec-stop').classList.toggle('hidden', mode !== 'recording');
+  $('btn-video-rec-flip').disabled = mode !== 'ready';
+  $('video-record-badge').classList.toggle('hidden', mode !== 'recording');
+  const err = $('video-record-error');
+  err.textContent = errorText || '';
+  err.classList.toggle('hidden', mode !== 'error');
+}
+async function startVideoRecCamera() {
+  const seq = ++videoRec.seq;
+  stopVideoRecStream();
+  setVideoRecUi('starting');
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia
+      || typeof MediaRecorder === 'undefined') {
+    setVideoRecUi('error', 'Este navegador não grava vídeo por aqui. 🎬 Toque em Cancelar e escolha um vídeo do aparelho.');
+    return;
+  }
+  const constraints = (audio) => ({
+    video: { facingMode: { ideal: videoRec.facing }, width: { ideal: 1280 }, height: { ideal: 720 } },
+    audio,
+  });
+  let stream = null;
+  try { stream = await navigator.mediaDevices.getUserMedia(constraints(true)); }
+  catch {
+    try { stream = await navigator.mediaDevices.getUserMedia(constraints(false)); }
+    catch (err) {
+      if (seq !== videoRec.seq) return;
+      setVideoRecUi('error', cameraErrorText(err).replaceAll('foto', 'vídeo'));
+      return;
+    }
+  }
+  if (seq !== videoRec.seq || $('video-record-modal').classList.contains('hidden')) {
+    stream.getTracks().forEach((t) => { try { t.stop(); } catch { /* já parou */ } });
+    return;
+  }
+  videoRec.stream = stream;
+  const preview = $('video-record-preview');
+  preview.srcObject = stream;
+  preview.classList.toggle('camera-mirror', videoRec.facing === 'user');
+  try { await preview.play(); } catch { /* autoplay muted/playsinline costuma ir */ }
+  setVideoRecUi('ready');
+}
+function openVideoRecorder() {
+  if (state.inCall || (state.live && state.live.current)) {
+    toast('Termine a chamada/live pra gravar vídeo. 🎬');
+    return;
+  }
+  videoRec.facing = 'user';
+  $('video-record-time').textContent = '0:00';
+  $('video-record-modal').classList.remove('hidden');
+  navPushSnapshot();
+  startVideoRecCamera();
+}
+function closeVideoRecorder() {
+  const wasOpen = navVisible('video-record-modal');
+  videoRec.seq += 1;
+  if (videoRec.timer) { clearInterval(videoRec.timer); videoRec.timer = 0; }
+  if (videoRec.recorder && videoRec.recorder.state !== 'inactive') {
+    videoRec.recorder.onstop = null;
+    try { videoRec.recorder.stop(); } catch { /* já parou */ }
+  }
+  videoRec.recorder = null;
+  videoRec.recording = false;
+  videoRec.chunks = []; videoRec.bytes = 0;
+  stopVideoRecStream();
+  $('video-record-modal').classList.add('hidden');
+  if (wasOpen) navReplaceSnapshot();
+}
+function stopVideoRecording(reason) {
+  if (!videoRec.recording) return;
+  videoRec.recording = false;
+  if (videoRec.timer) { clearInterval(videoRec.timer); videoRec.timer = 0; }
+  const elapsed = Math.min(VIDEO_MAX_SECONDS, (Date.now() - videoRec.startedAt) / 1000);
+  const recorder = videoRec.recorder;
+  const mime = videoBaseMime(recorder && recorder.mimeType) || 'video/webm';
+  if (recorder) {
+    recorder.onstop = async () => {
+      const blob = new Blob(videoRec.chunks, { type: mime });
+      closeVideoRecorder();
+      if (reason === 'time') toast('⏹️ 3 minutos! Gravação parada no limite, vídeo pronto pra postar. 🎬');
+      else if (reason === 'size') toast('⏹️ Bateu o limite técnico de 8 MB: parei guardando o vídeo pra postar. 🎬');
+      if (blob.size) await setVideoPost(blob, Math.max(1, Math.round(elapsed)));
+    };
+    try { recorder.stop(); return; } catch { /* cai pro fechamento abaixo */ }
+  }
+  closeVideoRecorder();
+}
+function startVideoRecording() {
+  if (!videoRec.stream || videoRec.recording) return;
+  const candidates = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus',
+    'video/webm', 'video/mp4', 'video/quicktime'];
+  const mimeType = candidates.find((m) => {
+    try { return MediaRecorder.isTypeSupported(m); } catch { return false; }
+  });
+  let recorder;
+  try {
+    recorder = new MediaRecorder(videoRec.stream, {
+      ...(mimeType ? { mimeType } : {}),
+      videoBitsPerSecond: 800000, audioBitsPerSecond: 64000,
+    });
+  } catch {
+    setVideoRecUi('error', 'Não consegui começar a gravar neste aparelho. 🎬 Escolha um vídeo do aparelho.');
+    return;
+  }
+  videoRec.recorder = recorder;
+  videoRec.chunks = []; videoRec.bytes = 0;
+  recorder.ondataavailable = (ev) => {
+    if (ev.data && ev.data.size) {
+      videoRec.chunks.push(ev.data);
+      videoRec.bytes += ev.data.size;
+      if (videoRec.bytes >= VIDEO_MAX_BYTES - 256 * 1024) stopVideoRecording('size');
+    }
+  };
+  recorder.onerror = () => {
+    closeVideoRecorder();
+    toast('A gravação falhou neste aparelho. 🎬 Tente de novo ou escolha um vídeo.');
+  };
+  videoRec.startedAt = Date.now();
+  videoRec.recording = true;
+  recorder.start(1000);
+  setVideoRecUi('recording');
+  $('video-record-time').textContent = '0:00';
+  videoRec.timer = setInterval(() => {
+    const elapsed = (Date.now() - videoRec.startedAt) / 1000;
+    $('video-record-time').textContent = videoFmtTime(Math.min(elapsed, VIDEO_MAX_SECONDS));
+    if (elapsed >= VIDEO_MAX_SECONDS) stopVideoRecording('time');
+  }, 250);
+}
+$('btn-video-record').addEventListener('click', openVideoRecorder);
+$('btn-video-choose').addEventListener('click', () => $('video-post-file').click());
+$('video-post-file').addEventListener('change', async (e) => {
+  const file = e.target.files && e.target.files[0];
+  if (file) await setVideoPost(file);
+  e.target.value = '';
+});
+$('btn-video-post').addEventListener('click', uploadVideoPost);
+$('btn-video-clear').addEventListener('click', () => clearVideoPost(true));
+$('btn-video-rec-start').addEventListener('click', startVideoRecording);
+$('btn-video-rec-stop').addEventListener('click', () => stopVideoRecording('manual'));
+$('btn-video-rec-cancel').addEventListener('click', () =>
+  navBackOr(closeVideoRecorder,
+    (cur, prev) => cur.layers.includes('video-record-modal') && !prev.layers.includes('video-record-modal')));
+$('btn-video-rec-flip').addEventListener('click', () => {
+  if (videoRec.recording) return;
+  videoRec.facing = videoRec.facing === 'user' ? 'environment' : 'user';
+  startVideoRecCamera();
+});
+$('video-record-modal').addEventListener('click', (ev) => {
+  if (ev.target === $('video-record-modal')) {
+    navBackOr(closeVideoRecorder,
+      (cur, prev) => cur.layers.includes('video-record-modal') && !prev.layers.includes('video-record-modal'));
+  }
+});
+document.addEventListener('keydown', (ev) => {
+  if (ev.key === 'Escape' && !$('video-record-modal').classList.contains('hidden')) {
+    navBackOr(closeVideoRecorder,
+      (cur, prev) => cur.layers.includes('video-record-modal') && !prev.layers.includes('video-record-modal'));
+  }
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && !$('video-record-modal').classList.contains('hidden')) closeVideoRecorder();
+});
+window.addEventListener('pagehide', () => {
+  if (!$('video-record-modal').classList.contains('hidden')) closeVideoRecorder();
 });
 
 // ---------- Loja 🛒 ----------
@@ -9081,6 +9455,7 @@ async function openContactProfile(userId) {
     }
     state.contactProfile = { user: data.user, photos: data.photos || [],
       gallery: data.gallery || [], statusPhotos: data.status || [],
+      statusVideos: data.statusVideos || [],
       access: data.access || (data.isContact ? 'contact' : data.isFollowing ? 'follower' : 'public'),
       locked: data.locked || null, isContact: !!data.isContact,
       isFollowing: !!data.isFollowing, isSelf: !!data.isSelf };
@@ -9637,13 +10012,14 @@ async function openPhotosViewer(userId, startIndex = 0, forceFetch = false, mode
     // Vindo do perfil aberto: reaproveita as fotos já carregadas.
     const cp = state.contactProfile;
     const data = mode !== 'status' && !forceFetch && cp && cp.user && cp.user.id === userId && cp.photos.length
-      ? { user: cp.user, photos: cp.photos, statusPhrases: [] }
+      ? { user: cp.user, photos: cp.photos, statusPhrases: [], statusVideos: cp.statusVideos || [] }
       : await api(`/api/photos/user/${userId}`);
     if (mode === 'status') {
-      // Status: fotos de status + frases, mais novo primeiro.
+      // Status: fotos + frases + vídeos de status, mais novo primeiro.
       data.photos = [
         ...(data.status || data.photos.filter((x) => x.isStatus)),
         ...(data.statusPhrases || []),
+        ...(data.statusVideos || []),
       ].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
     }
     if (navStack[navPos] && navStack[navPos].photosUserId !== String(userId)) return;
@@ -9667,6 +10043,9 @@ async function openPhotosViewer(userId, startIndex = 0, forceFetch = false, mode
 }
 function closePhotosViewer() {
   stopPhotoMusic();
+  const viewerVideo = $('photos-viewer-video');
+  if (viewerVideo) { viewerVideo.pause(); viewerVideo.removeAttribute('src'); viewerVideo.load(); }
+  revokeVideoBlobUrls();
   state.photosViewer = null;
   $('photos-viewer').classList.add('hidden');
   navReplaceSnapshot({ photosUserId: null, photosIndex: 0 });
@@ -9677,14 +10056,26 @@ function renderPhotosViewer() {
   v.index = Math.max(0, Math.min(v.index, v.photos.length - 1));
   const p = v.photos[v.index];
   const isPhrase = p.kind === 'phrase';
+  const isVideo = p.kind === 'video';
   $('photos-viewer-title').textContent = v.mode === 'status'
     ? `Status de ${v.nickname}` : `Fotos de ${v.nickname}`;
-  $('photos-viewer-img').classList.toggle('hidden', isPhrase);
-  if (!isPhrase) $('photos-viewer-img').src = p.image;
+  $('photos-viewer-img').classList.toggle('hidden', isPhrase || isVideo);
+  if (!isPhrase && !isVideo) $('photos-viewer-img').src = p.image;
+  const viewerVideo = $('photos-viewer-video');
+  viewerVideo.pause();
+  viewerVideo.classList.toggle('hidden', !isVideo);
+  if (isVideo) {
+    viewerVideo.removeAttribute('src'); viewerVideo.load();
+    loadVideoInto(viewerVideo, p.id).catch((ex) => toast(ex.message));
+  } else if (viewerVideo.getAttribute('src')) {
+    viewerVideo.removeAttribute('src'); viewerVideo.load();
+  }
   $('photos-viewer-phrase').classList.toggle('hidden', !isPhrase);
   $('photos-viewer-phrase').textContent = isPhrase ? p.text : '';
   $('photos-viewer-caption').textContent = isPhrase ? '' : (p.caption || '');
-  $('photos-viewer-meta').textContent = `${photoBadges(p)} · ${dmTime(p.createdAt)}`;
+  $('photos-viewer-meta').textContent = isVideo
+    ? `🎬 Vídeo${p.isStatus ? ' · ⏳ Status 24h' : ''}${p.durationSeconds ? ` · ${videoFmtTime(p.durationSeconds)}` : ''} · ${dmTime(p.createdAt)}`
+    : `${photoBadges(p)} · ${dmTime(p.createdAt)}`;
   renderViewerInteractions(p);
   // Música na foto: selo com o nome e toca ao abrir (botão pra parar).
   const musicBar = $('photos-viewer-music');
@@ -9712,12 +10103,14 @@ function renderPhotosViewer() {
 function viewerItemKey(p) {
   if (!p) return null;
   if (p.kind === 'phrase') return 'phrase:' + p.id;
+  if (p.kind === 'video' && p.isStatus) return 'vstatus:' + p.id;
+  if (p.kind === 'video' && p.inFeed) return 'video:' + p.id;
   if (p.isStatus) return 'status:' + p.id;
   if (p.inGallery) return 'photo:' + p.id;
   return null;
 }
 function viewerEndpoint(key) {
-  return (key.startsWith('status:') || key.startsWith('phrase:'))
+  return (key.startsWith('status:') || key.startsWith('phrase:') || key.startsWith('vstatus:'))
     ? '/api/status/' : '/api/feed/';
 }
 function renderViewerInteractions(p) {
@@ -9732,6 +10125,8 @@ function renderViewerInteractions(p) {
   $('viewer-comments-count').textContent = `💬 ${p.commentsCount || 0}`;
   $('viewer-delete-phrase').classList.toggle('hidden',
     !(p.kind === 'phrase' && state.me && p.ownerId === state.me.id));
+  $('viewer-delete-video').classList.toggle('hidden',
+    !(p.kind === 'video' && state.me && p.ownerId === state.me.id));
   $('viewer-comments').innerHTML = (p.comments || []).map((c) => `
     <div class="feed-comment">
       <span class="avatar mini ${levelClass(c.author)}">${avatarHtml(c.author)}</span>
@@ -9800,6 +10195,18 @@ $('viewer-delete-phrase').addEventListener('click', async () => {
   try {
     await api(`/api/status/phrase/${encodeURIComponent(p.id)}`, { method: 'DELETE' });
     toast('Frase apagada.');
+    closePhotosViewer();
+    loadFeed();
+  } catch (ex) { toast(ex.message); }
+});
+$('viewer-delete-video').addEventListener('click', async () => {
+  const v = state.photosViewer;
+  if (!v) return;
+  const p = v.photos[v.index];
+  if (!p || p.kind !== 'video') return;
+  try {
+    await api(`/api/videos/${encodeURIComponent(p.id)}`, { method: 'DELETE' });
+    toast('Vídeo apagado.');
     closePhotosViewer();
     loadFeed();
   } catch (ex) { toast(ex.message); }

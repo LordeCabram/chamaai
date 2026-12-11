@@ -36,12 +36,24 @@ const MAX_PHOTOS_PER_USER = 60;            // galeria + status por pessoa
 const MAX_PHOTO_MUSIC_CHARS = 700 * 1024;  // trecho de música da foto (base64, já comprimido)
 const MAX_PHOTO_MUSIC_SECONDS = 15;        // trecho de até 15s junto da foto
 const STATUS_TTL_MS = 24 * 60 * 60 * 1000; // status dura 24 horas
+// Vídeo postado 🎬 (wilton, 2026-12-11): até 3 minutos, escolha dele.
+// Além disso o teto técnico de TAMANHO (servidor grátis, armazenamento
+// pequeno): 8 MB por vídeo, avisado na tela antes de gravar/escolher.
+// O arquivo mora em data/videos/ (fora do db.json, pra não inchar o
+// banco); no banco vai só o registro. Nunca é servido como estático:
+// só sai em GET /api/videos/:id/stream, com login e visibilidade.
+const MAX_VIDEO_BYTES = 8 * 1024 * 1024;
+const MAX_VIDEO_SECONDS = 180; // 3 minutos (wilton, 2026-12-11)
+const MAX_VIDEOS_PER_USER = 20;
+const VIDEO_DIR = path.join(DATA_DIR, 'videos');
+const VIDEO_MIMES = { 'video/webm': 'webm', 'video/mp4': 'mp4',
+  'video/quicktime': 'mov', 'video/ogg': 'ogv', 'video/3gpp': '3gp' };
 const STATUSES = ['online', 'ausente', 'ocupado'];
 // Cores do apelido (estilo MSN Plus, identidade própria): lista fechada.
 const NAME_COLORS = ['', 'verde', 'amarelo', 'azul', 'vermelho', 'roxo', 'rosa', 'laranja'];
 
 // ---------- Banco em arquivo JSON (escrita atômica) ----------
-let db = { users: [], friendships: [], blocks: [], reports: [], messages: [], groups: [], groupMessages: [], photos: [], flames: [], follows: [], followRewards: [], scoredFriendPairs: [], photoEffectGrants: {}, fullAccessGrants: {}, posts: [], feedLikes: [], feedComments: [], pollVotes: [], statusPhrases: [], shopOrders: [], shopConfig: {} };
+let db = { users: [], friendships: [], blocks: [], reports: [], messages: [], groups: [], groupMessages: [], photos: [], flames: [], follows: [], followRewards: [], scoredFriendPairs: [], photoEffectGrants: {}, fullAccessGrants: {}, posts: [], feedLikes: [], feedComments: [], pollVotes: [], statusPhrases: [], videos: [], shopOrders: [], shopConfig: {} };
 function loadDb() {
   try {
     fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -67,6 +79,7 @@ function loadDb() {
         feedComments: listOf(parsed.feedComments),
         pollVotes: listOf(parsed.pollVotes),
         statusPhrases: listOf(parsed.statusPhrases),
+        videos: listOf(parsed.videos),
         shopOrders: listOf(parsed.shopOrders),
         shopConfig: (parsed.shopConfig && typeof parsed.shopConfig === 'object'
           && !Array.isArray(parsed.shopConfig)) ? parsed.shopConfig : {},
@@ -1750,13 +1763,13 @@ function notifyPhotosChanged(ownerId) {
 // Postagem pública pra todo mundo ver: foto da galeria (já postada),
 // texto e enquete novos. Status de 24h continua SÓ pra contato mútuo
 // (fileira no topo do Início). Bloqueado de qualquer lado não vê nem
-// é visto. Vídeo postado ainda não tem caminho: em breve honesto.
+// é visto. Vídeo postado 🎬 entra igual (gravar ou escolher).
 function feedPosts() { return Array.isArray(db.posts) ? db.posts : []; }
 function feedLikes() { return Array.isArray(db.feedLikes) ? db.feedLikes : []; }
 function feedComments() { return Array.isArray(db.feedComments) ? db.feedComments : []; }
 // Curtir/comentar vale pra postagem do feed E pro status (wilton,
-// 2026-12-11), na mesma gaveta: itemKey 'photo:'/'post:' (feed
-// público), 'status:<fotoId>' (status 24h) e 'phrase:<id>' (frase
+// 2026-12-11), na mesma gaveta: itemKey 'photo:'/'post:'/'video:' (feed
+// público), 'status:<fotoId>'/'vstatus:<videoId>' (status 24h) e 'phrase:<id>' (frase
 // de status 24h). A visibilidade de cada um é conferida na rota.
 function interactionFor(meId, itemKey, ownerId = null) {
   const likes = feedLikes().filter((x) => x && x.itemKey === itemKey);
@@ -1809,6 +1822,64 @@ function activePhrasesOf(ownerId) {
     .filter((ph) => ph && ph.ownerId === ownerId && phraseActive(ph))
     .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
 }
+// Vídeos postados 🎬: feed público e/ou status de 24h, curtir e
+// comentar igual foto/frase. Até 3 minutos (wilton, 2026-12-11) e
+// teto técnico de tamanho MAX_VIDEO_BYTES.
+function videosList() { return Array.isArray(db.videos) ? db.videos : []; }
+function videoStatusActive(v, at = Date.now()) {
+  return !!v && !!v.isStatus && !!v.expiresAt && new Date(v.expiresAt).getTime() > at;
+}
+function videoVisible(v, at = Date.now()) {
+  return !!v && (!!v.inFeed || videoStatusActive(v, at));
+}
+function videoFilePath(v) {
+  // id é uuid nosso e ext vem da lista fechada: sem caminho do cliente.
+  if (!v || !/^[0-9a-f-]{36}$/i.test(String(v.id || ''))) return null;
+  const ext = VIDEO_MIMES[v.mime];
+  return ext ? path.join(VIDEO_DIR, v.id + '.' + ext) : null;
+}
+function unlinkVideoFile(v) {
+  const fp = videoFilePath(v);
+  if (fp) { try { fs.unlinkSync(fp); } catch { /* já saiu */ } }
+}
+function pruneExpiredVideos() {
+  const expired = videosList().filter((v) => !videoVisible(v));
+  if (!expired.length) return;
+  const keys = new Set();
+  for (const v of expired) { keys.add('video:' + v.id); keys.add('vstatus:' + v.id); unlinkVideoFile(v); }
+  db.videos = videosList().filter((v) => videoVisible(v));
+  db.feedLikes = feedLikes().filter((x) => !keys.has(x.itemKey));
+  db.feedComments = feedComments().filter((x) => !keys.has(x.itemKey));
+}
+function publicVideo(meId, v) {
+  const out = {
+    id: v.id, kind: 'video', ownerId: v.ownerId,
+    caption: typeof v.caption === 'string' ? v.caption : '',
+    mime: v.mime, sizeBytes: Number(v.sizeBytes) || 0,
+    // Duração informada pelo aparelho (tela + limite de 3 min).
+    durationSeconds: Number.isFinite(Number(v.durationSeconds)) && Number(v.durationSeconds) > 0
+      ? Math.round(Number(v.durationSeconds)) : null,
+    inFeed: !!v.inFeed, isStatus: videoStatusActive(v),
+    createdAt: v.createdAt, expiresAt: v.expiresAt || null,
+  };
+  if (meId && out.isStatus) Object.assign(out, interactionFor(meId, 'vstatus:' + v.id, v.ownerId));
+  else if (meId && out.inFeed) Object.assign(out, interactionFor(meId, 'video:' + v.id, v.ownerId));
+  return out;
+}
+function activeStatusVideosOf(ownerId) {
+  return videosList()
+    .filter((v) => v && v.ownerId === ownerId && videoStatusActive(v))
+    .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+}
+// Assinatura do arquivo confere com o tipo declarado (não aceita
+// qualquer binário disfarçado de vídeo).
+function videoMagicOk(mime, buf) {
+  if (!Buffer.isBuffer(buf) || buf.length < 12) return false;
+  if (mime === 'video/webm') return buf[0] === 0x1a && buf[1] === 0x45 && buf[2] === 0xdf && buf[3] === 0xa3;
+  if (mime === 'video/ogg') return buf.toString('ascii', 0, 4) === 'OggS';
+  // mp4/mov/3gp: caixa ftyp logo no começo.
+  return buf.toString('ascii', 4, 8) === 'ftyp';
+}
 // Item de status pelo itemKey, só se quem pede é o dono ou contato
 // mútuo aceito (sem bloqueio) e o status ainda está vigente.
 function statusItemByKey(meId, itemKey) {
@@ -1819,6 +1890,10 @@ function statusItemByKey(meId, itemKey) {
       .find((p) => p && p.id === key.slice(7));
     if (!photo || !photoStatusActive(photo)) return null;
     ownerId = photo.ownerId; createdAt = photo.createdAt; kind = 'status-photo';
+  } else if (key.startsWith('vstatus:')) {
+    const video = videosList().find((v) => v && v.id === key.slice(8));
+    if (!video || !videoStatusActive(video)) return null;
+    ownerId = video.ownerId; createdAt = video.createdAt; kind = 'status-video';
   } else if (key.startsWith('phrase:')) {
     const ph = statusPhrases().find((x) => x && x.id === key.slice(7));
     if (!ph || !phraseActive(ph)) return null;
@@ -1882,6 +1957,13 @@ function feedItemByKey(meId, itemKey) {
     if (!author || (author.id !== meId && isBlocked(meId, author.id))) return null;
     return { key, kind: 'photo', photo, author, createdAt: photo.createdAt };
   }
+  if (key.startsWith('video:')) {
+    const video = videosList().find((v) => v && v.id === key.slice(6));
+    if (!video || !video.inFeed || !videoVisible(video)) return null;
+    const author = userById(video.ownerId);
+    if (!author || (author.id !== meId && isBlocked(meId, author.id))) return null;
+    return { key, kind: 'video', video, author, createdAt: video.createdAt };
+  }
   if (key.startsWith('post:')) {
     const post = feedPosts().find((p) => p && p.id === key.slice(5));
     if (!post) return null;
@@ -1900,6 +1982,9 @@ function publicFeedItem(meId, item) {
   };
   if (item.kind === 'photo') {
     return { ...base, photo: publicPhoto(item.photo, meId) };
+  }
+  if (item.kind === 'video') {
+    return { ...base, video: publicVideo(meId, item.video) };
   }
   if (item.kind === 'poll') {
     const votes = pollVotes().filter((x) => x && x.postId === item.post.id);
@@ -3074,6 +3159,72 @@ function parseMessageContent(me, body) {
 
 // ---------- Express ----------
 const app = express();
+// Upload de vídeo 🎬 em binário (antes do JSON): corpo é o arquivo,
+// destino/legenda vão na query. Limites: até 3 minutos (duração
+// informada pelo aparelho) e teto técnico de tamanho (wilton).
+app.post('/api/videos',
+  express.raw({ type: () => true, limit: MAX_VIDEO_BYTES }), auth, (req, res) => {
+    const me = req.user;
+    const mime = String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
+    if (!VIDEO_MIMES[mime]) {
+      return res.status(400).json({ error: 'Vídeo inválido. Grave pela câmera ou escolha um vídeo do aparelho. 🎬' });
+    }
+    const buf = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+    if (!buf.length) return res.status(400).json({ error: 'Vídeo vazio. Grave ou escolha outro. 🎬' });
+    if (buf.length > MAX_VIDEO_BYTES) {
+      return res.status(413).json({ error: 'Vídeo maior que 8 MB, o limite técnico do servidor. Reduza a qualidade/tamanho e tente de novo (o tempo pode ir até 3 minutos). 🎬' });
+    }
+    if (!videoMagicOk(mime, buf)) {
+      return res.status(400).json({ error: 'Esse arquivo não parece um vídeo de verdade. 🎬' });
+    }
+    const inFeed = req.query.feed === '1';
+    const isStatus = req.query.status === '1';
+    if (!inFeed && !isStatus) {
+      return res.status(400).json({ error: 'Escolha feed público, status de 24h, ou os dois.' });
+    }
+    pruneExpiredVideos();
+    const mine = videosList().filter((v) => v.ownerId === me.id && videoVisible(v));
+    if (mine.length >= MAX_VIDEOS_PER_USER) {
+      return res.status(409).json({ error: `Limite de ${MAX_VIDEOS_PER_USER} vídeos. Apague algum para postar outro.` });
+    }
+    const dur = Number(req.query.duration);
+    if (Number.isFinite(dur) && dur > MAX_VIDEO_SECONDS + 0.5) {
+      return res.status(400).json({ error: 'O vídeo pode ter até 3 minutos. 🎬 Grave ou escolha um vídeo de até 3 minutos.' });
+    }
+    const created = new Date();
+    const video = {
+      id: id(), ownerId: me.id, mime, sizeBytes: buf.length,
+      caption: clean(req.query.caption, 200),
+      durationSeconds: Number.isFinite(dur) && dur > 0 ? Math.round(dur) : null,
+      inFeed, isStatus,
+      createdAt: created.toISOString(),
+      expiresAt: isStatus ? new Date(created.getTime() + STATUS_TTL_MS).toISOString() : null,
+    };
+    try {
+      fs.mkdirSync(VIDEO_DIR, { recursive: true });
+      fs.writeFileSync(videoFilePath(video), buf);
+    } catch (err) {
+      console.error('[ChamaAí] Erro ao guardar vídeo:', err.message);
+      return res.status(500).json({ error: 'Não consegui guardar o vídeo agora. Tente de novo. 🎬' });
+    }
+    if (!Array.isArray(db.videos)) db.videos = [];
+    db.videos.push(video);
+    if (isStatus) {
+      const daily = ensureDaily(me);
+      daily.status += 1;
+      recordAnimalStat(me, 'statuses'); // 🦊 raposa
+      completeMission(me, 'status');
+    }
+    saveDb();
+    notifyPhotosChanged(me.id);
+    broadcastFeedChanged();
+    return res.status(201).json({ ok: true, video: publicVideo(me.id, video) });
+  }, (err, req, res, next) => {
+    if (err && (err.type === 'entity.too.large' || err.status === 413)) {
+      return res.status(413).json({ error: 'Vídeo maior que 8 MB, o limite técnico do servidor. Reduza a qualidade/tamanho e tente de novo (o tempo pode ir até 3 minutos). 🎬' });
+    }
+    return next(err);
+  });
 app.use(express.json({ limit: '3mb' })); // foto postada + trecho de música da foto
 app.use('/api', (req, res, next) => {
   res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
@@ -4372,12 +4523,14 @@ app.post('/api/photos', auth, (req, res) => {
 // Minhas fotos (galeria + status vigente).
 app.get('/api/photos/me', auth, (req, res) => {
   pruneExpiredPhrases();
+  pruneExpiredVideos();
   const photos = visiblePhotosOf(req.user.id).map((p) => publicPhoto(p, req.user.id));
   res.json({
     photos,
     gallery: photos.filter((p) => p.inGallery),
     status: photos.filter((p) => p.isStatus),
     statusPhrases: activePhrasesOf(req.user.id).map((ph) => publicStatusPhrase(req.user.id, ph)),
+    statusVideos: activeStatusVideosOf(req.user.id).map((v) => publicVideo(req.user.id, v)),
   });
 });
 
@@ -4392,6 +4545,7 @@ app.get('/api/photos/user/:userId', auth, (req, res) => {
   }
   const contact = owner.id === me.id || areContacts(me.id, owner.id);
   pruneExpiredPhrases();
+  pruneExpiredVideos();
   const photos = photosForViewer(me.id, owner).map((p) => publicPhoto(p, me.id));
   res.json({
     user: publicProfile(owner, contact, me.id),
@@ -4400,6 +4554,8 @@ app.get('/api/photos/user/:userId', auth, (req, res) => {
     status: contact ? photos.filter((p) => p.isStatus) : [],
     statusPhrases: contact
       ? activePhrasesOf(owner.id).map((ph) => publicStatusPhrase(me.id, ph)) : [],
+    statusVideos: contact
+      ? activeStatusVideosOf(owner.id).map((v) => publicVideo(me.id, v)) : [],
   });
 });
 
@@ -4449,6 +4605,7 @@ app.get('/api/profile/:userId', auth, (req, res) => {
   const contact = owner.id === me.id || areContacts(me.id, owner.id);
   const follower = isFollowing(me.id, owner.id);
   pruneExpiredPhrases();
+  pruneExpiredVideos();
   const photos = (contact || follower) ? photosForViewer(me.id, owner).map((p) => publicPhoto(p, me.id)) : [];
   const status = contact ? photos.filter((p) => p.isStatus) : [];
   // Design aprovado (wilton, 2026-12-10): seguidor/estranho vê o
@@ -4473,6 +4630,8 @@ app.get('/api/profile/:userId', auth, (req, res) => {
     status,
     statusPhrases: contact
       ? activePhrasesOf(owner.id).map((ph) => publicStatusPhrase(me.id, ph)) : [],
+    statusVideos: contact
+      ? activeStatusVideosOf(owner.id).map((v) => publicVideo(me.id, v)) : [],
     photoCount: photos.length,
     statusCount: status.length,
     hasStatus: status.length > 0,
@@ -4566,18 +4725,20 @@ app.get('/api/feed', auth, (req, res) => {
   const statusOwners = [me, ...contactIdsOf(me.id).map(userById).filter(Boolean)]
     .filter((u) => u.id === me.id || !isBlocked(me.id, u.id));
   pruneExpiredPhrases();
+  pruneExpiredVideos();
   const status = statusOwners.map((owner) => {
     const photos = visiblePhotosOf(owner.id)
       .filter((p) => photoStatusActive(p)).map((p) => publicPhoto(p, me.id));
     const phrases = activePhrasesOf(owner.id).map((ph) => publicStatusPhrase(me.id, ph));
-    if (!photos.length && !phrases.length) return null;
-    const latestAt = [...photos, ...phrases]
+    const videos = activeStatusVideosOf(owner.id).map((v) => publicVideo(me.id, v));
+    if (!photos.length && !phrases.length && !videos.length) return null;
+    const latestAt = [...photos, ...phrases, ...videos]
       .map((x) => x.createdAt).sort().slice(-1)[0];
     return {
-      user: publicProfile(owner, true, me.id), photos, phrases, latestAt,
+      user: publicProfile(owner, true, me.id), photos, phrases, videos, latestAt,
       mine: owner.id === me.id,
-      likesCount: [...photos, ...phrases].reduce((n, x) => n + (x.likesCount || 0), 0),
-      commentsCount: [...photos, ...phrases].reduce((n, x) => n + (x.commentsCount || 0), 0),
+      likesCount: [...photos, ...phrases, ...videos].reduce((n, x) => n + (x.likesCount || 0), 0),
+      commentsCount: [...photos, ...phrases, ...videos].reduce((n, x) => n + (x.commentsCount || 0), 0),
     };
   }).filter(Boolean)
     .sort((a, b) => new Date(b.latestAt) - new Date(a.latestAt));
@@ -4587,11 +4748,14 @@ app.get('/api/feed', auth, (req, res) => {
     .map((p) => feedItemByKey(me.id, 'photo:' + p.id)).filter(Boolean);
   const postItems = feedPosts()
     .map((p) => feedItemByKey(me.id, 'post:' + p.id)).filter(Boolean);
-  const items = [...photoItems, ...postItems]
+  const videoItems = videosList().filter((v) => v && v.inFeed && videoVisible(v))
+    .map((v) => feedItemByKey(me.id, 'video:' + v.id)).filter(Boolean);
+  const items = [...photoItems, ...postItems, ...videoItems]
     .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
     .slice(0, 60)
     .map((item) => publicFeedItem(me.id, item));
-  res.json({ ok: true, status, items, videoSoon: true });
+  res.json({ ok: true, status, items, videoSoon: false,
+    videoLimits: { maxSeconds: MAX_VIDEO_SECONDS, maxBytes: MAX_VIDEO_BYTES } });
 });
 // Frase de status ✍️: 24h, só contato mútuo vê, curtir/comentar.
 app.post('/api/status/phrase', auth, (req, res) => {
@@ -4657,6 +4821,42 @@ app.post('/api/status/:itemKey/comments', auth, (req, res) => {
   broadcastFeedChanged();
   res.status(201).json({ ok: true,
     ...interactionFor(me.id, item.key, item.author.id) });
+});
+// Assistir o vídeo 🎬: binário com login. Feed público: todo mundo
+// (sem bloqueio). Só status: dono + contato mútuo. Fora disso, 404
+// (não vaza que existe). Cliente busca com o token e toca via blob.
+app.get('/api/videos/:videoId/stream', auth, (req, res) => {
+  const me = req.user;
+  pruneExpiredVideos();
+  const video = videosList().find((v) => v && v.id === clean(req.params.videoId, 60));
+  if (!video || !videoVisible(video)) return res.status(404).json({ error: 'Vídeo não encontrado.' });
+  const owner = userById(video.ownerId);
+  if (!owner) return res.status(404).json({ error: 'Vídeo não encontrado.' });
+  const canWatch = owner.id === me.id || (!isBlocked(me.id, owner.id)
+    && (video.inFeed || areContacts(me.id, owner.id)));
+  if (!canWatch) return res.status(404).json({ error: 'Vídeo não encontrado.' });
+  const fp = videoFilePath(video);
+  if (!fp || !fs.existsSync(fp)) return res.status(404).json({ error: 'Vídeo não encontrado.' });
+  res.setHeader('Cache-Control', 'private, no-store');
+  res.type(video.mime);
+  return res.sendFile(fp);
+});
+// Apagar meu vídeo (feed e/ou status) e a interação dele.
+app.delete('/api/videos/:videoId', auth, (req, res) => {
+  const me = req.user;
+  const video = videosList().find((v) => v && v.id === clean(req.params.videoId, 60));
+  if (!video || video.ownerId !== me.id) {
+    return res.status(404).json({ error: 'Vídeo não encontrado.' });
+  }
+  db.videos = videosList().filter((v) => v.id !== video.id);
+  const keys = new Set(['video:' + video.id, 'vstatus:' + video.id]);
+  db.feedLikes = feedLikes().filter((x) => !keys.has(x.itemKey));
+  db.feedComments = feedComments().filter((x) => !keys.has(x.itemKey));
+  unlinkVideoFile(video);
+  saveDb();
+  notifyPhotosChanged(me.id);
+  broadcastFeedChanged();
+  res.json({ ok: true });
 });
 app.post('/api/feed/posts', auth, (req, res) => {
   const me = req.user;
