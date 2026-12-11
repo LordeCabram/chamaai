@@ -952,6 +952,13 @@ function fullAccessKeyOf(u) {
 }
 function ensureFullAccess(u) {
   if (!u || typeof u.id !== 'string') return false;
+  // VIP manual da Base do dono (wilton, 2026-12-11): ele dá/tirar
+  // carta VIP de quem quiser, direto na aba dele, sem depender de
+  // apelido na lista. Tirar grava ownerVipRevoked e vence até a
+  // liberação por apelido (divulgador) — menos a Ana, esposa dele,
+  // que continua sempre liberada pela regra do dono.
+  if (u.ownerVipRevoked === true && fullAccessKeyOf(u) !== 'ana') return false;
+  if (u.ownerVip === true) { u.fullAccessUnlocked = true; return true; }
   if (u.fullAccessUnlocked === true) return true;
   const key = fullAccessKeyOf(u);
   if (!key) return false;
@@ -995,6 +1002,32 @@ function hasFullAccess(u) {
 // só do dono.
 function isVipAccount(u) {
   return hasFullAccess(u);
+}
+// Origem da carta VIP pra Base do dono: dono (ele), protegido (Ana,
+// nunca tira), manual (ele deu na Base) ou divulgador (apelido da
+// lista). Só o dono vê isso; perfil público continua só vip sim/não.
+function vipSourceOf(u) {
+  if (!u) return null;
+  if (isOwnerAccount(u)) return 'dono';
+  if (fullAccessKeyOf(u) === 'ana') return 'protegido';
+  if (u.ownerVip === true && u.ownerVipRevoked !== true) return 'manual';
+  if (isVipAccount(u)) return 'divulgador';
+  return null;
+}
+function vipRemovableOf(u) {
+  return !!u && isVipAccount(u) && !isOwnerAccount(u) && fullAccessKeyOf(u) !== 'ana';
+}
+// Aviso pra pessoa abençoada/VIP (wilton, 2026-12-11): online recebe
+// na hora pelo mesmo canal dos avisos de missão; offline fica
+// guardado e aparece quando entrar. Sem dado pessoal de ninguém.
+function notifyOwnerGift(u, notice) {
+  if (!u || !notice) return;
+  if (online.has(u.id)) {
+    sendTo(u.id, { type: 'missions:update', ...notice, missions: missionsPayload(u) });
+  } else {
+    if (!Array.isArray(u.pendingToasts)) u.pendingToasts = [];
+    u.pendingToasts.push(notice);
+  }
 }
 function hasAllPhotoEffects(u) {
   return hasFullAccess(u) || ensurePhotoEffectsUnlocked(u);
@@ -1472,6 +1505,49 @@ function grantShopItem(u, item) {
       break;
     default: break;
   }
+}
+// Abençoar da Base do dono 🙏 (wilton, 2026-12-11): o dono escolhe
+// a pessoa e libera figurinhas/efeitos/fundos/itens de graça, sem a
+// pessoa pagar — prevenção/moral pra quem ele quiser. Reusa o
+// catálogo da Loja (mesmas chaves tipo:id, pacotes inclusos) e soma
+// as capas de desenho (troca por chamas), que não vendem na Loja.
+// Item abençoado grava no "comprado" da conta: fica dela pra sempre,
+// mesmo se um dia a carta VIP sair.
+const BLESS_KIND_LABELS = {
+  figurinhas: '🎁 Pastas de figurinhas', signo: '✨ Signos (unidade)',
+  fundo: '🎨 Planos de fundo', capa: '🖼️ Capas de desenho',
+  efeito: '✨ Efeitos de foto', premium: '💎 Emojis Premium',
+  moldura: '🖼️ Molduras do cartão', 'barra-nome': '🏷️ Barras do nome',
+  'tema-musica': '🎵 Temas de música', pacote: '📦 Pacotes',
+};
+function blessCatalog() {
+  const items = [...shopCatalog().values()].map((item) => ({
+    key: item.key, kind: item.kind, label: item.label,
+  }));
+  for (const c of COVER_ART) {
+    if (c.minLevel) continue; // realista é prêmio de nível, não bênção
+    items.push({ key: `capa:${c.id}`, kind: 'capa', label: `Capa ${c.label}` });
+  }
+  return items;
+}
+function blessItemOf(key) {
+  if (typeof key !== 'string') return null;
+  if (key.startsWith('capa:')) {
+    const c = coverArtById(key.slice(5));
+    if (c && !c.minLevel) return { key, kind: 'capa', id: c.id, label: `Capa ${c.label}` };
+    return null;
+  }
+  const item = shopItemOf(key);
+  return item ? { key: item.key, kind: item.kind, id: item.id, label: item.label } : null;
+}
+function grantBlessItem(u, item) {
+  if (!u || !item) return;
+  if (item.kind === 'capa') {
+    if (!Array.isArray(u.ownedCovers)) u.ownedCovers = [];
+    if (!u.ownedCovers.includes(item.id)) u.ownedCovers.push(item.id);
+    return;
+  }
+  grantShopItem(u, shopItemOf(item.key));
 }
 // Carrinho/desejos guardados NA CONTA (seguem a pessoa em qualquer
 // aparelho), só chaves válidas do catálogo, sem repetir.
@@ -3036,6 +3112,10 @@ app.get('/api/owner/profiles', auth, (req, res) => {
       invitedCount: invitedCount.get(u.id) || 0,
       // Carta VIP 👑: liberação total (divulgador/influenciador).
       vip: isVipAccount(u),
+      // Dar/tirar VIP e abençoar (wilton, 2026-12-11): origem da
+      // carta e se dá pra tirar (dono/Ana nunca), só pra Base dele.
+      vipSource: vipSourceOf(u),
+      vipRemovable: vipRemovableOf(u),
       // Por quem foi encaminhada 🎁 — só apelido/foto, sem dado pessoal.
       invitedBy: inviter ? {
         id: inviter.id,
@@ -3095,6 +3175,8 @@ app.get('/api/owner/profiles', auth, (req, res) => {
     followersCount: p.followersCount,
     invitedCount: p.invitedCount,
     vip: true,
+    vipSource: p.vipSource,
+    vipRemovable: p.vipRemovable,
     isSelf: p.isSelf,
     isContact: p.isContact,
     contactStatus: p.contactStatus,
@@ -3109,7 +3191,81 @@ app.get('/api/owner/profiles', auth, (req, res) => {
     vips,
     profiles,
     ranking,
+    // Catálogo pra abençoar 🙏: chaves/labels dos itens liberáveis.
+    blessCatalog: blessCatalog(),
+    blessKindLabels: BLESS_KIND_LABELS,
   });
+});
+
+// Dar/tirar carta VIP 👑 da Base (wilton, 2026-12-11): prevenção —
+// ele mesmo libera quem quiser, sem depender de apelido na lista nem
+// de pedir pra ninguém. Dar = liberação total + coroazinha, igual
+// divulgador; tirar = volta ao normal (item comprado/abençoado fica).
+// Dono e Ana nunca tiram (regra dele). Só o dono chama: outra conta
+// 403, sem login 401. A pessoa recebe aviso (na hora ou ao entrar).
+app.post('/api/owner/vip', auth, (req, res) => {
+  if (!isOwnerAccount(req.user)) {
+    return res.status(403).json({ error: 'Dar/tirar VIP só o dono do ChamaAí. 👑' });
+  }
+  const target = userById(clean(req.body && req.body.userId, 60));
+  if (!target) return res.status(404).json({ error: 'Pessoa não encontrada na base.' });
+  const grant = req.body && req.body.grant;
+  if (grant !== true && grant !== false) {
+    return res.status(400).json({ error: 'Informe se é pra dar ou tirar o VIP.' });
+  }
+  if (grant) {
+    const already = isVipAccount(target);
+    target.ownerVip = true;
+    target.ownerVipRevoked = false;
+    target.fullAccessUnlocked = true;
+    target.photoEffectsUnlocked = true;
+    ensureOwnerLevel(target); // VIP é nível Lenda, igual divulgador
+    if (!already) notifyOwnerGift(target, { vipGranted: true });
+    saveDb();
+    return res.json({ ok: true, already, vip: true, vipSource: vipSourceOf(target),
+      vipRemovable: vipRemovableOf(target) });
+  }
+  if (isOwnerAccount(target) || fullAccessKeyOf(target) === 'ana') {
+    return res.status(400).json({ error: 'O VIP do dono e da Ana não tira. 👑' });
+  }
+  const was = isVipAccount(target);
+  target.ownerVip = false;
+  target.ownerVipRevoked = true;
+  if (was) notifyOwnerGift(target, { vipRemoved: true });
+  saveDb();
+  return res.json({ ok: true, already: !was, vip: false, vipSource: null, vipRemovable: false });
+});
+
+// Abençoar 🙏 da Base (wilton, 2026-12-11): escolher a pessoa e
+// liberar figurinhas/efeitos/fundos/itens de graça, sem pagar.
+// Chaves validadas no catálogo do servidor (cliente não inventa
+// item), no máximo 20 por bênção. A pessoa recebe aviso com o que
+// ganhou. Só o dono: outra conta 403, sem login 401.
+app.post('/api/owner/bless', auth, (req, res) => {
+  if (!isOwnerAccount(req.user)) {
+    return res.status(403).json({ error: 'Abençoar só o dono do ChamaAí. 👑' });
+  }
+  const target = userById(clean(req.body && req.body.userId, 60));
+  if (!target) return res.status(404).json({ error: 'Pessoa não encontrada na base.' });
+  const raw = req.body && Array.isArray(req.body.items) ? req.body.items : [];
+  const keys = [...new Set(raw.filter((k) => typeof k === 'string'))].slice(0, 20);
+  if (!keys.length) return res.status(400).json({ error: 'Escolha pelo menos um item pra abençoar. 🙏' });
+  const items = keys.map(blessItemOf);
+  if (items.some((i) => !i)) {
+    return res.status(400).json({ error: 'Item inválido na bênção. Confira a lista e tenta de novo.' });
+  }
+  for (const item of items) grantBlessItem(target, item);
+  // Abençoado sai do carrinho/desejos (já é dela, não compra de novo).
+  const blessed = new Set(keys);
+  for (const item of items) {
+    const shop = shopItemOf(item.key);
+    if (shop && shop.kind === 'pacote') for (const k of shop.items || []) blessed.add(k);
+  }
+  target.shopCart = shopListOf(target, 'shopCart').filter((k) => !blessed.has(k));
+  target.shopWishlist = shopListOf(target, 'shopWishlist').filter((k) => !blessed.has(k));
+  notifyOwnerGift(target, { ownerBlessing: { items: items.map((i) => i.label) } });
+  saveDb();
+  res.json({ ok: true, granted: items.map((i) => ({ key: i.key, label: i.label })) });
 });
 
 // Missões de hoje, nível e pontos. Entrega (e limpa) os avisos guardados

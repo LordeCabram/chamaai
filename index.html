@@ -519,6 +519,23 @@
   <div id="tab-base" class="tab-page hidden">
     <h3 class="base-title">👑 Base do ChamaAí</h3>
     <p class="muted">Só você vê esta aba, dono. Quem já entrou, por quem foi encaminhado e quem está divulgando mais — sem e-mail nem dado pessoal de ninguém. 🔒</p>
+    <!-- Dar VIP / abençoar (wilton, 2026-12-11): prevenção — o dono
+         libera quem quiser direto daqui, sem depender de apelido. -->
+    <section class="owner-gift" aria-label="Dar VIP e abençoar">
+      <h3>👑 Dar VIP · 🙏 Abençoar</h3>
+      <p class="muted">Escolha a pessoa: dar a carta VIP libera tudo pra ela (figurinhas, efeitos, fundos e o que for lançado); abençoar libera um item de graça, sem pagar. A pessoa recebe o aviso. Só você vê e usa isto. 🔒</p>
+      <label class="owner-gift-label" for="owner-gift-person">Pessoa</label>
+      <select id="owner-gift-person"><option value="">Carregando pessoas…</option></select>
+      <p id="owner-gift-status" class="muted"></p>
+      <div class="owner-gift-row">
+        <button id="btn-owner-vip" class="btn primary" type="button">👑 Dar VIP</button>
+      </div>
+      <label class="owner-gift-label" for="owner-bless-item">Item pra abençoar</label>
+      <select id="owner-bless-item"><option value="">Carregando itens…</option></select>
+      <div class="owner-gift-row">
+        <button id="btn-owner-bless" class="btn primary" type="button">🙏 Abençoar</button>
+      </div>
+    </section>
     <div id="base-stats"><p class="muted">Carregando a base… 👑</p></div>
     <p class="muted base-filter-hint">👆 Toque numa caixinha pra ir direto naquela lista — VIP, encaminhados, online… sem descer tudo.</p>
     <h3 id="base-section-title">👥 Perfis que entraram</h3>

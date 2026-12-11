@@ -2852,6 +2852,113 @@ function ownerVipRowHtml(p) {
     </span>
   </li>`;
 }
+// Dar VIP / abençoar 🙏 (wilton, 2026-12-11): painel da Base pra
+// escolher a pessoa e liberar carta VIP ou um item de graça, sem
+// depender de apelido na lista. Servidor valida dono (403 pra
+// outra conta) e avisa a pessoa; aqui é só a tela, sem dado pessoal.
+let ownerGiftUserId = '';
+let ownerBlessItemKey = '';
+const OWNER_VIP_SOURCE_LABEL = {
+  dono: 'é você, dono 👑', protegido: 'VIP protegido (Ana) 👑',
+  manual: 'VIP dado por você aqui na Base 👑',
+  divulgador: 'VIP divulgador 👑',
+};
+function ownerGiftPerson() {
+  const profiles = ownerBaseData && Array.isArray(ownerBaseData.profiles)
+    ? ownerBaseData.profiles : [];
+  return profiles.find((p) => p.id === ownerGiftUserId) || null;
+}
+function renderOwnerGiftPanel() {
+  const personSel = $('owner-gift-person');
+  const itemSel = $('owner-bless-item');
+  const status = $('owner-gift-status');
+  const vipBtn = $('btn-owner-vip');
+  if (!personSel || !itemSel || !ownerBaseData) return;
+  const profiles = (Array.isArray(ownerBaseData.profiles) ? ownerBaseData.profiles : [])
+    .filter((p) => !p.isSelf);
+  if (!profiles.some((p) => p.id === ownerGiftUserId)) {
+    ownerGiftUserId = profiles.length ? profiles[0].id : '';
+  }
+  personSel.innerHTML = profiles.length
+    ? profiles.map((p) => `<option value="${esc(p.id)}"${p.id === ownerGiftUserId ? ' selected' : ''}>${p.online ? '🟢' : '⚪'} ${esc(p.nickname || '(sem apelido)')}${p.vip ? ' 👑 VIP' : ''}</option>`).join('')
+    : '<option value="">Ninguém na base ainda</option>';
+  const catalog = Array.isArray(ownerBaseData.blessCatalog) ? ownerBaseData.blessCatalog : [];
+  const kindLabels = ownerBaseData.blessKindLabels || {};
+  if (!catalog.some((i) => i.key === ownerBlessItemKey)) {
+    ownerBlessItemKey = catalog.length ? catalog[0].key : '';
+  }
+  const kinds = [...new Set(catalog.map((i) => i.kind))];
+  itemSel.innerHTML = catalog.length
+    ? kinds.map((kind) => `<optgroup label="${esc(kindLabels[kind] || kind)}">${catalog
+        .filter((i) => i.kind === kind)
+        .map((i) => `<option value="${esc(i.key)}"${i.key === ownerBlessItemKey ? ' selected' : ''}>${esc(i.label)}</option>`)
+        .join('')}</optgroup>`).join('')
+    : '<option value="">Nenhum item liberável</option>';
+  const person = ownerGiftPerson();
+  if (status) {
+    status.textContent = !person ? 'Quando alguém criar conta, aparece aqui pra você liberar.'
+      : person.vip
+        ? `${person.nickname || 'Pessoa'} já tem carta VIP — ${OWNER_VIP_SOURCE_LABEL[person.vipSource] || 'liberação total'}. Abençoar item continua valendo: fica dela pra sempre.`
+        : `${person.nickname || 'Pessoa'} ainda não é VIP. Dar VIP libera tudo pra ela; abençoar libera só o item escolhido.`;
+  }
+  if (vipBtn) {
+    const removable = !!(person && person.vip && person.vipRemovable);
+    const protectedVip = !!(person && person.vip && !person.vipRemovable);
+    vipBtn.textContent = removable ? '👑 Tirar VIP'
+      : protectedVip ? '👑 VIP protegido' : '👑 Dar VIP';
+    vipBtn.disabled = !person || protectedVip;
+    vipBtn.dataset.grant = removable ? '0' : '1';
+  }
+  const blessBtn = $('btn-owner-bless');
+  if (blessBtn) blessBtn.disabled = !person || !ownerBlessItemKey;
+}
+async function ownerVipAction(btn) {
+  const person = ownerGiftPerson();
+  if (!person) return;
+  const grant = !(btn && btn.dataset.grant === '0');
+  if (!grant && !window.confirm(`Tirar a carta VIP de ${person.nickname || 'essa pessoa'}? Ela volta ao normal (item comprado ou abençoado continua dela).`)) return;
+  if (btn) btn.disabled = true;
+  try {
+    const data = await api('/api/owner/vip', { method: 'POST', body: { userId: person.id, grant } });
+    toast(grant
+      ? (data.already ? `${person.nickname} já era VIP 👑` : `Carta VIP dada pra ${person.nickname}! 👑 Tudo liberado pra ela.`)
+      : `VIP tirado de ${person.nickname}. Voltou ao normal.`);
+    loadOwnerProfiles();
+  } catch (ex) {
+    toast(ex.message);
+    if (btn) btn.disabled = false;
+  }
+}
+async function ownerBlessAction(btn) {
+  const person = ownerGiftPerson();
+  if (!person || !ownerBlessItemKey) return;
+  if (btn) btn.disabled = true;
+  try {
+    const data = await api('/api/owner/bless', {
+      method: 'POST', body: { userId: person.id, items: [ownerBlessItemKey] },
+    });
+    const label = data.granted && data.granted[0] ? data.granted[0].label : 'item';
+    toast(`🙏 ${label} abençoado pra ${person.nickname}! Já tá liberado na conta dela.`);
+    loadOwnerProfiles();
+  } catch (ex) {
+    toast(ex.message);
+    if (btn) btn.disabled = false;
+  }
+}
+const ownerGiftPersonSel = $('owner-gift-person');
+if (ownerGiftPersonSel) ownerGiftPersonSel.addEventListener('change', () => {
+  ownerGiftUserId = ownerGiftPersonSel.value;
+  renderOwnerGiftPanel();
+});
+const ownerBlessItemSel = $('owner-bless-item');
+if (ownerBlessItemSel) ownerBlessItemSel.addEventListener('change', () => {
+  ownerBlessItemKey = ownerBlessItemSel.value;
+});
+const btnOwnerVip = $('btn-owner-vip');
+if (btnOwnerVip) btnOwnerVip.addEventListener('click', () => ownerVipAction(btnOwnerVip));
+const btnOwnerBless = $('btn-owner-bless');
+if (btnOwnerBless) btnOwnerBless.addEventListener('click', () => ownerBlessAction(btnOwnerBless));
+
 // Caixinhas clicáveis da Base (wilton, 2026-12-11): cada balão
 // (contas, online, encaminhados, direto, VIP, ranking) é um botão
 // que leva direto naquela lista, sem descer tudo — com muita gente
@@ -2940,6 +3047,7 @@ function renderOwnerBaseList() {
   box.innerHTML = list.length
     ? `<ul class="owner-profiles">${list.map(rowHtml).join('')}</ul>`
     : `<p class="muted">${esc(section.empty)}</p>`;
+  renderOwnerGiftPanel();
 }
 function setOwnerBaseFilter(filter) {
   if (!OWNER_BASE_SECTIONS[filter]) return;
@@ -3947,6 +4055,22 @@ function missionNoticeToasts(notice) {
   if (notice.shopApproved) {
     queueToast(`✅ Pedido ${notice.shopApproved.code} aprovado! Seus itens da Loja foram liberados. 🛒`);
     sounds.wink();
+  }
+  if (notice.vipGranted) {
+    queueToast('👑 Você ganhou a carta VIP do ChamaAí! Tudo liberado pra você: figurinhas, efeitos, fundos e o que for lançado.');
+    sounds.wink();
+    notifyIfBackground('ChamaAí 📣', '👑 Você ganhou a carta VIP! Tudo liberado pra você.',
+      { tag: 'chamaai-vip', data: { kind: 'mission' } });
+  }
+  if (notice.vipRemoved) {
+    queueToast('Sua carta VIP foi encerrada. Item comprado ou abençoado continua seu. 📣');
+  }
+  if (notice.ownerBlessing) {
+    const items = Array.isArray(notice.ownerBlessing.items) ? notice.ownerBlessing.items : [];
+    queueToast(`🙏 Você foi abençoado no ChamaAí! Liberado pra você: ${items.join(', ') || 'item novo'}.`);
+    sounds.wink();
+    notifyIfBackground('ChamaAí 📣', `🙏 Você ganhou: ${items.join(', ') || 'item novo'}!`,
+      { tag: 'chamaai-bencao', data: { kind: 'mission' } });
   }
   if (notice.shopRejected) {
     queueToast(`🧾 Pedido ${notice.shopRejected.code} recusado. Confira o recibo e envie de novo na Loja.`);

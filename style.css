@@ -3405,6 +3405,19 @@ button.profile-status-card { cursor: pointer; font: inherit; }
 .base-stat .base-stat-go { font-size: .68em; font-weight: 800; color: #7ef0d4; }
 .base-stat.active .base-stat-go { color: #4a3800; }
 .base-filter-hint { margin: 6px 0 0; }
+/* Dar VIP / abençoar 🙏 (wilton, 2026-12-11): painel verde/amarelo
+   no pique da amostra, só na Base do dono. */
+.owner-gift {
+  margin: 10px 0; padding: 12px;
+  border: 1px solid rgba(255,215,0,.55); border-radius: 16px;
+  background: linear-gradient(160deg, rgba(20,120,40,.35), rgba(255,213,0,.12));
+  box-shadow: 0 0 16px rgba(255,213,0,.18);
+}
+.owner-gift h3 { margin: 0 0 4px; color: #ffe98a; }
+.owner-gift-label { display: block; margin: 10px 0 4px; font-weight: 800; }
+.owner-gift select { width: 100%; }
+.owner-gift-row { display: flex; margin-top: 8px; }
+.owner-gift-row .btn { flex: 1; padding: 12px; font-size: 1.05em; font-weight: 900; }
 #base-section-title { scroll-margin-top: 76px; }
 .owner-source { font-weight: 700; color: #7ef0d4; }
 .owner-vip { border-color: rgba(255,215,0,.55); background: rgba(255,215,0,.09); }
