@@ -873,22 +873,41 @@ function hasAllPremiumStickers(u) {
 // dele também ganha liberação total + carta VIP (antes era só
 // efeitos de foto + figurinhas premium). Na foto da Base a conta é
 // "Susu", então susu e sussu entram na lista.
-const FULL_ACCESS_NICKNAMES = ['ana', 'biel', 'guielbtb', 'bielbtb', 'matheuskillyr', 'matheuskaili', 'matheuskyller', 'susu', 'sussu'];
+// wilton, 2026-12-10 (noite): coroa apareceu nos outros divulgadores,
+// menos no Matheus. Nome exato "Matheus Kyller" já normalizava pra
+// matheuskyller e a conta antiga simulada reivindica normal — então
+// cobre também grafias vizinhas (Mateus/Kyler/Killer) e apelido com
+// sufixo depois do nome (ex.: "Matheus Kyller RJ"), só pras chaves
+// longas de divulgador, sem abrir pra nome curto tipo "Ana Clara".
+const FULL_ACCESS_NICKNAMES = ['ana', 'biel', 'guielbtb', 'bielbtb', 'matheuskillyr', 'matheuskaili', 'matheuskyller', 'mateuskyller', 'matheuskyler', 'mateuskyler', 'matheuskiller', 'mateuskiller', 'susu', 'sussu'];
+function fullAccessKeyOf(u) {
+  const key = normalizeNickname(u && u.nickname);
+  if (FULL_ACCESS_NICKNAMES.includes(key)) return key;
+  return FULL_ACCESS_NICKNAMES.find((k) => k.length >= 7 && key.startsWith(k)) || null;
+}
 function ensureFullAccess(u) {
   if (!u || typeof u.id !== 'string') return false;
   if (u.fullAccessUnlocked === true) return true;
-  const key = normalizeNickname(u.nickname);
-  if (!FULL_ACCESS_NICKNAMES.includes(key)) return false;
+  const key = fullAccessKeyOf(u);
+  if (!key) return false;
   if (!db.fullAccessGrants || typeof db.fullAccessGrants !== 'object'
     || Array.isArray(db.fullAccessGrants)) db.fullAccessGrants = {};
   const photoClaim = (db.photoEffectGrants && typeof db.photoEffectGrants === 'object')
     ? db.photoEffectGrants[key] : null;
   const claimedBy = db.fullAccessGrants[key] || photoClaim;
-  if (claimedBy && claimedBy !== u.id) return false; // já é de outra conta
+  if (claimedBy && claimedBy !== u.id) {
+    // Reivindicação órfã não trava o divulgador pra sempre: se a conta
+    // que reivindicou sumiu do banco, ou trocou de apelido sem nunca
+    // ter a liberação, a conta atual com o nome pode reivindicar.
+    // Quem já tem a liberação e só trocou de apelido mantém a dele e
+    // xará novo continua sem herdar.
+    const holder = db.users.find((other) => other && other.id === claimedBy);
+    if (holder && (holder.fullAccessUnlocked === true || fullAccessKeyOf(holder) === key)) return false;
+  }
   const olderSameNickname = db.users.some((other) => other && other.id !== u.id
-    && normalizeNickname(other.nickname) === key
+    && fullAccessKeyOf(other) === key
     && String(other.createdAt || '') < String(u.createdAt || ''));
-  if (olderSameNickname) return false;
+  if (olderSameNickname && !claimedBy) return false;
   db.fullAccessGrants[key] = u.id;
   u.fullAccessUnlocked = true;
   u.photoEffectsUnlocked = true; // efeitos já eram dela; mantém coerente
