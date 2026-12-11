@@ -632,8 +632,9 @@ const lastNudgeAt = new Map(); // userId -> timestamp
 // Efeitos da VIDEOCHAMADA 🎥✨ (wilton, 2026-12-10): o cliente manda só
 // o id escolhido e o desenho é local dos dois lados. Grátis e desenho
 // pra todos; animal só com a missão própria do bicho completa
-// (progresso vitalício, desbloqueio permanente). Dono/Ana: tudo
-// liberado. Servidor valida o id e a missão aqui.
+// (progresso vitalício, desbloqueio permanente); anjo/Halloween de
+// rosto em PASTA paga (2026-12-11, preço maior, grudado no rosto).
+// wilton/Ana/VIPs: tudo liberado. Servidor valida o id aqui.
 const CALL_EFFECTS = [
   { id: 'coracoes', kind: 'free' }, { id: 'chamas', kind: 'free' },
   { id: 'confete', kind: 'free' }, { id: 'neve', kind: 'free' },
@@ -651,6 +652,16 @@ const CALL_EFFECTS = [
   { id: 'animal-leao', kind: 'animal', label: 'Leão', icon: '🦁', stat: 'calls', goal: 10, mission: 'Fazer 10 chamadas de vídeo' },
   { id: 'animal-sapo', kind: 'animal', label: 'Sapo', icon: '🐸', stat: 'chatPeople', goal: 10, mission: 'Conversar com 10 pessoas diferentes' },
   { id: 'animal-panda', kind: 'animal', label: 'Panda', icon: '🐼', stat: 'loginDays', goal: 5, mission: 'Entrar no ChamaAí em 5 dias diferentes' },
+  // Pastas pagas de rosto 👼🎃 (wilton, 2026-12-11): vende só a
+  // pasta na Loja; comprada, os efeitos gravam em ownedPhotoEffects.
+  { id: 'rosto-anjo', kind: 'face-folder', folder: 'anjo-angelical' },
+  { id: 'rosto-anjo-dourado', kind: 'face-folder', folder: 'anjo-angelical' },
+  { id: 'rosto-anjo-celeste', kind: 'face-folder', folder: 'anjo-angelical' },
+  { id: 'rosto-bruxa', kind: 'face-folder', folder: 'halloween-rosto' },
+  { id: 'rosto-caveira', kind: 'face-folder', folder: 'halloween-rosto' },
+  { id: 'rosto-vampiro', kind: 'face-folder', folder: 'halloween-rosto' },
+  { id: 'rosto-lobo', kind: 'face-folder', folder: 'halloween-rosto' },
+  { id: 'rosto-gato-preto', kind: 'face-folder', folder: 'halloween-rosto' },
 ];
 const lastCallEffectAt = new Map(); // userId -> timestamp (anti-spam leve)
 function callEffectById(id) {
@@ -710,6 +721,11 @@ function animalEffectsPayload(u) {
 }
 function canUseCallEffect(u, effect) {
   if (!u || !effect) return false;
+  if (effect.kind === 'face-folder') {
+    // Pasta paga de rosto: wilton/Ana/VIPs liberados; os demais só
+    // com a pasta comprada. Liberação antiga de efeitos não cobre.
+    return hasFullAccess(u) || ownedPhotoEffectsOf(u).includes(effect.id);
+  }
   if (effect.kind !== 'animal') return true; // grátis e desenho pra todos
   return animalEffectUnlocked(u, effect);
 }
@@ -810,6 +826,20 @@ const PHOTO_EFFECTS = [
   { id: 'premium-neon-cyber', label: 'Neon cyber Premium', premium: true, price: 'R$ 4,99' },
   { id: 'premium-cristal-gelo', label: 'Cristal gelo Premium', premium: true, price: 'R$ 4,99' },
   { id: 'premium-brasil-luxo', label: 'Brasil luxo Premium', premium: true, price: 'R$ 4,99' },
+  // Pastas pagas de ROSTO 👼🎃 (wilton, 2026-12-11): grudados no
+  // rosto na videochamada, câmera e foto. Desenho vende em PASTA
+  // (regra dele), preço maior: Anjo Angelical R$ 14,99 (3 efeitos)
+  // e Halloween de Rosto R$ 19,99 (5). price = referência de cada
+  // um pra conta do desconto; NÃO vende solto (shopCatalog pula
+  // faceFolder). wilton/Ana/VIPs: tudo liberado, sempre.
+  { id: 'rosto-anjo', label: 'Anjo Angelical', premium: true, price: 'R$ 7,99', faceFolder: 'anjo-angelical' },
+  { id: 'rosto-anjo-dourado', label: 'Anjo Dourado', premium: true, price: 'R$ 7,99', faceFolder: 'anjo-angelical' },
+  { id: 'rosto-anjo-celeste', label: 'Anjo Celeste', premium: true, price: 'R$ 7,99', faceFolder: 'anjo-angelical' },
+  { id: 'rosto-bruxa', label: 'Bruxa', premium: true, price: 'R$ 7,99', faceFolder: 'halloween-rosto' },
+  { id: 'rosto-caveira', label: 'Caveira', premium: true, price: 'R$ 7,99', faceFolder: 'halloween-rosto' },
+  { id: 'rosto-vampiro', label: 'Vampiro', premium: true, price: 'R$ 7,99', faceFolder: 'halloween-rosto' },
+  { id: 'rosto-lobo', label: 'Lobo', premium: true, price: 'R$ 7,99', faceFolder: 'halloween-rosto' },
+  { id: 'rosto-gato-preto', label: 'Gato preto', premium: true, price: 'R$ 7,99', faceFolder: 'halloween-rosto' },
   // Efeitos SAZONAIS de camera/foto (wilton, 2026-12-10): mesmo pique
   // das figurinhas sazonais, gratis so nos dias do evento, sem misturar
   // as janelas: Natal 24 a 28 de dezembro; Ano Novo 31 de dezembro a
@@ -984,6 +1014,11 @@ function ownedPhotoEffectsOf(u) {
 }
 function canUsePhotoEffect(user, effect) {
   if (!user || !effect) return false;
+  // Pasta paga de rosto (2026-12-11): só wilton/Ana/VIPs ou pasta
+  // comprada — a liberação antiga de efeitos (Jó) não cobre o novo.
+  if (effect.faceFolder) {
+    return hasFullAccess(user) || ownedPhotoEffectsOf(user).includes(effect.id);
+  }
   if (hasAllPhotoEffects(user)) return true; // dono, Ana e Jó: tudo liberado, sempre
   // Sazonal: gratis so na janela do evento (Natal no dia dele, Ano
   // Novo no dia dele, sem misturar); nivel/premium nao antecipa.
@@ -1316,6 +1351,16 @@ const SHOP_PACKS = [
   { id: 'perfil-lenda', label: '👑 Pack Perfil Lenda', icon: '👑',
     priceCents: 1499,
     items: ['fundo:luxo', 'moldura:ouro', 'barra-nome:ouro'] },
+  // Pastas pagas de rosto 👼🎃 (wilton, 2026-12-11): os efeitos NÃO
+  // vendem soltos (faceFolder fora do catálogo avulso); a pasta
+  // libera todos de uma vez, preço maior que pasta comum.
+  { id: 'anjo-angelical', label: '👼 Pasta Anjo Angelical', icon: '👼',
+    priceCents: 1499,
+    items: ['efeito:rosto-anjo', 'efeito:rosto-anjo-dourado', 'efeito:rosto-anjo-celeste'] },
+  { id: 'halloween-rosto', label: '🎃 Pasta Halloween de Rosto', icon: '🎃',
+    priceCents: 1999,
+    items: ['efeito:rosto-bruxa', 'efeito:rosto-caveira', 'efeito:rosto-vampiro',
+      'efeito:rosto-lobo', 'efeito:rosto-gato-preto'] },
 ];
 function priceToCents(price) {
   const m = String(price || '').replace(/\./g, '').match(/(\d+),(\d{2})/);
@@ -1347,9 +1392,21 @@ function shopCatalog() {
   for (const f of CARD_FRAMES) if (f.premium) add('moldura', f.id, `Moldura ${f.label}`, priceToCents(f.price));
   for (const b of NAME_BARS) if (b.premium) add('barra-nome', b.id, `Barra de nome ${b.label}`, priceToCents(b.price));
   for (const e of PREMIUM_EMOJIS) add('premium', e.id, `Emoji Premium ${e.label}`, priceToCents(e.price));
-  for (const e of PHOTO_EFFECTS) if (e.premium) add('efeito', e.id, `Efeito ${e.label}`, priceToCents(e.price));
+  // Efeito de pasta de rosto não vende solto: só dentro da pasta.
+  for (const e of PHOTO_EFFECTS) if (e.premium && !e.faceFolder) add('efeito', e.id, `Efeito ${e.label}`, priceToCents(e.price));
   for (const pack of SHOP_PACKS) {
-    const parts = pack.items.map((k) => map.get(k)).filter(Boolean);
+    // Item de pasta de rosto não está no catálogo avulso: monta a
+    // parte pela referência do efeito pra soma/desconto da pasta.
+    const parts = pack.items.map((k) => {
+      if (map.has(k)) return map.get(k);
+      if (k.startsWith('efeito:')) {
+        const e = photoEffectById(k.slice(7));
+        if (e && e.faceFolder) {
+          return { key: k, kind: 'efeito', id: e.id, label: `Efeito ${e.label}`, priceCents: priceToCents(e.price) };
+        }
+      }
+      return null;
+    }).filter(Boolean);
     if (parts.length !== pack.items.length) continue;
     const sumCents = parts.reduce((s, p) => s + p.priceCents, 0);
     add('pacote', pack.id, pack.label, pack.priceCents, {
@@ -1382,10 +1439,15 @@ function shopItemOwned(u, item) {
     case 'moldura': return canUseCardFrame(u, cardFrameById(item.id));
     case 'barra-nome': return canUseNameBar(u, nameBarById(item.id));
     case 'premium': return canUsePremiumEmoji(u, premiumEmojiById(item.id));
-    case 'efeito': return hasAllPhotoEffects(u) || ownedPhotoEffectsOf(u).includes(item.id);
+    case 'efeito': return canUsePhotoEffect(u, photoEffectById(item.id));
     case 'pacote': return (item.items || []).every((k) => {
       const part = shopItemOf(k);
-      return !!part && shopItemOwned(u, part);
+      if (part) return shopItemOwned(u, part);
+      // Efeito de pasta de rosto: fora do catálogo avulso.
+      if (k.startsWith('efeito:')) {
+        return canUsePhotoEffect(u, photoEffectById(k.slice(7)));
+      }
+      return false;
     });
     default: return false;
   }
@@ -1406,7 +1468,14 @@ function grantShopItem(u, item) {
     case 'premium': push('ownedPremiumEmojis', item.id); break;
     case 'efeito': push('ownedPhotoEffects', item.id); break;
     case 'pacote':
-      for (const k of item.items || []) grantShopItem(u, shopItemOf(k));
+      for (const k of item.items || []) {
+        const part = shopItemOf(k);
+        if (part) grantShopItem(u, part);
+        // Efeito de pasta de rosto: grava direto no comprado.
+        else if (k.startsWith('efeito:') && photoEffectById(k.slice(7))) {
+          push('ownedPhotoEffects', k.slice(7));
+        }
+      }
       break;
     default: break;
   }
@@ -3725,9 +3794,11 @@ app.post('/api/photos', auth, (req, res) => {
     return res.status(403).json({
       error: effect.seasonal
         ? `🔒 O efeito ${effect.label} é de época: libera dia ${SEASONAL_STICKER_KITS[effect.seasonal].opensLabel} (grátis de ${SEASONAL_STICKER_KITS[effect.seasonal].seasonLabel})!`
-        : (effect.premium
-          ? `O efeito ${effect.label} é Premium (${effect.price} na Loja, por unidade). Compra pelo app em breve — nada é cobrado agora. 🛒`
-          : `O efeito ${effect.label} desbloqueia no nível ${effect.minLevel} (${LEVELS[effect.minLevel - 1].name}). Faça missões pra subir! 🎯`),
+        : (effect.faceFolder
+          ? `O efeito ${effect.label} é de pasta paga de rosto na Loja (pasta completa). Carrinho, Pix e recibo pro dono aprovar. 🛒`
+          : (effect.premium
+            ? `O efeito ${effect.label} é Premium (${effect.price} na Loja, por unidade). Na Loja: carrinho, Pix e recibo pro dono aprovar. 🛒`
+            : `O efeito ${effect.label} desbloqueia no nível ${effect.minLevel} (${LEVELS[effect.minLevel - 1].name}). Faça missões pra subir! 🎯`)),
     });
   }
   const parsedMusic = parsePhotoMusic(b.music);
@@ -4570,7 +4641,8 @@ wss.on('connection', (ws, req) => {
       sendTo(partnerId, { type: 'signal', data: msg.data });
     } else if (type === 'call-effect') {
       // Efeito da videochamada: só o id viaja; desenho é local dos
-      // dois lados. Grátis/desenho pra todos; animal valida a missão.
+      // dois lados. Animal valida a missão; pasta de rosto valida
+      // a compra/liberação total aqui no servidor.
       const effectId = clean(msg.effect, 40);
       if (effectId === 'none') {
         sendTo(partnerId, { type: 'call-effect', effect: 'none', from: publicProfile(me) });
@@ -4578,7 +4650,9 @@ wss.on('connection', (ws, req) => {
         const effect = callEffectById(effectId);
         if (!effect) return send(ws, { type: 'error', message: 'Efeito inválido.' });
         if (!canUseCallEffect(me, effect)) {
-          return send(ws, { type: 'error', message: `🔒 ${effect.icon} ${effect.label} desbloqueia na missão: ${effect.mission} (${animalProgress(me, effect)}/${effect.goal}).` });
+          return send(ws, { type: 'error', message: effect.kind === 'face-folder'
+            ? '🔒 Esse efeito é de pasta paga de rosto na Loja (Anjo Angelical ou Halloween de Rosto). 🛒'
+            : `🔒 ${effect.icon} ${effect.label} desbloqueia na missão: ${effect.mission} (${animalProgress(me, effect)}/${effect.goal}).` });
         }
         if (Date.now() - (lastCallEffectAt.get(me.id) || 0) < 200) return; // troca rápida demais: ignora
         lastCallEffectAt.set(me.id, Date.now());
