@@ -568,11 +568,8 @@ const CALL_EFFECTS = [
   { id: 'rosto-anjo', label: 'Anjo Angelical', short: 'Anjo', icon: '👼', draw: 'rosto-anjo', group: 'face-folder', folder: 'anjo-angelical', folderLabel: '👼 Pasta Anjo Angelical', folderPrice: 'R$ 14,99' },
   { id: 'rosto-anjo-dourado', label: 'Anjo Dourado', short: 'Anjo ouro', icon: '🌟', draw: 'rosto-anjo-dourado', group: 'face-folder', folder: 'anjo-angelical', folderLabel: '👼 Pasta Anjo Angelical', folderPrice: 'R$ 14,99' },
   { id: 'rosto-anjo-celeste', label: 'Anjo Celeste', short: 'Celeste', icon: '☁️', draw: 'rosto-anjo-celeste', group: 'face-folder', folder: 'anjo-angelical', folderLabel: '👼 Pasta Anjo Angelical', folderPrice: 'R$ 14,99' },
-  { id: 'rosto-bruxa', label: 'Bruxa', short: 'Bruxa', icon: '🧹', draw: 'rosto-bruxa', group: 'face-folder', folder: 'halloween-rosto', folderLabel: '🎃 Pasta Halloween de Rosto', folderPrice: 'R$ 19,99' },
-  { id: 'rosto-caveira', label: 'Caveira', short: 'Caveira', icon: '💀', draw: 'rosto-caveira', group: 'face-folder', folder: 'halloween-rosto', folderLabel: '🎃 Pasta Halloween de Rosto', folderPrice: 'R$ 19,99' },
-  { id: 'rosto-vampiro', label: 'Vampiro', short: 'Vampiro', icon: '🧛', draw: 'rosto-vampiro', group: 'face-folder', folder: 'halloween-rosto', folderLabel: '🎃 Pasta Halloween de Rosto', folderPrice: 'R$ 19,99' },
-  { id: 'rosto-lobo', label: 'Lobo', short: 'Lobo', icon: '🐺', draw: 'rosto-lobo', group: 'face-folder', folder: 'halloween-rosto', folderLabel: '🎃 Pasta Halloween de Rosto', folderPrice: 'R$ 19,99' },
-  { id: 'rosto-gato-preto', label: 'Gato preto', short: 'Gato preto', icon: '🐈‍⬛', draw: 'rosto-gato-preto', group: 'face-folder', folder: 'halloween-rosto', folderLabel: '🎃 Pasta Halloween de Rosto', folderPrice: 'R$ 19,99' },
+  { id: 'rosto-caveira', label: 'Caveira', short: 'Caveira', icon: '💀', draw: 'rosto-caveira', group: 'face-folder', folder: 'halloween-rosto', folderLabel: '🎃 Pasta Halloween de Rosto', folderPrice: 'R$ 9,99' },
+  { id: 'rosto-vampiro', label: 'Vampiro', short: 'Vampiro', icon: '🧛', draw: 'rosto-vampiro', group: 'face-folder', folder: 'halloween-rosto', folderLabel: '🎃 Pasta Halloween de Rosto', folderPrice: 'R$ 9,99' },
 ];
 function callEffectById(id) { return CALL_EFFECTS.find((e) => e.id === id) || null; }
 // Progresso/missão de cada bicho vem do servidor (state.me.animalEffects,
@@ -5961,7 +5958,8 @@ const PHOTO_EFFECTS = [
   { id: 'asas', label: 'Asas', short: 'Asas', icon: '🪽', minLevel: 5 },
   { id: 'coroa-flores', label: 'Coroa de flores', short: 'Coroa flores', icon: '🌺', minLevel: 5 },
   { id: 'diamante', label: 'Diamante Lenda', short: 'Diamante', icon: '💎', minLevel: 6 },
-  // 10 efeitos PREMIUM de camera (wilton, 2026-12-10): pagos na Loja,
+  // 9 efeitos PREMIUM de camera (wilton, 2026-12-10; ninja
+  // removido em 2026-12-11): pagos na Loja,
   // preco por UNIDADE; nivel nao libera. Compra pelo app em breve
   // (honesto, sem cobranca). Dono/Ana/Jo: tudo liberado.
   { id: 'premium-ouro-luxo', label: 'Ouro luxo Premium', short: 'Ouro luxo', icon: '🪙', premium: true, price: 'R$ 4,99' },
@@ -5969,7 +5967,6 @@ const PHOTO_EFFECTS = [
   { id: 'premium-fogo-realista', label: 'Fogo realista Premium', short: 'Fogo real', icon: '🔥', premium: true, price: 'R$ 4,99' },
   { id: 'premium-galaxia', label: 'Galáxia Premium', short: 'Galáxia+', icon: '🌌', premium: true, price: 'R$ 4,99' },
   { id: 'premium-dragao', label: 'Dragão Premium', short: 'Dragão', icon: '🐉', premium: true, price: 'R$ 4,99' },
-  { id: 'premium-ninja', label: 'Ninja Premium', short: 'Ninja', icon: '🥷', premium: true, price: 'R$ 4,99' },
   { id: 'premium-coroa-ouro', label: 'Coroa de ouro Premium', short: 'Coroa ouro', icon: '👑', premium: true, price: 'R$ 4,99' },
   { id: 'premium-neon-cyber', label: 'Neon cyber Premium', short: 'Neon cyber', icon: '🤖', premium: true, price: 'R$ 4,99' },
   { id: 'premium-cristal-gelo', label: 'Cristal gelo Premium', short: 'Cristal', icon: '🧊', premium: true, price: 'R$ 4,99' },
@@ -5978,17 +5975,16 @@ const PHOTO_EFFECTS = [
   // no rosto na videochamada, na câmera e na foto publicada. Desenho
   // vende em PASTA (regra dele), preço maior que os premium soltos:
   // Anjo Angelical R$ 14,99 (3 efeitos) e Halloween de Rosto
-  // R$ 19,99 (5 efeitos). price = valor de referência de cada um
+  // R$ 9,99 (2 efeitos: caveira e vampiro — bruxa, lobo e gato
+  // preto removidos em 2026-12-11, wilton achou horríveis). price
+  // = valor de referência de cada um
   // (pra conta do desconto da pasta); NÃO vende solto na Loja.
   // wilton/Ana/VIPs: tudo liberado. Desenho original nosso.
   { id: 'rosto-anjo', label: 'Anjo Angelical', short: 'Anjo', icon: '👼', premium: true, price: 'R$ 7,99', faceFolder: 'anjo-angelical', folderLabel: '👼 Pasta Anjo Angelical', folderPrice: 'R$ 14,99' },
   { id: 'rosto-anjo-dourado', label: 'Anjo Dourado', short: 'Anjo ouro', icon: '🌟', premium: true, price: 'R$ 7,99', faceFolder: 'anjo-angelical', folderLabel: '👼 Pasta Anjo Angelical', folderPrice: 'R$ 14,99' },
   { id: 'rosto-anjo-celeste', label: 'Anjo Celeste', short: 'Celeste', icon: '☁️', premium: true, price: 'R$ 7,99', faceFolder: 'anjo-angelical', folderLabel: '👼 Pasta Anjo Angelical', folderPrice: 'R$ 14,99' },
-  { id: 'rosto-bruxa', label: 'Bruxa', short: 'Bruxa', icon: '🧹', premium: true, price: 'R$ 7,99', faceFolder: 'halloween-rosto', folderLabel: '🎃 Pasta Halloween de Rosto', folderPrice: 'R$ 19,99' },
-  { id: 'rosto-caveira', label: 'Caveira', short: 'Caveira', icon: '💀', premium: true, price: 'R$ 7,99', faceFolder: 'halloween-rosto', folderLabel: '🎃 Pasta Halloween de Rosto', folderPrice: 'R$ 19,99' },
-  { id: 'rosto-vampiro', label: 'Vampiro', short: 'Vampiro', icon: '🧛', premium: true, price: 'R$ 7,99', faceFolder: 'halloween-rosto', folderLabel: '🎃 Pasta Halloween de Rosto', folderPrice: 'R$ 19,99' },
-  { id: 'rosto-lobo', label: 'Lobo', short: 'Lobo', icon: '🐺', premium: true, price: 'R$ 7,99', faceFolder: 'halloween-rosto', folderLabel: '🎃 Pasta Halloween de Rosto', folderPrice: 'R$ 19,99' },
-  { id: 'rosto-gato-preto', label: 'Gato preto', short: 'Gato preto', icon: '🐈‍⬛', premium: true, price: 'R$ 7,99', faceFolder: 'halloween-rosto', folderLabel: '🎃 Pasta Halloween de Rosto', folderPrice: 'R$ 19,99' },
+  { id: 'rosto-caveira', label: 'Caveira', short: 'Caveira', icon: '💀', premium: true, price: 'R$ 7,99', faceFolder: 'halloween-rosto', folderLabel: '🎃 Pasta Halloween de Rosto', folderPrice: 'R$ 9,99' },
+  { id: 'rosto-vampiro', label: 'Vampiro', short: 'Vampiro', icon: '🧛', premium: true, price: 'R$ 7,99', faceFolder: 'halloween-rosto', folderLabel: '🎃 Pasta Halloween de Rosto', folderPrice: 'R$ 9,99' },
   // Efeitos SAZONAIS (wilton, 2026-12-10): mesmo pique das figurinhas
   // sazonais, gratis so nos dias do evento, sem misturar as janelas:
   // Natal 24-28 dez; Ano Novo 31 dez-2 jan. Fora da janela, cadeado
@@ -6052,7 +6048,6 @@ const PHOTO_EFFECT_BASE = {
   'premium-fogo-realista': 'sepia(0.3) saturate(1.55) contrast(1.18) brightness(1.0)',
   'premium-galaxia': 'saturate(1.5) contrast(1.2) brightness(0.92) hue-rotate(-16deg)',
   'premium-dragao': 'saturate(1.4) contrast(1.14) brightness(1.02) hue-rotate(-8deg)',
-  'premium-ninja': 'saturate(1.15) contrast(1.28) brightness(0.94)',
   'premium-coroa-ouro': 'sepia(0.26) saturate(1.4) brightness(1.07)',
   'premium-neon-cyber': 'saturate(1.75) contrast(1.28) brightness(0.96) hue-rotate(-10deg)',
   'premium-cristal-gelo': 'saturate(0.9) hue-rotate(16deg) brightness(1.14) contrast(1.04)',
@@ -6084,11 +6079,8 @@ const PHOTO_EFFECT_BASE = {
   'rosto-anjo': 'saturate(1.1) brightness(1.14) contrast(1.02)',
   'rosto-anjo-dourado': 'sepia(0.24) saturate(1.35) brightness(1.1)',
   'rosto-anjo-celeste': 'saturate(1.08) brightness(1.13) hue-rotate(6deg)',
-  'rosto-bruxa': 'saturate(1.3) contrast(1.14) brightness(0.97) hue-rotate(-8deg)',
   'rosto-caveira': 'saturate(0.72) contrast(1.22) brightness(1.02)',
   'rosto-vampiro': 'saturate(1.22) contrast(1.2) brightness(0.94)',
-  'rosto-lobo': 'sepia(0.14) saturate(1.25) contrast(1.14) brightness(0.98)',
-  'rosto-gato-preto': 'saturate(1.28) contrast(1.16) brightness(0.98)',
 };
 function photoBaseFilter(filter, effectId) {
   const parts = [];
@@ -6282,7 +6274,7 @@ function roundRectPath(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 // ---------- Efeito GRUDADO NO ROSTO 📷🎥✨ (wilton, 2026-12-11) ----------
-// Gorro, orelhas de bicho, coroa, faixa ninja, asas, coroa de flores
+// Gorro, orelhas de bicho, coroa, asas, coroa de flores
 // e arco-íris acompanham o rosto: posição, tamanho proporcional e
 // inclinação, sem a pessoa precisar encaixar a cara no efeito.
 // Detecção leve NO APARELHO, sem biblioteca e sem mandar imagem pra
@@ -6293,12 +6285,11 @@ function roundRectPath(ctx, x, y, w, h, r) {
 // sempre, proporcional à tela — nunca quebra e nunca some.
 const FACE_EFFECT_IDS = new Set([
   'natal-gorro', 'coroa-flores', 'asas', 'arco-iris', 'ouro', 'diamante',
-  'premium-coroa-ouro', 'premium-ninja', 'premium-brasil-luxo',
+  'premium-coroa-ouro', 'premium-brasil-luxo',
   'premium-diamante-azul',
   // Pastas pagas de rosto (wilton, 2026-12-11): anjo + Halloween.
   'rosto-anjo', 'rosto-anjo-dourado', 'rosto-anjo-celeste',
-  'rosto-bruxa', 'rosto-caveira', 'rosto-vampiro', 'rosto-lobo',
-  'rosto-gato-preto',
+  'rosto-caveira', 'rosto-vampiro',
 ]);
 function isFaceEffect(effectId) {
   return !!effectId && (FACE_EFFECT_IDS.has(effectId) || effectId.startsWith('animal-'));
@@ -7573,47 +7564,6 @@ function drawPhotoEffect(ctx, w, h, effectId, opts = {}) {
             u * (0.07 + rnd() * 0.07) * (1 + Math.sin(t * 4 + i * 2) * 0.18), 0.85);
         }
         sparkles(8, '#a5d6a7');
-      } else if (effectId === 'premium-ninja') {
-        const vig = ctx.createRadialGradient(w / 2, h / 2, u * 0.3, w / 2, h / 2, Math.max(w, h) * 0.75);
-        vig.addColorStop(0, 'rgba(0,0,0,0)'); vig.addColorStop(1, 'rgba(5,5,20,.6)');
-        ctx.fillStyle = vig; ctx.fillRect(0, 0, w, h);
-        // Faixa grudada na testa, largura do rosto, pontas voando.
-        const fw2 = face.w;
-        ctx.save(); ctx.translate(face.cx, face.cy - face.h * 0.34);
-        ctx.rotate(face.angle - 0.03);
-        ctx.fillStyle = '#c62828';
-        roundRectPath(ctx, -fw2 * 0.58, -fw2 * 0.08, fw2 * 1.16, fw2 * 0.16, fw2 * 0.05); ctx.fill();
-        ctx.fillStyle = '#eceff1'; ctx.strokeStyle = '#90a4ae'; ctx.lineWidth = Math.max(1.2, u * 0.005);
-        roundRectPath(ctx, -fw2 * 0.13, -fw2 * 0.066, fw2 * 0.26, fw2 * 0.132, fw2 * 0.03); ctx.fill(); ctx.stroke();
-        drawFlame(ctx, 0, fw2 * 0.05, fw2 * 0.095, 0); // chama do ChamaAi na plaquinha
-        ctx.strokeStyle = '#c62828'; ctx.lineCap = 'round'; ctx.lineWidth = fw2 * 0.055;
-        for (const side of [-1, 1]) {
-          ctx.beginPath();
-          ctx.moveTo(side * fw2 * 0.58, 0);
-          ctx.quadraticCurveTo(side * fw2 * 0.76, fw2 * 0.09 + Math.sin(t * 3 + side) * u * 0.02,
-            side * fw2 * 0.82, fw2 * 0.28 + Math.cos(t * 2.6 + side) * u * 0.025);
-          ctx.stroke();
-        }
-        ctx.restore();
-        const shuriken = (x, y, s, rot) => {
-          ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
-          ctx.fillStyle = '#cfd8dc'; ctx.strokeStyle = '#607d8b';
-          ctx.lineWidth = Math.max(1.2, s * 0.07);
-          ctx.beginPath();
-          for (let i = 0; i < 8; i++) {
-            const r = i % 2 ? s * 0.32 : s;
-            const a = (i * Math.PI) / 4;
-            const px = Math.cos(a) * r, py = Math.sin(a) * r;
-            if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
-          }
-          ctx.closePath(); ctx.fill(); ctx.stroke();
-          ctx.fillStyle = '#37474f'; ctx.beginPath(); ctx.arc(0, 0, s * 0.16, 0, Math.PI * 2); ctx.fill();
-          ctx.restore();
-        };
-        shuriken(w * 0.1, h * 0.88, u * 0.055, t * 1.4);
-        shuriken(w * 0.9, h * 0.88, u * 0.055, -t * 1.4);
-        shuriken(w * 0.88, h * 0.3, u * 0.04, t * 1.9);
-        sparkles(8, '#ffcdd2');
       } else if (effectId === 'premium-coroa-ouro') {
         frame('#8a5a00', '#ffe082', 'rgba(255,200,0,.85)', 0.02);
         ctx.save(); ctx.translate(face.cx, face.cy - face.h * 0.58); ctx.rotate(face.angle);
@@ -7906,22 +7856,6 @@ function drawAnimalEffect(ctx, w, h, kind, _u, t, rnd, face) {
       ctx.beginPath(); ctx.ellipse(x, y + ry * 0.12, rx * 0.55, ry * 0.58, angle, 0, Math.PI * 2); ctx.fill();
     }
   };
-  const triEar = (x, y, s, color, inner, flip) => {
-    ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.moveTo(x - s * 0.62 * flip, y + s * 0.5);
-    ctx.lineTo(x + s * 0.1 * flip, y - s * 0.85);
-    ctx.lineTo(x + s * 0.68 * flip, y + s * 0.42);
-    ctx.closePath(); ctx.fill();
-    if (inner) {
-      ctx.fillStyle = inner;
-      ctx.beginPath();
-      ctx.moveTo(x - s * 0.3 * flip, y + s * 0.34);
-      ctx.lineTo(x + s * 0.1 * flip, y - s * 0.45);
-      ctx.lineTo(x + s * 0.4 * flip, y + s * 0.28);
-      ctx.closePath(); ctx.fill();
-    }
-  };
   const muzzle = (color, noseColor, noseW = 0.075) => {
     const my = face.cy + face.h * 0.34 + bob; // focinho na boca
     ctx.fillStyle = color;
@@ -7934,19 +7868,6 @@ function drawAnimalEffect(ctx, w, h, kind, _u, t, rnd, face) {
     ctx.beginPath(); ctx.arc(cx - u * 0.045, my + u * 0.035, u * 0.045, 0.15, Math.PI * 0.85); ctx.stroke();
     ctx.beginPath(); ctx.arc(cx + u * 0.045, my + u * 0.035, u * 0.045, Math.PI * 0.15, Math.PI * 0.85, true); ctx.stroke();
     return my;
-  };
-  const whiskers = (color = 'rgba(255,255,255,.9)') => {
-    ctx.strokeStyle = color; ctx.lineWidth = Math.max(1.4, u * 0.006); ctx.lineCap = 'round';
-    for (const side of [-1, 1]) {
-      for (let i = 0; i < 3; i++) {
-        const y = face.cy + face.h * 0.325 + bob + (i - 1) * u * 0.035;
-        ctx.beginPath();
-        ctx.moveTo(cx + side * u * 0.1, y);
-        ctx.quadraticCurveTo(cx + side * u * 0.24, y - u * 0.02,
-          cx + side * u * 0.38, y + (i - 1) * u * 0.045);
-        ctx.stroke();
-      }
-    }
   };
   if (kind === 'cachorro') {
     ear(cx - earX, earY + u * 0.1, u * 0.11, u * 0.24, '#8d5a2b', '#c68b4e', 0.35);
@@ -8041,8 +7962,9 @@ function drawAnimalEffect(ctx, w, h, kind, _u, t, rnd, face) {
   }
 }
 // Pastas pagas de ROSTO 👼🎃 (wilton, 2026-12-11): anjo angelical
-// (auréola + asas nas costas + brilho) e Halloween (bruxa, caveira,
-// vampiro, lobo, gato preto), tudo desenho original nosso, grudado
+// (auréola + asas nas costas + brilho) e Halloween (caveira e
+// vampiro; bruxa/lobo/gato preto removidos em 2026-12-11),
+// tudo desenho original nosso, grudado
 // no rosto — posição, tamanho proporcional e inclinação acompanham
 // a cabeça na videochamada, na câmera e na foto. Sem rosto
 // detectado, face é o fallback central e o desenho segue elegante.
@@ -8197,46 +8119,6 @@ function drawFaceFolderEffect(ctx, w, h, effectId, u, t, rnd, face) {
       }
       ctx.restore();
     }
-  } else if (effectId === 'rosto-bruxa') {
-    // Cabelo roxo nas laterais + chapéu pontudo sentado na testa.
-    ctx.fillStyle = 'rgba(74,20,140,.92)';
-    for (const side of [-1, 1]) {
-      ctx.beginPath();
-      ctx.ellipse(cx + side * fw * 0.52, cy + fh * 0.16 + bob, fw * 0.16, fh * 0.42, side * 0.12, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    const hatY = topY + fh * 0.06;
-    ctx.save();
-    ctx.translate(cx, hatY); ctx.rotate(-0.13);
-    const g = ctx.createLinearGradient(-fw * 0.6, -fh * 0.8, fw * 0.6, fh * 0.1);
-    g.addColorStop(0, '#6a1b9a'); g.addColorStop(0.55, '#311b92'); g.addColorStop(1, '#12002e');
-    ctx.fillStyle = g;
-    ctx.strokeStyle = 'rgba(20,0,45,.9)';
-    ctx.lineWidth = Math.max(1.6, fw * 0.008);
-    ctx.beginPath(); // cone tortinho, ponta caindo pro lado
-    ctx.moveTo(-fw * 0.52, 0);
-    ctx.quadraticCurveTo(-fw * 0.34, -fh * 0.62, fw * 0.1, -fh * 0.86);
-    ctx.quadraticCurveTo(fw * 0.42, -fh * 0.72, fw * 0.62, -fh * 0.5);
-    ctx.quadraticCurveTo(fw * 0.34, -fh * 0.52, fw * 0.44, -fh * 0.24);
-    ctx.quadraticCurveTo(fw * 0.52, -fh * 0.08, fw * 0.52, 0);
-    ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#1a0533'; // faixa do chapéu
-    ctx.beginPath();
-    ctx.ellipse(0, -fh * 0.045, fw * 0.53, fh * 0.085, 0, 0, Math.PI);
-    ctx.lineTo(-fw * 0.53, -fh * 0.045);
-    ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = '#ffd54f'; // fivela
-    ctx.lineWidth = Math.max(2.4, fw * 0.02);
-    roundRectPath(ctx, -fw * 0.11, -fh * 0.115, fw * 0.22, fh * 0.13, fw * 0.03);
-    ctx.stroke();
-    ctx.fillStyle = '#1b0b38'; // aba larga
-    ctx.beginPath();
-    ctx.ellipse(0, 0, fw * 0.82, fh * 0.13, 0, 0, Math.PI * 2);
-    ctx.fill(); ctx.stroke();
-    ctx.restore();
-    drawStar5(ctx, cx + fw * 0.58, topY - fh * 0.34,
-      fw * 0.09, '#ffd54f', 0.95, t * 0.15);
-    eyeGlow('rgba(186,104,255,.9)');
   } else if (effectId === 'rosto-caveira') {
     // Máscara de caveira sobre o rosto, com os olhos aparecendo
     // pelos buracos (destination-out apaga só a camada do efeito).
@@ -8332,90 +8214,6 @@ function drawFaceFolderEffect(ctx, w, h, effectId, u, t, rnd, face) {
     ctx.beginPath();
     ctx.arc(cx, cy + fh * 0.68 + bob, fw * 0.04, 0, Math.PI * 2);
     ctx.fill();
-  } else if (effectId === 'rosto-lobo') {
-    const earY = topY + fh * 0.04;
-    triEar(cx - fw * 0.46, earY, fw * 0.34, '#455a64', '#cfd8dc', 1);
-    triEar(cx + fw * 0.46, earY, fw * 0.34, '#455a64', '#cfd8dc', -1);
-    // Pelagem nas bochechas (pontas de pelo dos dois lados).
-    ctx.fillStyle = 'rgba(69,90,100,.94)';
-    for (const side of [-1, 1]) {
-      ctx.beginPath();
-      ctx.moveTo(cx + side * fw * 0.5, cy - fh * 0.22 + bob);
-      for (let i = 0; i < 5; i++) {
-        const yy = cy - fh * 0.22 + i * fh * 0.17 + bob;
-        ctx.lineTo(cx + side * fw * (0.66 - (i % 2) * 0.1), yy + fh * 0.08);
-        ctx.lineTo(cx + side * fw * 0.5, yy + fh * 0.15);
-      }
-      ctx.lineTo(cx + side * fw * 0.38, cy + fh * 0.42 + bob);
-      ctx.closePath(); ctx.fill();
-    }
-    // Focinho de lobo na boca, com presas.
-    ctx.fillStyle = '#90a4ae';
-    ctx.beginPath();
-    ctx.ellipse(cx, mouthY, fw * 0.3, fh * 0.17, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#eceff1';
-    ctx.beginPath();
-    ctx.ellipse(cx, mouthY + fh * 0.055, fw * 0.22, fh * 0.11, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#102027';
-    ctx.beginPath();
-    ctx.ellipse(cx, mouthY - fh * 0.085, fw * 0.1, fh * 0.055, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(16,32,39,.8)';
-    ctx.lineWidth = Math.max(1.8, fw * 0.01);
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(cx, mouthY - fh * 0.03);
-    ctx.lineTo(cx, mouthY + fh * 0.045);
-    ctx.stroke();
-    fang(cx - fw * 0.15, mouthY + fh * 0.055, fh * 0.13, -1);
-    fang(cx + fw * 0.15, mouthY + fh * 0.055, fh * 0.13, 1);
-    eyeGlow('rgba(255,193,7,.95)');
-  } else if (effectId === 'rosto-gato-preto') {
-    const earY = topY + fh * 0.05;
-    triEar(cx - fw * 0.46, earY, fw * 0.36, '#14141c', '#f48fb1', 1);
-    triEar(cx + fw * 0.46, earY, fw * 0.36, '#14141c', '#f48fb1', -1);
-    eyeGlow('rgba(105,240,174,.95)');
-    // Focinho preto com nariz rosa e bigodes, na boca.
-    ctx.fillStyle = 'rgba(20,20,28,.94)';
-    ctx.beginPath();
-    ctx.ellipse(cx, mouthY, fw * 0.27, fh * 0.145, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#ff5c8a';
-    ctx.beginPath();
-    ctx.moveTo(cx - fw * 0.055, mouthY - fh * 0.055);
-    ctx.lineTo(cx + fw * 0.055, mouthY - fh * 0.055);
-    ctx.lineTo(cx, mouthY + fh * 0.015);
-    ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = 'rgba(255,255,255,.85)';
-    ctx.lineWidth = Math.max(1.5, fw * 0.008);
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(cx, mouthY + fh * 0.015);
-    ctx.quadraticCurveTo(cx - fw * 0.07, mouthY + fh * 0.075, cx - fw * 0.14, mouthY + fh * 0.045);
-    ctx.moveTo(cx, mouthY + fh * 0.015);
-    ctx.quadraticCurveTo(cx + fw * 0.07, mouthY + fh * 0.075, cx + fw * 0.14, mouthY + fh * 0.045);
-    ctx.stroke();
-    fang(cx - fw * 0.11, mouthY + fh * 0.06, fh * 0.09, -1);
-    fang(cx + fw * 0.11, mouthY + fh * 0.06, fh * 0.09, 1);
-    whiskers('rgba(255,255,255,.92)');
-    // Coleira com sininho no pescoço.
-    ctx.strokeStyle = '#7c3aed';
-    ctx.lineWidth = Math.max(4, fh * 0.045);
-    ctx.beginPath();
-    ctx.arc(cx, cy + fh * 0.34 + bob, fw * 0.42, Math.PI * 0.22, Math.PI * 0.78);
-    ctx.stroke();
-    ctx.fillStyle = '#ffd54f';
-    ctx.beginPath();
-    ctx.arc(cx, cy + fh * 0.76 + bob, fw * 0.065, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(120,80,0,.8)';
-    ctx.lineWidth = Math.max(1.2, fw * 0.006);
-    ctx.beginPath();
-    ctx.moveTo(cx - fw * 0.045, cy + fh * 0.785 + bob);
-    ctx.lineTo(cx + fw * 0.045, cy + fh * 0.785 + bob);
-    ctx.stroke();
   }
   ctx.restore();
   for (let i = 0; i < 12; i++) {

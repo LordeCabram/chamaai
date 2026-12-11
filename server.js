@@ -657,11 +657,8 @@ const CALL_EFFECTS = [
   { id: 'rosto-anjo', kind: 'face-folder', folder: 'anjo-angelical' },
   { id: 'rosto-anjo-dourado', kind: 'face-folder', folder: 'anjo-angelical' },
   { id: 'rosto-anjo-celeste', kind: 'face-folder', folder: 'anjo-angelical' },
-  { id: 'rosto-bruxa', kind: 'face-folder', folder: 'halloween-rosto' },
   { id: 'rosto-caveira', kind: 'face-folder', folder: 'halloween-rosto' },
   { id: 'rosto-vampiro', kind: 'face-folder', folder: 'halloween-rosto' },
-  { id: 'rosto-lobo', kind: 'face-folder', folder: 'halloween-rosto' },
-  { id: 'rosto-gato-preto', kind: 'face-folder', folder: 'halloween-rosto' },
 ];
 const lastCallEffectAt = new Map(); // userId -> timestamp (anti-spam leve)
 function callEffectById(id) {
@@ -810,7 +807,8 @@ const PHOTO_EFFECTS = [
   { id: 'asas', label: 'Asas', minLevel: 5 },
   { id: 'coroa-flores', label: 'Coroa de flores', minLevel: 5 },
   { id: 'diamante', label: 'Diamante Lenda', minLevel: 6 },
-  // 10 efeitos PREMIUM de camera (wilton, 2026-12-10, "Midia, pode
+  // 9 efeitos PREMIUM de camera (wilton, 2026-12-10; ninja
+  // removido em 2026-12-11, "Midia, pode
   // mandar pra la"): pagos na Loja, preco por UNIDADE (comprou um,
   // outro paga de novo; ownedPhotoEffects guarda os comprados).
   // Nivel nao libera premium. Sem pagamento real ainda: a compra e
@@ -821,7 +819,6 @@ const PHOTO_EFFECTS = [
   { id: 'premium-fogo-realista', label: 'Fogo realista Premium', premium: true, price: 'R$ 4,99' },
   { id: 'premium-galaxia', label: 'Galáxia Premium', premium: true, price: 'R$ 4,99' },
   { id: 'premium-dragao', label: 'Dragão Premium', premium: true, price: 'R$ 4,99' },
-  { id: 'premium-ninja', label: 'Ninja Premium', premium: true, price: 'R$ 4,99' },
   { id: 'premium-coroa-ouro', label: 'Coroa de ouro Premium', premium: true, price: 'R$ 4,99' },
   { id: 'premium-neon-cyber', label: 'Neon cyber Premium', premium: true, price: 'R$ 4,99' },
   { id: 'premium-cristal-gelo', label: 'Cristal gelo Premium', premium: true, price: 'R$ 4,99' },
@@ -829,17 +826,16 @@ const PHOTO_EFFECTS = [
   // Pastas pagas de ROSTO 👼🎃 (wilton, 2026-12-11): grudados no
   // rosto na videochamada, câmera e foto. Desenho vende em PASTA
   // (regra dele), preço maior: Anjo Angelical R$ 14,99 (3 efeitos)
-  // e Halloween de Rosto R$ 19,99 (5). price = referência de cada
+  // e Halloween de Rosto R$ 9,99 (2: caveira e vampiro — bruxa,
+  // lobo e gato preto removidos em 2026-12-11, wilton achou
+  // horríveis). price = referência de cada
   // um pra conta do desconto; NÃO vende solto (shopCatalog pula
   // faceFolder). wilton/Ana/VIPs: tudo liberado, sempre.
   { id: 'rosto-anjo', label: 'Anjo Angelical', premium: true, price: 'R$ 7,99', faceFolder: 'anjo-angelical' },
   { id: 'rosto-anjo-dourado', label: 'Anjo Dourado', premium: true, price: 'R$ 7,99', faceFolder: 'anjo-angelical' },
   { id: 'rosto-anjo-celeste', label: 'Anjo Celeste', premium: true, price: 'R$ 7,99', faceFolder: 'anjo-angelical' },
-  { id: 'rosto-bruxa', label: 'Bruxa', premium: true, price: 'R$ 7,99', faceFolder: 'halloween-rosto' },
   { id: 'rosto-caveira', label: 'Caveira', premium: true, price: 'R$ 7,99', faceFolder: 'halloween-rosto' },
   { id: 'rosto-vampiro', label: 'Vampiro', premium: true, price: 'R$ 7,99', faceFolder: 'halloween-rosto' },
-  { id: 'rosto-lobo', label: 'Lobo', premium: true, price: 'R$ 7,99', faceFolder: 'halloween-rosto' },
-  { id: 'rosto-gato-preto', label: 'Gato preto', premium: true, price: 'R$ 7,99', faceFolder: 'halloween-rosto' },
   // Efeitos SAZONAIS de camera/foto (wilton, 2026-12-10): mesmo pique
   // das figurinhas sazonais, gratis so nos dias do evento, sem misturar
   // as janelas: Natal 24 a 28 de dezembro; Ano Novo 31 de dezembro a
@@ -1358,9 +1354,8 @@ const SHOP_PACKS = [
     priceCents: 1499,
     items: ['efeito:rosto-anjo', 'efeito:rosto-anjo-dourado', 'efeito:rosto-anjo-celeste'] },
   { id: 'halloween-rosto', label: '🎃 Pasta Halloween de Rosto', icon: '🎃',
-    priceCents: 1999,
-    items: ['efeito:rosto-bruxa', 'efeito:rosto-caveira', 'efeito:rosto-vampiro',
-      'efeito:rosto-lobo', 'efeito:rosto-gato-preto'] },
+    priceCents: 999,
+    items: ['efeito:rosto-caveira', 'efeito:rosto-vampiro'] },
 ];
 function priceToCents(price) {
   const m = String(price || '').replace(/\./g, '').match(/(\d+),(\d{2})/);
