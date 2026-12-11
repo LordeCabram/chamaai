@@ -3522,8 +3522,14 @@ function drawCameraEffectOverlay(now) {
   if (cameraState.target !== 'post' || cameraState.effect === 'none'
       || cameraState.mode === 'shot' || cameraState.mode === 'error') return;
   const phase = (((now || performance.now()) - cameraState.effectStarted) / 2400) % 1;
+  const video = $('camera-video');
+  let face = null;
+  if (isFaceEffect(cameraState.effect)) {
+    maybeDetectFace(video); // rosto no aparelho, ~9x/s
+    face = currentFaceGeometry(video, cw, ch, cameraState.facing === 'user');
+  }
   drawPhotoEffect(ctx, cw, ch, cameraState.effect,
-    { phase, megaphoneImg: megaphoneStickerImg });
+    { phase, megaphoneImg: megaphoneStickerImg, face });
 }
 function stopCameraEffectLoop() {
   if (cameraState.effectRaf) cancelAnimationFrame(cameraState.effectRaf);
@@ -3555,6 +3561,9 @@ async function setCameraEffect(effectId) {
     return;
   }
   cameraState.effect = photoEffectById(effectId) ? effectId : 'none';
+  $('camera-hint').textContent = isFaceEffect(cameraState.effect)
+    ? '✨ Efeito grudado no rosto: ele acompanha você, é só enquadrar e apertar no fogo 🔥.'
+    : 'Escolha um efeito ✨, enquadre e aperte no fogo 🔥 pra tirar a foto.';
   renderCameraEffects();
   const video = $('camera-video');
   if (video) video.style.filter = cameraState.effect === 'none'
@@ -3617,6 +3626,7 @@ function setCameraUi(mode, errorText) {
 }
 async function startCamera() {
   const seq = ++cameraState.seq;
+  resetFaceTracker($('camera-video'));
   stopCameraStream();
   cameraState.shotBlob = null;
   if (cameraState.shotUrl) { URL.revokeObjectURL(cameraState.shotUrl); cameraState.shotUrl = ''; }
@@ -3670,6 +3680,7 @@ function openCamera(target, galleryInput) {
 function closeCamera() {
   const wasOpen = navVisible('camera-modal');
   cameraState.seq += 1;
+  resetFaceTracker($('camera-video'));
   stopCameraEffectLoop();
   const video = $('camera-video');
   if (video) video.style.filter = '';
@@ -3729,8 +3740,11 @@ function snapCameraPhoto() {
   }
   if (effect !== 'none') {
     const phase = ((performance.now() - cameraState.effectStarted) / 2400) % 1;
+    const face = isFaceEffect(effect)
+      ? currentFaceGeometry(video, canvas.width, canvas.height, cameraState.facing === 'user')
+      : null;
     drawPhotoEffect(ctx, canvas.width, canvas.height, effect,
-      { phase, megaphoneImg: megaphoneStickerImg });
+      { phase, megaphoneImg: megaphoneStickerImg, face });
   }
   canvas.toBlob((blob) => {
     if (!blob) { toast('Não consegui tirar a foto. Tenta de novo. 📷'); return; }
@@ -6214,10 +6228,317 @@ function roundRectPath(ctx, x, y, w, h, r) {
   ctx.arcTo(x, y, x + w, y, r);
   ctx.closePath();
 }
+// ---------- Efeito GRUDADO NO ROSTO 📷🎥✨ (wilton, 2026-12-11) ----------
+// Gorro, orelhas de bicho, coroa, faixa ninja, asas, coroa de flores
+// e arco-íris acompanham o rosto: posição, tamanho proporcional e
+// inclinação, sem a pessoa precisar encaixar a cara no efeito.
+// Detecção leve NO APARELHO, sem biblioteca e sem mandar imagem pra
+// lugar nenhum (não identifica ninguém, só acha ONDE está o rosto):
+//  1) FaceDetector nativo do navegador, quando existe (Chrome);
+//  2) senão, segmentação por tom de pele numa miniatura de ~96px.
+// Sem rosto achado (ou sem suporte), vale o desenho central de
+// sempre, proporcional à tela — nunca quebra e nunca some.
+const FACE_EFFECT_IDS = new Set([
+  'natal-gorro', 'coroa-flores', 'asas', 'arco-iris', 'ouro', 'diamante',
+  'premium-coroa-ouro', 'premium-ninja', 'premium-brasil-luxo',
+]);
+function isFaceEffect(effectId) {
+  return !!effectId && (FACE_EFFECT_IDS.has(effectId) || effectId.startsWith('animal-'));
+}
+// Geometria padrão (fallback): rosto imaginado no centro, do tamanho
+// que os desenhos sempre tiveram. cx/cy = centro; w/h = largura/
+// altura do rosto; angle = inclinação da linha dos olhos (rad).
+function defaultFaceGeometry(w, h) {
+  const fw = Math.min(w * 0.62, h * 0.52);
+  return { cx: w / 2, cy: h * 0.47, w: fw, h: fw * 1.32, angle: 0, confidence: 0, fallback: true };
+}
+function clampNum(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+// Tom de pele em YCbCr (faixa clássica, inclusiva pra vários tons) +
+// trava simples de cor pra não pegar parede/roupa qualquer.
+function isSkinPixel(r, g, b) {
+  if (r < 35 || g < 18 || b < 10) return false;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+  if (mx - mn < 14) return false;
+  if (r <= g || r <= b) return false;
+  const cb = 128 - 0.168736 * r - 0.331264 * g + 0.5 * b;
+  const cr = 128 + 0.5 * r - 0.418688 * g - 0.081312 * b;
+  return cb >= 74 && cb <= 132 && cr >= 130 && cr <= 176;
+}
+// Acha o rosto nos pixels de uma miniatura (data RGBA, W x H).
+// Devolve {x,y,w,h,confidence} normalizado (0..1) ou null.
+// prev (opcional): rosto anterior normalizado, pra dar continuidade.
+function skinFaceFromPixels(data, W, H, prev) {
+  if (!data || W < 12 || H < 12) return null;
+  const mask = new Uint8Array(W * H);
+  for (let i = 0, p = 0; i < W * H; i++, p += 4) {
+    if (isSkinPixel(data[p], data[p + 1], data[p + 2])) mask[i] = 1;
+  }
+  const seen = new Uint8Array(W * H);
+  const stack = [];
+  let best = null;
+  for (let start = 0; start < W * H; start++) {
+    if (!mask[start] || seen[start]) continue;
+    // Componente conexo (flood fill iterativo, 4 direções).
+    let area = 0, minX = W, maxX = 0, minY = H, maxY = 0;
+    const rows = new Map(); // y -> [minX, maxX, contagem]
+    stack.length = 0; stack.push(start); seen[start] = 1;
+    while (stack.length) {
+      const idx = stack.pop();
+      const x = idx % W, y = (idx / W) | 0;
+      area++;
+      if (x < minX) minX = x; if (x > maxX) maxX = x;
+      if (y < minY) minY = y; if (y > maxY) maxY = y;
+      const row = rows.get(y);
+      if (row) { if (x < row[0]) row[0] = x; if (x > row[1]) row[1] = x; row[2]++; }
+      else rows.set(y, [x, x, 1]);
+      if (x > 0 && mask[idx - 1] && !seen[idx - 1]) { seen[idx - 1] = 1; stack.push(idx - 1); }
+      if (x < W - 1 && mask[idx + 1] && !seen[idx + 1]) { seen[idx + 1] = 1; stack.push(idx + 1); }
+      if (y > 0 && mask[idx - W] && !seen[idx - W]) { seen[idx - W] = 1; stack.push(idx - W); }
+      if (y < H - 1 && mask[idx + W] && !seen[idx + W]) { seen[idx + W] = 1; stack.push(idx + W); }
+    }
+    const bw = maxX - minX + 1, bh = maxY - minY + 1;
+    const areaFrac = area / (W * H);
+    if (areaFrac < 0.006 || bw < W * 0.09 || bh < H * 0.1) continue;
+    // Pescoço/ombros grudam no rosto: a largura da CABEÇA é medida
+    // nas linhas de cima (ombro largo embaixo não conta); corta no
+    // pescoço (largura desaba), no salto pros ombros (largura
+    // explode) ou em ~1,6x a largura da cabeça.
+    let widestY = minY, widest = 0;
+    let headEnd = minY + Math.min(bh * 0.38, W * 0.42);
+    // Salto brusco de largura = ombros começando; cabeça é antes.
+    let soFar = 0;
+    for (let y = minY; y <= maxY; y++) {
+      const row = rows.get(y);
+      const rw = row ? row[1] - row[0] + 1 : 0;
+      if (y - minY > 4 && soFar > 6 && rw > soFar * 1.45 && rw - soFar > 6) {
+        headEnd = Math.min(headEnd, y - 1);
+        break;
+      }
+      if (rw > soFar) soFar = rw;
+    }
+    rows.forEach((row, y) => {
+      if (y > headEnd) return;
+      const rw = row[1] - row[0] + 1;
+      if (rw > widest) { widest = rw; widestY = y; }
+    });
+    if (!widest) widest = bw;
+    let cutY = Math.min(maxY, Math.round(minY + widest * 1.6));
+    for (let y = widestY + 2; y <= maxY; y++) {
+      const row = rows.get(y);
+      const rw = row ? row[1] - row[0] + 1 : 0;
+      if (!row || rw < widest * 0.42 || rw > widest * 1.5) { cutY = Math.min(cutY, y - 1); break; }
+    }
+    // Recalcula a caixa só com as linhas do rosto (sem ombros).
+    let fx0 = W, fx1 = 0, fArea = 0;
+    for (let y = minY; y <= cutY; y++) {
+      const row = rows.get(y);
+      if (!row) continue;
+      if (row[0] < fx0) fx0 = row[0];
+      if (row[1] > fx1) fx1 = row[1];
+      fArea += row[2];
+    }
+    if (fx1 <= fx0 || cutY <= minY) continue;
+    const fw = fx1 - fx0 + 1, fh = cutY - minY + 1;
+    const aspect = fw / fh;
+    const fill = fArea / (fw * fh);
+    const cxN = (fx0 + fw / 2) / W, cyN = (minY + fh / 2) / H;
+    if (aspect < 0.42 || aspect > 1.45 || fill < 0.38) continue;
+    if (fw > W * 0.92 && fh > H * 0.92) continue; // fundo inteiro "pele"
+    let score = Math.min(1, fArea / (W * H) / 0.16);
+    score *= 1 - Math.min(0.55, Math.abs(aspect - 0.78) * 0.65);
+    score *= 0.55 + Math.min(0.45, fill * 0.55);
+    score *= 1 - Math.min(0.4, Math.abs(cxN - 0.5) * 0.55);
+    score *= cyN > 0.82 ? 0.45 : 1;
+    if (prev) {
+      const dist = Math.hypot(cxN - (prev.x + prev.w / 2), cyN - (prev.y + prev.h / 2));
+      score *= 1 - Math.min(0.5, dist * 0.9);
+    }
+    if (!best || score > best.score) {
+      best = { score, fx0, fx1, minY, cutY, fw, fh };
+    }
+  }
+  if (!best || best.score < 0.16) return null;
+  // Pele não inclui cabelo/testa inteira: sobe a caixa e abre um
+  // pouquinho dos lados pra virar o rosto inteiro, proporcional.
+  const growX = best.fw * 0.07, growTop = best.fh * 0.2;
+  const x = clampNum((best.fx0 - growX) / W, 0, 1);
+  const y = clampNum((best.minY - growTop) / H, 0, 1);
+  const w = clampNum((best.fw + growX * 2) / W, 0.05, 1);
+  const h = clampNum((best.fh + growTop) / H, 0.06, 1);
+  return { x, y, w, h, angle: 0, confidence: clampNum(best.score, 0, 1), source: 'pele' };
+}
+// Um rastreador por <video> (câmera do álbum, minha prévia, vídeo da
+// outra pessoa). Guarda o rosto suavizado em coordenadas normali-
+// zadas do quadro do vídeo; o desenho converte pra tela (cover).
+const faceTrackers = new WeakMap();
+function faceTrackerFor(video) {
+  let tr = faceTrackers.get(video);
+  if (!tr) {
+    tr = {
+      canvas: null, detector: null, detectorTried: false, busy: false,
+      lastTry: 0, face: null, smooth: null, vel: { x: 0, y: 0 },
+      lastSeen: 0, lastSmoothAt: 0,
+    };
+    faceTrackers.set(video, tr);
+  }
+  return tr;
+}
+function resetFaceTracker(video) {
+  if (!video) return;
+  const tr = faceTrackers.get(video);
+  if (tr) { tr.face = null; tr.smooth = null; tr.vel = { x: 0, y: 0 }; tr.lastSeen = 0; }
+}
+function acceptFaceSample(tr, sample, now) {
+  if (!sample) return;
+  const cx = sample.x + sample.w / 2, cy = sample.y + sample.h / 2;
+  if (!tr.smooth || now - tr.lastSeen > 900) {
+    tr.smooth = { cx, cy, w: sample.w, h: sample.h, angle: sample.angle || 0 };
+    tr.vel = { x: 0, y: 0 };
+  } else {
+    const dt = Math.max(16, now - tr.lastSmoothAt);
+    const a = sample.source === 'nativo' ? 0.55 : 0.42; // suaviza sem atrasar
+    const nx = tr.smooth.cx + (cx - tr.smooth.cx) * a;
+    const ny = tr.smooth.cy + (cy - tr.smooth.cy) * a;
+    tr.vel.x = tr.vel.x * 0.6 + ((nx - tr.smooth.cx) / dt) * 0.4;
+    tr.vel.y = tr.vel.y * 0.6 + ((ny - tr.smooth.cy) / dt) * 0.4;
+    tr.smooth.cx = nx; tr.smooth.cy = ny;
+    tr.smooth.w += (sample.w - tr.smooth.w) * 0.35;
+    tr.smooth.h += (sample.h - tr.smooth.h) * 0.35;
+    let da = (sample.angle || 0) - tr.smooth.angle;
+    while (da > Math.PI) da -= Math.PI * 2;
+    while (da < -Math.PI) da += Math.PI * 2;
+    tr.smooth.angle += da * 0.4;
+  }
+  tr.face = sample;
+  tr.lastSeen = now;
+  tr.lastSmoothAt = now;
+}
+// Tenta detectar (no máximo ~9x/s por vídeo; o desenho segue a 60fps
+// com o rosto suavizado + uma projeção curtinha do movimento).
+function maybeDetectFace(video) {
+  if (!video || !video.videoWidth || !video.videoHeight || video.readyState < 2) return;
+  const tr = faceTrackerFor(video);
+  const now = performance.now();
+  if (tr.busy || now - tr.lastTry < 110) return;
+  tr.lastTry = now;
+  const vw = video.videoWidth, vh = video.videoHeight;
+  if (!tr.detectorTried) {
+    tr.detectorTried = true;
+    try {
+      if (typeof FaceDetector !== 'undefined') {
+        tr.detector = new FaceDetector({ fastMode: true, maxDetectedFaces: 1 });
+      }
+    } catch { tr.detector = null; }
+  }
+  if (tr.detector) {
+    tr.busy = true;
+    tr.detector.detect(video).then((faces) => {
+      tr.busy = false;
+      const f = faces && faces[0];
+      if (!f || !f.boundingBox) return;
+      const bb = f.boundingBox;
+      let angle = 0;
+      const eyes = (f.landmarks || []).filter((l) => l.type === 'eye');
+      if (eyes.length >= 2 && eyes[0].locations && eyes[1].locations) {
+        const [a, b] = [eyes[0].locations[0], eyes[1].locations[0]];
+        if (a && b) angle = clampNum(Math.atan2(b.y - a.y, b.x - a.x), -0.6, 0.6);
+        if (angle > Math.PI / 2) angle -= Math.PI;
+        if (angle < -Math.PI / 2) angle += Math.PI;
+      }
+      acceptFaceSample(tr, {
+        x: bb.x / vw, y: bb.y / vh, w: bb.width / vw, h: bb.height / vh,
+        angle, confidence: 0.95, source: 'nativo',
+      }, performance.now());
+    }).catch(() => { tr.busy = false; tr.detector = null; }); // cai pra pele
+    return;
+  }
+  try {
+    if (!tr.canvas) tr.canvas = document.createElement('canvas');
+    const tw = 96, th = Math.max(36, Math.round(96 * vh / vw));
+    if (tr.canvas.width !== tw || tr.canvas.height !== th) {
+      tr.canvas.width = tw; tr.canvas.height = th;
+    }
+    const ctx = tr.canvas.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(video, 0, 0, tw, th);
+    const img = ctx.getImageData(0, 0, tw, th);
+    const prev = tr.smooth
+      ? { x: tr.smooth.cx - tr.smooth.w / 2, y: tr.smooth.cy - tr.smooth.h / 2, w: tr.smooth.w, h: tr.smooth.h }
+      : null;
+    acceptFaceSample(tr, skinFaceFromPixels(img.data, tw, th, prev), now);
+  } catch { /* vídeo protegido/sem pixels: fallback central */ }
+}
+// Rosto atual já convertido pra coordenadas do canvas de desenho
+// (respeita o corte do object-fit: cover e o espelho da frontal).
+// Sem rosto recente: devolve null e o desenho usa o fallback.
+function currentFaceGeometry(video, cw, ch, mirrored) {
+  if (!video || !cw || !ch) return null;
+  const tr = faceTrackers.get(video);
+  if (!tr || !tr.smooth) return null;
+  const now = performance.now();
+  const age = now - tr.lastSeen;
+  if (age > 1400) return null;
+  const vw = video.videoWidth || cw, vh = video.videoHeight || ch;
+  const scale = Math.max(cw / vw, ch / vh); // object-fit: cover
+  const dw = vw * scale, dh = vh * scale;
+  const ox = (cw - dw) / 2, oy = (ch - dh) / 2;
+  // Projeta o movimento por até 120ms pra não "arrastar" atrás.
+  const ahead = Math.min(age, 120);
+  let cx = ox + (tr.smooth.cx + tr.vel.x * ahead) * dw;
+  const cy = oy + (tr.smooth.cy + tr.vel.y * ahead) * dh;
+  let angle = tr.smooth.angle;
+  if (mirrored) { cx = cw - cx; angle = -angle; }
+  const geo = {
+    cx, cy,
+    w: Math.max(24, tr.smooth.w * dw),
+    h: Math.max(30, tr.smooth.h * dh),
+    angle, confidence: tr.face ? tr.face.confidence : 0.5, fallback: false,
+  };
+  if (age > 800) { // perdeu o rosto: desliza de volta pro centro
+    const k = Math.min(1, (age - 800) / 600);
+    const d = defaultFaceGeometry(cw, ch);
+    geo.cx += (d.cx - geo.cx) * k;
+    geo.cy += (d.cy - geo.cy) * k;
+    geo.w += (d.w - geo.w) * k;
+    geo.h += (d.h - geo.h) * k;
+    geo.angle *= 1 - k;
+  }
+  return geo;
+}
+// Foto parada (editor/publicação): mesma detecção por pele, uma vez
+// por imagem (cache), pra gorro/coroa nascerem no rosto também.
+const imageFaceCache = new WeakMap();
+function faceGeometryForImage(img, w, h) {
+  if (!img || !w || !h) return null;
+  let norm = imageFaceCache.get(img);
+  if (norm === undefined) {
+    norm = null;
+    try {
+      const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+      if (iw && ih) {
+        const tw = 96, th = Math.max(36, Math.round(96 * ih / iw));
+        const c = document.createElement('canvas');
+        c.width = tw; c.height = th;
+        const ctx = c.getContext('2d', { willReadFrequently: true });
+        ctx.drawImage(img, 0, 0, tw, th);
+        norm = skinFaceFromPixels(ctx.getImageData(0, 0, tw, th).data, tw, th, null);
+      }
+    } catch { norm = null; }
+    imageFaceCache.set(img, norm);
+  }
+  if (!norm) return null;
+  return {
+    cx: (norm.x + norm.w / 2) * w, cy: (norm.y + norm.h / 2) * h,
+    w: norm.w * w, h: norm.h * h, angle: 0,
+    confidence: norm.confidence, fallback: false,
+  };
+}
 // Desenha a camada do efeito por cima da foto já desenhada.
-// opts: { now: Date, megaphoneImg: Image|null }
+// opts: { now: Date, megaphoneImg: Image|null, phase, face }
+// opts.face: rosto detectado (currentFaceGeometry) pros efeitos de
+// rosto grudarem nele; sem rosto, fallback central proporcional.
 function drawPhotoEffect(ctx, w, h, effectId, opts = {}) {
   const u = Math.min(w, h); // unidade proporcional ao tamanho da foto
+  const face = opts.face || defaultFaceGeometry(w, h);
   const rnd = seededRandom(20261210);
   // opts.phase (0..1): animação da prévia ao vivo da câmera; sem fase
   // (editor/publicação) o desenho é o de sempre, paradinho.
@@ -6405,7 +6726,8 @@ function drawPhotoEffect(ctx, w, h, effectId, opts = {}) {
       ctx.strokeStyle = 'rgba(255,255,255,.9)';
       roundRectPath(ctx, u * 0.068, u * 0.068, w - u * 0.136, h - u * 0.136, u * 0.04);
       ctx.stroke();
-      const cx = w / 2, cy = u * 0.085 + Math.sin(t * 2) * u * 0.006, s = u * 0.055;
+      const cx = face.cx, cy = face.cy - face.h * 0.62 + Math.sin(t * 2) * u * 0.006, s = face.w * 0.15;
+      ctx.save(); ctx.translate(cx, cy); ctx.rotate(face.angle); ctx.translate(-cx, -cy);
       ctx.fillStyle = grad;
       ctx.strokeStyle = gold ? '#7a4d00' : '#0288d1';
       ctx.lineWidth = Math.max(1.5, u * 0.006);
@@ -6429,6 +6751,7 @@ function drawPhotoEffect(ctx, w, h, effectId, opts = {}) {
       }
       ctx.fill();
       ctx.stroke();
+      ctx.restore();
       for (let i = 0; i < 16; i++) {
         drawSparkle(ctx, rnd() * w, rnd() * h,
           u * (0.014 + rnd() * 0.03) * (1 + Math.sin(t * 2 + i * 1.9) * 0.3),
@@ -6461,22 +6784,26 @@ function drawPhotoEffect(ctx, w, h, effectId, opts = {}) {
       }
     } else if (effectId === 'arco-iris') {
       const bands = ['#ff1744', '#ff9100', '#ffea00', '#00c853', '#00b0ff', '#7c4dff'];
-      const cx = w / 2, cy = h * 0.34 + Math.sin(t) * u * 0.008;
+      // Arco sobre a cabeça, acompanhando o rosto (wilton, 2026-12-11).
+      const cx = face.cx, cy = face.cy - face.h * 0.32 + Math.sin(t) * u * 0.008;
+      const R = face.w * 0.88;
+      ctx.save(); ctx.translate(cx, cy); ctx.rotate(face.angle); ctx.translate(-cx, -cy);
       ctx.lineCap = 'round';
       bands.forEach((color, i) => {
         ctx.globalAlpha = 0.82;
         ctx.strokeStyle = color;
-        ctx.lineWidth = u * 0.032;
+        ctx.lineWidth = face.w * 0.052;
         ctx.shadowColor = color;
         ctx.shadowBlur = u * 0.018;
         ctx.beginPath();
-        ctx.arc(cx, cy, u * (0.52 - i * 0.034), Math.PI * 1.04, Math.PI * 1.96);
+        ctx.arc(cx, cy, R * (1 - i * 0.065), Math.PI * 1.04, Math.PI * 1.96);
         ctx.stroke();
       });
       ctx.globalAlpha = 1;
       ctx.shadowBlur = 0;
-      drawCloud(ctx, cx - u * 0.52, cy - u * 0.02, u * 0.13);
-      drawCloud(ctx, cx + u * 0.52, cy - u * 0.02, u * 0.13);
+      drawCloud(ctx, cx - R, cy - face.h * 0.03, face.w * 0.22);
+      drawCloud(ctx, cx + R, cy - face.h * 0.03, face.w * 0.22);
+      ctx.restore();
       for (let i = 0; i < 10; i++) {
         drawSparkle(ctx, rnd() * w, rnd() * h * 0.55,
           u * (0.014 + rnd() * 0.026) * (1 + Math.sin(t * 2 + i * 2.3) * 0.3),
@@ -6628,23 +6955,26 @@ function drawPhotoEffect(ctx, w, h, effectId, opts = {}) {
       }
       ctx.globalAlpha = 1;
     } else if (effectId === 'asas') {
-      const halo = ctx.createRadialGradient(w / 2, h * 0.16, u * 0.04, w / 2, h * 0.16, u * 0.55);
+      const halo = ctx.createRadialGradient(face.cx, face.cy - face.h * 0.62, u * 0.04, face.cx, face.cy - face.h * 0.62, face.w * 0.95);
       halo.addColorStop(0, 'rgba(255,236,179,.4)');
       halo.addColorStop(1, 'rgba(255,236,179,0)');
       ctx.fillStyle = halo;
       ctx.fillRect(0, 0, w, h);
       const flap = Math.sin(t * 2.2) * 0.07;
-      drawWing(ctx, w * 0.3, h * 0.42, u * 0.62, -1, flap);
-      drawWing(ctx, w * 0.7, h * 0.42, u * 0.62, 1, flap);
+      // Asas atrás dos ombros e auréola sobre a cabeça, no rosto.
+      ctx.save(); ctx.translate(face.cx, face.cy); ctx.rotate(face.angle); ctx.translate(-face.cx, -face.cy);
+      drawWing(ctx, face.cx - face.w * 0.34, face.cy + face.h * 0.02, face.w * 1.05, -1, flap);
+      drawWing(ctx, face.cx + face.w * 0.34, face.cy + face.h * 0.02, face.w * 1.05, 1, flap);
       ctx.strokeStyle = 'rgba(255,213,79,.95)';
       ctx.lineWidth = Math.max(2.5, u * 0.014);
       ctx.shadowColor = 'rgba(255,213,79,.95)';
       ctx.shadowBlur = u * 0.03;
       ctx.beginPath();
-      ctx.ellipse(w / 2, h * 0.1 + Math.sin(t * 2) * u * 0.008,
-        u * 0.13, u * 0.038, -0.06, 0, Math.PI * 2);
+      ctx.ellipse(face.cx, face.cy - face.h * 0.66 + Math.sin(t * 2) * u * 0.008,
+        face.w * 0.23, face.w * 0.066, -0.06, 0, Math.PI * 2);
       ctx.stroke();
       ctx.shadowBlur = 0;
+      ctx.restore();
       for (let i = 0; i < 12; i++) {
         drawSparkle(ctx, rnd() * w, rnd() * h,
           u * (0.012 + rnd() * 0.026) * (1 + Math.sin(t * 2 + i * 2.4) * 0.3),
@@ -6652,7 +6982,9 @@ function drawPhotoEffect(ctx, w, h, effectId, opts = {}) {
       }
     } else if (effectId === 'coroa-flores') {
       const petals = ['#ff8fab', '#ffffff', '#ffd166', '#c39bff', '#ff9f68', '#f8bbd0'];
-      const cx = w / 2, cy = h * 0.3, rx = w * 0.4, ry = h * 0.24;
+      // Coroa sentada na cabeça, do tamanho do rosto.
+      const cx = face.cx, cy = face.cy - face.h * 0.3, rx = face.w * 0.6, ry = face.h * 0.36;
+      ctx.save(); ctx.translate(cx, cy); ctx.rotate(face.angle); ctx.translate(-cx, -cy);
       ctx.strokeStyle = 'rgba(56,142,60,.9)';
       ctx.lineWidth = Math.max(2, u * 0.012);
       ctx.beginPath();
@@ -6670,10 +7002,11 @@ function drawPhotoEffect(ctx, w, h, effectId, opts = {}) {
         ctx.ellipse(u * 0.035, 0, u * 0.04, u * 0.016, 0.5, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
-        drawFlower(ctx, x, y, u * (0.042 + (i % 3) * 0.009),
+        drawFlower(ctx, x, y, face.w * (0.072 + (i % 3) * 0.015),
           petals[i % petals.length], i % 2 ? '#ffea00' : '#ff9100',
           i * 0.7 + t * 0.05, 0.97);
       }
+      ctx.restore();
       for (let i = 0; i < 8; i++) { // petalas soltas caindo
         const y = ((rnd() + phase * (0.08 + rnd() * 0.14)) % 1) * h;
         ctx.save();
@@ -6818,9 +7151,11 @@ function drawPhotoEffect(ctx, w, h, effectId, opts = {}) {
       } else if (effectId === 'natal-gorro') {
         frame('#c62828', '#ffffff', 'rgba(255,120,120,.9)', 0.032);
         snow(28);
-        // gorro desenhado no topo, inclinado, com barra e pompom brancos
-        const cx = w / 2, cy = h * 0.17 + Math.sin(t * 2) * u * 0.008, s = u * 0.34;
-        ctx.save(); ctx.translate(cx, cy); ctx.rotate(-0.16 + Math.sin(t * 1.6) * 0.02);
+        // Gorro GRUDADO na cabeça (wilton, 2026-12-11): barra na
+        // testa, tamanho proporcional ao rosto, acompanha inclinação.
+        const s = face.w * 0.56;
+        const cx = face.cx, cy = face.cy - face.h * 0.5 - s * 0.18 + Math.sin(t * 2) * u * 0.006;
+        ctx.save(); ctx.translate(cx, cy); ctx.rotate(face.angle - 0.16 + Math.sin(t * 1.6) * 0.02);
         const g = ctx.createLinearGradient(-s, -s, s, s * 0.4);
         g.addColorStop(0, '#ef5350'); g.addColorStop(0.55, '#c62828'); g.addColorStop(1, '#8e1414');
         ctx.fillStyle = g; ctx.strokeStyle = 'rgba(120,10,10,.85)';
@@ -7139,19 +7474,21 @@ function drawPhotoEffect(ctx, w, h, effectId, opts = {}) {
         const vig = ctx.createRadialGradient(w / 2, h / 2, u * 0.3, w / 2, h / 2, Math.max(w, h) * 0.75);
         vig.addColorStop(0, 'rgba(0,0,0,0)'); vig.addColorStop(1, 'rgba(5,5,20,.6)');
         ctx.fillStyle = vig; ctx.fillRect(0, 0, w, h);
-        // faixa na testa com no e pontas voando
-        ctx.save(); ctx.translate(w / 2, h * 0.16 + Math.sin(t * 1.8) * u * 0.006); ctx.rotate(-0.03);
+        // Faixa grudada na testa, largura do rosto, pontas voando.
+        const fw2 = face.w;
+        ctx.save(); ctx.translate(face.cx, face.cy - face.h * 0.34 + Math.sin(t * 1.8) * u * 0.006);
+        ctx.rotate(face.angle - 0.03);
         ctx.fillStyle = '#c62828';
-        roundRectPath(ctx, -w * 0.34, -u * 0.045, w * 0.68, u * 0.09, u * 0.03); ctx.fill();
+        roundRectPath(ctx, -fw2 * 0.58, -fw2 * 0.08, fw2 * 1.16, fw2 * 0.16, fw2 * 0.05); ctx.fill();
         ctx.fillStyle = '#eceff1'; ctx.strokeStyle = '#90a4ae'; ctx.lineWidth = Math.max(1.2, u * 0.005);
-        roundRectPath(ctx, -u * 0.075, -u * 0.038, u * 0.15, u * 0.076, u * 0.018); ctx.fill(); ctx.stroke();
-        drawFlame(ctx, 0, u * 0.03, u * 0.055, 0); // chama do ChamaAi na plaquinha
-        ctx.strokeStyle = '#c62828'; ctx.lineCap = 'round'; ctx.lineWidth = u * 0.032;
+        roundRectPath(ctx, -fw2 * 0.13, -fw2 * 0.066, fw2 * 0.26, fw2 * 0.132, fw2 * 0.03); ctx.fill(); ctx.stroke();
+        drawFlame(ctx, 0, fw2 * 0.05, fw2 * 0.095, 0); // chama do ChamaAi na plaquinha
+        ctx.strokeStyle = '#c62828'; ctx.lineCap = 'round'; ctx.lineWidth = fw2 * 0.055;
         for (const side of [-1, 1]) {
           ctx.beginPath();
-          ctx.moveTo(side * w * 0.34, 0);
-          ctx.quadraticCurveTo(side * w * 0.44, u * 0.05 + Math.sin(t * 3 + side) * u * 0.02,
-            side * w * 0.47, u * 0.16 + Math.cos(t * 2.6 + side) * u * 0.025);
+          ctx.moveTo(side * fw2 * 0.58, 0);
+          ctx.quadraticCurveTo(side * fw2 * 0.76, fw2 * 0.09 + Math.sin(t * 3 + side) * u * 0.02,
+            side * fw2 * 0.82, fw2 * 0.28 + Math.cos(t * 2.6 + side) * u * 0.025);
           ctx.stroke();
         }
         ctx.restore();
@@ -7176,7 +7513,9 @@ function drawPhotoEffect(ctx, w, h, effectId, opts = {}) {
         sparkles(8, '#ffcdd2');
       } else if (effectId === 'premium-coroa-ouro') {
         frame('#8a5a00', '#ffe082', 'rgba(255,200,0,.85)', 0.02);
-        crown(w / 2, h * 0.15 + Math.sin(t * 2) * u * 0.01, u * 0.17);
+        ctx.save(); ctx.translate(face.cx, face.cy - face.h * 0.58); ctx.rotate(face.angle);
+        crown(0, Math.sin(t * 2) * u * 0.01, face.w * 0.3);
+        ctx.restore();
         sparkles(20, '#ffe082');
       } else if (effectId === 'premium-neon-cyber') {
         const vig = ctx.createRadialGradient(w / 2, h / 2, u * 0.28, w / 2, h / 2, Math.max(w, h) * 0.76);
@@ -7246,7 +7585,8 @@ function drawPhotoEffect(ctx, w, h, effectId, opts = {}) {
         roundRectPath(ctx, u * 0.066, u * 0.066, w - u * 0.132, h - u * 0.132, u * 0.04);
         ctx.stroke();
         // losango + circulo azul estrelado no topo (cores do Brasil, desenho nosso)
-        const cx = w / 2, cy = h * 0.13 + Math.sin(t * 2) * u * 0.007, s = u * 0.13;
+        const cx = face.cx, cy = face.cy - face.h * 0.64 + Math.sin(t * 2) * u * 0.007, s = face.w * 0.23;
+        ctx.save(); ctx.translate(cx, cy); ctx.rotate(face.angle); ctx.translate(-cx, -cy);
         ctx.fillStyle = '#ffea00'; ctx.strokeStyle = '#c8a900';
         ctx.lineWidth = Math.max(1.4, u * 0.006);
         ctx.shadowColor = 'rgba(255,234,0,.9)'; ctx.shadowBlur = u * 0.03;
@@ -7262,6 +7602,7 @@ function drawPhotoEffect(ctx, w, h, effectId, opts = {}) {
         }
         ctx.strokeStyle = 'rgba(255,255,255,.92)'; ctx.lineWidth = s * 0.09;
         ctx.beginPath(); ctx.arc(cx, cy + s * 0.28, s * 0.62, Math.PI * 1.15, Math.PI * 1.72); ctx.stroke();
+        ctx.restore();
         const colors = ['#00c853', '#ffea00', '#2979ff', '#ffffff'];
         for (let i = 0; i < 30; i++) { // confete verde e amarelo caindo
           const y = ((rnd() + phase * (0.14 + rnd() * 0.24)) % 1) * h;
@@ -7431,7 +7772,7 @@ function drawPhotoEffect(ctx, w, h, effectId, opts = {}) {
         });
       }
     } else if (effectId.startsWith('animal-')) {
-      drawAnimalEffect(ctx, w, h, effectId.slice(7), u, t, rnd);
+      drawAnimalEffect(ctx, w, h, effectId.slice(7), u, t, rnd, face);
     }
     // 'pb' e 'none' não têm camada: só a base (ou nada).
   } finally {
@@ -7439,15 +7780,19 @@ function drawPhotoEffect(ctx, w, h, effectId, opts = {}) {
   }
 }
 
-// Efeitos de ANIMAL da videochamada 🐾 (wilton, 2026-12-10): orelhas
-// no topo, focinho/nariz embaixo e detalhe de cada bicho, desenho
-// nosso animado de leve. Sem rastrear o rosto: é camada decorativa
-// sobre o vídeo, igual dos dois lados da chamada.
-function drawAnimalEffect(ctx, w, h, kind, u, t, rnd) {
-  const bob = Math.sin(t * 2) * u * 0.008;
-  const cx = w / 2;
-  const earY = h * 0.14 + bob;
-  const earX = w * 0.3;
+// Efeitos de ANIMAL da videochamada 🐾 (wilton, 2026-12-10; rosto
+// grudado em 2026-12-11): orelhas nas laterais da cabeça, focinho
+// na boca e detalhe de cada bicho, tudo proporcional ao rosto
+// detectado e acompanhando o movimento/inclinação. Sem rosto
+// detectado, face é o fallback central e o desenho é o de sempre.
+function drawAnimalEffect(ctx, w, h, kind, _u, t, rnd, face) {
+  const u = face.w / 0.62; // unidade antiga, agora nasce do rosto
+  const bob = Math.sin(t * 2) * face.h * 0.012;
+  const cx = face.cx;
+  const earY = face.cy - face.h * 0.47 + bob;
+  const earX = face.w * 0.5;
+  ctx.save();
+  ctx.translate(cx, face.cy); ctx.rotate(face.angle); ctx.translate(-cx, -face.cy);
   const ear = (x, y, rx, ry, color, inner, angle = 0) => {
     ctx.fillStyle = color;
     ctx.beginPath(); ctx.ellipse(x, y, rx, ry, angle, 0, Math.PI * 2); ctx.fill();
@@ -7473,7 +7818,7 @@ function drawAnimalEffect(ctx, w, h, kind, u, t, rnd) {
     }
   };
   const muzzle = (color, noseColor, noseW = 0.075) => {
-    const my = h * 0.8 + bob;
+    const my = face.cy + face.h * 0.34 + bob; // focinho na boca
     ctx.fillStyle = color;
     ctx.beginPath(); ctx.ellipse(cx, my, u * 0.17, u * 0.11, 0, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = noseColor;
@@ -7489,7 +7834,7 @@ function drawAnimalEffect(ctx, w, h, kind, u, t, rnd) {
     ctx.strokeStyle = color; ctx.lineWidth = Math.max(1.4, u * 0.006); ctx.lineCap = 'round';
     for (const side of [-1, 1]) {
       for (let i = 0; i < 3; i++) {
-        const y = h * 0.79 + bob + (i - 1) * u * 0.035;
+        const y = face.cy + face.h * 0.325 + bob + (i - 1) * u * 0.035;
         ctx.beginPath();
         ctx.moveTo(cx + side * u * 0.1, y);
         ctx.quadraticCurveTo(cx + side * u * 0.24, y - u * 0.02,
@@ -7533,15 +7878,15 @@ function drawAnimalEffect(ctx, w, h, kind, u, t, rnd) {
     ctx.fillStyle = 'rgba(230,81,0,.85)'; // bochechas laranja
     for (const side of [-1, 1]) {
       ctx.beginPath();
-      ctx.ellipse(cx + side * u * 0.24, h * 0.72 + bob, u * 0.1, u * 0.16, side * 0.5, 0, Math.PI * 2);
+      ctx.ellipse(cx + side * face.w * 0.42, face.cy + face.h * 0.2 + bob, u * 0.1, u * 0.16, side * 0.5, 0, Math.PI * 2);
       ctx.fill();
     }
   } else if (kind === 'leao') {
     // Juba em volta do topo/laterais, orelhinhas e focinho.
     for (let i = 0; i < 26; i++) {
       const a = Math.PI * (0.95 + (1.1 * i) / 25);
-      const x = cx + Math.cos(a) * w * 0.42;
-      const y = h * 0.46 + Math.sin(a) * h * 0.42 + bob;
+      const x = cx + Math.cos(a) * face.w * 0.68;
+      const y = face.cy + Math.sin(a) * face.h * 0.64 + bob;
       ctx.fillStyle = i % 2 ? '#e65100' : '#fb8c00';
       ctx.beginPath();
       ctx.ellipse(x, y, u * 0.13, u * 0.19, a + Math.PI / 2, 0, Math.PI * 2);
@@ -7565,12 +7910,12 @@ function drawAnimalEffect(ctx, w, h, kind, u, t, rnd) {
     ctx.fillStyle = 'rgba(129,199,132,.9)'; // bochechas verdes
     for (const side of [-1, 1]) {
       ctx.beginPath();
-      ctx.ellipse(cx + side * u * 0.26, h * 0.74 + bob, u * 0.11, u * 0.075, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx + side * face.w * 0.44, face.cy + face.h * 0.23 + bob, u * 0.11, u * 0.075, 0, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.strokeStyle = '#2e7d32'; ctx.lineWidth = Math.max(2.5, u * 0.014); ctx.lineCap = 'round';
     ctx.beginPath(); // sorrisão de sapo
-    ctx.arc(cx, h * 0.72 + bob, u * 0.2, Math.PI * 0.18, Math.PI * 0.82);
+    ctx.arc(cx, face.cy + face.h * 0.14 + bob, face.w * 0.34, Math.PI * 0.18, Math.PI * 0.82);
     ctx.stroke();
   } else if (kind === 'panda') {
     ear(cx - earX, earY, u * 0.14, u * 0.14, '#212121', '#424242');
@@ -7578,11 +7923,12 @@ function drawAnimalEffect(ctx, w, h, kind, u, t, rnd) {
     ctx.fillStyle = 'rgba(33,33,33,.92)'; // manchinhas dos olhos
     for (const side of [-1, 1]) {
       ctx.beginPath();
-      ctx.ellipse(cx + side * u * 0.17, h * 0.4 + bob, u * 0.085, u * 0.13, side * -0.35, 0, Math.PI * 2);
+      ctx.ellipse(cx + side * face.w * 0.27, face.cy - face.h * 0.07 + bob, face.w * 0.14, face.h * 0.17, side * -0.35, 0, Math.PI * 2);
       ctx.fill();
     }
     muzzle('rgba(255,255,255,.95)', '#212121', 0.07);
   }
+  ctx.restore();
   for (let i = 0; i < 8; i++) {
     drawSparkle(ctx, rnd() * w, rnd() * h * 0.7,
       u * (0.012 + rnd() * 0.022) * (1 + Math.sin(t * 2 + i * 2.1) * 0.3),
@@ -7612,7 +7958,9 @@ function renderPhotoToCanvas(canvas, img, filter, effectId, opts = {}) {
   if (effectId === 'anime') {
     try { posterizeCanvas(ctx, canvas.width, canvas.height); } catch { /* segue sem */ }
   }
-  drawPhotoEffect(ctx, canvas.width, canvas.height, effectId, opts);
+  const face = opts.face || (isFaceEffect(effectId)
+    ? faceGeometryForImage(img, canvas.width, canvas.height) : null);
+  drawPhotoEffect(ctx, canvas.width, canvas.height, effectId, { ...opts, face });
   return canvas;
 }
 // Botões do seletor (Sem efeito + efeitos; bloqueado mostra 🔒 + nível).
@@ -9599,7 +9947,12 @@ function drawCallEffectOverlay(canvas, video, effectId, phase) {
   if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; }
   const ctx = canvas.getContext('2d');
   ctx.clearRect(0, 0, cw, ch);
-  drawPhotoEffect(ctx, cw, ch, effect.draw, { phase });
+  let face = null;
+  if (isFaceEffect(effect.draw)) {
+    maybeDetectFace(video);
+    face = currentFaceGeometry(video, cw, ch, false);
+  }
+  drawPhotoEffect(ctx, cw, ch, effect.draw, { phase, face });
 }
 function drawCallEffectOverlays(now) {
   const phase = (((now || performance.now()) - state.callEffectStarted) / 2400) % 1;
@@ -9623,10 +9976,11 @@ function startCallEffectLoop() {
   if (state.callEffectMine === 'none' && state.callEffectPartner === 'none') return;
   state.callEffectStarted = performance.now();
   drawCallEffectOverlays(state.callEffectStarted);
-  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const tick = (now) => {
     if (!state.inCall) { state.callEffectRaf = 0; return; }
-    drawCallEffectOverlays(now);
+    // Sem animação pra quem prefere calma; o rosto ainda acompanha.
+    drawCallEffectOverlays(calm ? state.callEffectStarted : now);
     state.callEffectRaf = requestAnimationFrame(tick);
   };
   state.callEffectRaf = requestAnimationFrame(tick);
@@ -9654,6 +10008,8 @@ function applyPartnerCallEffect(effectId) {
   startCallEffectLoop();
 }
 function clearCallEffects() {
+  resetFaceTracker($('local-video'));
+  resetFaceTracker($('remote-video'));
   state.callEffectMine = 'none';
   state.callEffectPartner = 'none';
   state.callEffectsOpen = false;
