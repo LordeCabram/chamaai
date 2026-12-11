@@ -6073,17 +6073,52 @@ function renderDmHead(contact) {
   $('dm-name').innerHTML = nameHtml(contact) +
     ` <span class="flame-count" data-flame-count="${contact.id}">🔥 ${contact.flames || 0}</span>`;
   $('dm-dot').className = 'dot ' + (contact.status || 'offline');
-  $('dm-status').innerHTML = contact.online
-    ? `<span class="group-online-now">● ${esc(statusLabel(contact.status))} agora</span>`
-    : 'Offline — a pessoa vê a mensagem quando entrar';
+  // Bolinha de presença colada na foto (amostra do wilton):
+  // verde online, amarela ausente, vermelha ocupado, cinza offline.
+  const presence = $('dm-presence');
+  if (presence) {
+    presence.className = 'dm-presence ' +
+      (contact.online ? (contact.status || 'online') : 'off');
+  }
+  // Ouvindo agora 🎵 (wilton, 2026-12-11): diferenciado — em vez do
+  // "online agora" seco, aparece a música que a pessoa está ouvindo,
+  // com equalizador animado. Só contato aceito recebe a música do
+  // servidor (showNowPlaying respeitado lá); aqui só desenha.
+  // Online ouvindo: a linha da música substitui a do status (a
+  // presença já está na bolinha da foto). Offline com música
+  // guardada: linha apagada, equalizador parado, sem fingir "agora".
   const np = $('dm-nowplaying');
-  if (contact.nowPlaying) {
-    np.textContent = '🎵 ouvindo: ' + contact.nowPlaying;
+  const song = typeof contact.nowPlaying === 'string' ? contact.nowPlaying.trim() : '';
+  if (song) {
+    const eq = '<span class="dm-eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>';
+    np.innerHTML = contact.online
+      ? `<span class="dm-np-note" aria-hidden="true">🎵</span>` +
+        `<span class="dm-np-text">ouvindo agora <strong>${esc(song)}</strong></span>${eq}`
+      : `<span class="dm-np-note" aria-hidden="true">🎵</span>` +
+        `<span class="dm-np-text">ouvindo <strong>${esc(song)}</strong></span>${eq}`;
+    np.title = song;
+    np.classList.toggle('paused', !contact.online);
     np.classList.remove('hidden');
     $('dm-flame').classList.remove('hidden');
   } else {
     np.classList.add('hidden');
+    np.innerHTML = '';
+    np.removeAttribute('title');
     $('dm-flame').classList.add('hidden');
+  }
+  // Linha de status: some quando a música online já conta a história
+  // (ausente/ocupado continua avisado do lado da música).
+  const awayNote = contact.online && song && contact.status && contact.status !== 'online'
+    ? ` · ${esc(statusLabel(contact.status))}` : '';
+  if (contact.online && song) {
+    $('dm-status').innerHTML = awayNote
+      ? `<span class="group-online-now">●</span>${awayNote}` : '';
+    $('dm-status').classList.toggle('hidden', !awayNote);
+  } else {
+    $('dm-status').classList.remove('hidden');
+    $('dm-status').innerHTML = contact.online
+      ? `<span class="group-online-now">● ${esc(statusLabel(contact.status))} agora</span>`
+      : 'Offline — a pessoa vê a mensagem quando entrar';
   }
 }
 async function openConversation(userId) {
@@ -6486,9 +6521,15 @@ function renderGroupHead(g) {
   paintGroupAvatar($('dm-avatar'), g);
   $('dm-name').textContent = g.name + ' 🔥';
   $('dm-dot').className = 'dot ' + (g.onlineCount > 1 ? 'online' : 'offline');
+  $('dm-status').classList.remove('hidden');
   $('dm-status').innerHTML = `<span class="group-online-now">● ${g.onlineCount} online agora</span>` +
     ` · ${g.memberCount} ${g.memberCount === 1 ? 'membro' : 'membros'}`;
+  // Grupo: presença na bolinha da foto + faixa de membros; música
+  // "ouvindo agora" é da conversa individual, não do grupo.
+  const presence = $('dm-presence');
+  if (presence) presence.className = 'dm-presence ' + (g.onlineCount > 1 ? 'online' : 'off');
   $('dm-nowplaying').classList.add('hidden');
+  $('dm-nowplaying').innerHTML = '';
   $('dm-flame').classList.add('hidden');
   $('dm-group-video').classList.remove('hidden');
   $('dm-group-info').classList.remove('hidden');

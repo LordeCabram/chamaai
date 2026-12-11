@@ -206,11 +206,18 @@
   <div id="tab-conversation" class="tab-page hidden">
     <div class="dm-head">
       <button id="dm-back" class="btn small" type="button">⬅️ Voltar</button>
-      <div id="dm-avatar" class="avatar"></div>
+      <!-- Foto da pessoa (ou do grupo) com a bolinha de presença
+           colada nela, igual à amostra do wilton (2026-12-11) -->
+      <div class="dm-avatar-wrap">
+        <div id="dm-avatar" class="avatar"></div>
+        <span id="dm-presence" class="dm-presence off" aria-hidden="true"></span>
+      </div>
       <div class="info">
         <div class="name"><span id="dm-dot" class="dot offline"></span><span id="dm-name"></span></div>
         <div id="dm-status" class="sub"></div>
-        <div id="dm-nowplaying" class="sub hidden"></div>
+        <!-- Ouvindo agora 🎵 diferenciado: música da pessoa com
+             equalizador animado, no lugar do "online agora" seco -->
+        <div id="dm-nowplaying" class="dm-nowplaying hidden"></div>
       </div>
       <button id="dm-flame" class="btn small flame-btn hidden" type="button" aria-label="Dar chama na música">🔥</button>
       <button id="dm-group-video" class="btn small hidden" type="button" aria-label="Chamada de vídeo em grupo (em breve)">🎥</button>
