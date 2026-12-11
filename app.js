@@ -58,6 +58,451 @@ const state = {
     nowPlayingTitle: '',  // título que NÓS colocamos no "ouvindo agora"
   },
 };
+// ---------- Botão voltar do aparelho ↩️ (wilton, 2026-12-10) ----------
+// Histórico interno do ChamaAí: cada aba/tela/camada aberta vira uma
+// entrada no History API, então o voltar do celular (PWA instalado ou
+// navegador) fecha a camada ou volta pra tela anterior — conversa,
+// perfil, foto, Base, Loja, modais — em vez de fechar o aplicativo.
+// Só na tela inicial (Contatos, sem camada aberta) o voltar sai do
+// app, como a pessoa espera. Fechar uma camada pelo botão da tela
+// consome a mesma entrada (history.back), pra não sobrar voltar morto.
+// NAV-PURE-START (funções puras, testáveis fora do navegador)
+const NAV_TABS = ['home', 'contacts', 'radar', 'video', 'conversation',
+  'photos', 'missions', 'music', 'shop', 'base'];
+// Camadas que o voltar fecha antes de trocar de tela (de baixo pra cima).
+const NAV_LAYERS = ['fire-menu', 'dm-picker', 'emoticons', 'call-winks',
+  'call-effects', 'photo-editor', 'photo-music-list', 'group-create',
+  'group-info', 'profile-modal', 'zodiac-gift', 'incoming-call',
+  'camera-modal'];
+function navNormalizeSnapshot(snap) {
+  const s = snap || {};
+  const screen = ['splash', 'gate', 'auth', 'app'].includes(s.screen) ? s.screen : 'app';
+  const tab = NAV_TABS.includes(s.tab) ? s.tab : 'contacts';
+  const layers = Array.isArray(s.layers)
+    ? NAV_LAYERS.filter((id) => s.layers.includes(id)) : [];
+  return {
+    screen,
+    authMode: s.authMode === 'register' ? 'register' : 'login',
+    tab,
+    convKind: tab === 'conversation' && (s.convKind === 'user' || s.convKind === 'group')
+      ? s.convKind : null,
+    convId: tab === 'conversation' && s.convId ? String(s.convId) : null,
+    profileId: s.profileId ? String(s.profileId) : null,
+    photosUserId: s.photosUserId ? String(s.photosUserId) : null,
+    photosIndex: Number.isFinite(s.photosIndex) ? Math.max(0, Math.floor(s.photosIndex)) : 0,
+    layers,
+    cameraTarget: layers.includes('camera-modal') && s.cameraTarget ? String(s.cameraTarget) : null,
+    callId: layers.includes('incoming-call') && s.callId ? String(s.callId) : null,
+  };
+}
+function navSnapshotKey(snap) { return JSON.stringify(navNormalizeSnapshot(snap)); }
+function navSameSnapshot(a, b) { return navSnapshotKey(a) === navSnapshotKey(b); }
+// Tela inicial: Contatos sem conversa/perfil/foto/camada por cima.
+// É a única tela do app em que o voltar sai (fecha o PWA/volta no navegador).
+function navIsRootSnapshot(snap) {
+  const s = navNormalizeSnapshot(snap);
+  return s.screen === 'app' && s.tab === 'contacts' && !s.convId
+    && !s.profileId && !s.photosUserId && !s.layers.length;
+}
+// O que o voltar fecha ao sair de `current` pra `prev` (pra testes e
+// pros botões de fechar consumirem a entrada certa do histórico).
+function navBackCloses(prev, current) {
+  const p = navNormalizeSnapshot(prev);
+  const c = navNormalizeSnapshot(current);
+  if (c.photosUserId && c.photosUserId !== p.photosUserId) return 'photos';
+  const layer = [...c.layers].reverse().find((id) => !p.layers.includes(id));
+  if (layer) return layer;
+  if (c.profileId && c.profileId !== p.profileId) return 'profile';
+  if (c.tab === 'conversation' && p.tab !== 'conversation') return 'conversation';
+  if (c.screen === 'app' && p.screen !== 'app') return 'app';
+  if (c.tab !== p.tab) return 'tab';
+  return null;
+}
+// Gesto de arrastar do canto ↩️ (wilton, 2026-12-10): arrastar do
+// canto esquerdo pra direita (ou do direito pra esquerda) também
+// volta, pelo mesmo caminho do botão voltar do aparelho e do botão
+// voltar na tela. Só vale começando bem no canto, na horizontal.
+const NAV_EDGE_PX = 24;
+const NAV_EDGE_MIN_DX = 72;
+const NAV_EDGE_MAX_DY = 56;
+const NAV_EDGE_MAX_MS = 700;
+function navEdgeSwipe(startX, startY, endX, endY, width, elapsedMs) {
+  if (![startX, startY, endX, endY, width].every(Number.isFinite)) return null;
+  if (width <= 0 || elapsedMs > NAV_EDGE_MAX_MS) return null;
+  const dx = endX - startX;
+  const dy = endY - startY;
+  if (Math.abs(dy) > NAV_EDGE_MAX_DY) return null;
+  if (Math.abs(dx) < NAV_EDGE_MIN_DX) return null;
+  if (Math.abs(dx) < Math.abs(dy) * 1.4) return null;
+  if (startX <= NAV_EDGE_PX && dx > 0) return 'left';
+  if (startX >= width - NAV_EDGE_PX && dx < 0) return 'right';
+  return null;
+}
+function navEdgeSwipeProgress(startX, endX, width) {
+  if (![startX, endX, width].every(Number.isFinite) || width <= 0) return 0;
+  const dx = startX <= NAV_EDGE_PX ? endX - startX
+    : startX >= width - NAV_EDGE_PX ? startX - endX : 0;
+  return Math.min(1, Math.max(0, dx / NAV_EDGE_MIN_DX));
+}
+// NAV-PURE-END
+let navStack = [];
+let navPos = 0;
+let navRestoring = false;
+let navAfterBackQueue = [];
+let navEdgePendingTimer = null;
+function navVisible(id) {
+  const el = $(id);
+  return !!el && !el.classList.contains('hidden');
+}
+function navCaptureSnapshot(override = {}) {
+  const appVisible = navVisible('app');
+  const screen = appVisible ? 'app'
+    : navVisible('gate') ? 'gate'
+    : navVisible('auth') ? 'auth' : 'splash';
+  let tab = 'contacts';
+  for (const page of NAV_TABS) {
+    if (navVisible('tab-' + page)) { tab = page; break; }
+  }
+  const conv = tab === 'conversation'
+    ? (state.openGroup ? { convKind: 'group', convId: state.openGroup.id }
+      : state.openConversation ? { convKind: 'user', convId: state.openConversation.id }
+      : { convKind: null, convId: null })
+    : { convKind: null, convId: null };
+  // Camada dentro de uma aba só conta se aquela aba está na frente
+  // (ex.: painel de figurinhas não vaza pra Loja aberta por cima).
+  const layerTab = {
+    'dm-picker': 'conversation', emoticons: 'video', 'call-winks': 'video',
+    'call-effects': 'video', 'photo-editor': 'photos', 'photo-music-list': 'photos',
+  };
+  const layers = NAV_LAYERS.filter((id) =>
+    navVisible(id) && (!layerTab[id] || layerTab[id] === tab));
+  return navNormalizeSnapshot({
+    screen,
+    authMode: $('tab-register') && $('tab-register').classList.contains('active')
+      ? 'register' : 'login',
+    tab,
+    ...conv,
+    profileId: navVisible('contact-profile') && state.contactProfile
+      ? state.contactProfile.user.id : null,
+    photosUserId: navVisible('photos-viewer') && state.photosViewer
+      ? state.photosViewer.userId : null,
+    photosIndex: state.photosViewer ? state.photosViewer.index : 0,
+    layers,
+    cameraTarget: layers.includes('camera-modal') ? cameraState.target : null,
+    callId: layers.includes('incoming-call') ? state.incomingCallId : null,
+    ...override,
+  });
+}
+function navUrlFor(snap) {
+  const s = navNormalizeSnapshot(snap);
+  const hash = s.screen === 'splash' ? '#/'
+    : s.screen === 'gate' ? '#/regras'
+    : s.screen === 'auth' ? '#/entrar'
+    : '#/' + s.tab;
+  return window.location.pathname + window.location.search + hash;
+}
+function navWriteHistory(replace) {
+  const snap = navStack[navPos];
+  if (!snap) return;
+  try {
+    const data = { chamaaiNav: navPos, snap };
+    if (replace) window.history.replaceState(data, '', navUrlFor(snap));
+    else window.history.pushState(data, '', navUrlFor(snap));
+  } catch { /* histórico indisponível: o app segue sem voltar interno */ }
+}
+// Registra a tela atual como nova entrada (ou atualiza a atual se for
+// a mesma tela, ex.: atualizar o perfil já aberto não duplica).
+function navPushSnapshot(override = {}) {
+  if (navRestoring) return;
+  const snap = navCaptureSnapshot(override);
+  if (navStack[navPos] && navSameSnapshot(navStack[navPos], snap)) {
+    navStack[navPos] = snap;
+    navWriteHistory(true);
+    return;
+  }
+  navStack = navStack.slice(0, navPos + 1);
+  navStack.push(snap);
+  navPos = navStack.length - 1;
+  navWriteHistory(false);
+}
+// Sincroniza a entrada atual com a tela visível sem criar entrada nova
+// (fechamento programático: salvar, publicar, chamada cancelada…).
+function navReplaceSnapshot(override = {}) {
+  if (navRestoring || !navStack.length) return;
+  navStack[navPos] = navCaptureSnapshot(override);
+  navWriteHistory(true);
+}
+function navGoBack() {
+  if (navPos <= 0) return false;
+  window.history.back();
+  return true;
+}
+// Botão de fechar/voltar da própria tela: se a camada aberta é a
+// entrada atual do histórico, consome ela com o voltar de verdade;
+// senão fecha direto e sincroniza a entrada atual.
+function navBackOr(fallback, predicate) {
+  const current = navStack[navPos];
+  const prev = navStack[navPos - 1];
+  if (navPos > 0 && current && prev
+      && (!predicate || predicate(current, prev))) {
+    return navGoBack();
+  }
+  if (fallback) fallback();
+  navReplaceSnapshot();
+  return false;
+}
+function navAfterBack(fn) { if (fn) navAfterBackQueue.push(fn); }
+function navCloseLayerDom(id) {
+  const el = $(id);
+  if (!el) return;
+  if (id === 'camera-modal') { closeCamera(); return; }
+  el.classList.add('hidden');
+  if (id === 'fire-menu') $('btn-fire').setAttribute('aria-expanded', 'false');
+  if (id === 'dm-picker') $('dm-emoji-btn').setAttribute('aria-expanded', 'false');
+  if (id === 'call-effects') {
+    state.callEffectsOpen = false;
+    if (typeof renderCallEffects === 'function') renderCallEffects();
+  }
+}
+function navOpenLayerDom(id, snap) {
+  const el = $(id);
+  if (!el) return;
+  if (id === 'camera-modal') {
+    if (cameraState.target || snap.cameraTarget) {
+      openCamera(snap.cameraTarget || cameraState.target, cameraState.galleryInput);
+    }
+    return;
+  }
+  if (id === 'incoming-call') {
+    // Só reabre se ainda é a mesma chamada tocando.
+    if (state.incomingCallId && String(state.incomingCallId) === snap.callId) {
+      el.classList.remove('hidden');
+    }
+    return;
+  }
+  if (id === 'call-effects' && !state.inCall) return;
+  if (id === 'photo-editor' && !state.pendingPhoto) return;
+  if (id === 'group-info' && state.openGroup
+      && snap.convKind === 'group' && String(state.openGroup.id) === snap.convId
+      && !$('group-info-body').innerHTML) {
+    openGroupInfo();
+    return;
+  }
+  el.classList.remove('hidden');
+  if (id === 'fire-menu') $('btn-fire').setAttribute('aria-expanded', 'true');
+  if (id === 'dm-picker') $('dm-emoji-btn').setAttribute('aria-expanded', 'true');
+  if (id === 'call-effects') {
+    state.callEffectsOpen = true;
+    renderCallEffects();
+  }
+}
+function navRestoreSnapshot(rawSnap) {
+  const snap = navNormalizeSnapshot(rawSnap);
+  navRestoring = true;
+  try {
+    // Efeitos transitórios nunca seguram o voltar.
+    for (const id of ['paid-replay-overlay', 'hero-fullscreen', 'wink-fullscreen']) {
+      const el = $(id);
+      if (el) el.classList.add('hidden');
+    }
+    if (snap.screen !== 'app') {
+      for (const id of NAV_LAYERS) navCloseLayerDom(id);
+      closeContactProfile();
+      stopPhotoMusic();
+      state.photosViewer = null;
+      $('photos-viewer').classList.add('hidden');
+      $('app').classList.add('hidden');
+      $('splash').classList.toggle('hidden', snap.screen !== 'splash');
+      if (snap.screen === 'splash') {
+        $('splash').classList.remove('splash-out');
+        $('splash-actions').classList.remove('hidden');
+      }
+      $('gate').classList.toggle('hidden', snap.screen !== 'gate');
+      $('auth').classList.toggle('hidden', snap.screen !== 'auth');
+      if (snap.screen === 'auth') setAuthMode(snap.authMode);
+      return;
+    }
+    $('splash').classList.add('hidden');
+    $('gate').classList.add('hidden');
+    $('auth').classList.add('hidden');
+    $('app').classList.remove('hidden');
+    // Chamada tocando: voltar recusa (não deixa tocando escondida).
+    if (navVisible('incoming-call')
+        && !(snap.layers.includes('incoming-call')
+          && String(state.incomingCallId) === snap.callId)) {
+      sendWs({ type: 'call:decline', callId: state.incomingCallId });
+      state.incomingCallId = null;
+      $('incoming-call').classList.add('hidden');
+    }
+    // Sair da tela de vídeo pelo voltar encerra a chamada/busca:
+    // câmera e microfone nunca ficam abertos escondidos.
+    if (snap.tab !== 'video' && (state.inCall || state.searching)) {
+      endCall(false, false);
+    }
+    // Aba / conversa.
+    if (snap.tab === 'conversation' && snap.convId) {
+      const sameConv = (snap.convKind === 'group' && state.openGroup
+          && String(state.openGroup.id) === snap.convId)
+        || (snap.convKind === 'user' && state.openConversation
+          && String(state.openConversation.id) === snap.convId);
+      if (sameConv) switchTab('conversation');
+      else if (snap.convKind === 'group') openGroup(snap.convId);
+      else openConversation(snap.convId);
+    } else {
+      switchTab(snap.tab === 'conversation' ? 'contacts' : snap.tab);
+      if (snap.tab === 'contacts' && state.me) { loadContacts(); loadGroups(); }
+    }
+    // Perfil (o editor por cima esconde o cartão, mas o perfil fica
+    // embaixo no histórico: fechar o editor volta pra ele).
+    const editorOpen = snap.layers.includes('profile-modal');
+    if (snap.profileId && !editorOpen) {
+      if (state.contactProfile
+          && String(state.contactProfile.user.id) === snap.profileId) {
+        $('contact-profile').classList.remove('hidden');
+      } else {
+        openContactProfile(snap.profileId);
+      }
+    } else if (!editorOpen) {
+      closeContactProfile();
+    } else {
+      $('contact-profile').classList.add('hidden');
+    }
+    // Fotos/status.
+    if (snap.photosUserId) {
+      if (state.photosViewer
+          && String(state.photosViewer.userId) === snap.photosUserId) {
+        state.photosViewer.index = snap.photosIndex;
+        renderPhotosViewer();
+        $('photos-viewer').classList.remove('hidden');
+      } else {
+        openPhotosViewer(snap.photosUserId, snap.photosIndex);
+      }
+    } else if (navVisible('photos-viewer')) {
+      stopPhotoMusic();
+      state.photosViewer = null;
+      $('photos-viewer').classList.add('hidden');
+    }
+    // Camadas/modais.
+    for (const id of NAV_LAYERS) {
+      const want = snap.layers.includes(id);
+      if (want && !navVisible(id)) navOpenLayerDom(id, snap);
+      else if (!want && navVisible(id)) navCloseLayerDom(id);
+    }
+  } finally {
+    navRestoring = false;
+  }
+}
+window.addEventListener('popstate', (event) => {
+  // O sistema já entregou o voltar (gesto do aparelho): cancela o
+  // gesto interno agendado pra não voltar duas telas de uma vez.
+  if (navEdgePendingTimer) {
+    clearTimeout(navEdgePendingTimer);
+    navEdgePendingTimer = null;
+  }
+  const data = event.state;
+  if (!data || typeof data.chamaaiNav !== 'number' || !data.snap) return;
+  const snap = navNormalizeSnapshot(data.snap);
+  navPos = data.chamaaiNav;
+  navStack[navPos] = snap;
+  // Entrada de antes do login (splash/login) com a pessoa já dentro:
+  // pula ela e sai de verdade. Entrada do app depois de sair da
+  // conta: pula até a tela de entrar/sair, sem mostrar o app.
+  if (snap.screen !== 'app' && state.token && state.me) { window.history.back(); return; }
+  if (snap.screen === 'app' && !state.token) { window.history.back(); return; }
+  navRestoreSnapshot(snap);
+  const queue = navAfterBackQueue;
+  navAfterBackQueue = [];
+  for (const fn of queue) { try { fn(); } catch { /* segue */ } }
+});
+// Entrada inicial: a página como abriu é a raiz do histórico interno.
+navStack = [navCaptureSnapshot()];
+navPos = 0;
+navWriteHistory(true);
+
+// Gesto de arrastar do canto ↩️: mesmo caminho do voltar do aparelho
+// (history.back sobre o histórico interno) e dos botões voltar na
+// tela, que continuam existindo. Na tela inicial não faz nada aqui:
+// quem sai é o gesto/botão do próprio sistema.
+let navEdgeTouch = null;
+let navEdgeIndicator = null;
+function navEdgeShowIndicator(edge, y, progress) {
+  if (!navEdgeIndicator) {
+    navEdgeIndicator = document.createElement('div');
+    navEdgeIndicator.setAttribute('aria-hidden', 'true');
+    navEdgeIndicator.textContent = '↩️';
+    navEdgeIndicator.style.cssText = 'position:fixed;z-index:9999;pointer-events:none;'
+      + 'width:44px;height:44px;border-radius:999px;display:flex;align-items:center;'
+      + 'justify-content:center;font-size:22px;background:rgba(0,105,92,.92);'
+      + 'box-shadow:0 4px 18px rgba(0,0,0,.45);transition:opacity .12s ease;';
+    document.body.appendChild(navEdgeIndicator);
+  }
+  const slide = Math.round(progress * 34);
+  navEdgeIndicator.style.top = Math.max(8, y - 22) + 'px';
+  navEdgeIndicator.style.opacity = String(0.35 + progress * 0.65);
+  if (edge === 'left') {
+    navEdgeIndicator.style.left = (-30 + slide) + 'px';
+    navEdgeIndicator.style.right = 'auto';
+  } else {
+    navEdgeIndicator.style.right = (-30 + slide) + 'px';
+    navEdgeIndicator.style.left = 'auto';
+  }
+}
+function navEdgeHideIndicator() {
+  if (navEdgeIndicator) navEdgeIndicator.remove();
+  navEdgeIndicator = null;
+}
+document.addEventListener('touchstart', (e) => {
+  navEdgeTouch = null;
+  if (navPos <= 0 || e.touches.length !== 1) return;
+  const t = e.touches[0];
+  const width = window.innerWidth || 0;
+  const edge = t.clientX <= NAV_EDGE_PX ? 'left'
+    : t.clientX >= width - NAV_EDGE_PX ? 'right' : null;
+  if (!edge) return;
+  const target = e.target;
+  if (target && target.closest
+      && target.closest('input, textarea, select, [contenteditable="true"]')) return;
+  navEdgeTouch = {
+    edge, startX: t.clientX, startY: t.clientY, x: t.clientX, y: t.clientY,
+    startedAt: Date.now(), width,
+  };
+}, { passive: true });
+document.addEventListener('touchmove', (e) => {
+  if (!navEdgeTouch || e.touches.length !== 1) return;
+  const t = e.touches[0];
+  navEdgeTouch.x = t.clientX;
+  navEdgeTouch.y = t.clientY;
+  const dx = t.clientX - navEdgeTouch.startX;
+  const dy = t.clientY - navEdgeTouch.startY;
+  const horizontal = navEdgeTouch.edge === 'left' ? dx > 12 : dx < -12;
+  if (horizontal && Math.abs(dx) > Math.abs(dy)) {
+    // Arrastando do canto na horizontal: é gesto de voltar, não rolagem.
+    if (e.cancelable) e.preventDefault();
+    navEdgeShowIndicator(navEdgeTouch.edge, t.clientY,
+      navEdgeSwipeProgress(navEdgeTouch.startX, t.clientX, navEdgeTouch.width));
+  }
+}, { passive: false });
+document.addEventListener('touchend', () => {
+  const touch = navEdgeTouch;
+  navEdgeTouch = null;
+  navEdgeHideIndicator();
+  if (!touch || navPos <= 0) return;
+  const edge = navEdgeSwipe(touch.startX, touch.startY, touch.x, touch.y,
+    touch.width, Date.now() - touch.startedAt);
+  if (!edge) return;
+  // Espera um instante: se o sistema entregar o voltar dele
+  // (popstate), o gesto interno é cancelado e volta uma tela só.
+  if (navEdgePendingTimer) clearTimeout(navEdgePendingTimer);
+  navEdgePendingTimer = setTimeout(() => {
+    navEdgePendingTimer = null;
+    navGoBack();
+  }, 260);
+}, { passive: true });
+document.addEventListener('touchcancel', () => {
+  navEdgeTouch = null;
+  navEdgeHideIndicator();
+}, { passive: true });
+
 const EMOTICONS = ['😀','😂','😍','😎','😉','😜','😴','😱','🥳','😡','👍','👏','🙏','❤️','💔','🎵','📣','🔥','⭐','🌙','☀️','🍕','⚽','🎮'];
 const AVATAR_EMOJIS = ['📣','😎','🦁','🐼','🦊','🐸','🚀','🎧','⚽','🌟'];
 // Winks animados estilo MSN (visual nosso, pedido do wilton em
@@ -2012,6 +2457,7 @@ function showZodiacGift(z) {
   giftImg.src = assetUrl(z.file);
   $('zodiac-gift-text').textContent = `Você ganhou a foto de perfil do ${z.name} ${z.emoji} de presente! Nem tudo bonito é pago. ✨`;
   $('zodiac-gift').classList.remove('hidden');
+  navPushSnapshot();
 }
 async function useZodiacAvatar() {
   const z = state.me && state.me.zodiac;
@@ -2021,6 +2467,7 @@ async function useZodiacAvatar() {
     state.me = data.user; state.pendingAvatar = state.me.avatar;
     renderMe(); paintAvatar($('profile-avatar-preview'), state.me); renderZodiacBox();
     $('zodiac-gift').classList.add('hidden');
+    navReplaceSnapshot();
     toast(`Foto do ${z.name} ${z.emoji} em uso! ✨`);
   } catch (ex) { toast(ex.message); }
 }
@@ -2347,8 +2794,13 @@ function hideSplash() {
 function splashGo(mode) {
   setAuthMode(mode);
   hideSplash();
-  if (localStorage.getItem('chamaai_18') === '1') showAuthOrApp();
-  else $('gate').classList.remove('hidden'); // 18+ continua obrigatório
+  if (localStorage.getItem('chamaai_18') === '1') {
+    showAuthOrApp();
+    if (navVisible('auth')) navPushSnapshot({ screen: 'auth', authMode: mode });
+  } else {
+    $('gate').classList.remove('hidden'); // 18+ continua obrigatório
+    navPushSnapshot({ screen: 'gate', authMode: mode });
+  }
 }
 $('splash-login').addEventListener('click', () => splashGo('login'));
 $('splash-register').addEventListener('click', () => splashGo('register'));
@@ -2358,6 +2810,7 @@ $('gate-check').addEventListener('change', (e) => { $('gate-btn').disabled = !e.
 $('gate-btn').addEventListener('click', () => {
   localStorage.setItem('chamaai_18', '1');
   showAuthOrApp();
+  if (navVisible('auth')) navReplaceSnapshot({ screen: 'auth' });
 });
 
 // ---------- Login / cadastro ----------
@@ -2370,6 +2823,7 @@ function setAuthMode(mode) {
   $('field-birth').classList.toggle('hidden', mode === 'login');
   $('auth-submit').textContent = mode === 'login' ? 'Entrar' : 'Criar conta';
   $('auth-password').autocomplete = mode === 'login' ? 'current-password' : 'new-password';
+  if (!navRestoring && navVisible('auth')) navReplaceSnapshot({ screen: 'auth', authMode: mode });
 }
 $('tab-login').addEventListener('click', () => setAuthMode('login'));
 $('tab-register').addEventListener('click', () => setAuthMode('register'));
@@ -2414,6 +2868,8 @@ $('btn-logout').addEventListener('click', () => {
   applyBackground('azul-classico');
   $('app').classList.add('hidden');
   $('auth').classList.remove('hidden');
+  navReplaceSnapshot({ screen: 'auth', tab: 'contacts', convKind: null, convId: null,
+    profileId: null, photosUserId: null, layers: [] });
 });
 
 async function showAuthOrApp() {
@@ -2442,6 +2898,10 @@ async function showAuthOrApp() {
 async function enterApp() {
   $('auth').classList.add('hidden');
   $('app').classList.remove('hidden');
+  // Contatos é a tela inicial: substitui splash/login no histórico,
+  // então o voltar aqui sai do app em vez de voltar pro login.
+  navReplaceSnapshot({ screen: 'app', tab: 'contacts', convKind: null, convId: null,
+    profileId: null, photosUserId: null, layers: [] });
   // Contatos primeiro e sem depender de mais nada: erro em qualquer
   // outra parte (config, perfil, música) não pode deixar a lista vazia.
   loadContacts();
@@ -2675,6 +3135,7 @@ function openProfileEditor(targetId) {
   renderNotifySetting();
   renderInstallSetting();
   $('profile-modal').classList.remove('hidden');
+  navPushSnapshot();
   const card = document.querySelector('#profile-modal .card');
   if (card) card.scrollTop = 0;
   if (targetId) {
@@ -2690,9 +3151,13 @@ function closeProfileEditor() {
   if (state.returnToOwnProfile && state.me) {
     state.returnToOwnProfile = false;
     openContactProfile(state.me.id);
+  } else {
+    navReplaceSnapshot();
   }
 }
-$('btn-profile-close').addEventListener('click', closeProfileEditor);
+$('btn-profile-close').addEventListener('click', () =>
+  navBackOr(closeProfileEditor,
+    (cur, prev) => cur.layers.includes('profile-modal') && !prev.layers.includes('profile-modal')));
 // Tocar no próprio cartão (ou no botão Perfil) abre o perfil próprio
 // no mesmo design aprovado dos contatos, com ✏️/➕ nas bordinhas.
 function openOwnProfile() {
@@ -2704,7 +3169,9 @@ $('me-bar').addEventListener('click', (e) => {
   openOwnProfile();
 });
 $('zodiac-gift-use').addEventListener('click', useZodiacAvatar);
-$('zodiac-gift-keep').addEventListener('click', () => $('zodiac-gift').classList.add('hidden'));
+$('zodiac-gift-keep').addEventListener('click', () =>
+  navBackOr(() => $('zodiac-gift').classList.add('hidden'),
+    (cur, prev) => cur.layers.includes('zodiac-gift') && !prev.layers.includes('zodiac-gift')));
 $('btn-notifications').addEventListener('click', onNotifyButtonClick);
 $('btn-install').addEventListener('click', onInstallButtonClick);
 $('splash-install').addEventListener('click', onInstallButtonClick);
@@ -2798,11 +3265,26 @@ $('btn-profile-save').addEventListener('click', async () => {
     state.me = data.user;
     renderMe();
     sendWs({ type: 'presence', status: state.me.status, nowPlaying: state.me.nowPlaying, showNowPlaying: state.me.showNowPlaying });
-    closeProfileEditor();
+    // Salvar voltando pro perfil próprio consome a entrada do editor
+    // no histórico (sem voltar morto pro editor depois de salvar).
+    const gift = state.me.zodiac && state.me.zodiac.id !== signBefore
+      ? state.me.zodiac : null;
+    const cur = navStack[navPos];
+    const prev = navStack[navPos - 1];
+    if (state.returnToOwnProfile && cur && prev
+        && cur.layers.includes('profile-modal')
+        && prev.profileId && !prev.layers.includes('profile-modal')) {
+      state.returnToOwnProfile = false;
+      $('profile-modal').classList.add('hidden');
+      if (gift) navAfterBack(() => showZodiacGift(gift));
+      navGoBack();
+    } else {
+      closeProfileEditor();
+      if (gift) showZodiacGift(gift);
+    }
     if (data.stateBorderGift) {
       toast(`🎁 Brinde! Borda do ${data.stateBorderGift.name} ${data.stateBorderGift.symbol} liberada e já em uso na sua foto!`);
     } else toast('Perfil salvo! 📣');
-    if (state.me.zodiac && state.me.zodiac.id !== signBefore) showZodiacGift(state.me.zodiac);
   } catch (ex) {
     const err = $('profile-error');
     err.textContent = ex.message;
@@ -3075,9 +3557,11 @@ function openCamera(target, galleryInput) {
   // de efeito embaixo (design do wilton, 2026-12-10).
   $('camera-modal').classList.toggle('camera-fullscreen', target === 'post');
   $('camera-modal').classList.remove('hidden');
+  navPushSnapshot();
   startCamera();
 }
 function closeCamera() {
+  const wasOpen = navVisible('camera-modal');
   cameraState.seq += 1;
   stopCameraEffectLoop();
   const video = $('camera-video');
@@ -3087,6 +3571,7 @@ function closeCamera() {
   if (cameraState.shotUrl) { URL.revokeObjectURL(cameraState.shotUrl); cameraState.shotUrl = ''; }
   $('camera-modal').classList.add('hidden');
   $('camera-modal').classList.remove('camera-fullscreen');
+  if (wasOpen) navReplaceSnapshot();
 }
 // Apertei no fogo 🔥: flash na tela + tric + vibração, tudo junto
 // no instante da foto (pedido do wilton, 2026-12-10). Reduced-motion:
@@ -3187,7 +3672,9 @@ $('btn-camera-flip').addEventListener('click', () => {
   cameraState.facing = cameraState.facing === 'user' ? 'environment' : 'user';
   startCamera();
 });
-$('btn-camera-cancel').addEventListener('click', closeCamera);
+$('btn-camera-cancel').addEventListener('click', () =>
+  navBackOr(closeCamera,
+    (cur, prev) => cur.layers.includes('camera-modal') && !prev.layers.includes('camera-modal')));
 $('btn-camera-gallery').addEventListener('click', () => {
   const input = cameraState.galleryInput;
   closeCamera();
@@ -3195,10 +3682,16 @@ $('btn-camera-gallery').addEventListener('click', () => {
   else toast('Toque em 🖼️ Galeria pra escolher a foto.');
 });
 $('camera-modal').addEventListener('click', (ev) => {
-  if (ev.target === $('camera-modal')) closeCamera();
+  if (ev.target === $('camera-modal')) {
+    navBackOr(closeCamera,
+      (cur, prev) => cur.layers.includes('camera-modal') && !prev.layers.includes('camera-modal'));
+  }
 });
 document.addEventListener('keydown', (ev) => {
-  if (ev.key === 'Escape' && !$('camera-modal').classList.contains('hidden')) closeCamera();
+  if (ev.key === 'Escape' && !$('camera-modal').classList.contains('hidden')) {
+    navBackOr(closeCamera,
+      (cur, prev) => cur.layers.includes('camera-modal') && !prev.layers.includes('camera-modal'));
+  }
 });
 // Trocar de app/minimizar solta a câmera na hora.
 document.addEventListener('visibilitychange', () => {
@@ -3378,8 +3871,14 @@ $('btn-fire').addEventListener('click', (e) => {
   e.stopPropagation();
   const menu = $('fire-menu');
   const opening = menu.classList.contains('hidden');
-  menu.classList.toggle('hidden', !opening);
-  $('btn-fire').setAttribute('aria-expanded', opening ? 'true' : 'false');
+  if (!opening) {
+    navBackOr(closeFireMenu,
+      (cur, prev) => cur.layers.includes('fire-menu') && !prev.layers.includes('fire-menu'));
+    return;
+  }
+  menu.classList.remove('hidden');
+  $('btn-fire').setAttribute('aria-expanded', 'true');
+  navPushSnapshot();
 });
 document.querySelectorAll('#fire-menu .fire-option').forEach((opt) => {
   opt.addEventListener('click', () => {
@@ -3391,10 +3890,18 @@ document.querySelectorAll('#fire-menu .fire-option').forEach((opt) => {
 });
 // Tocar fora do menu (ou apertar Esc) fecha o menu do fogo.
 document.addEventListener('click', (e) => {
-  if (!$('fire-menu').classList.contains('hidden') && !e.target.closest('#main-tabs')) closeFireMenu();
+  if (!$('fire-menu').classList.contains('hidden') && !e.target.closest('#main-tabs')) {
+    navBackOr(closeFireMenu,
+      (cur, prev) => cur.layers.includes('fire-menu') && !prev.layers.includes('fire-menu'));
+  }
 });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeFireMenu(); });
-function switchTab(name) {
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !$('fire-menu').classList.contains('hidden')) {
+    navBackOr(closeFireMenu,
+      (cur, prev) => cur.layers.includes('fire-menu') && !prev.layers.includes('fire-menu'));
+  }
+});
+function switchTab(name, opts = {}) {
   // Base 👑 é só do dono: sem ser dono, nem a aba abre.
   if (name === 'base' && !(state.me && state.me.isOwner)) name = 'contacts';
   closeFireMenu();
@@ -3417,6 +3924,12 @@ function switchTab(name) {
   if (name === 'shop') renderShop();
   if (name === 'base') loadOwnerProfiles();
   if (name === 'home' && state.me) loadFeed();
+  // Cada aba vira uma entrada do histórico interno: o voltar do
+  // aparelho retorna pra aba anterior (Base, Loja, conversa…).
+  if (!navRestoring && state.me && navVisible('app')) {
+    if (opts.navReplace) navReplaceSnapshot();
+    else navPushSnapshot();
+  }
 }
 
 
@@ -4391,8 +4904,9 @@ async function openConversation(userId) {
     loadContacts(); // zera o selo de não lidas na lista
     $('dm-input').focus();
   } catch (ex) {
+    if (!state.openConversation || state.openConversation.id !== userId) return;
     toast(ex.message);
-    switchTab('contacts');
+    switchTab('contacts', { navReplace: true });
   }
 }
 $('dm-box').addEventListener('click', (e) => {
@@ -4407,9 +4921,13 @@ $('dm-flame').addEventListener('click', (e) => {
   if (state.openConversation) giveFlame(state.openConversation.id, e.currentTarget);
 });
 $('dm-back').addEventListener('click', () => {
-  switchTab('contacts');
-  loadContacts();
-  loadGroups();
+  // Voltar da conversa vai pra tela anterior de verdade (contatos,
+  // Base, perfil, busca…), igual ao botão voltar do aparelho.
+  navBackOr(() => {
+    switchTab('contacts');
+    loadContacts();
+    loadGroups();
+  }, (cur) => cur.tab === 'conversation');
 });
 // Enviar na conversa aberta, seja individual ou grupo (mesmo painel).
 // Figurinha/emoji pago: o servidor exige compra pra enviar, sempre —
@@ -4531,9 +5049,17 @@ function setDmPickerTab(tab) {
 $('dm-emoji-btn').addEventListener('click', () => {
   const picker = $('dm-picker');
   const opening = picker.classList.contains('hidden');
-  picker.classList.toggle('hidden', !opening);
-  $('dm-emoji-btn').setAttribute('aria-expanded', opening ? 'true' : 'false');
-  if (opening) { renderDmStickers(); renderDmWinks(); renderDmPremium(); $('dm-box').scrollTop = $('dm-box').scrollHeight; }
+  if (!opening) {
+    navBackOr(() => {
+      picker.classList.add('hidden');
+      $('dm-emoji-btn').setAttribute('aria-expanded', 'false');
+    }, (cur, prev) => cur.layers.includes('dm-picker') && !prev.layers.includes('dm-picker'));
+    return;
+  }
+  picker.classList.remove('hidden');
+  $('dm-emoji-btn').setAttribute('aria-expanded', 'true');
+  renderDmStickers(); renderDmWinks(); renderDmPremium(); $('dm-box').scrollTop = $('dm-box').scrollHeight;
+  navPushSnapshot();
 });
 document.querySelectorAll('[data-picker-tab]').forEach((b) =>
   b.addEventListener('click', () => setDmPickerTab(b.dataset.pickerTab)));
@@ -4743,9 +5269,10 @@ async function openGroup(groupId) {
     loadGroups(); // zera o selo de não lidas na lista e no sininho
     $('dm-input').focus();
   } catch (ex) {
+    if (!state.openGroup || state.openGroup.id !== groupId) return;
     toast(ex.message);
     state.openGroup = null;
-    switchTab('contacts');
+    switchTab('contacts', { navReplace: true });
     loadGroups();
   }
 }
@@ -4780,10 +5307,13 @@ function openCreateGroup() {
   $('group-create-error').classList.add('hidden');
   renderGroupCreateMembers();
   $('group-create').classList.remove('hidden');
+  navPushSnapshot();
   $('group-create-name').focus();
 }
 $('btn-new-group').addEventListener('click', openCreateGroup);
-$('btn-group-create-close').addEventListener('click', () => $('group-create').classList.add('hidden'));
+$('btn-group-create-close').addEventListener('click', () =>
+  navBackOr(() => $('group-create').classList.add('hidden'),
+    (cur, prev) => cur.layers.includes('group-create') && !prev.layers.includes('group-create')));
 $('group-create-emojis').addEventListener('click', (e) => {
   const btn = e.target.closest('[data-group-emoji]');
   if (!btn) return;
@@ -4824,6 +5354,7 @@ $('btn-group-create').addEventListener('click', async () => {
       },
     });
     $('group-create').classList.add('hidden');
+    navReplaceSnapshot();
     toast(`Grupo “${data.group.name}” criado! 👥`);
     await loadGroups();
     openGroup(data.group.id);
@@ -4838,6 +5369,7 @@ $('btn-group-create').addEventListener('click', async () => {
 async function openGroupInfo() {
   if (!state.openGroup) return;
   $('group-info').classList.remove('hidden');
+  navPushSnapshot();
   $('group-info-body').innerHTML = '<p class="muted">Carregando grupo… 👥</p>';
   try {
     const data = await api(`/api/groups/${state.openGroup.id}`);
@@ -4847,6 +5379,9 @@ async function openGroupInfo() {
   } catch (ex) {
     toast(ex.message);
     $('group-info').classList.add('hidden');
+    if (navStack[navPos] && navStack[navPos].layers.includes('group-info')) {
+      navReplaceSnapshot();
+    }
   }
 }
 function renderGroupInfo() {
@@ -4943,7 +5478,7 @@ function renderGroupInfo() {
       await api(`/api/groups/${g.id}/leave`, { method: 'POST', body: {} });
       $('group-info').classList.add('hidden');
       state.openGroup = null;
-      switchTab('contacts');
+      switchTab('contacts', { navReplace: true });
       loadGroups();
       toast('Você saiu do grupo. 👥');
     } catch (ex) { toast(ex.message); }
@@ -4959,18 +5494,26 @@ function renderGroupInfo() {
       await api(`/api/groups/${g.id}`, { method: 'DELETE' });
       $('group-info').classList.add('hidden');
       state.openGroup = null;
-      switchTab('contacts');
+      switchTab('contacts', { navReplace: true });
       loadGroups();
       toast('Grupo apagado. 👥');
     } catch (ex) { toast(ex.message); }
   });
 }
-$('group-info-back').addEventListener('click', () => $('group-info').classList.add('hidden'));
+$('group-info-back').addEventListener('click', () =>
+  navBackOr(() => $('group-info').classList.add('hidden'),
+    (cur, prev) => cur.layers.includes('group-info') && !prev.layers.includes('group-info')));
 $('group-info').addEventListener('click', (e) => {
-  if (e.target === $('group-info')) $('group-info').classList.add('hidden');
+  if (e.target === $('group-info')) {
+    navBackOr(() => $('group-info').classList.add('hidden'),
+      (cur, prev) => cur.layers.includes('group-info') && !prev.layers.includes('group-info'));
+  }
 });
 $('group-create').addEventListener('click', (e) => {
-  if (e.target === $('group-create')) $('group-create').classList.add('hidden');
+  if (e.target === $('group-create')) {
+    navBackOr(() => $('group-create').classList.add('hidden'),
+      (cur, prev) => cur.layers.includes('group-create') && !prev.layers.includes('group-create'));
+  }
 });
 
 // ---------- Fotos: galeria do perfil e status de 24h ----------
@@ -6828,6 +7371,7 @@ async function applyPostPhotoFile(file, bakedEffect = 'none') {
     $('photo-to-status').checked = true;
     $('photo-error').classList.add('hidden');
     $('photo-editor').classList.remove('hidden');
+    navPushSnapshot();
     $('photo-editor').scrollIntoView({ behavior: 'smooth', block: 'start' });
   } catch { toast('Não consegui ler essa foto.'); }
 }
@@ -6852,13 +7396,16 @@ $('photo-effects').addEventListener('click', async (e) => {
   if (state.photoEffect === 'megafone') await loadMegaphoneSticker();
   renderPhotoPreview();
 });
-$('btn-photo-cancel').addEventListener('click', () => {
+function cancelPhotoEditor() {
   state.pendingPhoto = null;
   state.pendingPhotoImg = null;
   state.pendingPhotoEffect = 'none';
   resetPhotoMusicChoice();
   $('photo-editor').classList.add('hidden');
-});
+}
+$('btn-photo-cancel').addEventListener('click', () =>
+  navBackOr(cancelPhotoEditor,
+    (cur, prev) => cur.layers.includes('photo-editor') && !prev.layers.includes('photo-editor')));
 $('btn-photo-publish').addEventListener('click', async () => {
   const err = $('photo-error');
   err.classList.add('hidden');
@@ -6918,6 +7465,7 @@ $('btn-photo-publish').addEventListener('click', async () => {
     state.pendingPhotoEffect = 'none';
     resetPhotoMusicChoice();
     $('photo-editor').classList.add('hidden');
+    navReplaceSnapshot();
     toast('Foto publicada! 📷📣');
     loadMyPhotos();
     loadContacts();
@@ -7020,6 +7568,7 @@ function renderPhotoMusicChosen() {
 }
 async function renderPhotoMusicPicker() {
   $('photo-music-list').classList.remove('hidden');
+  navPushSnapshot();
   const list = $('photo-music-device-list');
   list.innerHTML = '<p class="muted">Carregando suas músicas… 🎵</p>';
   await loadMusicLibrary();
@@ -7048,12 +7597,18 @@ async function choosePhotoMusic(track) {
   const duration = await trackDurationSeconds(track);
   state.pendingPhotoMusic = { trackId: track.id, title: track.title, start: 0, duration };
   $('photo-music-list').classList.add('hidden');
+  navReplaceSnapshot();
   renderPhotoMusicChosen();
   toast('🎵 Música escolhida! Ajuste o começo do trecho se quiser.');
 }
 $('btn-photo-music-add').addEventListener('click', () => {
   const list = $('photo-music-list');
-  if (!list.classList.contains('hidden')) { list.classList.add('hidden'); return; }
+  if (!list.classList.contains('hidden')) {
+    navBackOr(() => list.classList.add('hidden'),
+      (cur, prev) => cur.layers.includes('photo-music-list')
+        && !prev.layers.includes('photo-music-list'));
+    return;
+  }
   renderPhotoMusicPicker();
 });
 $('photo-music-list').addEventListener('click', (e) => {
@@ -7195,8 +7750,13 @@ photoMusicAudio.addEventListener('play', updatePhotoMusicBtn);
 // a data) e as fotos da galeria/status navegáveis. Só contato mútuo
 // aceito: o servidor recusa pendente/estranho com 403.
 async function openContactProfile(userId) {
+  // Entra no histórico já na abertura: voltar durante o carregamento
+  // fecha o perfil em vez de sair do app.
+  if (!navRestoring) navPushSnapshot({ profileId: userId });
   try {
     const data = await api(`/api/profile/${userId}`);
+    // Voltou antes de carregar: não reabre o perfil por cima da tela atual.
+    if (navStack[navPos] && navStack[navPos].profileId !== String(userId)) return;
     if (data.isSelf && state.me && data.user) {
       state.me.coverPhoto = data.user.coverPhoto || '';
       state.me.coverBackground = data.user.coverBackground || '';
@@ -7208,14 +7768,24 @@ async function openContactProfile(userId) {
       isFollowing: !!data.isFollowing, isSelf: !!data.isSelf };
     renderContactProfile();
     $('contact-profile').classList.remove('hidden');
+    if (!navRestoring) navReplaceSnapshot({ profileId: userId });
     const card = document.querySelector('#contact-profile .card');
     if (card) card.scrollTop = 0;
-  } catch (ex) { toast(ex.message); }
+  } catch (ex) {
+    toast(ex.message);
+    if (!navRestoring && navStack[navPos]
+        && navStack[navPos].profileId === String(userId)
+        && !navVisible('contact-profile')) {
+      navReplaceSnapshot({ profileId: null });
+    }
+  }
 }
-function closeContactProfile() {
+function closeContactProfile(opts = {}) {
+  const wasOpen = navVisible('contact-profile');
   state.contactProfile = null;
   state.coverOptionsOpen = false;
   $('contact-profile').classList.add('hidden');
+  if (wasOpen && !opts.keepNav) navReplaceSnapshot({ profileId: null });
 }
 // Design do perfil aprovado pelo wilton (2026-12-10), igual à
 // amostra: cabeçalho com capa/moldura, foto grande, nome com barra,
@@ -7640,7 +8210,9 @@ async function addContactFromProfile(userId, btn) {
     renderContactProfile();
   }
 }
-$('contact-profile-back').addEventListener('click', closeContactProfile);
+$('contact-profile-back').addEventListener('click', () =>
+  navBackOr(closeContactProfile,
+    (cur, prev) => !!cur.profileId && cur.profileId !== prev.profileId));
 // ✏️/➕ do perfil próprio levam às telas existentes de edição.
 function handleSelfEdit(action) {
   const editorTargets = {
@@ -7673,12 +8245,20 @@ function handleSelfEdit(action) {
   }
   if (action in editorTargets) {
     state.returnToOwnProfile = true;
-    closeContactProfile();
+    const ownId = state.contactProfile && state.contactProfile.user.id;
+    closeContactProfile({ keepNav: true });
     openProfileEditor(editorTargets[action]);
+    // O perfil próprio fica embaixo do editor no histórico:
+    // voltar/fechar o editor retorna pra ele.
+    if (ownId) navReplaceSnapshot({ profileId: ownId });
   }
 }
 $('contact-profile').addEventListener('click', (e) => {
-  if (e.target === $('contact-profile')) { closeContactProfile(); return; }
+  if (e.target === $('contact-profile')) {
+    navBackOr(closeContactProfile,
+      (cur, prev) => !!cur.profileId && cur.profileId !== prev.profileId);
+    return;
+  }
   const paletteToggle = e.target.closest('[data-palette-toggle]');
   if (paletteToggle) {
     state.profilePaletteOpen = state.profilePaletteOpen === false;
@@ -7723,25 +8303,48 @@ $('contact-profile').addEventListener('click', (e) => {
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
   if (!$('photos-viewer').classList.contains('hidden')) {
-    stopPhotoMusic();
-    state.photosViewer = null;
-    $('photos-viewer').classList.add('hidden');
-  } else if (!$('contact-profile').classList.contains('hidden')) closeContactProfile();
+    navBackOr(closePhotosViewer,
+      (cur, prev) => !!cur.photosUserId && cur.photosUserId !== prev.photosUserId);
+  } else if (!$('contact-profile').classList.contains('hidden')) {
+    navBackOr(closeContactProfile,
+      (cur, prev) => !!cur.profileId && cur.profileId !== prev.profileId);
+  }
 });
 // Ver fotos de um contato (galeria + status vigente), com anterior/próxima.
 async function openPhotosViewer(userId, startIndex = 0, forceFetch = false) {
+  if (!navRestoring) {
+    navPushSnapshot({ photosUserId: userId, photosIndex: startIndex });
+  }
   try {
     // Vindo do perfil aberto: reaproveita as fotos já carregadas.
     const cp = state.contactProfile;
     const data = !forceFetch && cp && cp.user && cp.user.id === userId && cp.photos.length
       ? { user: cp.user, photos: cp.photos }
       : await api(`/api/photos/user/${userId}`);
-    if (!data.photos.length) { toast('Essa pessoa ainda não postou fotos.'); return; }
+    if (navStack[navPos] && navStack[navPos].photosUserId !== String(userId)) return;
+    if (!data.photos.length) {
+      toast('Essa pessoa ainda não postou fotos.');
+      if (!navRestoring && !navVisible('photos-viewer')) {
+        navReplaceSnapshot({ photosUserId: null, photosIndex: 0 });
+      }
+      return;
+    }
     state.photosViewer = { userId, nickname: data.user.nickname, photos: data.photos,
       index: Math.max(0, Math.min(startIndex, data.photos.length - 1)) };
-    renderPhotosViewer();
     $('photos-viewer').classList.remove('hidden');
-  } catch (ex) { toast(ex.message); }
+    renderPhotosViewer();
+  } catch (ex) {
+    toast(ex.message);
+    if (!navRestoring && !navVisible('photos-viewer')) {
+      navReplaceSnapshot({ photosUserId: null, photosIndex: 0 });
+    }
+  }
+}
+function closePhotosViewer() {
+  stopPhotoMusic();
+  state.photosViewer = null;
+  $('photos-viewer').classList.add('hidden');
+  navReplaceSnapshot({ photosUserId: null, photosIndex: 0 });
 }
 function renderPhotosViewer() {
   const v = state.photosViewer;
@@ -7767,14 +8370,17 @@ function renderPhotosViewer() {
   $('photos-counter').textContent = `${v.index + 1} de ${v.photos.length}`;
   $('photos-prev').disabled = v.index === 0;
   $('photos-next').disabled = v.index === v.photos.length - 1;
+  // Anterior/próxima atualiza a entrada atual (voltar fecha a foto,
+  // avançar reabre na mesma foto).
+  if (!navRestoring && navVisible('photos-viewer')) {
+    navReplaceSnapshot({ photosUserId: v.userId, photosIndex: v.index });
+  }
 }
 $('photos-prev').addEventListener('click', () => { if (state.photosViewer) { state.photosViewer.index -= 1; renderPhotosViewer(); } });
 $('photos-next').addEventListener('click', () => { if (state.photosViewer) { state.photosViewer.index += 1; renderPhotosViewer(); } });
-$('photos-close').addEventListener('click', () => {
-  stopPhotoMusic();
-  state.photosViewer = null;
-  $('photos-viewer').classList.add('hidden');
-});
+$('photos-close').addEventListener('click', () =>
+  navBackOr(closePhotosViewer,
+    (cur, prev) => !!cur.photosUserId && cur.photosUserId !== prev.photosUserId));
 
 // ---------- Radar ----------
 $('radar-toggle').addEventListener('change', async (e) => {
@@ -7907,6 +8513,7 @@ function handleWs(msg) {
       state.incomingCallId = msg.callId;
       $('incoming-call-from').textContent = `${msg.from.nickname} quer falar com você por vídeo.`;
       $('incoming-call').classList.remove('hidden');
+      navPushSnapshot();
       sounds.ring();
       // Urgente: fica na tela até tocar/recusar, fora do app.
       notifyIfBackground('ChamaAí 📣', `📹 ${msg.from.nickname} está te chamando por vídeo!`,
@@ -7916,6 +8523,7 @@ function handleWs(msg) {
     case 'call:cancelled':
       $('incoming-call').classList.add('hidden');
       state.incomingCallId = null;
+      navReplaceSnapshot();
       closeAppNotification('chamaai-chamada');
       if (!state.inCall) stopLocalStream(); // quem chamou desistiu: solta câmera/mic
       break;
@@ -8043,7 +8651,7 @@ function handleWs(msg) {
         if (msg.deleted || removedMe) {
           $('group-info').classList.add('hidden');
           state.openGroup = null;
-          switchTab('contacts');
+          switchTab('contacts', { navReplace: true });
           toast(msg.deleted ? 'O grupo foi apagado pelo admin. 👥' : 'Você foi removido do grupo. 👥');
         } else if (!$('group-info').classList.contains('hidden')) {
           openGroupInfo(); // membros/admin em dia na tela aberta
@@ -8530,6 +9138,7 @@ $('btn-camera').addEventListener('click', () => {
 $('btn-accept').addEventListener('click', async () => {
   pauseMusicForCall('🎵 Música pausada para a chamada.');
   $('incoming-call').classList.add('hidden');
+  navReplaceSnapshot();
   closeAppNotification('chamaai-chamada');
   const callId = state.incomingCallId;
   state.incomingCallId = null;
@@ -8545,6 +9154,7 @@ $('btn-accept').addEventListener('click', async () => {
 });
 $('btn-decline').addEventListener('click', () => {
   $('incoming-call').classList.add('hidden');
+  navReplaceSnapshot();
   closeAppNotification('chamaai-chamada');
   sendWs({ type: 'call:decline', callId: state.incomingCallId });
   state.incomingCallId = null;
@@ -8697,9 +9307,18 @@ function clearCallEffects() {
 }
 $('btn-call-effects').addEventListener('click', () => {
   if (!state.inCall) return;
-  state.callEffectsOpen = !state.callEffectsOpen;
-  if (state.callEffectsOpen) loadMissions(); // progresso dos bichos em dia
+  if (state.callEffectsOpen) {
+    navBackOr(() => {
+      state.callEffectsOpen = false;
+      renderCallEffects();
+    }, (cur, prev) => cur.layers.includes('call-effects')
+      && !prev.layers.includes('call-effects'));
+    return;
+  }
+  state.callEffectsOpen = true;
+  loadMissions(); // progresso dos bichos em dia
   renderCallEffects();
+  navPushSnapshot();
 });
 $('call-effects').addEventListener('click', (e) => {
   const btn = e.target.closest('[data-call-effect]');
@@ -8716,13 +9335,21 @@ function renderCallWinks() {
 $('btn-wink').addEventListener('click', () => {
   const bar = $('call-winks');
   const opening = bar.classList.contains('hidden');
-  if (opening) renderCallWinks();
-  bar.classList.toggle('hidden', !opening);
+  if (!opening) {
+    navBackOr(() => bar.classList.add('hidden'),
+      (cur, prev) => cur.layers.includes('call-winks')
+        && !prev.layers.includes('call-winks'));
+    return;
+  }
+  renderCallWinks();
+  bar.classList.remove('hidden');
+  navPushSnapshot();
 });
 $('call-winks').addEventListener('click', (e) => {
   const btn = e.target.closest('[data-call-wink]');
   if (!btn || btn.disabled) return;
   $('call-winks').classList.add('hidden');
+  navReplaceSnapshot();
   sendWs({ type: 'wink', wink: btn.dataset.callWink });
   showWink(btn.dataset.callWink); // quem manda também vê o efeito grande
 });
@@ -8968,7 +9595,17 @@ $('chat-form').addEventListener('submit', (e) => {
   $('chat-input').value = '';
 });
 $('emoticons').innerHTML = EMOTICONS.map((e) => `<button type="button">${e}</button>`).join('');
-$('btn-emoticons').addEventListener('click', () => $('emoticons').classList.toggle('hidden'));
+$('btn-emoticons').addEventListener('click', () => {
+  const bar = $('emoticons');
+  if (!bar.classList.contains('hidden')) {
+    navBackOr(() => bar.classList.add('hidden'),
+      (cur, prev) => cur.layers.includes('emoticons')
+        && !prev.layers.includes('emoticons'));
+    return;
+  }
+  bar.classList.remove('hidden');
+  navPushSnapshot();
+});
 $('emoticons').addEventListener('click', (e) => {
   if (e.target.tagName === 'BUTTON') {
     $('chat-input').value += e.target.textContent;
