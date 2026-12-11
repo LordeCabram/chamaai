@@ -2214,12 +2214,21 @@ async function acceptContactFromBase(friendshipId, btn) {
     if (btn) btn.disabled = false;
   }
 }
+// Clicar no nome/foto na Base abre o perfil (wilton, 2026-12-10):
+// foto e bloco do nome levam ao perfil público da pessoa pelo
+// caminho existente (data-profile -> openContactProfile, que busca
+// /api/profile/:id com as camadas de privacidade de sempre). O
+// botão ➕ Adicionar fica fora da área clicável e continua igual.
+function ownerProfileOpenAttrs(p) {
+  if (!p || !p.id) return '';
+  return ` data-profile="${esc(p.id)}" title="Ver perfil de ${esc(p.nickname || 'pessoa')}" role="button" tabindex="0" aria-label="Ver perfil de ${esc(p.nickname || 'pessoa')}"`;
+}
 function ownerProfileRowHtml(p) {
   const online = !!(p && p.online);
   const invited = Number(p && p.invitedCount) || 0;
   return `<li class="owner-profile">
-    <span class="avatar owner-avatar ${levelClass(p)}">${avatarHtml(p)}</span>
-    <span class="owner-profile-main">
+    <span class="avatar owner-avatar clickable ${levelClass(p)}"${ownerProfileOpenAttrs(p)}>${avatarHtml(p)}</span>
+    <span class="owner-profile-main clickable"${ownerProfileOpenAttrs(p)}>
       <strong>${esc(p && p.nickname ? p.nickname : '(sem apelido)')}${vipBadgeHtml(p)}</strong>
       <span class="muted">Nv ${Number(p && p.level) || 1} ${esc(p && p.levelName ? p.levelName : '')} · 👥 ${Number(p && p.followersCount) || 0} seguidores${invited ? ` · 🎁 ${invited} ${invited === 1 ? 'convidado' : 'convidados'}` : ''}</span>
       <span class="owner-source">${esc(ownerSourceLabel(p))}</span>
@@ -2237,8 +2246,8 @@ function ownerRankingRowHtml(r) {
   const medal = ['🥇', '🥈', '🥉'][(Number(r && r.rank) || 1) - 1] || '📣';
   return `<li class="owner-profile owner-rank">
     <span class="owner-rank-pos">${medal} ${Number(r && r.rank) || ''}º</span>
-    <span class="avatar owner-avatar ${levelClass(r)}">${avatarHtml(r)}</span>
-    <span class="owner-profile-main">
+    <span class="avatar owner-avatar clickable ${levelClass(r)}"${ownerProfileOpenAttrs(r)}>${avatarHtml(r)}</span>
+    <span class="owner-profile-main clickable"${ownerProfileOpenAttrs(r)}>
       <strong>${esc(r && r.nickname ? r.nickname : '(sem apelido)')}${vipBadgeHtml(r)}</strong>
       <span class="muted">🎁 ${invited} ${invited === 1 ? 'pessoa encaminhada' : 'pessoas encaminhadas'} · 👥 ${Number(r && r.followersCount) || 0} seguidores</span>
       <span class="muted">Último convite em ${esc(ownerProfileDateLabel(r && r.lastInvitedAt))}</span>
@@ -2255,8 +2264,8 @@ function ownerVipRowHtml(p) {
   const online = !!(p && p.online);
   const invited = Number(p && p.invitedCount) || 0;
   return `<li class="owner-profile owner-vip">
-    <span class="avatar owner-avatar ${levelClass(p)}">${avatarHtml(p)}</span>
-    <span class="owner-profile-main">
+    <span class="avatar owner-avatar clickable ${levelClass(p)}"${ownerProfileOpenAttrs(p)}>${avatarHtml(p)}</span>
+    <span class="owner-profile-main clickable"${ownerProfileOpenAttrs(p)}>
       <strong>${esc(p && p.nickname ? p.nickname : '(sem apelido)')}${vipBadgeHtml(p)}</strong>
       <span class="muted">Nv ${Number(p && p.level) || 1} ${esc(p && p.levelName ? p.levelName : '')} · 👥 ${Number(p && p.followersCount) || 0} seguidores · 🎁 ${invited} ${invited === 1 ? 'convidado' : 'convidados'}</span>
       <span class="muted">Carta VIP desde a criação da conta · ${esc(ownerProfileDateLabel(p && p.createdAt))}</span>
@@ -4081,6 +4090,13 @@ $('add-contact-form').addEventListener('submit', async (e) => {
     $('contacts-msg').textContent = 'Pedido enviado! A pessoa precisa aceitar. 📣';
     loadContacts();
   } catch (ex) { $('contacts-msg').textContent = ex.message; }
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  const el = e.target.closest && e.target.closest('.owner-profile [data-profile]');
+  if (!el) return;
+  e.preventDefault();
+  openContactProfile(el.dataset.profile);
 });
 document.addEventListener('click', async (e) => {
   const accept = e.target.closest('[data-accept]');

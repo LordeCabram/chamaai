@@ -3247,6 +3247,9 @@ button.profile-status-card { cursor: pointer; font: inherit; }
 .owner-profile { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid rgba(255,255,255,.14); border-radius: 14px; background: rgba(255,255,255,.05); }
 .owner-avatar { flex: 0 0 auto; width: 46px; height: 46px; font-size: 20px; }
 .owner-profile-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; overflow-wrap: anywhere; }
+/* Nome/foto na Base abre o perfil (wilton, 2026-12-10) */
+.owner-profile .clickable:active { opacity: .75; }
+.owner-profile-main.clickable strong { text-decoration: underline; text-decoration-color: rgba(255,255,255,.35); text-underline-offset: 3px; }
 .owner-online { flex: 0 0 auto; font-size: .85em; white-space: nowrap; }
 .owner-online.off { opacity: .65; }
 .owner-actions { flex: 0 0 auto; display: flex; flex-direction: column; align-items: flex-end; gap: 5px; }
