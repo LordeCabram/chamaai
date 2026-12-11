@@ -4497,7 +4497,8 @@ function feedItemHtml(item) {
     ${media}
     <div class="row feed-actions">
       <button type="button" class="btn small${item.likedByMe ? ' primary' : ''}"
-        data-feed-like="${esc(item.id)}" aria-pressed="${item.likedByMe ? 'true' : 'false'}">
+        data-feed-like="${esc(item.id)}" data-feed-liked="${item.likedByMe ? '1' : '0'}"
+        aria-pressed="${item.likedByMe ? 'true' : 'false'}">
         ${item.likedByMe ? '❤️' : '🤍'} ${item.likesCount || 0}</button>
       <span class="muted">💬 ${item.commentsCount || 0}</span>
     </div>
@@ -4570,10 +4571,22 @@ $('tab-home').addEventListener('click', async (e) => {
   }
   const likeBtn = e.target.closest('[data-feed-like]');
   if (likeBtn) {
+    // Estado desejado + repetir sozinho: servidor acordando não vira
+    // erro nem desfaz a curtida (wilton, 2026-12-11).
+    const want = likeBtn.dataset.feedLiked !== '1';
+    likeBtn.disabled = true;
     try {
-      await api(`/api/feed/${encodeURIComponent(likeBtn.dataset.feedLike)}/like`, { method: 'POST', body: {} });
+      const data = await api(`/api/feed/${encodeURIComponent(likeBtn.dataset.feedLike)}/like`,
+        { method: 'POST', body: { liked: want }, idempotent: true });
+      likeBtn.dataset.feedLiked = data.likedByMe ? '1' : '0';
+      likeBtn.classList.toggle('primary', !!data.likedByMe);
+      likeBtn.setAttribute('aria-pressed', data.likedByMe ? 'true' : 'false');
+      likeBtn.textContent = `${data.likedByMe ? '❤️' : '🤍'} ${data.likesCount || 0}`;
       loadFeed();
-    } catch (ex) { toast(ex.message); }
+    } catch (ex) {
+      likeBtn.disabled = false;
+      toast(`Não deu pra curtir agora: ${ex.message}`);
+    }
     return;
   }
   const voteBtn = e.target.closest('[data-feed-vote]');
@@ -10322,13 +10335,23 @@ function renderPhotosViewer() {
 }
 // Barrinha do status/postagem: curtir ❤️, comentários e deixar
 // mensagem pro dono (wilton, 2026-12-11).
-function viewerItemKey(p) {
+function viewerItemKey(p, mode = 'all') {
   if (!p) return null;
   if (p.kind === 'phrase') return 'phrase:' + p.id;
-  if (p.kind === 'video' && p.isStatus) return 'vstatus:' + p.id;
-  if (p.kind === 'video' && p.inFeed) return 'video:' + p.id;
-  if (p.isStatus) return 'status:' + p.id;
+  // Foto/vídeo na galeria/feed E no status: no visualizador de status
+  // vale a chave de status (só contato); no perfil/galeria vale a
+  // pública. Antes era sempre status primeiro: seguidor sem contato
+  // mútuo curtia foto pública do perfil e levava erro (wilton,
+  // 2026-12-11).
+  if (p.kind === 'video') {
+    if (mode === 'status' && p.isStatus) return 'vstatus:' + p.id;
+    if (p.inFeed) return 'video:' + p.id;
+    if (p.isStatus) return 'vstatus:' + p.id;
+    return null;
+  }
+  if (mode === 'status' && p.isStatus) return 'status:' + p.id;
   if (p.inGallery) return 'photo:' + p.id;
+  if (p.isStatus) return 'status:' + p.id;
   return null;
 }
 function viewerEndpoint(key) {
@@ -10337,7 +10360,8 @@ function viewerEndpoint(key) {
 }
 function renderViewerInteractions(p) {
   const box = $('viewer-interactions');
-  const key = viewerItemKey(p);
+  const v = state.photosViewer;
+  const key = viewerItemKey(p, v ? v.mode : 'all');
   box.classList.toggle('hidden', !key);
   if (!key) return;
   const likeBtn = $('viewer-like');
@@ -10371,20 +10395,24 @@ function applyViewerInteraction(data) {
 $('viewer-like').addEventListener('click', async () => {
   const v = state.photosViewer;
   if (!v) return;
-  const key = viewerItemKey(v.photos[v.index]);
+  const p = v.photos[v.index];
+  const key = viewerItemKey(p, v.mode);
   if (!key) return;
+  const btn = $('viewer-like');
+  btn.disabled = true;
   try {
     const data = await api(`${viewerEndpoint(key)}${encodeURIComponent(key)}/like`,
-      { method: 'POST', body: {} });
+      { method: 'POST', body: { liked: !p.likedByMe }, idempotent: true });
     applyViewerInteraction(data);
     if (v.mode === 'status') loadFeed();
-  } catch (ex) { toast(ex.message); }
+  } catch (ex) { toast(`Não deu pra curtir agora: ${ex.message}`); }
+  btn.disabled = false;
 });
 $('viewer-comment-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const v = state.photosViewer;
   if (!v) return;
-  const key = viewerItemKey(v.photos[v.index]);
+  const key = viewerItemKey(v.photos[v.index], v.mode);
   const input = $('viewer-comment-text');
   const text = input.value.trim();
   if (!key || !text) return;

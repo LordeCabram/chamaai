@@ -1712,7 +1712,7 @@ function parsePhotoMusic(raw) {
     },
   };
 }
-function publicPhoto(p, meId = null) {
+function publicPhoto(p, meId = null, context = null) {
   const out = {
     id: p.id, ownerId: p.ownerId, image: p.image, caption: p.caption || '',
     inGallery: !!p.inGallery, isStatus: photoStatusActive(p),
@@ -1720,10 +1720,20 @@ function publicPhoto(p, meId = null) {
     music: photoMusicMeta(p),
     createdAt: p.createdAt, expiresAt: p.expiresAt || null,
   };
-  // Barrinha do status (wilton, 2026-12-11): curtir ❤️ e comentar 💬
-  // direto no status, com os comentários de quem pode ver.
-  if (meId && out.isStatus) Object.assign(out, interactionFor(meId, 'status:' + p.id, p.ownerId));
-  else if (meId && out.inGallery) Object.assign(out, interactionFor(meId, 'photo:' + p.id, p.ownerId));
+  // Barrinha do status/postagem (wilton, 2026-12-11): curtir ❤️ e
+  // comentar 💬. Foto na galeria E no status tem DUAS interações:
+  // 'photo:' (pública, feed/perfil) e 'status:' (só contato). A
+  // interação entregue segue o contexto de onde a foto é mostrada —
+  // sem contexto, galeria primeiro (perfil/feed), senão o seguidor
+  // sem contato mútuo caía na chave de status e curtir dava erro
+  // "Status não encontrado" (wilton, 2026-12-11).
+  if (meId && context === 'status' && out.isStatus) {
+    Object.assign(out, interactionFor(meId, 'status:' + p.id, p.ownerId));
+  } else if (meId && out.inGallery) {
+    Object.assign(out, interactionFor(meId, 'photo:' + p.id, p.ownerId));
+  } else if (meId && out.isStatus) {
+    Object.assign(out, interactionFor(meId, 'status:' + p.id, p.ownerId));
+  }
   return out;
 }
 function visiblePhotosOf(ownerId) {
@@ -1851,7 +1861,7 @@ function pruneExpiredVideos() {
   db.feedLikes = feedLikes().filter((x) => !keys.has(x.itemKey));
   db.feedComments = feedComments().filter((x) => !keys.has(x.itemKey));
 }
-function publicVideo(meId, v) {
+function publicVideo(meId, v, context = null) {
   const out = {
     id: v.id, kind: 'video', ownerId: v.ownerId,
     caption: typeof v.caption === 'string' ? v.caption : '',
@@ -1862,8 +1872,15 @@ function publicVideo(meId, v) {
     inFeed: !!v.inFeed, isStatus: videoStatusActive(v),
     createdAt: v.createdAt, expiresAt: v.expiresAt || null,
   };
-  if (meId && out.isStatus) Object.assign(out, interactionFor(meId, 'vstatus:' + v.id, v.ownerId));
-  else if (meId && out.inFeed) Object.assign(out, interactionFor(meId, 'video:' + v.id, v.ownerId));
+  // Igual à foto: vídeo no feed E no status tem 'video:' (público) e
+  // 'vstatus:' (só contato); a interação segue o contexto.
+  if (meId && context === 'status' && out.isStatus) {
+    Object.assign(out, interactionFor(meId, 'vstatus:' + v.id, v.ownerId));
+  } else if (meId && out.inFeed) {
+    Object.assign(out, interactionFor(meId, 'video:' + v.id, v.ownerId));
+  } else if (meId && out.isStatus) {
+    Object.assign(out, interactionFor(meId, 'vstatus:' + v.id, v.ownerId));
+  }
   return out;
 }
 function activeStatusVideosOf(ownerId) {
@@ -1885,13 +1902,14 @@ function videoMagicOk(mime, buf) {
 function statusItemByKey(meId, itemKey) {
   const key = clean(itemKey, 120);
   let ownerId = null; let createdAt = null; let kind = null;
+  let photo = null; let video = null;
   if (key.startsWith('status:')) {
-    const photo = (Array.isArray(db.photos) ? db.photos : [])
+    photo = (Array.isArray(db.photos) ? db.photos : [])
       .find((p) => p && p.id === key.slice(7));
     if (!photo || !photoStatusActive(photo)) return null;
     ownerId = photo.ownerId; createdAt = photo.createdAt; kind = 'status-photo';
   } else if (key.startsWith('vstatus:')) {
-    const video = videosList().find((v) => v && v.id === key.slice(8));
+    video = videosList().find((v) => v && v.id === key.slice(8));
     if (!video || !videoStatusActive(video)) return null;
     ownerId = video.ownerId; createdAt = video.createdAt; kind = 'status-video';
   } else if (key.startsWith('phrase:')) {
@@ -1901,7 +1919,14 @@ function statusItemByKey(meId, itemKey) {
   } else return null;
   const author = userById(ownerId);
   if (!author) return null;
-  if (author.id !== meId && (isBlocked(meId, author.id) || !areContacts(meId, author.id))) return null;
+  if (author.id !== meId && isBlocked(meId, author.id)) return null;
+  // Status puro: só dono e contato mútuo. Mas foto/vídeo que TAMBÉM
+  // está na galeria/feed público já é público: cliente antigo que
+  // manda a chave de status pra curtir não pode levar erro (a chave
+  // continua a de status, a interação não mistura com a do feed).
+  const alsoPublic = (kind === 'status-photo' && !!photo.inGallery)
+    || (kind === 'status-video' && !!video.inFeed);
+  if (author.id !== meId && !alsoPublic && !areContacts(meId, author.id)) return null;
   return { key, kind, author, createdAt };
 }
 // Aviso pro dono da postagem/status (wilton, 2026-12-11): curtiu ou
@@ -1921,12 +1946,21 @@ function notifyPostActivity(owner, actor, kind, where, text = '') {
     if (owner.pendingToasts.length > 50) owner.pendingToasts = owner.pendingToasts.slice(-50);
   }
 }
-function toggleLike(me, itemKey) {
+// Curtir com estado desejado (wilton, 2026-12-11): o cliente manda
+// { liked: true/false } e repetir o mesmo pedido não desfaz a
+// curtida — assim dá pra tentar de novo sozinho quando o servidor
+// grátis está acordando/reiniciando, sem virar erro na tela nem
+// descurtir sem querer. Sem o campo (cliente antigo), alterna.
+function setLike(me, itemKey, desired) {
   if (!Array.isArray(db.feedLikes)) db.feedLikes = [];
   const existing = feedLikes().find((x) => x.itemKey === itemKey && x.userId === me.id);
-  if (existing) db.feedLikes = feedLikes().filter((x) => x.id !== existing.id);
-  else db.feedLikes.push({ id: id(), itemKey, userId: me.id, createdAt: now() });
-  return !existing;
+  const want = typeof desired === 'boolean' ? desired : !existing;
+  if (want && !existing) {
+    db.feedLikes.push({ id: id(), itemKey, userId: me.id, createdAt: now() });
+  } else if (!want && existing) {
+    db.feedLikes = feedLikes().filter((x) => x.id !== existing.id);
+  }
+  return { likedByMe: want, newlyLiked: want && !existing };
 }
 function addComment(me, itemKey, rawText) {
   const text = cleanMessageText(rawText).slice(0, 300);
@@ -1948,7 +1982,11 @@ function broadcastFeedChanged() {
 // Item do feed pelo itemKey ('photo:<id>' ou 'post:<id>'), só se quem
 // pede pode ver (público, sem bloqueio). Senão null.
 function feedItemByKey(meId, itemKey) {
-  const key = clean(itemKey, 120);
+  let key = clean(itemKey, 120);
+  // Cliente antigo pode mandar a chave de status de foto/vídeo que
+  // também é público: cai na chave pública certa, sem erro.
+  if (key.startsWith('status:')) key = 'photo:' + key.slice(7);
+  else if (key.startsWith('vstatus:')) key = 'video:' + key.slice(8);
   if (key.startsWith('photo:')) {
     const photo = (Array.isArray(db.photos) ? db.photos : [])
       .find((p) => p && p.id === key.slice(6));
@@ -1981,10 +2019,10 @@ function publicFeedItem(meId, item) {
     ...interactionFor(meId, item.key, item.author.id),
   };
   if (item.kind === 'photo') {
-    return { ...base, photo: publicPhoto(item.photo, meId) };
+    return { ...base, photo: publicPhoto(item.photo, meId, 'gallery') };
   }
   if (item.kind === 'video') {
-    return { ...base, video: publicVideo(meId, item.video) };
+    return { ...base, video: publicVideo(meId, item.video, 'feed') };
   }
   if (item.kind === 'poll') {
     const votes = pollVotes().filter((x) => x && x.postId === item.post.id);
@@ -4524,13 +4562,15 @@ app.post('/api/photos', auth, (req, res) => {
 app.get('/api/photos/me', auth, (req, res) => {
   pruneExpiredPhrases();
   pruneExpiredVideos();
-  const photos = visiblePhotosOf(req.user.id).map((p) => publicPhoto(p, req.user.id));
+  const mine = visiblePhotosOf(req.user.id);
+  const photos = mine.map((p) => publicPhoto(p, req.user.id));
   res.json({
     photos,
     gallery: photos.filter((p) => p.inGallery),
-    status: photos.filter((p) => p.isStatus),
+    status: mine.filter((p) => photoStatusActive(p))
+      .map((p) => publicPhoto(p, req.user.id, 'status')),
     statusPhrases: activePhrasesOf(req.user.id).map((ph) => publicStatusPhrase(req.user.id, ph)),
-    statusVideos: activeStatusVideosOf(req.user.id).map((v) => publicVideo(req.user.id, v)),
+    statusVideos: activeStatusVideosOf(req.user.id).map((v) => publicVideo(req.user.id, v, 'status')),
   });
 });
 
@@ -4546,16 +4586,18 @@ app.get('/api/photos/user/:userId', auth, (req, res) => {
   const contact = owner.id === me.id || areContacts(me.id, owner.id);
   pruneExpiredPhrases();
   pruneExpiredVideos();
-  const photos = photosForViewer(me.id, owner).map((p) => publicPhoto(p, me.id));
+  const visible = photosForViewer(me.id, owner);
+  const photos = visible.map((p) => publicPhoto(p, me.id));
   res.json({
     user: publicProfile(owner, contact, me.id),
     photos,
     gallery: photos.filter((p) => p.inGallery),
-    status: contact ? photos.filter((p) => p.isStatus) : [],
+    status: contact ? visible.filter((p) => photoStatusActive(p))
+      .map((p) => publicPhoto(p, me.id, 'status')) : [],
     statusPhrases: contact
       ? activePhrasesOf(owner.id).map((ph) => publicStatusPhrase(me.id, ph)) : [],
     statusVideos: contact
-      ? activeStatusVideosOf(owner.id).map((v) => publicVideo(me.id, v)) : [],
+      ? activeStatusVideosOf(owner.id).map((v) => publicVideo(me.id, v, 'status')) : [],
   });
 });
 
@@ -4606,8 +4648,10 @@ app.get('/api/profile/:userId', auth, (req, res) => {
   const follower = isFollowing(me.id, owner.id);
   pruneExpiredPhrases();
   pruneExpiredVideos();
-  const photos = (contact || follower) ? photosForViewer(me.id, owner).map((p) => publicPhoto(p, me.id)) : [];
-  const status = contact ? photos.filter((p) => p.isStatus) : [];
+  const visible = (contact || follower) ? photosForViewer(me.id, owner) : [];
+  const photos = visible.map((p) => publicPhoto(p, me.id));
+  const status = contact ? visible.filter((p) => photoStatusActive(p))
+    .map((p) => publicPhoto(p, me.id, 'status')) : [];
   // Design aprovado (wilton, 2026-12-10): seguidor/estranho vê o
   // perfil público básico com cadeados 🔒; contato aceito vê tudo.
   // O cadeado é genérico: não revela se a pessoa tem status, música
@@ -4631,7 +4675,7 @@ app.get('/api/profile/:userId', auth, (req, res) => {
     statusPhrases: contact
       ? activePhrasesOf(owner.id).map((ph) => publicStatusPhrase(me.id, ph)) : [],
     statusVideos: contact
-      ? activeStatusVideosOf(owner.id).map((v) => publicVideo(me.id, v)) : [],
+      ? activeStatusVideosOf(owner.id).map((v) => publicVideo(me.id, v, 'status')) : [],
     photoCount: photos.length,
     statusCount: status.length,
     hasStatus: status.length > 0,
@@ -4728,9 +4772,9 @@ app.get('/api/feed', auth, (req, res) => {
   pruneExpiredVideos();
   const status = statusOwners.map((owner) => {
     const photos = visiblePhotosOf(owner.id)
-      .filter((p) => photoStatusActive(p)).map((p) => publicPhoto(p, me.id));
+      .filter((p) => photoStatusActive(p)).map((p) => publicPhoto(p, me.id, 'status'));
     const phrases = activePhrasesOf(owner.id).map((ph) => publicStatusPhrase(me.id, ph));
-    const videos = activeStatusVideosOf(owner.id).map((v) => publicVideo(me.id, v));
+    const videos = activeStatusVideosOf(owner.id).map((v) => publicVideo(me.id, v, 'status'));
     if (!photos.length && !phrases.length && !videos.length) return null;
     const latestAt = [...photos, ...phrases, ...videos]
       .map((x) => x.createdAt).sort().slice(-1)[0];
@@ -4803,8 +4847,8 @@ app.post('/api/status/:itemKey/like', auth, (req, res) => {
   const me = req.user;
   const item = statusItemByKey(me.id, req.params.itemKey);
   if (!item) return res.status(404).json({ error: 'Status não encontrado.' });
-  const likedByMe = toggleLike(me, item.key);
-  if (likedByMe) notifyPostActivity(item.author, me, 'like', 'status');
+  const { likedByMe, newlyLiked } = setLike(me, item.key, req.body && req.body.liked);
+  if (newlyLiked) notifyPostActivity(item.author, me, 'like', 'status');
   saveDb();
   broadcastFeedChanged();
   res.json({ ok: true, likedByMe,
@@ -4924,12 +4968,12 @@ app.post('/api/feed/:itemKey/like', auth, (req, res) => {
   const me = req.user;
   const item = feedItemByKey(me.id, req.params.itemKey);
   if (!item) return res.status(404).json({ error: 'Postagem não encontrada.' });
-  const likedByMe = toggleLike(me, item.key);
-  if (likedByMe) notifyPostActivity(item.author, me, 'like', 'post');
+  const { likedByMe, newlyLiked } = setLike(me, item.key, req.body && req.body.liked);
+  if (newlyLiked) notifyPostActivity(item.author, me, 'like', 'post');
   saveDb();
   broadcastFeedChanged();
   res.json({ ok: true, likedByMe,
-    likesCount: feedLikes().filter((x) => x.itemKey === item.key).length });
+    ...interactionFor(me.id, item.key, item.author.id) });
 });
 app.post('/api/feed/:itemKey/comments', auth, (req, res) => {
   const me = req.user;
