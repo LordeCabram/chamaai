@@ -6294,6 +6294,7 @@ function roundRectPath(ctx, x, y, w, h, r) {
 const FACE_EFFECT_IDS = new Set([
   'natal-gorro', 'coroa-flores', 'asas', 'arco-iris', 'ouro', 'diamante',
   'premium-coroa-ouro', 'premium-ninja', 'premium-brasil-luxo',
+  'premium-diamante-azul',
   // Pastas pagas de rosto (wilton, 2026-12-11): anjo + Halloween.
   'rosto-anjo', 'rosto-anjo-dourado', 'rosto-anjo-celeste',
   'rosto-bruxa', 'rosto-caveira', 'rosto-vampiro', 'rosto-lobo',
@@ -6411,10 +6412,32 @@ function skinFaceFromPixels(data, W, H, prev) {
       score *= 1 - Math.min(0.5, dist * 0.9);
     }
     if (!best || score > best.score) {
-      best = { score, fx0, fx1, minY, cutY, fw, fh };
+      best = { score, fx0, fx1, minY, cutY, fw, fh, rows };
     }
   }
   if (!best || best.score < 0.16) return null;
+  // Inclinação estimada: centro das linhas de cima x de baixo do
+  // rosto (cabeça virada desloca um em relação ao outro). Suave e
+  // limitada; o rastreador suaviza mais ainda antes de desenhar.
+  let angle = 0;
+  {
+    const fh0 = best.cutY - best.minY + 1;
+    const band = Math.max(2, Math.round(fh0 * 0.22));
+    let topCx = 0, topN = 0, botCx = 0, botN = 0;
+    if (best.rows) {
+      best.rows.forEach((row, y) => {
+        const rcx = (row[0] + row[1]) / 2;
+        if (y < best.minY + band) { topCx += rcx; topN++; }
+        else if (y > best.cutY - band) { botCx += rcx; botN++; }
+      });
+      if (topN && botN) {
+        const dx = (botCx / botN) - (topCx / topN);
+        const dy = Math.max(4, fh0 - band);
+        angle = clampNum(Math.atan2(dx, dy), -0.32, 0.32);
+        if (Math.abs(angle) < 0.035) angle = 0; // zona morta
+      }
+    }
+  }
   // Pele não inclui cabelo/testa inteira: sobe a caixa e abre um
   // pouquinho dos lados pra virar o rosto inteiro, proporcional.
   const growX = best.fw * 0.07, growTop = best.fh * 0.2;
@@ -6422,7 +6445,7 @@ function skinFaceFromPixels(data, W, H, prev) {
   const y = clampNum((best.minY - growTop) / H, 0, 1);
   const w = clampNum((best.fw + growX * 2) / W, 0.05, 1);
   const h = clampNum((best.fh + growTop) / H, 0.06, 1);
-  return { x, y, w, h, angle: 0, confidence: clampNum(best.score, 0, 1), source: 'pele' };
+  return { x, y, w, h, angle, confidence: clampNum(best.score, 0, 1), source: 'pele' };
 }
 // Um rastreador por <video> (câmera do álbum, minha prévia, vídeo da
 // outra pessoa). Guarda o rosto suavizado em coordenadas normali-
@@ -6448,23 +6471,36 @@ function resetFaceTracker(video) {
 function acceptFaceSample(tr, sample, now) {
   if (!sample) return;
   const cx = sample.x + sample.w / 2, cy = sample.y + sample.h / 2;
-  if (!tr.smooth || now - tr.lastSeen > 900) {
+  if (!tr.smooth || now - tr.lastSeen > 1800) {
     tr.smooth = { cx, cy, w: sample.w, h: sample.h, angle: sample.angle || 0 };
     tr.vel = { x: 0, y: 0 };
   } else {
     const dt = Math.max(16, now - tr.lastSmoothAt);
-    const a = sample.source === 'nativo' ? 0.55 : 0.42; // suaviza sem atrasar
-    const nx = tr.smooth.cx + (cx - tr.smooth.cx) * a;
-    const ny = tr.smooth.cy + (cy - tr.smooth.cy) * a;
-    tr.vel.x = tr.vel.x * 0.6 + ((nx - tr.smooth.cx) / dt) * 0.4;
-    tr.vel.y = tr.vel.y * 0.6 + ((ny - tr.smooth.cy) / dt) * 0.4;
+    // Adaptativo (wilton, 2026-12-11: gorro balançando sem focar):
+    // movimento miúdo é ruído da detecção -> quase não mexe (firme
+    // na cara); movimento de verdade -> acompanha rápido. Salto
+    // absurdo (falso positivo) é amortecido, não teleporta.
+    const dx = cx - tr.smooth.cx, dy = cy - tr.smooth.cy;
+    const dist = Math.hypot(dx, dy);
+    const base = sample.source === 'nativo' ? 0.6 : 0.5;
+    let a = dist < 0.004 ? 0.08
+      : dist < 0.015 ? base * 0.55
+      : dist > 0.22 ? 0.18
+      : base;
+    const nx = tr.smooth.cx + dx * a;
+    const ny = tr.smooth.cy + dy * a;
+    const vCap = 0.0016; // teto da projeção: sem overshoot/oscilar
+    tr.vel.x = clampNum(tr.vel.x * 0.55 + ((nx - tr.smooth.cx) / dt) * 0.45, -vCap, vCap);
+    tr.vel.y = clampNum(tr.vel.y * 0.55 + ((ny - tr.smooth.cy) / dt) * 0.45, -vCap, vCap);
+    if (dist < 0.004) { tr.vel.x *= 0.5; tr.vel.y *= 0.5; }
     tr.smooth.cx = nx; tr.smooth.cy = ny;
-    tr.smooth.w += (sample.w - tr.smooth.w) * 0.35;
-    tr.smooth.h += (sample.h - tr.smooth.h) * 0.35;
+    const sizeA = Math.abs(sample.w - tr.smooth.w) < 0.01 ? 0.1 : 0.3;
+    tr.smooth.w += (sample.w - tr.smooth.w) * sizeA;
+    tr.smooth.h += (sample.h - tr.smooth.h) * sizeA;
     let da = (sample.angle || 0) - tr.smooth.angle;
     while (da > Math.PI) da -= Math.PI * 2;
     while (da < -Math.PI) da += Math.PI * 2;
-    tr.smooth.angle += da * 0.4;
+    tr.smooth.angle += da * (Math.abs(da) < 0.03 ? 0.12 : 0.35);
   }
   tr.face = sample;
   tr.lastSeen = now;
@@ -6476,7 +6512,7 @@ function maybeDetectFace(video) {
   if (!video || !video.videoWidth || !video.videoHeight || video.readyState < 2) return;
   const tr = faceTrackerFor(video);
   const now = performance.now();
-  if (tr.busy || now - tr.lastTry < 110) return;
+  if (tr.busy || now - tr.lastTry < 90) return;
   tr.lastTry = now;
   const vw = video.videoWidth, vh = video.videoHeight;
   if (!tr.detectorTried) {
@@ -6487,31 +6523,10 @@ function maybeDetectFace(video) {
       }
     } catch { tr.detector = null; }
   }
-  if (tr.detector) {
-    tr.busy = true;
-    tr.detector.detect(video).then((faces) => {
-      tr.busy = false;
-      const f = faces && faces[0];
-      if (!f || !f.boundingBox) return;
-      const bb = f.boundingBox;
-      let angle = 0;
-      const eyes = (f.landmarks || []).filter((l) => l.type === 'eye');
-      if (eyes.length >= 2 && eyes[0].locations && eyes[1].locations) {
-        const [a, b] = [eyes[0].locations[0], eyes[1].locations[0]];
-        if (a && b) angle = clampNum(Math.atan2(b.y - a.y, b.x - a.x), -0.6, 0.6);
-        if (angle > Math.PI / 2) angle -= Math.PI;
-        if (angle < -Math.PI / 2) angle += Math.PI;
-      }
-      acceptFaceSample(tr, {
-        x: bb.x / vw, y: bb.y / vh, w: bb.width / vw, h: bb.height / vh,
-        angle, confidence: 0.95, source: 'nativo',
-      }, performance.now());
-    }).catch(() => { tr.busy = false; tr.detector = null; }); // cai pra pele
-    return;
-  }
+  const detectSkin = () => {
   try {
     if (!tr.canvas) tr.canvas = document.createElement('canvas');
-    const tw = 96, th = Math.max(36, Math.round(96 * vh / vw));
+    const tw = 128, th = Math.max(48, Math.round(128 * vh / vw));
     if (tr.canvas.width !== tw || tr.canvas.height !== th) {
       tr.canvas.width = tw; tr.canvas.height = th;
     }
@@ -6521,8 +6536,35 @@ function maybeDetectFace(video) {
     const prev = tr.smooth
       ? { x: tr.smooth.cx - tr.smooth.w / 2, y: tr.smooth.cy - tr.smooth.h / 2, w: tr.smooth.w, h: tr.smooth.h }
       : null;
-    acceptFaceSample(tr, skinFaceFromPixels(img.data, tw, th, prev), now);
+    acceptFaceSample(tr, skinFaceFromPixels(img.data, tw, th, prev), performance.now());
   } catch { /* vídeo protegido/sem pixels: fallback central */ }
+  };
+  if (tr.detector) {
+    tr.busy = true;
+    tr.detector.detect(video).then((faces) => {
+      tr.busy = false;
+      const f = faces && faces[0];
+      if (!f || !f.boundingBox) { detectSkin(); return; } // sem piscar
+      const bb = f.boundingBox;
+      let angle = 0;
+      const eyes = (f.landmarks || []).filter((l) => l.type === 'eye');
+      if (eyes.length >= 2 && eyes[0].locations && eyes[1].locations) {
+        const [a, b] = [eyes[0].locations[0], eyes[1].locations[0]];
+        if (a && b) {
+          angle = Math.atan2(b.y - a.y, b.x - a.x);
+          if (angle > Math.PI / 2) angle -= Math.PI;
+          if (angle < -Math.PI / 2) angle += Math.PI;
+          angle = clampNum(angle, -0.6, 0.6);
+        }
+      }
+      acceptFaceSample(tr, {
+        x: bb.x / vw, y: bb.y / vh, w: bb.width / vw, h: bb.height / vh,
+        angle, confidence: 0.95, source: 'nativo',
+      }, performance.now());
+    }).catch(() => { tr.busy = false; tr.detector = null; detectSkin(); });
+    return;
+  }
+  detectSkin();
 }
 // Rosto atual já convertido pra coordenadas do canvas de desenho
 // (respeita o corte do object-fit: cover e o espelho da frontal).
@@ -6533,13 +6575,13 @@ function currentFaceGeometry(video, cw, ch, mirrored) {
   if (!tr || !tr.smooth) return null;
   const now = performance.now();
   const age = now - tr.lastSeen;
-  if (age > 1400) return null;
+  if (age > 3200) return null;
   const vw = video.videoWidth || cw, vh = video.videoHeight || ch;
   const scale = Math.max(cw / vw, ch / vh); // object-fit: cover
   const dw = vw * scale, dh = vh * scale;
   const ox = (cw - dw) / 2, oy = (ch - dh) / 2;
   // Projeta o movimento por até 120ms pra não "arrastar" atrás.
-  const ahead = Math.min(age, 120);
+  const ahead = Math.min(age, 70);
   let cx = ox + (tr.smooth.cx + tr.vel.x * ahead) * dw;
   const cy = oy + (tr.smooth.cy + tr.vel.y * ahead) * dh;
   let angle = tr.smooth.angle;
@@ -6550,8 +6592,8 @@ function currentFaceGeometry(video, cw, ch, mirrored) {
     h: Math.max(30, tr.smooth.h * dh),
     angle, confidence: tr.face ? tr.face.confidence : 0.5, fallback: false,
   };
-  if (age > 800) { // perdeu o rosto: desliza de volta pro centro
-    const k = Math.min(1, (age - 800) / 600);
+  if (age > 1800) { // perdeu de vez: só então desliza pro centro
+    const k = Math.min(1, (age - 1800) / 1400);
     const d = defaultFaceGeometry(cw, ch);
     geo.cx += (d.cx - geo.cx) * k;
     geo.cy += (d.cy - geo.cy) * k;
@@ -6585,7 +6627,7 @@ function faceGeometryForImage(img, w, h) {
   if (!norm) return null;
   return {
     cx: (norm.x + norm.w / 2) * w, cy: (norm.y + norm.h / 2) * h,
-    w: norm.w * w, h: norm.h * h, angle: 0,
+    w: norm.w * w, h: norm.h * h, angle: norm.angle || 0,
     confidence: norm.confidence, fallback: false,
   };
 }
@@ -6783,7 +6825,7 @@ function drawPhotoEffect(ctx, w, h, effectId, opts = {}) {
       ctx.strokeStyle = 'rgba(255,255,255,.9)';
       roundRectPath(ctx, u * 0.068, u * 0.068, w - u * 0.136, h - u * 0.136, u * 0.04);
       ctx.stroke();
-      const cx = face.cx, cy = face.cy - face.h * 0.62 + Math.sin(t * 2) * u * 0.006, s = face.w * 0.15;
+      const cx = face.cx, cy = face.cy - face.h * 0.62, s = face.w * 0.15;
       ctx.save(); ctx.translate(cx, cy); ctx.rotate(face.angle); ctx.translate(-cx, -cy);
       ctx.fillStyle = grad;
       ctx.strokeStyle = gold ? '#7a4d00' : '#0288d1';
@@ -6842,7 +6884,7 @@ function drawPhotoEffect(ctx, w, h, effectId, opts = {}) {
     } else if (effectId === 'arco-iris') {
       const bands = ['#ff1744', '#ff9100', '#ffea00', '#00c853', '#00b0ff', '#7c4dff'];
       // Arco sobre a cabeça, acompanhando o rosto (wilton, 2026-12-11).
-      const cx = face.cx, cy = face.cy - face.h * 0.32 + Math.sin(t) * u * 0.008;
+      const cx = face.cx, cy = face.cy - face.h * 0.32;
       const R = face.w * 0.88;
       ctx.save(); ctx.translate(cx, cy); ctx.rotate(face.angle); ctx.translate(-cx, -cy);
       ctx.lineCap = 'round';
@@ -7027,7 +7069,7 @@ function drawPhotoEffect(ctx, w, h, effectId, opts = {}) {
       ctx.shadowColor = 'rgba(255,213,79,.95)';
       ctx.shadowBlur = u * 0.03;
       ctx.beginPath();
-      ctx.ellipse(face.cx, face.cy - face.h * 0.66 + Math.sin(t * 2) * u * 0.008,
+      ctx.ellipse(face.cx, face.cy - face.h * 0.66,
         face.w * 0.23, face.w * 0.066, -0.06, 0, Math.PI * 2);
       ctx.stroke();
       ctx.shadowBlur = 0;
@@ -7050,7 +7092,7 @@ function drawPhotoEffect(ctx, w, h, effectId, opts = {}) {
       for (let i = 0; i <= 14; i++) {
         const a = Math.PI * (1.06 + (0.88 * i) / 14);
         const x = cx + Math.cos(a) * rx;
-        const y = cy + Math.sin(a) * ry + Math.sin(t * 1.6 + i * 1.4) * u * 0.006;
+        const y = cy + Math.sin(a) * ry;
         ctx.save(); // folhinha atras da flor
         ctx.translate(x, y);
         ctx.rotate(a + Math.PI / 2);
@@ -7211,8 +7253,8 @@ function drawPhotoEffect(ctx, w, h, effectId, opts = {}) {
         // Gorro GRUDADO na cabeça (wilton, 2026-12-11): barra na
         // testa, tamanho proporcional ao rosto, acompanha inclinação.
         const s = face.w * 0.56;
-        const cx = face.cx, cy = face.cy - face.h * 0.5 - s * 0.18 + Math.sin(t * 2) * u * 0.006;
-        ctx.save(); ctx.translate(cx, cy); ctx.rotate(face.angle - 0.16 + Math.sin(t * 1.6) * 0.02);
+        const cx = face.cx, cy = face.cy - face.h * 0.44 - s * 0.18;
+        ctx.save(); ctx.translate(cx, cy); ctx.rotate(face.angle - 0.16);
         const g = ctx.createLinearGradient(-s, -s, s, s * 0.4);
         g.addColorStop(0, '#ef5350'); g.addColorStop(0.55, '#c62828'); g.addColorStop(1, '#8e1414');
         ctx.fillStyle = g; ctx.strokeStyle = 'rgba(120,10,10,.85)';
@@ -7416,7 +7458,11 @@ function drawPhotoEffect(ctx, w, h, effectId, opts = {}) {
         [[0.09, 0.09], [0.91, 0.09], [0.09, 0.91], [0.91, 0.91]].forEach(([fx, fy], i) => {
           gem(w * fx, h * fy + Math.sin(t * 2 + i * 1.8) * u * 0.008, u * 0.055, '#0288d1', '#b3e5fc');
         });
-        gem(w / 2, u * 0.1 + Math.sin(t * 2) * u * 0.007, u * 0.075, '#0277bd', '#e1f5fe');
+        ctx.save();
+        ctx.translate(face.cx, face.cy - face.h * 0.62);
+        ctx.rotate(face.angle);
+        gem(0, 0, face.w * 0.16, '#0277bd', '#e1f5fe');
+        ctx.restore();
         sparkles(20, '#e1f5fe');
       } else if (effectId === 'premium-fogo-realista') {
         const vig = ctx.createRadialGradient(w / 2, h * 0.42, u * 0.25, w / 2, h * 0.6, Math.max(w, h) * 0.78);
@@ -7533,7 +7579,7 @@ function drawPhotoEffect(ctx, w, h, effectId, opts = {}) {
         ctx.fillStyle = vig; ctx.fillRect(0, 0, w, h);
         // Faixa grudada na testa, largura do rosto, pontas voando.
         const fw2 = face.w;
-        ctx.save(); ctx.translate(face.cx, face.cy - face.h * 0.34 + Math.sin(t * 1.8) * u * 0.006);
+        ctx.save(); ctx.translate(face.cx, face.cy - face.h * 0.34);
         ctx.rotate(face.angle - 0.03);
         ctx.fillStyle = '#c62828';
         roundRectPath(ctx, -fw2 * 0.58, -fw2 * 0.08, fw2 * 1.16, fw2 * 0.16, fw2 * 0.05); ctx.fill();
@@ -7571,7 +7617,7 @@ function drawPhotoEffect(ctx, w, h, effectId, opts = {}) {
       } else if (effectId === 'premium-coroa-ouro') {
         frame('#8a5a00', '#ffe082', 'rgba(255,200,0,.85)', 0.02);
         ctx.save(); ctx.translate(face.cx, face.cy - face.h * 0.58); ctx.rotate(face.angle);
-        crown(0, Math.sin(t * 2) * u * 0.01, face.w * 0.3);
+        crown(0, 0, face.w * 0.3);
         ctx.restore();
         sparkles(20, '#ffe082');
       } else if (effectId === 'premium-neon-cyber') {
@@ -7642,7 +7688,7 @@ function drawPhotoEffect(ctx, w, h, effectId, opts = {}) {
         roundRectPath(ctx, u * 0.066, u * 0.066, w - u * 0.132, h - u * 0.132, u * 0.04);
         ctx.stroke();
         // losango + circulo azul estrelado no topo (cores do Brasil, desenho nosso)
-        const cx = face.cx, cy = face.cy - face.h * 0.64 + Math.sin(t * 2) * u * 0.007, s = face.w * 0.23;
+        const cx = face.cx, cy = face.cy - face.h * 0.64, s = face.w * 0.23;
         ctx.save(); ctx.translate(cx, cy); ctx.rotate(face.angle); ctx.translate(-cx, -cy);
         ctx.fillStyle = '#ffea00'; ctx.strokeStyle = '#c8a900';
         ctx.lineWidth = Math.max(1.4, u * 0.006);
@@ -7846,7 +7892,7 @@ function drawPhotoEffect(ctx, w, h, effectId, opts = {}) {
 // detectado, face é o fallback central e o desenho é o de sempre.
 function drawAnimalEffect(ctx, w, h, kind, _u, t, rnd, face) {
   const u = face.w / 0.62; // unidade antiga, agora nasce do rosto
-  const bob = Math.sin(t * 2) * face.h * 0.012;
+  const bob = 0; // firme no rosto, sem balançar solto
   const cx = face.cx;
   const earY = face.cy - face.h * 0.47 + bob;
   const earX = face.w * 0.5;
@@ -8002,7 +8048,7 @@ function drawAnimalEffect(ctx, w, h, kind, _u, t, rnd, face) {
 // detectado, face é o fallback central e o desenho segue elegante.
 function drawFaceFolderEffect(ctx, w, h, effectId, u, t, rnd, face) {
   const fw = face.w, fh = face.h, cx = face.cx, cy = face.cy;
-  const bob = Math.sin(t * 2) * fh * 0.012;
+  const bob = 0; // firme no rosto, sem balançar solto
   const eyeY = cy - fh * 0.07 + bob;
   const eyeX = fw * 0.27;
   const mouthY = cy + fh * 0.34 + bob;
@@ -8115,7 +8161,7 @@ function drawFaceFolderEffect(ctx, w, h, effectId, u, t, rnd, face) {
     drawWing(ctx, cx - fw * 0.36, cy + fh * 0.04 + bob, fw * 1.12, -1, flap, palettes[effectId]);
     drawWing(ctx, cx + fw * 0.36, cy + fh * 0.04 + bob, fw * 1.12, 1, flap, palettes[effectId]);
     // Auréola flutuando sobre a cabeça, acompanhando o rosto.
-    const haloY = topY - fh * 0.17 + Math.sin(t * 2) * fh * 0.018;
+    const haloY = topY - fh * 0.17;
     const haloColor = effectId === 'rosto-anjo-celeste' ? '#bae6fd' : '#ffd54f';
     ctx.save();
     ctx.strokeStyle = haloColor;
@@ -8161,7 +8207,7 @@ function drawFaceFolderEffect(ctx, w, h, effectId, u, t, rnd, face) {
     }
     const hatY = topY + fh * 0.06;
     ctx.save();
-    ctx.translate(cx, hatY); ctx.rotate(-0.13 + Math.sin(t * 1.7) * 0.018);
+    ctx.translate(cx, hatY); ctx.rotate(-0.13);
     const g = ctx.createLinearGradient(-fw * 0.6, -fh * 0.8, fw * 0.6, fh * 0.1);
     g.addColorStop(0, '#6a1b9a'); g.addColorStop(0.55, '#311b92'); g.addColorStop(1, '#12002e');
     ctx.fillStyle = g;
@@ -8188,7 +8234,7 @@ function drawFaceFolderEffect(ctx, w, h, effectId, u, t, rnd, face) {
     ctx.ellipse(0, 0, fw * 0.82, fh * 0.13, 0, 0, Math.PI * 2);
     ctx.fill(); ctx.stroke();
     ctx.restore();
-    drawStar5(ctx, cx + fw * 0.58, topY - fh * 0.34 + Math.sin(t * 2.4) * fh * 0.02,
+    drawStar5(ctx, cx + fw * 0.58, topY - fh * 0.34,
       fw * 0.09, '#ffd54f', 0.95, t * 0.15);
     eyeGlow('rgba(186,104,255,.9)');
   } else if (effectId === 'rosto-caveira') {
