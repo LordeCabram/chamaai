@@ -568,8 +568,7 @@ const CALL_EFFECTS = [
   { id: 'rosto-anjo', label: 'Anjo Angelical', short: 'Anjo', icon: '👼', draw: 'rosto-anjo', group: 'face-folder', folder: 'anjo-angelical', folderLabel: '👼 Pasta Anjo Angelical', folderPrice: 'R$ 14,99' },
   { id: 'rosto-anjo-dourado', label: 'Anjo Dourado', short: 'Anjo ouro', icon: '🌟', draw: 'rosto-anjo-dourado', group: 'face-folder', folder: 'anjo-angelical', folderLabel: '👼 Pasta Anjo Angelical', folderPrice: 'R$ 14,99' },
   { id: 'rosto-anjo-celeste', label: 'Anjo Celeste', short: 'Celeste', icon: '☁️', draw: 'rosto-anjo-celeste', group: 'face-folder', folder: 'anjo-angelical', folderLabel: '👼 Pasta Anjo Angelical', folderPrice: 'R$ 14,99' },
-  { id: 'rosto-caveira', label: 'Caveira', short: 'Caveira', icon: '💀', draw: 'rosto-caveira', group: 'face-folder', folder: 'halloween-rosto', folderLabel: '🎃 Pasta Halloween de Rosto', folderPrice: 'R$ 9,99' },
-  { id: 'rosto-vampiro', label: 'Vampiro', short: 'Vampiro', icon: '🧛', draw: 'rosto-vampiro', group: 'face-folder', folder: 'halloween-rosto', folderLabel: '🎃 Pasta Halloween de Rosto', folderPrice: 'R$ 9,99' },
+  { id: 'rosto-caveira', label: 'Caveira', short: 'Caveira', icon: '💀', draw: 'rosto-caveira', group: 'face-folder', folder: 'halloween-rosto', folderLabel: '🎃 Pasta Halloween de Rosto', folderPrice: 'R$ 4,99' },
 ];
 function callEffectById(id) { return CALL_EFFECTS.find((e) => e.id === id) || null; }
 // Progresso/missão de cada bicho vem do servidor (state.me.animalEffects,
@@ -5975,16 +5974,15 @@ const PHOTO_EFFECTS = [
   // no rosto na videochamada, na câmera e na foto publicada. Desenho
   // vende em PASTA (regra dele), preço maior que os premium soltos:
   // Anjo Angelical R$ 14,99 (3 efeitos) e Halloween de Rosto
-  // R$ 9,99 (2 efeitos: caveira e vampiro — bruxa, lobo e gato
-  // preto removidos em 2026-12-11, wilton achou horríveis). price
+  // R$ 4,99 (só a caveira — vampiro, bruxa, lobo e gato preto
+  // removidos em 2026-12-11 a pedido do wilton). price
   // = valor de referência de cada um
   // (pra conta do desconto da pasta); NÃO vende solto na Loja.
   // wilton/Ana/VIPs: tudo liberado. Desenho original nosso.
   { id: 'rosto-anjo', label: 'Anjo Angelical', short: 'Anjo', icon: '👼', premium: true, price: 'R$ 7,99', faceFolder: 'anjo-angelical', folderLabel: '👼 Pasta Anjo Angelical', folderPrice: 'R$ 14,99' },
   { id: 'rosto-anjo-dourado', label: 'Anjo Dourado', short: 'Anjo ouro', icon: '🌟', premium: true, price: 'R$ 7,99', faceFolder: 'anjo-angelical', folderLabel: '👼 Pasta Anjo Angelical', folderPrice: 'R$ 14,99' },
   { id: 'rosto-anjo-celeste', label: 'Anjo Celeste', short: 'Celeste', icon: '☁️', premium: true, price: 'R$ 7,99', faceFolder: 'anjo-angelical', folderLabel: '👼 Pasta Anjo Angelical', folderPrice: 'R$ 14,99' },
-  { id: 'rosto-caveira', label: 'Caveira', short: 'Caveira', icon: '💀', premium: true, price: 'R$ 7,99', faceFolder: 'halloween-rosto', folderLabel: '🎃 Pasta Halloween de Rosto', folderPrice: 'R$ 9,99' },
-  { id: 'rosto-vampiro', label: 'Vampiro', short: 'Vampiro', icon: '🧛', premium: true, price: 'R$ 7,99', faceFolder: 'halloween-rosto', folderLabel: '🎃 Pasta Halloween de Rosto', folderPrice: 'R$ 9,99' },
+  { id: 'rosto-caveira', label: 'Caveira', short: 'Caveira', icon: '💀', premium: true, price: 'R$ 7,99', faceFolder: 'halloween-rosto', folderLabel: '🎃 Pasta Halloween de Rosto', folderPrice: 'R$ 4,99' },
   // Efeitos SAZONAIS (wilton, 2026-12-10): mesmo pique das figurinhas
   // sazonais, gratis so nos dias do evento, sem misturar as janelas:
   // Natal 24-28 dez; Ano Novo 31 dez-2 jan. Fora da janela, cadeado
@@ -6080,7 +6078,6 @@ const PHOTO_EFFECT_BASE = {
   'rosto-anjo-dourado': 'sepia(0.24) saturate(1.35) brightness(1.1)',
   'rosto-anjo-celeste': 'saturate(1.08) brightness(1.13) hue-rotate(6deg)',
   'rosto-caveira': 'saturate(0.72) contrast(1.22) brightness(1.02)',
-  'rosto-vampiro': 'saturate(1.22) contrast(1.2) brightness(0.94)',
 };
 function photoBaseFilter(filter, effectId) {
   const parts = [];
@@ -6289,7 +6286,7 @@ const FACE_EFFECT_IDS = new Set([
   'premium-diamante-azul',
   // Pastas pagas de rosto (wilton, 2026-12-11): anjo + Halloween.
   'rosto-anjo', 'rosto-anjo-dourado', 'rosto-anjo-celeste',
-  'rosto-caveira', 'rosto-vampiro',
+  'rosto-caveira',
 ]);
 function isFaceEffect(effectId) {
   return !!effectId && (FACE_EFFECT_IDS.has(effectId) || effectId.startsWith('animal-'));
@@ -7962,8 +7959,8 @@ function drawAnimalEffect(ctx, w, h, kind, _u, t, rnd, face) {
   }
 }
 // Pastas pagas de ROSTO 👼🎃 (wilton, 2026-12-11): anjo angelical
-// (auréola + asas nas costas + brilho) e Halloween (caveira e
-// vampiro; bruxa/lobo/gato preto removidos em 2026-12-11),
+// (auréola + asas nas costas + brilho) e Halloween (só caveira;
+// vampiro/bruxa/lobo/gato preto removidos em 2026-12-11),
 // tudo desenho original nosso, grudado
 // no rosto — posição, tamanho proporcional e inclinação acompanham
 // a cabeça na videochamada, na câmera e na foto. Sem rosto
@@ -8033,16 +8030,6 @@ function drawFaceFolderEffect(ctx, w, h, effectId, u, t, rnd, face) {
       ctx.lineTo(x + s * 0.42 * flip, y + s * 0.28);
       ctx.closePath(); ctx.fill();
     }
-  };
-  const fang = (x, y, s, flip = 1) => {
-    ctx.fillStyle = '#ffffff';
-    ctx.strokeStyle = 'rgba(120,120,120,.55)';
-    ctx.lineWidth = Math.max(1, u * 0.004);
-    ctx.beginPath();
-    ctx.moveTo(x - s * 0.42, y);
-    ctx.quadraticCurveTo(x + flip * s * 0.12, y + s * 0.72, x + flip * s * 0.3, y + s);
-    ctx.quadraticCurveTo(x + s * 0.34, y + s * 0.42, x + s * 0.44, y);
-    ctx.closePath(); ctx.fill(); ctx.stroke();
   };
   const eyeGlow = (color, r = 0.052) => {
     for (const side of [-1, 1]) {
@@ -8172,48 +8159,6 @@ function drawFaceFolderEffect(ctx, w, h, effectId, u, t, rnd, face) {
     ctx.lineTo(cx - fw * 0.26, cy + fh * 0.16 + bob);
     ctx.stroke();
     eyeGlow('rgba(255,82,82,.85)', 0.075);
-  } else if (effectId === 'rosto-vampiro') {
-    // Gola de capa nos ombros, cabelo penteado, presas e olhos vermelhos.
-    ctx.fillStyle = '#160a24';
-    for (const side of [-1, 1]) {
-      ctx.beginPath();
-      ctx.moveTo(cx + side * fw * 0.18, cy + fh * 0.52 + bob);
-      ctx.lineTo(cx + side * fw * 0.92, cy + fh * 0.18 + bob);
-      ctx.lineTo(cx + side * fw * 0.78, cy + fh * 0.86 + bob);
-      ctx.lineTo(cx + side * fw * 0.3, cy + fh * 0.78 + bob);
-      ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#7f1d2d'; // forro vermelho da gola
-      ctx.beginPath();
-      ctx.moveTo(cx + side * fw * 0.24, cy + fh * 0.54 + bob);
-      ctx.lineTo(cx + side * fw * 0.8, cy + fh * 0.28 + bob);
-      ctx.lineTo(cx + side * fw * 0.7, cy + fh * 0.78 + bob);
-      ctx.lineTo(cx + side * fw * 0.34, cy + fh * 0.72 + bob);
-      ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#160a24';
-    }
-    ctx.fillStyle = '#111827'; // cabelo com bico de viúva
-    ctx.beginPath();
-    ctx.ellipse(cx, topY + fh * 0.1, fw * 0.54, fh * 0.3, 0, Math.PI, Math.PI * 2);
-    ctx.quadraticCurveTo(cx + fw * 0.3, topY + fh * 0.16, cx, topY + fh * 0.3);
-    ctx.quadraticCurveTo(cx - fw * 0.3, topY + fh * 0.16, cx - fw * 0.54, topY + fh * 0.1);
-    ctx.closePath(); ctx.fill();
-    eyeGlow('rgba(255,45,45,.95)');
-    fang(cx - fw * 0.17, mouthY - fh * 0.01, fh * 0.17, -1);
-    fang(cx + fw * 0.17, mouthY - fh * 0.01, fh * 0.17, 1);
-    ctx.fillStyle = '#c62828'; // gotinha de sangue (desenho)
-    ctx.beginPath();
-    ctx.moveTo(cx + fw * 0.2, mouthY + fh * 0.14);
-    ctx.quadraticCurveTo(cx + fw * 0.26, mouthY + fh * 0.24, cx + fw * 0.2, mouthY + fh * 0.27);
-    ctx.quadraticCurveTo(cx + fw * 0.14, mouthY + fh * 0.24, cx + fw * 0.2, mouthY + fh * 0.14);
-    ctx.fill();
-    ctx.fillStyle = '#ffd54f'; // medalhão
-    ctx.beginPath();
-    ctx.arc(cx, cy + fh * 0.68 + bob, fw * 0.075, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#7f1d2d';
-    ctx.beginPath();
-    ctx.arc(cx, cy + fh * 0.68 + bob, fw * 0.04, 0, Math.PI * 2);
-    ctx.fill();
   }
   ctx.restore();
   for (let i = 0; i < 12; i++) {

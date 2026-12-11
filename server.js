@@ -658,7 +658,6 @@ const CALL_EFFECTS = [
   { id: 'rosto-anjo-dourado', kind: 'face-folder', folder: 'anjo-angelical' },
   { id: 'rosto-anjo-celeste', kind: 'face-folder', folder: 'anjo-angelical' },
   { id: 'rosto-caveira', kind: 'face-folder', folder: 'halloween-rosto' },
-  { id: 'rosto-vampiro', kind: 'face-folder', folder: 'halloween-rosto' },
 ];
 const lastCallEffectAt = new Map(); // userId -> timestamp (anti-spam leve)
 function callEffectById(id) {
@@ -826,16 +825,15 @@ const PHOTO_EFFECTS = [
   // Pastas pagas de ROSTO 👼🎃 (wilton, 2026-12-11): grudados no
   // rosto na videochamada, câmera e foto. Desenho vende em PASTA
   // (regra dele), preço maior: Anjo Angelical R$ 14,99 (3 efeitos)
-  // e Halloween de Rosto R$ 9,99 (2: caveira e vampiro — bruxa,
-  // lobo e gato preto removidos em 2026-12-11, wilton achou
-  // horríveis). price = referência de cada
+  // e Halloween de Rosto R$ 4,99 (só a caveira — vampiro, bruxa,
+  // lobo e gato preto removidos em 2026-12-11 a pedido do wilton).
+  // price = referência de cada
   // um pra conta do desconto; NÃO vende solto (shopCatalog pula
   // faceFolder). wilton/Ana/VIPs: tudo liberado, sempre.
   { id: 'rosto-anjo', label: 'Anjo Angelical', premium: true, price: 'R$ 7,99', faceFolder: 'anjo-angelical' },
   { id: 'rosto-anjo-dourado', label: 'Anjo Dourado', premium: true, price: 'R$ 7,99', faceFolder: 'anjo-angelical' },
   { id: 'rosto-anjo-celeste', label: 'Anjo Celeste', premium: true, price: 'R$ 7,99', faceFolder: 'anjo-angelical' },
   { id: 'rosto-caveira', label: 'Caveira', premium: true, price: 'R$ 7,99', faceFolder: 'halloween-rosto' },
-  { id: 'rosto-vampiro', label: 'Vampiro', premium: true, price: 'R$ 7,99', faceFolder: 'halloween-rosto' },
   // Efeitos SAZONAIS de camera/foto (wilton, 2026-12-10): mesmo pique
   // das figurinhas sazonais, gratis so nos dias do evento, sem misturar
   // as janelas: Natal 24 a 28 de dezembro; Ano Novo 31 de dezembro a
@@ -1354,8 +1352,8 @@ const SHOP_PACKS = [
     priceCents: 1499,
     items: ['efeito:rosto-anjo', 'efeito:rosto-anjo-dourado', 'efeito:rosto-anjo-celeste'] },
   { id: 'halloween-rosto', label: '🎃 Pasta Halloween de Rosto', icon: '🎃',
-    priceCents: 999,
-    items: ['efeito:rosto-caveira', 'efeito:rosto-vampiro'] },
+    priceCents: 499,
+    items: ['efeito:rosto-caveira'] },
 ];
 function priceToCents(price) {
   const m = String(price || '').replace(/\./g, '').match(/(\d+),(\d{2})/);
