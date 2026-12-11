@@ -4342,3 +4342,20 @@ body.conversation-open #tab-conversation #dm-form { flex: none; }
 @media (prefers-reduced-motion: reduce) {
   #contact-profile .contact-profile-card { scroll-behavior: auto; }
 }
+
+/* ===== Ligar normal e vídeo no topo da mensagem 📞🎥 (wilton, 2026-12-11) =====
+   Canto de cima da conversa: 📞 só voz e 🎥 vídeo, redondos no
+   gradiente da opção 2. Grupo mantém o 🎥 em breve honesto. */
+#tab-conversation.chat-room .dm-head .dm-call-btn {
+  flex: none; width: 42px; height: 42px; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--gr-grad); border: none; box-shadow: none;
+  font-size: 19px; line-height: 1; padding: 0; cursor: pointer;
+}
+#tab-conversation.chat-room .dm-head .dm-call-btn.hidden { display: none !important; }
+#tab-conversation.chat-room .dm-head .dm-call-btn:disabled {
+  opacity: .38; cursor: not-allowed; filter: grayscale(.5);
+}
+#tab-conversation.chat-room .dm-head .dm-call-btn:active:not(:disabled) {
+  transform: scale(.94);
+}

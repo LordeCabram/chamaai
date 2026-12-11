@@ -30,6 +30,8 @@ const state = {
   callEffectRaf: 0,          // requestAnimationFrame das camadas
   callEffectStarted: 0,      // início da animação (fase do desenho)
   incomingCallId: null,
+  callKind: 'video', // 'video' | 'voice' (ligar normal, só voz 📞)
+  incomingCallKind: 'video',
   live: {                // Live ChamaAí 🔴 (sem gravar)
     list: [], gifts: [], current: null, role: null, // 'host' | 'viewer'
     stream: null, peers: new Map(), pendingIceViewer: [],
@@ -6084,6 +6086,16 @@ async function markConversationRead(userId) {
 function renderDmHead(contact) {
   if (!contact) return;
   setGroupRoomMode(false); // conversa normal: mesmo design, sem faixa de membros
+  // Canto de cima da mensagem: 📞 ligar normal e 🎥 vídeo (wilton,
+  // 2026-12-11). Offline desabilita com aviso honesto no título.
+  for (const id of ['dm-voice-call', 'dm-video-call']) {
+    const btn = $(id);
+    btn.classList.remove('hidden');
+    btn.disabled = !contact.online;
+    btn.title = contact.online
+      ? (id === 'dm-voice-call' ? 'Ligar normal (só voz)' : 'Chamada de vídeo')
+      : 'Pessoa offline — ligue quando ela entrar';
+  }
   $('dm-group-video').classList.add('hidden');
   $('dm-group-info').classList.add('hidden');
   $('dm-note').textContent = 'Mensagem normal, sem videochamada: se a pessoa estiver offline, ela vê quando entrar. 💬';
@@ -6175,6 +6187,13 @@ $('dm-box').addEventListener('click', (e) => {
 });
 $('dm-flame').addEventListener('click', (e) => {
   if (state.openConversation) giveFlame(state.openConversation.id, e.currentTarget);
+});
+// 📞 telefone = ligação comum (só voz, sem câmera) e 🔥 fogo = vídeo, direto da conversa.
+$('dm-voice-call').addEventListener('click', () => {
+  if (state.openConversation) inviteCall(state.openConversation.id, 'direct', 'voice');
+});
+$('dm-video-call').addEventListener('click', () => {
+  if (state.openConversation) inviteCall(state.openConversation.id, 'direct', 'video');
 });
 $('dm-back').addEventListener('click', () => {
   // Voltar da conversa vai pra tela anterior de verdade (contatos,
@@ -6549,6 +6568,8 @@ function renderGroupHead(g) {
   $('dm-nowplaying').classList.add('hidden');
   $('dm-nowplaying').innerHTML = '';
   $('dm-flame').classList.add('hidden');
+  $('dm-voice-call').classList.add('hidden');
+  $('dm-video-call').classList.add('hidden');
   $('dm-group-video').classList.remove('hidden');
   $('dm-group-info').classList.remove('hidden');
   $('dm-note').textContent = 'Grupo 👥: quem está offline vê as mensagens quando entrar.';
@@ -10600,16 +10621,25 @@ function handleWs(msg) {
     case 'call:ringing':
       setStageText('Chamando… tocando do outro lado 📣');
       break;
-    case 'call:incoming':
+    case 'call:incoming': {
       state.incomingCallId = msg.callId;
-      $('incoming-call-from').textContent = `${msg.from.nickname} quer falar com você por vídeo.`;
+      state.incomingCallKind = msg.kind === 'voice' ? 'voice' : 'video';
+      const voice = state.incomingCallKind === 'voice';
+      $('incoming-call-title').textContent = voice ? 'Ligação recebida 📞' : 'Chamada de vídeo recebida 🎥';
+      $('incoming-call-from').textContent = voice
+        ? `${msg.from.nickname} quer falar com você por voz (ligação normal, sem câmera).`
+        : `${msg.from.nickname} quer falar com você por vídeo.`;
       $('incoming-call').classList.remove('hidden');
       navPushSnapshot();
       sounds.ring();
       // Urgente: fica na tela até tocar/recusar, fora do app.
-      notifyIfBackground('ChamaAí 📣', `📹 ${msg.from.nickname} está te chamando por vídeo!`,
+      notifyIfBackground('ChamaAí 📣', voice
+        ? `📞 ${msg.from.nickname} está te ligando (só voz)!`
+        : `📹 ${msg.from.nickname} está te chamando por vídeo!`,
         { tag: 'chamaai-chamada', urgent: true, data: { kind: 'call' } });
-      showFlameAlert(`📹 ${msg.from.nickname} está te chamando!`, { kind: 'call' });
+      showFlameAlert(`${voice ? '📞' : '📹'} ${msg.from.nickname} está te chamando!`, { kind: 'call' });
+      break;
+    }
       break;
     case 'call:cancelled':
       $('incoming-call').classList.add('hidden');
@@ -10627,7 +10657,7 @@ function handleWs(msg) {
       break;
     case 'call:matched':
       clearRingTimer();
-      startPeer(msg.partner, msg.initiator);
+      startPeer(msg.partner, msg.initiator, msg.kind);
       break;
     case 'call:ended': {
       const wasSearchingNext = state.searching && msg.reason === 'next';
@@ -11409,24 +11439,29 @@ window.addEventListener('beforeunload', () => {
 // (ou na prévia enquanto toca para um contato). Ao encerrar por qualquer
 // motivo, TODAS as tracks locais são paradas com track.stop(), para o
 // aparelho liberar o microfone para outros apps (ex.: WhatsApp).
-function mediaErrorMessage(ex) {
+function mediaErrorMessage(ex, kind) {
   const name = ex && ex.name;
+  const what = kind === 'voice' ? 'Microfone' : 'Câmera/microfone';
+  const whatLow = kind === 'voice' ? 'microfone' : 'câmera/microfone';
   if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
-    return 'Câmera/microfone bloqueados. Toque no cadeado do navegador, permita câmera e microfone para este site e tente de novo.';
+    return `${what} bloqueado. Toque no cadeado do navegador, permita ${whatLow} para este site e tente de novo.`;
   }
   if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
-    return 'Não encontrei câmera ou microfone neste aparelho.';
+    return kind === 'voice' ? 'Não encontrei microfone neste aparelho.'
+      : 'Não encontrei câmera ou microfone neste aparelho.';
   }
   if (name === 'NotReadableError' || name === 'TrackStartError') {
-    return 'A câmera ou o microfone já está em uso por outro aplicativo. Feche o outro app e tente de novo.';
+    return kind === 'voice'
+      ? 'O microfone já está em uso por outro aplicativo. Feche o outro app e tente de novo.'
+      : 'A câmera ou o microfone já está em uso por outro aplicativo. Feche o outro app e tente de novo.';
   }
   if (name === 'OverconstrainedError' || name === 'ConstraintNotSatisfiedError') {
     return 'A câmera deste aparelho não aceitou a configuração pedida. Tente de novo.';
   }
   if (name === 'SecurityError' || !window.isSecureContext) {
-    return 'Câmera/microfone só funcionam em conexão segura (HTTPS). Abra o ChamaAí pelo link oficial.';
+    return `${what} só funciona em conexão segura (HTTPS). Abra o ChamaAí pelo link oficial.`;
   }
-  return 'Não consegui abrir câmera/microfone. Verifique a permissão do navegador e tente de novo.';
+  return `Não consegui abrir ${whatLow}. Verifique a permissão do navegador e tente de novo.`;
 }
 function stopLocalStream() {
   if (state.localStream) {
@@ -11440,30 +11475,40 @@ function stopLocalStream() {
   if (local) { local.srcObject = null; local.classList.add('hidden'); }
   updateToggleButtons();
 }
-async function ensureLocalStream() {
+async function ensureLocalStream(kind) {
+  // Ligar normal 📞: SÓ microfone — a câmera nem abre. Vídeo 🎥:
+  // câmera + microfone, como sempre.
+  const wantVideo = kind !== 'voice';
   if (state.localStream && state.localStream.getTracks().some((t) => t.readyState === 'live')) {
-    return state.localStream;
+    const hasVideo = state.localStream.getVideoTracks().some((t) => t.readyState === 'live');
+    if (hasVideo === wantVideo) return state.localStream;
+    stopLocalStream(); // trocou voz<->vídeo: solta e abre do jeito certo
   }
   if (state.localStreamPromise) return state.localStreamPromise;
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    throw new Error(mediaErrorMessage({ name: 'SecurityError' }));
+    throw new Error(mediaErrorMessage({ name: 'SecurityError' }, kind));
   }
   state.localStreamPromise = (async () => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: 'user' },
+        video: wantVideo ? { facingMode: 'user' } : false,
         audio: { echoCancellation: true, noiseSuppression: true },
       });
       state.localStream = stream;
       const local = $('local-video');
-      local.srcObject = stream;
-      local.classList.remove('hidden');
-      if (local.play) local.play().catch(() => {});
+      if (wantVideo) {
+        local.srcObject = stream;
+        local.classList.remove('hidden');
+        if (local.play) local.play().catch(() => {});
+      } else {
+        local.srcObject = null;
+        local.classList.add('hidden');
+      }
       updateToggleButtons();
       return stream;
     } catch (ex) {
       state.localStream = null;
-      throw new Error(mediaErrorMessage(ex));
+      throw new Error(mediaErrorMessage(ex, kind));
     } finally {
       state.localStreamPromise = null;
     }
@@ -11502,8 +11547,10 @@ function setCallButtons() {
   $('btn-next').classList.toggle('hidden', !state.inCall);
   $('btn-end').classList.toggle('hidden', !(state.inCall || state.searching));
   $('btn-mute').classList.toggle('hidden', !state.inCall);
-  $('btn-camera').classList.toggle('hidden', !state.inCall);
-  for (const id of ['btn-nudge', 'btn-wink', 'btn-call-effects', 'btn-report', 'btn-block']) $(id).disabled = !state.inCall;
+  // Ligação normal (só voz): sem botão de câmera nem efeitos de vídeo.
+  $('btn-camera').classList.toggle('hidden', !state.inCall || state.callKind === 'voice');
+  for (const id of ['btn-nudge', 'btn-wink', 'btn-report', 'btn-block']) $(id).disabled = !state.inCall;
+  $('btn-call-effects').disabled = !state.inCall || state.callKind === 'voice';
   if (!state.inCall) { state.callEffectsOpen = false; renderCallEffects(); }
   updateToggleButtons();
 }
@@ -11647,24 +11694,28 @@ document.addEventListener('click', (e) => {
   const accept = e.target.closest('[data-call-accept]');
   if (accept) acceptContactFromCall(accept.dataset.callAccept);
 });
-async function startPeer(partner, initiator) {
+async function startPeer(partner, initiator, kind) {
   pauseMusicForCall('🎵 Música pausada para a chamada.');
   const mySeq = state.callSeq;
+  state.callKind = kind === 'voice' ? 'voice' : 'video';
+  const voice = state.callKind === 'voice';
   state.partner = partner;
   state.inCall = true;
   state.searching = false;
   state.remoteConnected = false;
   switchTab('video');
   $('partner-bar').classList.remove('hidden');
-  $('partner-name').textContent = '🎥 ' + partner.nickname;
+  $('partner-name').textContent = (voice ? '📞 ' : '🎥 ') + partner.nickname;
   renderCallPartnerCard();
-  setStageText(`Conectando vídeo com ${partner.nickname}… 📡`);
+  setStageText(voice
+    ? `Conectando ligação de voz com ${partner.nickname}… 📞`
+    : `Conectando vídeo com ${partner.nickname}… 📡`);
   setCallButtons();
   renderCallEffects();
   loadMissions(); // progresso dos efeitos de animal em dia nas bolinhas
   if (state.callEffectMine !== 'none') sendWs({ type: 'call-effect', effect: state.callEffectMine });
   try {
-    const stream = await ensureLocalStream();
+    const stream = await ensureLocalStream(state.callKind);
     if (mySeq !== state.callSeq || !state.inCall) {
       // A chamada acabou enquanto a câmera abria: não segurar a mídia.
       stopLocalStream();
@@ -11679,7 +11730,7 @@ async function startPeer(partner, initiator) {
       remote.srcObject = ev.streams[0];
       if (remote.play) remote.play().catch(() => {});
       state.remoteConnected = true;
-      hideStageText();
+      if (!voice) hideStageText(); // voz: texto da ligação fica na tela
     };
     pc.onicecandidate = (ev) => {
       if (ev.candidate) sendWs({ type: 'signal', data: { kind: 'ice', candidate: ev.candidate } });
@@ -11695,7 +11746,8 @@ async function startPeer(partner, initiator) {
       if (pc.connectionState === 'connected') {
         clearConnectTimers();
         state.remoteConnected = true;
-        hideStageText();
+        if (voice) setStageText(`📞 Ligação de voz com ${partner.nickname} — câmera desligada, só voz.`);
+        else hideStageText();
         addSystemMsg(`Conectado com ${partner.nickname}. Diga oi! 📣`);
         startTimer();
       } else if (pc.connectionState === 'disconnected') {
@@ -11705,20 +11757,26 @@ async function startPeer(partner, initiator) {
           failConnection('A conexão de vídeo caiu. Tente chamar de novo.');
         }, 8000);
       } else if (pc.connectionState === 'failed') {
-        failConnection('Não consegui conectar o vídeo. Verifique a internet dos dois aparelhos e tente de novo.');
+        failConnection(voice
+          ? 'Não consegui conectar a ligação. Verifique a internet dos dois aparelhos e tente de novo.'
+          : 'Não consegui conectar o vídeo. Verifique a internet dos dois aparelhos e tente de novo.');
       }
     };
     pc.oniceconnectionstatechange = () => {
       if (state.pc !== pc) return;
       if (pc.iceConnectionState === 'failed') {
-        failConnection('Não consegui conectar o vídeo. Verifique a internet dos dois aparelhos e tente de novo.');
+        failConnection(voice
+          ? 'Não consegui conectar a ligação. Verifique a internet dos dois aparelhos e tente de novo.'
+          : 'Não consegui conectar o vídeo. Verifique a internet dos dois aparelhos e tente de novo.');
       }
     };
-    // Se o vídeo não conectar, avisar em vez de deixar tela muda/preta.
+    // Se não conectar, avisar em vez de deixar tela muda/preta.
     clearTimeout(state.connectTimer);
     state.connectTimer = setTimeout(() => {
       if (!state.remoteConnected) {
-        failConnection('O vídeo demorou demais para conectar. Verifique câmera, microfone e internet dos dois lados e tente de novo.');
+        failConnection(voice
+          ? 'A ligação demorou demais para conectar. Verifique microfone e internet dos dois lados e tente de novo.'
+          : 'O vídeo demorou demais para conectar. Verifique câmera, microfone e internet dos dois lados e tente de novo.');
       }
     }, 25000);
     // Sinais que chegaram antes do PC existir (oferta/ICE) não se perdem.
@@ -11780,19 +11838,24 @@ function startTimer() {
 }
 function stopTimer() { if (state.timerInt) clearInterval(state.timerInt); state.timerInt = null; }
 
-async function inviteCall(userId, mode) {
+async function inviteCall(userId, mode, kind) {
   if (state.live.current) return toast('Saia da live antes de chamar alguém. 🔴');
+  if (state.inCall || state.searching || state.incomingCallId) {
+    return toast('Você já está numa chamada. Encerre antes de ligar de novo. 📞');
+  }
   pauseMusicForCall('🎵 Música pausada para a chamada.');
+  state.callKind = kind === 'voice' ? 'voice' : 'video';
   const mySeq = state.callSeq;
   try {
-    await ensureLocalStream(); // prévia enquanto toca; liberada se recusar/cancelar
+    // Prévia enquanto toca (voz: só microfone); liberada se recusar/cancelar.
+    await ensureLocalStream(state.callKind);
   } catch (ex) { toast(ex.message); return; }
   if (mySeq !== state.callSeq) { stopLocalStream(); return; }
   switchTab('video');
   state.searching = true;
-  setStageText('Chamando… 📣');
+  setStageText(state.callKind === 'voice' ? 'Ligando… 📞' : 'Chamando por vídeo… 🔥');
   setCallButtons();
-  sendWs({ type: 'call:invite', toUserId: userId, mode });
+  sendWs({ type: 'call:invite', toUserId: userId, mode, kind: state.callKind });
   clearRingTimer();
   state.ringTimer = setTimeout(() => {
     if (state.searching && !state.inCall) {
@@ -11843,11 +11906,12 @@ $('btn-accept').addEventListener('click', async () => {
   closeAppNotification('chamaai-chamada');
   const callId = state.incomingCallId;
   state.incomingCallId = null;
+  state.callKind = state.incomingCallKind === 'voice' ? 'voice' : 'video';
   try {
-    await ensureLocalStream();
+    await ensureLocalStream(state.callKind); // voz: só microfone, sem câmera
   } catch (ex) {
     toast(ex.message);
-    sendWs({ type: 'call:decline', callId }); // sem câmera/mic, não aceita
+    sendWs({ type: 'call:decline', callId }); // sem mic (e câmera no vídeo), não aceita
     stopLocalStream();
     return;
   }

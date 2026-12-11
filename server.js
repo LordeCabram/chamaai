@@ -5426,7 +5426,9 @@ function endPair(uid, reason) {
   sendTo(partnerId, { type: 'call:ended', reason: reason || 'ended' });
   sendTo(uid, { type: 'call:ended', reason: reason || 'ended' });
 }
-function pairUp(a, b, mode) {
+function pairUp(a, b, mode, kind) {
+  // kind: 'voice' = ligar normal (só voz, sem câmera) | 'video'.
+  const callKind = kind === 'voice' ? 'voice' : 'video';
   partnerOf.set(a, b);
   partnerOf.set(b, a);
   rememberCallPartners(a, b);
@@ -5441,8 +5443,8 @@ function pairUp(a, b, mode) {
   }
   // Perfil do parceiro já com a relação (contato/pedido/seguindo)
   // para o cartão da chamada mostrar Adicionar/Seguir certos.
-  sendTo(a, { type: 'call:matched', mode, initiator: true, partner: publicProfile(userById(b), false, a) });
-  sendTo(b, { type: 'call:matched', mode, initiator: false, partner: publicProfile(userById(a), false, b) });
+  sendTo(a, { type: 'call:matched', mode, kind: callKind, initiator: true, partner: publicProfile(userById(b), false, a) });
+  sendTo(b, { type: 'call:matched', mode, kind: callKind, initiator: false, partner: publicProfile(userById(a), false, b) });
 }
 function tryRandomMatch(uid) {
   removeFromRandomQueue(uid);
@@ -5630,8 +5632,10 @@ wss.on('connection', (ws, req) => {
       if (isInLive(other.id)) return send(ws, { type: 'error', message: 'A pessoa está ao vivo agora. 🔴 Assista a live dela!' });
       if (partnerOf.has(other.id)) return send(ws, { type: 'error', message: 'A pessoa está em outra chamada.' });
       const callId = id();
-      pendingCalls.set(callId, { fromId: me.id, toId: other.id, mode: clean(msg.mode, 20) || 'direct' });
-      sendTo(other.id, { type: 'call:incoming', callId, from: publicProfile(me, false, other.id), mode: msg.mode || 'direct' });
+      // Lista fechada: só 'voice' (ligar normal) ou 'video'.
+      const kind = msg.kind === 'voice' ? 'voice' : 'video';
+      pendingCalls.set(callId, { fromId: me.id, toId: other.id, mode: clean(msg.mode, 20) || 'direct', kind });
+      sendTo(other.id, { type: 'call:incoming', callId, from: publicProfile(me, false, other.id), mode: msg.mode || 'direct', kind });
       send(ws, { type: 'call:ringing', callId });
       return;
     }
@@ -5644,7 +5648,7 @@ wss.on('connection', (ws, req) => {
       } else {
         endPair(call.fromId, 'ended');
         endPair(me.id, 'ended');
-        pairUp(call.fromId, me.id, call.mode);
+        pairUp(call.fromId, me.id, call.mode, call.kind);
       }
       return;
     }
