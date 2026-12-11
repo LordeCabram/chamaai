@@ -2852,52 +2852,121 @@ function ownerVipRowHtml(p) {
     </span>
   </li>`;
 }
+// Caixinhas clicáveis da Base (wilton, 2026-12-11): cada balão
+// (contas, online, encaminhados, direto, VIP, ranking) é um botão
+// que leva direto naquela lista, sem descer tudo — com muita gente
+// na base, rolar uma por uma até os VIPs ficaria complicado. Só
+// filtra o que o servidor já mandou pro dono (sem dado pessoal);
+// tocar de novo na mesma caixinha mantém a lista dela.
+let ownerBaseData = null;
+let ownerBaseFilter = 'todos';
+const OWNER_BASE_SECTIONS = {
+  todos: {
+    title: '👥 Perfis que entraram',
+    note: 'Do mais antigo pro mais novo, com quem encaminhou cada conta. Toque na foto ou no nome pra abrir o perfil da pessoa, e em ➕ pra adicionar como contato.',
+    empty: 'Nenhum perfil criado ainda.',
+  },
+  online: {
+    title: '🟢 Online agora',
+    note: 'Quem está no ChamaAí neste momento. Toque na foto ou no nome pra abrir o perfil.',
+    empty: 'Ninguém online agora. ⚪',
+  },
+  convite: {
+    title: '🎁 Encaminhados por convite',
+    note: 'Quem entrou pelo link de convite de alguém, com quem encaminhou cada conta.',
+    empty: 'Ninguém foi encaminhado por convite ainda. Quando o pessoal divulgar pelo link, aparece aqui. 🎁',
+  },
+  direto: {
+    title: '📣 Entraram direto',
+    note: 'Quem criou conta sem link de convite de ninguém.',
+    empty: 'Ninguém entrou direto ainda — todo mundo veio por convite. 🎁',
+  },
+  vip: {
+    title: '👑 Carta VIP — divulgadores',
+    note: 'Quem tem liberação total da conta: os influenciadores que ajudam na divulgação, com acesso de graça a tudo que já tem e ao que for lançado. A coroazinha 👑 VIP aparece na conta deles pra diferenciar dos demais.',
+    empty: 'Ninguém com carta VIP ainda. Quando você mandar liberar tudo pra um divulgador, ele entra nesta lista com a coroazinha. 👑',
+  },
+  ranking: {
+    title: '📣 Ranking de divulgação',
+    note: 'Quem trouxe mais gente pelo link de convite 🎁. Quem divulga mais, ganha mais moral.',
+    empty: 'Ninguém encaminhou ninguém ainda. Quando o pessoal divulgar pelo link de convite, o ranking aparece aqui. 📣',
+  },
+};
+function ownerBaseFilteredList(filter, data) {
+  const profiles = data && Array.isArray(data.profiles) ? data.profiles : [];
+  const vips = data && Array.isArray(data.vips) ? data.vips : profiles.filter((p) => p.vip);
+  const ranking = data && Array.isArray(data.ranking) ? data.ranking : [];
+  if (filter === 'online') return profiles.filter((p) => p.online);
+  if (filter === 'convite') return profiles.filter((p) => p.source === 'convite');
+  if (filter === 'direto') return profiles.filter((p) => p.source !== 'convite');
+  if (filter === 'vip') return vips;
+  if (filter === 'ranking') return ranking;
+  return profiles;
+}
+function ownerBaseStatHtml(filter, value, label) {
+  const active = ownerBaseFilter === filter;
+  return `<button type="button" class="base-stat${active ? ' active' : ''}" data-base-filter="${filter}" aria-pressed="${active}" aria-label="Ver ${esc(label)}"><strong>${value}</strong><span>${esc(label)}</span><span class="base-stat-go">${active ? '▼ vendo' : 'toque pra ver ›'}</span></button>`;
+}
+function renderOwnerBaseList() {
+  const box = $('owner-profiles');
+  const stats = $('base-stats');
+  if (!box || !ownerBaseData) return;
+  const data = ownerBaseData;
+  const profiles = Array.isArray(data.profiles) ? data.profiles : [];
+  const ranking = Array.isArray(data.ranking) ? data.ranking : [];
+  const vips = Array.isArray(data.vips) ? data.vips : profiles.filter((p) => p.vip);
+  const total = data.total ?? profiles.length;
+  const referred = data.referredCount ?? profiles.filter((p) => p.source === 'convite').length;
+  const direct = data.directCount ?? (total - referred);
+  if (stats) {
+    stats.innerHTML = `<div class="base-stats">
+      ${ownerBaseStatHtml('todos', total, total === 1 ? 'conta criada' : 'contas criadas')}
+      ${ownerBaseStatHtml('online', `🟢 ${data.onlineCount || 0}`, 'online agora')}
+      ${ownerBaseStatHtml('convite', `🎁 ${referred}`, 'encaminhados')}
+      ${ownerBaseStatHtml('direto', `📣 ${direct}`, 'entraram direto')}
+      ${ownerBaseStatHtml('vip', `👑 ${data.vipCount ?? vips.length}`, 'carta VIP')}
+      ${ownerBaseStatHtml('ranking', `🏆 ${ranking.length}`, 'divulgadores')}
+    </div>`;
+  }
+  const section = OWNER_BASE_SECTIONS[ownerBaseFilter] || OWNER_BASE_SECTIONS.todos;
+  const title = $('base-section-title');
+  const note = $('base-section-note');
+  if (title) title.textContent = section.title;
+  if (note) note.textContent = section.note;
+  const list = ownerBaseFilteredList(ownerBaseFilter, data);
+  const rowHtml = ownerBaseFilter === 'vip' ? ownerVipRowHtml
+    : ownerBaseFilter === 'ranking' ? ownerRankingRowHtml
+    : ownerProfileRowHtml;
+  box.innerHTML = list.length
+    ? `<ul class="owner-profiles">${list.map(rowHtml).join('')}</ul>`
+    : `<p class="muted">${esc(section.empty)}</p>`;
+}
+function setOwnerBaseFilter(filter) {
+  if (!OWNER_BASE_SECTIONS[filter]) return;
+  ownerBaseFilter = filter;
+  renderOwnerBaseList();
+  // Leva direto na lista escolhida, sem descer tudo na mão.
+  const title = $('base-section-title');
+  if (title && title.scrollIntoView) {
+    const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    title.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+  }
+}
 async function loadOwnerProfiles() {
   const box = $('owner-profiles');
   const stats = $('base-stats');
-  const rankingBox = $('base-ranking');
-  const vipsBox = $('base-vips');
   if (!box || !(state.me && state.me.isOwner)) return;
-  box.innerHTML = '<p class="muted">Carregando perfis… 👑</p>';
-  if (stats) stats.innerHTML = '<p class="muted">Carregando a base… 👑</p>';
-  if (rankingBox) rankingBox.innerHTML = '<p class="muted">Carregando ranking… 📣</p>';
-  if (vipsBox) vipsBox.innerHTML = '<p class="muted">Carregando carta VIP… 👑</p>';
+  if (!ownerBaseData) {
+    box.innerHTML = '<p class="muted">Carregando perfis… 👑</p>';
+    if (stats) stats.innerHTML = '<p class="muted">Carregando a base… 👑</p>';
+  }
   try {
-    const data = await api('/api/owner/profiles');
-    const profiles = Array.isArray(data.profiles) ? data.profiles : [];
-    const ranking = Array.isArray(data.ranking) ? data.ranking : [];
-    const vips = Array.isArray(data.vips) ? data.vips : profiles.filter((p) => p.vip);
-    const total = data.total ?? profiles.length;
-    const referred = data.referredCount ?? profiles.filter((p) => p.source === 'convite').length;
-    const direct = data.directCount ?? (total - referred);
-    if (stats) {
-      stats.innerHTML = `<div class="base-stats">
-        <div class="base-stat"><strong>${total}</strong><span>${total === 1 ? 'conta criada' : 'contas criadas'}</span></div>
-        <div class="base-stat"><strong>🟢 ${data.onlineCount || 0}</strong><span>online agora</span></div>
-        <div class="base-stat"><strong>🎁 ${referred}</strong><span>por convite</span></div>
-        <div class="base-stat"><strong>📣 ${direct}</strong><span>entraram direto</span></div>
-        <div class="base-stat"><strong>👑 ${data.vipCount ?? vips.length}</strong><span>carta VIP</span></div>
-      </div>`;
-    }
-    if (vipsBox) {
-      vipsBox.innerHTML = vips.length
-        ? `<ul class="owner-profiles">${vips.map(ownerVipRowHtml).join('')}</ul>`
-        : '<p class="muted">Ninguém com carta VIP ainda. Quando você mandar liberar tudo pra um divulgador, ele entra nesta lista com a coroazinha. 👑</p>';
-    }
-    if (rankingBox) {
-      rankingBox.innerHTML = ranking.length
-        ? `<ul class="owner-profiles">${ranking.map(ownerRankingRowHtml).join('')}</ul>`
-        : '<p class="muted">Ninguém encaminhou ninguém ainda. Quando o pessoal divulgar pelo link de convite, o ranking aparece aqui. 📣</p>';
-    }
-    box.innerHTML = profiles.length
-      ? `<ul class="owner-profiles">${profiles.map(ownerProfileRowHtml).join('')}</ul>`
-      : '<p class="muted">Nenhum perfil criado ainda.</p>';
+    ownerBaseData = await api('/api/owner/profiles');
+    renderOwnerBaseList(); // mantém a caixinha que o dono estava vendo
   } catch (e) {
     const msg = `<p class="muted">Não deu pra carregar a base agora. ${esc(e && e.message ? e.message : '')}</p>`;
     box.innerHTML = msg;
     if (stats) stats.innerHTML = msg;
-    if (rankingBox) rankingBox.innerHTML = '';
-    if (vipsBox) vipsBox.innerHTML = '';
   }
 }
 // Botão 👑 Base no canto: só aparece pra conta do dono.
@@ -5038,12 +5107,14 @@ document.addEventListener('click', async (e) => {
   const followBtn = e.target.closest('[data-follow]');
   const searchAdd = e.target.closest('[data-search-add]');
   const searchAccept = e.target.closest('[data-search-accept]');
+  const baseFilter = e.target.closest('[data-base-filter]');
   const ownerAdd = e.target.closest('[data-owner-add]');
   const ownerAccept = e.target.closest('[data-owner-accept]');
   try {
     if (followBtn) { await toggleFollow(followBtn.dataset.follow, followBtn); return; }
     if (searchAdd) { await addContactFromSearch(searchAdd.dataset.searchAdd, searchAdd); return; }
     if (searchAccept) { await acceptContactFromSearch(searchAccept.dataset.searchAccept, searchAccept); return; }
+    if (baseFilter) { setOwnerBaseFilter(baseFilter.dataset.baseFilter); return; }
     if (ownerAdd) { await addContactFromBase(ownerAdd.dataset.ownerAdd, ownerAdd); return; }
     if (ownerAccept) { await acceptContactFromBase(ownerAccept.dataset.ownerAccept, ownerAccept); return; }
     if (flame) { await giveFlame(flame.dataset.flame, flame); return; }

@@ -3377,17 +3377,35 @@ button.profile-status-card { cursor: pointer; font: inherit; }
 #btn-base:not(.hidden) + #btn-shop { margin-left: 0; }
 .base-title { font-size: 24px; margin-top: 2px; }
 .base-stats {
-  display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
   margin: 10px 0 4px;
 }
+/* Caixinhas clicáveis da Base (wilton, 2026-12-11): cada balão é
+   botão e leva direto na lista dele (VIP, encaminhados, online…),
+   sem descer tudo. A ativa fica dourada, igual à amostra. */
 .base-stat {
   display: flex; flex-direction: column; align-items: center; gap: 1px;
   padding: 10px 4px; text-align: center;
   border: 1px solid rgba(255,215,0,.35); border-radius: 14px;
   background: rgba(255,215,0,.07);
+  font: inherit; color: inherit; cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.base-stat:active { transform: scale(.96); }
+.base-stat:focus-visible { outline: 2px solid #ffd500; outline-offset: 2px; }
+.base-stat.active {
+  background: linear-gradient(180deg, rgba(255,233,138,.95), rgba(255,213,0,.85));
+  border-color: #d9ae00; color: #4a3800;
+  box-shadow: 0 0 16px rgba(255, 213, 0, .45);
 }
 .base-stat strong { font-size: 20px; color: #ffe98a; }
+.base-stat.active strong { color: #4a3800; }
 .base-stat span { font-size: .78em; color: var(--muted); line-height: 1.15; }
+.base-stat.active span { color: rgba(74,56,0,.85); }
+.base-stat .base-stat-go { font-size: .68em; font-weight: 800; color: #7ef0d4; }
+.base-stat.active .base-stat-go { color: #4a3800; }
+.base-filter-hint { margin: 6px 0 0; }
+#base-section-title { scroll-margin-top: 76px; }
 .owner-source { font-weight: 700; color: #7ef0d4; }
 .owner-vip { border-color: rgba(255,215,0,.55); background: rgba(255,215,0,.09); }
 .owner-rank-pos { flex: 0 0 auto; font-weight: 900; white-space: nowrap; }
