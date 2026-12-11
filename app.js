@@ -4157,6 +4157,16 @@ function missionNoticeToasts(notice) {
     notifyIfBackground('ChamaAí 📣', `🙏 Você ganhou: ${items.join(', ') || 'item novo'}!`,
       { tag: 'chamaai-bencao', data: { kind: 'mission' } });
   }
+  if (notice.postActivity) {
+    const a = notice.postActivity;
+    const onde = a.where === 'status' ? 'seu status' : 'sua postagem';
+    const msg = a.kind === 'like'
+      ? `❤️ ${a.nickname || 'Alguém'} curtiu ${onde}!`
+      : `💬 ${a.nickname || 'Alguém'} comentou em ${onde}: “${a.text || ''}”`;
+    queueToast(msg);
+    sounds.wink();
+    notifyIfBackground('ChamaAí 📣', msg, { tag: 'chamaai-post', data: { kind: 'mission' } });
+  }
   if (notice.shopRejected) {
     queueToast(`🧾 Pedido ${notice.shopRejected.code} recusado. Confira o recibo e envie de novo na Loja.`);
   }
@@ -4394,6 +4404,8 @@ function feedStatusHtml(entry) {
     aria-label="Ver status de ${esc(u.nickname)}">
     <span class="avatar feed-status-avatar ${levelClass(u)}">${avatarHtml(u)}</span>
     <span class="feed-status-name">${esc(entry.mine ? 'Você' : u.nickname)}${vipBadgeHtml(u)}</span>
+    ${(entry.likesCount || entry.commentsCount)
+      ? `<span class="feed-status-counts">❤️ ${entry.likesCount || 0} · 💬 ${entry.commentsCount || 0}</span>` : ''}
   </button>`;
 }
 function feedPollHtml(item) {
@@ -4424,7 +4436,7 @@ function feedItemHtml(item) {
       <span class="avatar mini ${levelClass(c.author)}">${avatarHtml(c.author)}</span>
       <span class="feed-comment-body">${nameHtml(c.author)} ${esc(c.text)}
         <span class="muted">${esc(dmTime(c.createdAt))}</span>
-        ${c.mine ? `<button type="button" class="btn small danger" data-feed-del-comment="${esc(c.id)}">Apagar</button>` : ''}
+        ${(c.mine || c.canDelete) ? `<button type="button" class="btn small danger" data-feed-del-comment="${esc(c.id)}">Apagar</button>` : ''}
       </span>
     </div>`).join('');
   return `<article class="feed-card" data-feed-item="${esc(item.id)}">
@@ -4476,7 +4488,7 @@ function setFeedType(type) {
     b.classList.toggle('primary', b.dataset.feedType === state.feedType));
   $('feed-poll-options').classList.toggle('hidden', state.feedType !== 'poll');
   $('feed-text').placeholder = state.feedType === 'poll'
-    ? 'Pergunta da enquete… 📊' : 'Fala aí, liberdade de expressão! 📣';
+    ? 'Pergunta da enquete… 📊' : 'Poste uma frase pra todo mundo… 📣';
 }
 document.querySelectorAll('[data-feed-type]').forEach((b) =>
   b.addEventListener('click', () => setFeedType(b.dataset.feedType)));
@@ -4505,7 +4517,7 @@ $('feed-form').addEventListener('submit', async (e) => {
 });
 $('tab-home').addEventListener('click', async (e) => {
   const statusBtn = e.target.closest('[data-feed-status]');
-  if (statusBtn) { openPhotosViewer(statusBtn.dataset.feedStatus); return; }
+  if (statusBtn) { openPhotosViewer(statusBtn.dataset.feedStatus, 0, false, 'status'); return; }
   const profileBtn = e.target.closest('[data-feed-profile]');
   if (profileBtn && profileBtn.dataset.feedProfile) {
     openContactProfile(profileBtn.dataset.feedProfile); return;
@@ -4545,6 +4557,18 @@ $('tab-home').addEventListener('click', async (e) => {
       loadFeed();
     } catch (ex) { toast(ex.message); }
   }
+});
+$('status-phrase-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const input = $('status-phrase-text');
+  const text = input.value.trim();
+  if (!text) { toast('Escreva a frase do status. ✍️'); return; }
+  try {
+    await api('/api/status/phrase', { method: 'POST', body: { text } });
+    input.value = '';
+    toast('Frase no seu status por 24h! ✍️ Só contatos veem.');
+    loadFeed();
+  } catch (ex) { toast(ex.message); }
 });
 $('tab-home').addEventListener('submit', async (e) => {
   const form = e.target.closest('[data-feed-comment-form]');
@@ -9588,25 +9612,32 @@ document.addEventListener('keydown', (e) => {
   }
 });
 // Ver fotos de um contato (galeria + status vigente), com anterior/próxima.
-async function openPhotosViewer(userId, startIndex = 0, forceFetch = false) {
+async function openPhotosViewer(userId, startIndex = 0, forceFetch = false, mode = 'all') {
   if (!navRestoring) {
     navPushSnapshot({ photosUserId: userId, photosIndex: startIndex });
   }
   try {
     // Vindo do perfil aberto: reaproveita as fotos já carregadas.
     const cp = state.contactProfile;
-    const data = !forceFetch && cp && cp.user && cp.user.id === userId && cp.photos.length
-      ? { user: cp.user, photos: cp.photos }
+    const data = mode !== 'status' && !forceFetch && cp && cp.user && cp.user.id === userId && cp.photos.length
+      ? { user: cp.user, photos: cp.photos, statusPhrases: [] }
       : await api(`/api/photos/user/${userId}`);
+    if (mode === 'status') {
+      // Status: fotos de status + frases, mais novo primeiro.
+      data.photos = [
+        ...(data.status || data.photos.filter((x) => x.isStatus)),
+        ...(data.statusPhrases || []),
+      ].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+    }
     if (navStack[navPos] && navStack[navPos].photosUserId !== String(userId)) return;
     if (!data.photos.length) {
-      toast('Essa pessoa ainda não postou fotos.');
+      toast(mode === 'status' ? 'Nenhum status vigente agora.' : 'Essa pessoa ainda não postou fotos.');
       if (!navRestoring && !navVisible('photos-viewer')) {
         navReplaceSnapshot({ photosUserId: null, photosIndex: 0 });
       }
       return;
     }
-    state.photosViewer = { userId, nickname: data.user.nickname, photos: data.photos,
+    state.photosViewer = { userId, nickname: data.user.nickname, photos: data.photos, mode,
       index: Math.max(0, Math.min(startIndex, data.photos.length - 1)) };
     $('photos-viewer').classList.remove('hidden');
     renderPhotosViewer();
@@ -9628,10 +9659,16 @@ function renderPhotosViewer() {
   if (!v || !v.photos.length) return;
   v.index = Math.max(0, Math.min(v.index, v.photos.length - 1));
   const p = v.photos[v.index];
-  $('photos-viewer-title').textContent = `Fotos de ${v.nickname}`;
-  $('photos-viewer-img').src = p.image;
-  $('photos-viewer-caption').textContent = p.caption || '';
+  const isPhrase = p.kind === 'phrase';
+  $('photos-viewer-title').textContent = v.mode === 'status'
+    ? `Status de ${v.nickname}` : `Fotos de ${v.nickname}`;
+  $('photos-viewer-img').classList.toggle('hidden', isPhrase);
+  if (!isPhrase) $('photos-viewer-img').src = p.image;
+  $('photos-viewer-phrase').classList.toggle('hidden', !isPhrase);
+  $('photos-viewer-phrase').textContent = isPhrase ? p.text : '';
+  $('photos-viewer-caption').textContent = isPhrase ? '' : (p.caption || '');
   $('photos-viewer-meta').textContent = `${photoBadges(p)} · ${dmTime(p.createdAt)}`;
+  renderViewerInteractions(p);
   // Música na foto: selo com o nome e toca ao abrir (botão pra parar).
   const musicBar = $('photos-viewer-music');
   if (p.music) {
@@ -9653,6 +9690,103 @@ function renderPhotosViewer() {
     navReplaceSnapshot({ photosUserId: v.userId, photosIndex: v.index });
   }
 }
+// Barrinha do status/postagem: curtir ❤️, comentários e deixar
+// mensagem pro dono (wilton, 2026-12-11).
+function viewerItemKey(p) {
+  if (!p) return null;
+  if (p.kind === 'phrase') return 'phrase:' + p.id;
+  if (p.isStatus) return 'status:' + p.id;
+  if (p.inGallery) return 'photo:' + p.id;
+  return null;
+}
+function viewerEndpoint(key) {
+  return (key.startsWith('status:') || key.startsWith('phrase:'))
+    ? '/api/status/' : '/api/feed/';
+}
+function renderViewerInteractions(p) {
+  const box = $('viewer-interactions');
+  const key = viewerItemKey(p);
+  box.classList.toggle('hidden', !key);
+  if (!key) return;
+  const likeBtn = $('viewer-like');
+  likeBtn.textContent = `${p.likedByMe ? '❤️' : '🤍'} ${p.likesCount || 0}`;
+  likeBtn.classList.toggle('primary', !!p.likedByMe);
+  likeBtn.setAttribute('aria-pressed', p.likedByMe ? 'true' : 'false');
+  $('viewer-comments-count').textContent = `💬 ${p.commentsCount || 0}`;
+  $('viewer-delete-phrase').classList.toggle('hidden',
+    !(p.kind === 'phrase' && state.me && p.ownerId === state.me.id));
+  $('viewer-comments').innerHTML = (p.comments || []).map((c) => `
+    <div class="feed-comment">
+      <span class="avatar mini ${levelClass(c.author)}">${avatarHtml(c.author)}</span>
+      <span class="feed-comment-body">${nameHtml(c.author)} ${esc(c.text)}
+        <span class="muted">${esc(dmTime(c.createdAt))}</span>
+        ${(c.mine || c.canDelete) ? `<button type="button" class="btn small danger" data-viewer-del-comment="${esc(c.id)}">Apagar</button>` : ''}
+      </span>
+    </div>`).join('')
+    || '<p class="muted">Nenhum comentário ainda. Deixa uma mensagem! 💬</p>';
+}
+function applyViewerInteraction(data) {
+  const v = state.photosViewer;
+  if (!v || !data) return;
+  const p = v.photos[v.index];
+  for (const k of ['likesCount', 'likedByMe', 'comments', 'commentsCount']) {
+    if (data[k] !== undefined) p[k] = data[k];
+  }
+  renderViewerInteractions(p);
+}
+$('viewer-like').addEventListener('click', async () => {
+  const v = state.photosViewer;
+  if (!v) return;
+  const key = viewerItemKey(v.photos[v.index]);
+  if (!key) return;
+  try {
+    const data = await api(`${viewerEndpoint(key)}${encodeURIComponent(key)}/like`,
+      { method: 'POST', body: {} });
+    applyViewerInteraction(data);
+    if (v.mode === 'status') loadFeed();
+  } catch (ex) { toast(ex.message); }
+});
+$('viewer-comment-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const v = state.photosViewer;
+  if (!v) return;
+  const key = viewerItemKey(v.photos[v.index]);
+  const input = $('viewer-comment-text');
+  const text = input.value.trim();
+  if (!key || !text) return;
+  try {
+    const data = await api(`${viewerEndpoint(key)}${encodeURIComponent(key)}/comments`,
+      { method: 'POST', body: { text } });
+    input.value = '';
+    // Feed devolve o item inteiro; status devolve a interação.
+    applyViewerInteraction(data.item || data);
+    toast('Mensagem deixada! 💬');
+    if (v.mode === 'status') loadFeed();
+  } catch (ex) { toast(ex.message); }
+});
+$('viewer-comments').addEventListener('click', async (e) => {
+  const btn = e.target.closest('[data-viewer-del-comment]');
+  const v = state.photosViewer;
+  if (!btn || !v) return;
+  try {
+    await api(`/api/feed/comments/${encodeURIComponent(btn.dataset.viewerDelComment)}`,
+      { method: 'DELETE' });
+    openPhotosViewer(v.userId, v.index, true, v.mode || 'all');
+    if (v.mode === 'status') loadFeed();
+  } catch (ex) { toast(ex.message); }
+});
+$('viewer-delete-phrase').addEventListener('click', async () => {
+  const v = state.photosViewer;
+  if (!v) return;
+  const p = v.photos[v.index];
+  if (!p || p.kind !== 'phrase') return;
+  try {
+    await api(`/api/status/phrase/${encodeURIComponent(p.id)}`, { method: 'DELETE' });
+    toast('Frase apagada.');
+    closePhotosViewer();
+    loadFeed();
+  } catch (ex) { toast(ex.message); }
+});
 $('photos-prev').addEventListener('click', () => { if (state.photosViewer) { state.photosViewer.index -= 1; renderPhotosViewer(); } });
 $('photos-next').addEventListener('click', () => { if (state.photosViewer) { state.photosViewer.index += 1; renderPhotosViewer(); } });
 $('photos-close').addEventListener('click', () =>
@@ -9768,6 +9902,10 @@ function handleWs(msg) {
       loadMissions();
       loadContacts(); // minha borda/nível em dia
       break;
+    case 'post:activity':
+      missionNoticeToasts(msg);
+      if (state.me && !$('tab-home').classList.contains('hidden')) loadFeed();
+      break;
     case 'feed:changed':
       if (state.me && !$('tab-home').classList.contains('hidden')) loadFeed();
       break;
@@ -9778,7 +9916,8 @@ function handleWs(msg) {
         openContactProfile(msg.userId);
       }
       if (state.photosViewer && msg.userId === state.photosViewer.userId) {
-        openPhotosViewer(msg.userId, state.photosViewer.index, true);
+        openPhotosViewer(msg.userId, state.photosViewer.index, true,
+          state.photosViewer.mode || 'all');
       }
       break;
     case 'random:waiting':

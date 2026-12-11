@@ -113,18 +113,23 @@
     <section aria-label="Status dos contatos">
       <h3>⭕ Status <span class="muted">(só contatos)</span></h3>
       <div id="feed-status" class="feed-status-row"></div>
+      <form id="status-phrase-form" class="row status-phrase-form">
+        <input id="status-phrase-text" type="text" maxlength="280" autocomplete="off"
+          placeholder="✍️ Postar uma frase no seu status (24h, só contatos)" aria-label="Frase do status">
+        <button class="btn small primary" type="submit">Postar frase</button>
+      </form>
     </section>
     <section class="feed-composer" aria-label="Publicar no ChamaAí">
       <h3>📣 Publicar pra todo mundo</h3>
       <div class="row wrap" role="group" aria-label="Tipo de publicação">
-        <button type="button" class="btn small primary" data-feed-type="text">✍️ Texto</button>
+        <button type="button" class="btn small primary" data-feed-type="text">✍️ Frase</button>
         <button type="button" class="btn small" data-feed-type="poll">📊 Enquete</button>
         <button type="button" class="btn small" data-feed-photo>📷 Foto</button>
         <button type="button" class="btn small" data-feed-video>🎬 Vídeo</button>
       </div>
       <form id="feed-form">
         <textarea id="feed-text" maxlength="500" rows="3"
-          placeholder="Fala aí, liberdade de expressão! 📣"></textarea>
+          placeholder="Poste uma frase pra todo mundo… 📣"></textarea>
         <div id="feed-poll-options" class="hidden">
           <input class="feed-poll-option" type="text" maxlength="80" placeholder="Opção 1">
           <input class="feed-poll-option" type="text" maxlength="80" placeholder="Opção 2">
@@ -895,12 +900,28 @@
   <div class="card">
     <h2 id="photos-viewer-title">Fotos</h2>
     <img id="photos-viewer-img" alt="Foto">
+    <div id="photos-viewer-phrase" class="viewer-phrase hidden"></div>
     <p id="photos-viewer-caption"></p>
     <div id="photos-viewer-music" class="hidden">
       <span id="photos-viewer-music-title"></span>
       <button id="photos-viewer-music-btn" class="btn small" type="button">⏹️ Parar</button>
     </div>
     <p id="photos-viewer-meta" class="muted"></p>
+    <!-- Barrinha de comentários (wilton, 2026-12-11): curtir e
+         comentar o status/postagem e deixar mensagem pro dono. -->
+    <div id="viewer-interactions" class="viewer-interactions hidden">
+      <div class="row feed-actions">
+        <button id="viewer-like" class="btn small" type="button" aria-pressed="false">🤍 0</button>
+        <span id="viewer-comments-count" class="muted">💬 0</span>
+        <button id="viewer-delete-phrase" class="btn small danger hidden" type="button">Apagar frase</button>
+      </div>
+      <div id="viewer-comments" class="feed-comments"></div>
+      <form id="viewer-comment-form" class="row feed-comment-form">
+        <input id="viewer-comment-text" type="text" maxlength="300" autocomplete="off"
+          placeholder="Deixar uma mensagem… 💬" aria-label="Comentar">
+        <button class="btn small primary" type="submit">Enviar</button>
+      </form>
+    </div>
     <div class="row">
       <button id="photos-prev" class="btn" type="button">⬅️ Anterior</button>
       <span id="photos-counter" class="muted"></span>

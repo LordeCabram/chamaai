@@ -3780,3 +3780,17 @@ button.profile-status-card { cursor: pointer; font: inherit; }
   .live-dot, .live-gift-float { animation: none; }
   .live-gift-float { opacity: 0; }
 }
+
+/* Status: frase, barrinha de comentários e curtir (wilton, 2026-12-11) */
+.status-phrase-form { margin: 4px 0 8px; }
+.status-phrase-form input { flex: 1; min-width: 0; }
+.feed-status-counts { font-size: 11px; font-weight: 700; color: var(--muted, #9fc6bf); }
+.viewer-phrase { min-height: 180px; display: flex; align-items: center; justify-content: center;
+  text-align: center; padding: 24px 18px; border-radius: 16px; font-size: 24px; font-weight: 800;
+  line-height: 1.35; word-break: break-word; color: #ecfdf5;
+  background: linear-gradient(160deg, rgba(22,163,74,.85), rgba(4,47,46,.95) 60%, rgba(202,138,4,.75));
+  box-shadow: inset 0 0 0 1.5px rgba(250,204,21,.55), var(--teal-glow); }
+.viewer-phrase.hidden, #photos-viewer-img.hidden { display: none; }
+.viewer-interactions { margin-top: 10px; text-align: left; }
+.viewer-interactions.hidden { display: none; }
+.viewer-interactions .feed-comments { max-height: 30dvh; overflow-y: auto; }

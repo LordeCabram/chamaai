@@ -41,7 +41,7 @@ const STATUSES = ['online', 'ausente', 'ocupado'];
 const NAME_COLORS = ['', 'verde', 'amarelo', 'azul', 'vermelho', 'roxo', 'rosa', 'laranja'];
 
 // ---------- Banco em arquivo JSON (escrita atômica) ----------
-let db = { users: [], friendships: [], blocks: [], reports: [], messages: [], groups: [], groupMessages: [], photos: [], flames: [], follows: [], followRewards: [], scoredFriendPairs: [], photoEffectGrants: {}, fullAccessGrants: {}, posts: [], feedLikes: [], feedComments: [], pollVotes: [], shopOrders: [], shopConfig: {} };
+let db = { users: [], friendships: [], blocks: [], reports: [], messages: [], groups: [], groupMessages: [], photos: [], flames: [], follows: [], followRewards: [], scoredFriendPairs: [], photoEffectGrants: {}, fullAccessGrants: {}, posts: [], feedLikes: [], feedComments: [], pollVotes: [], statusPhrases: [], shopOrders: [], shopConfig: {} };
 function loadDb() {
   try {
     fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -66,6 +66,7 @@ function loadDb() {
         feedLikes: listOf(parsed.feedLikes),
         feedComments: listOf(parsed.feedComments),
         pollVotes: listOf(parsed.pollVotes),
+        statusPhrases: listOf(parsed.statusPhrases),
         shopOrders: listOf(parsed.shopOrders),
         shopConfig: (parsed.shopConfig && typeof parsed.shopConfig === 'object'
           && !Array.isArray(parsed.shopConfig)) ? parsed.shopConfig : {},
@@ -1691,14 +1692,19 @@ function parsePhotoMusic(raw) {
     },
   };
 }
-function publicPhoto(p) {
-  return {
+function publicPhoto(p, meId = null) {
+  const out = {
     id: p.id, ownerId: p.ownerId, image: p.image, caption: p.caption || '',
     inGallery: !!p.inGallery, isStatus: photoStatusActive(p),
     effect: typeof p.effect === 'string' ? p.effect : null,
     music: photoMusicMeta(p),
     createdAt: p.createdAt, expiresAt: p.expiresAt || null,
   };
+  // Barrinha do status (wilton, 2026-12-11): curtir ❤️ e comentar 💬
+  // direto no status, com os comentários de quem pode ver.
+  if (meId && out.isStatus) Object.assign(out, interactionFor(meId, 'status:' + p.id, p.ownerId));
+  else if (meId && out.inGallery) Object.assign(out, interactionFor(meId, 'photo:' + p.id, p.ownerId));
+  return out;
 }
 function visiblePhotosOf(ownerId) {
   if (!Array.isArray(db.photos)) return [];
@@ -1741,6 +1747,118 @@ function notifyPhotosChanged(ownerId) {
 function feedPosts() { return Array.isArray(db.posts) ? db.posts : []; }
 function feedLikes() { return Array.isArray(db.feedLikes) ? db.feedLikes : []; }
 function feedComments() { return Array.isArray(db.feedComments) ? db.feedComments : []; }
+// Curtir/comentar vale pra postagem do feed E pro status (wilton,
+// 2026-12-11), na mesma gaveta: itemKey 'photo:'/'post:' (feed
+// público), 'status:<fotoId>' (status 24h) e 'phrase:<id>' (frase
+// de status 24h). A visibilidade de cada um é conferida na rota.
+function interactionFor(meId, itemKey, ownerId = null) {
+  const likes = feedLikes().filter((x) => x && x.itemKey === itemKey);
+  const comments = feedComments()
+    .filter((x) => x && x.itemKey === itemKey)
+    .sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt))
+    .slice(-50)
+    .map((c) => {
+      const author = userById(c.userId);
+      return {
+        id: c.id, text: typeof c.text === 'string' ? c.text : '',
+        createdAt: c.createdAt, mine: c.userId === meId,
+        canDelete: c.userId === meId || ownerId === meId,
+        author: author ? publicProfile(author, false, meId) : null,
+      };
+    })
+    .filter((c) => c.author && !isBlocked(meId, c.author.id));
+  return {
+    likesCount: likes.length,
+    likedByMe: likes.some((x) => x.userId === meId),
+    comments, commentsCount: comments.length,
+  };
+}
+// Frase de status ✍️ (wilton, 2026-12-11): postar frase como status
+// de 24h, só contato mútuo vê (igual status de foto), com curtir e
+// comentar na barrinha. Venceu, some (e a interação dela junto).
+function statusPhrases() { return Array.isArray(db.statusPhrases) ? db.statusPhrases : []; }
+function phraseActive(ph, at = Date.now()) {
+  return !!ph && !!ph.expiresAt && new Date(ph.expiresAt).getTime() > at;
+}
+function pruneExpiredPhrases() {
+  const expired = statusPhrases().filter((ph) => !phraseActive(ph));
+  if (!expired.length) return;
+  const keys = new Set(expired.map((ph) => 'phrase:' + ph.id));
+  db.statusPhrases = statusPhrases().filter((ph) => phraseActive(ph));
+  db.feedLikes = feedLikes().filter((x) => !keys.has(x.itemKey));
+  db.feedComments = feedComments().filter((x) => !keys.has(x.itemKey));
+}
+function publicStatusPhrase(meId, ph) {
+  return {
+    id: ph.id, kind: 'phrase', ownerId: ph.ownerId,
+    text: typeof ph.text === 'string' ? ph.text : '',
+    isStatus: true, inGallery: false,
+    createdAt: ph.createdAt, expiresAt: ph.expiresAt || null,
+    ...interactionFor(meId, 'phrase:' + ph.id, ph.ownerId),
+  };
+}
+function activePhrasesOf(ownerId) {
+  return statusPhrases()
+    .filter((ph) => ph && ph.ownerId === ownerId && phraseActive(ph))
+    .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+}
+// Item de status pelo itemKey, só se quem pede é o dono ou contato
+// mútuo aceito (sem bloqueio) e o status ainda está vigente.
+function statusItemByKey(meId, itemKey) {
+  const key = clean(itemKey, 120);
+  let ownerId = null; let createdAt = null; let kind = null;
+  if (key.startsWith('status:')) {
+    const photo = (Array.isArray(db.photos) ? db.photos : [])
+      .find((p) => p && p.id === key.slice(7));
+    if (!photo || !photoStatusActive(photo)) return null;
+    ownerId = photo.ownerId; createdAt = photo.createdAt; kind = 'status-photo';
+  } else if (key.startsWith('phrase:')) {
+    const ph = statusPhrases().find((x) => x && x.id === key.slice(7));
+    if (!ph || !phraseActive(ph)) return null;
+    ownerId = ph.ownerId; createdAt = ph.createdAt; kind = 'phrase';
+  } else return null;
+  const author = userById(ownerId);
+  if (!author) return null;
+  if (author.id !== meId && (isBlocked(meId, author.id) || !areContacts(meId, author.id))) return null;
+  return { key, kind, author, createdAt };
+}
+// Aviso pro dono da postagem/status (wilton, 2026-12-11): curtiu ou
+// comentou, o dono fica sabendo — na hora se online, guardado se não.
+function notifyPostActivity(owner, actor, kind, where, text = '') {
+  if (!owner || !actor || owner.id === actor.id) return;
+  const notice = { postActivity: {
+    kind, where, nickname: actor.nickname,
+    text: typeof text === 'string' ? text.slice(0, 120) : '',
+  } };
+  if (online.has(owner.id)) {
+    sendTo(owner.id, { type: 'post:activity', ...notice });
+    if (where === 'status') sendTo(owner.id, { type: 'photos:changed', userId: owner.id });
+  } else {
+    if (!Array.isArray(owner.pendingToasts)) owner.pendingToasts = [];
+    owner.pendingToasts.push(notice);
+    if (owner.pendingToasts.length > 50) owner.pendingToasts = owner.pendingToasts.slice(-50);
+  }
+}
+function toggleLike(me, itemKey) {
+  if (!Array.isArray(db.feedLikes)) db.feedLikes = [];
+  const existing = feedLikes().find((x) => x.itemKey === itemKey && x.userId === me.id);
+  if (existing) db.feedLikes = feedLikes().filter((x) => x.id !== existing.id);
+  else db.feedLikes.push({ id: id(), itemKey, userId: me.id, createdAt: now() });
+  return !existing;
+}
+function addComment(me, itemKey, rawText) {
+  const text = cleanMessageText(rawText).slice(0, 300);
+  if (!text) return { error: 'Escreva o comentário. 💬', status: 400 };
+  const existing = feedComments().filter((x) => x && x.itemKey === itemKey);
+  if (existing.length >= 200) return { error: 'Muitos comentários nessa postagem.', status: 409 };
+  const recentMine = feedComments().filter((x) => x && x.userId === me.id
+    && Date.now() - new Date(x.createdAt).getTime() < 60 * 1000).length;
+  if (recentMine >= 30) return { error: 'Calma aí! Muitos comentários de uma vez. 💬', status: 429 };
+  const comment = { id: id(), itemKey, userId: me.id, text, createdAt: now() };
+  if (!Array.isArray(db.feedComments)) db.feedComments = [];
+  db.feedComments.push(comment);
+  return { comment };
+}
 function pollVotes() { return Array.isArray(db.pollVotes) ? db.pollVotes : []; }
 function broadcastFeedChanged() {
   for (const uid of online.keys()) sendTo(uid, { type: 'feed:changed' });
@@ -1767,30 +1885,14 @@ function feedItemByKey(meId, itemKey) {
   return null;
 }
 function publicFeedItem(meId, item) {
-  const likes = feedLikes().filter((x) => x && x.itemKey === item.key);
-  const comments = feedComments()
-    .filter((x) => x && x.itemKey === item.key)
-    .sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt))
-    .slice(-50)
-    .map((c) => {
-      const author = userById(c.userId);
-      return {
-        id: c.id, text: typeof c.text === 'string' ? c.text : '',
-        createdAt: c.createdAt, mine: c.userId === meId,
-        author: author ? publicProfile(author, false, meId) : null,
-      };
-    })
-    .filter((c) => c.author && !isBlocked(meId, c.author.id));
   const base = {
     id: item.key, kind: item.kind, createdAt: item.createdAt,
     author: publicProfile(item.author, false, meId),
     mine: item.author.id === meId,
-    likesCount: likes.length,
-    likedByMe: likes.some((x) => x.userId === meId),
-    comments, commentsCount: comments.length,
+    ...interactionFor(meId, item.key, item.author.id),
   };
   if (item.kind === 'photo') {
-    return { ...base, photo: publicPhoto(item.photo) };
+    return { ...base, photo: publicPhoto(item.photo, meId) };
   }
   if (item.kind === 'poll') {
     const votes = pollVotes().filter((x) => x && x.postId === item.post.id);
@@ -4254,11 +4356,13 @@ app.post('/api/photos', auth, (req, res) => {
 
 // Minhas fotos (galeria + status vigente).
 app.get('/api/photos/me', auth, (req, res) => {
-  const photos = visiblePhotosOf(req.user.id).map(publicPhoto);
+  pruneExpiredPhrases();
+  const photos = visiblePhotosOf(req.user.id).map((p) => publicPhoto(p, req.user.id));
   res.json({
     photos,
     gallery: photos.filter((p) => p.inGallery),
     status: photos.filter((p) => p.isStatus),
+    statusPhrases: activePhrasesOf(req.user.id).map((ph) => publicStatusPhrase(req.user.id, ph)),
   });
 });
 
@@ -4272,12 +4376,15 @@ app.get('/api/photos/user/:userId', auth, (req, res) => {
     return res.status(403).json({ error: 'Siga a pessoa para ver as fotos públicas dela. 👥' });
   }
   const contact = owner.id === me.id || areContacts(me.id, owner.id);
-  const photos = photosForViewer(me.id, owner).map(publicPhoto);
+  pruneExpiredPhrases();
+  const photos = photosForViewer(me.id, owner).map((p) => publicPhoto(p, me.id));
   res.json({
     user: publicProfile(owner, contact, me.id),
     photos,
     gallery: photos.filter((p) => p.inGallery),
     status: contact ? photos.filter((p) => p.isStatus) : [],
+    statusPhrases: contact
+      ? activePhrasesOf(owner.id).map((ph) => publicStatusPhrase(me.id, ph)) : [],
   });
 });
 
@@ -4326,7 +4433,8 @@ app.get('/api/profile/:userId', auth, (req, res) => {
   }
   const contact = owner.id === me.id || areContacts(me.id, owner.id);
   const follower = isFollowing(me.id, owner.id);
-  const photos = (contact || follower) ? photosForViewer(me.id, owner).map(publicPhoto) : [];
+  pruneExpiredPhrases();
+  const photos = (contact || follower) ? photosForViewer(me.id, owner).map((p) => publicPhoto(p, me.id)) : [];
   const status = contact ? photos.filter((p) => p.isStatus) : [];
   // Design aprovado (wilton, 2026-12-10): seguidor/estranho vê o
   // perfil público básico com cadeados 🔒; contato aceito vê tudo.
@@ -4348,6 +4456,8 @@ app.get('/api/profile/:userId', auth, (req, res) => {
     photos,
     gallery: photos.filter((p) => p.inGallery),
     status,
+    statusPhrases: contact
+      ? activePhrasesOf(owner.id).map((ph) => publicStatusPhrase(me.id, ph)) : [],
     photoCount: photos.length,
     statusCount: status.length,
     hasStatus: status.length > 0,
@@ -4440,13 +4550,20 @@ app.get('/api/feed', auth, (req, res) => {
   // Status no topo: SÓ eu + contatos mútuos aceitos (como já era).
   const statusOwners = [me, ...contactIdsOf(me.id).map(userById).filter(Boolean)]
     .filter((u) => u.id === me.id || !isBlocked(me.id, u.id));
+  pruneExpiredPhrases();
   const status = statusOwners.map((owner) => {
     const photos = visiblePhotosOf(owner.id)
-      .filter((p) => photoStatusActive(p)).map(publicPhoto);
-    return photos.length ? {
-      user: publicProfile(owner, true, me.id), photos,
-      latestAt: photos[0].createdAt, mine: owner.id === me.id,
-    } : null;
+      .filter((p) => photoStatusActive(p)).map((p) => publicPhoto(p, me.id));
+    const phrases = activePhrasesOf(owner.id).map((ph) => publicStatusPhrase(me.id, ph));
+    if (!photos.length && !phrases.length) return null;
+    const latestAt = [...photos, ...phrases]
+      .map((x) => x.createdAt).sort().slice(-1)[0];
+    return {
+      user: publicProfile(owner, true, me.id), photos, phrases, latestAt,
+      mine: owner.id === me.id,
+      likesCount: [...photos, ...phrases].reduce((n, x) => n + (x.likesCount || 0), 0),
+      commentsCount: [...photos, ...phrases].reduce((n, x) => n + (x.commentsCount || 0), 0),
+    };
   }).filter(Boolean)
     .sort((a, b) => new Date(b.latestAt) - new Date(a.latestAt));
   // Feed público: fotos da galeria de todo mundo + texto/enquete.
@@ -4460,6 +4577,71 @@ app.get('/api/feed', auth, (req, res) => {
     .slice(0, 60)
     .map((item) => publicFeedItem(me.id, item));
   res.json({ ok: true, status, items, videoSoon: true });
+});
+// Frase de status ✍️: 24h, só contato mútuo vê, curtir/comentar.
+app.post('/api/status/phrase', auth, (req, res) => {
+  const me = req.user;
+  const text = cleanMessageText(req.body && req.body.text).slice(0, 280);
+  if (!text) return res.status(400).json({ error: 'Escreva a frase do status. ✍️' });
+  pruneExpiredPhrases();
+  if (activePhrasesOf(me.id).length >= 20) {
+    return res.status(409).json({ error: 'Muitas frases de status ativas. Espera vencer alguma.' });
+  }
+  const created = new Date();
+  const phrase = {
+    id: id(), ownerId: me.id, text,
+    createdAt: created.toISOString(),
+    expiresAt: new Date(created.getTime() + STATUS_TTL_MS).toISOString(),
+  };
+  if (!Array.isArray(db.statusPhrases)) db.statusPhrases = [];
+  db.statusPhrases.push(phrase);
+  const daily = ensureDaily(me);
+  daily.status += 1;
+  recordAnimalStat(me, 'statuses'); // 🦊 raposa
+  completeMission(me, 'status');
+  saveDb();
+  notifyPhotosChanged(me.id);
+  broadcastFeedChanged();
+  res.status(201).json({ ok: true, phrase: publicStatusPhrase(me.id, phrase) });
+});
+app.delete('/api/status/phrase/:phraseId', auth, (req, res) => {
+  const me = req.user;
+  const phrase = statusPhrases().find((x) => x && x.id === clean(req.params.phraseId, 60));
+  if (!phrase || phrase.ownerId !== me.id) {
+    return res.status(404).json({ error: 'Frase de status não encontrada.' });
+  }
+  const key = 'phrase:' + phrase.id;
+  db.statusPhrases = statusPhrases().filter((x) => x.id !== phrase.id);
+  db.feedLikes = feedLikes().filter((x) => x.itemKey !== key);
+  db.feedComments = feedComments().filter((x) => x.itemKey !== key);
+  saveDb();
+  notifyPhotosChanged(me.id);
+  broadcastFeedChanged();
+  res.json({ ok: true });
+});
+// Barrinha do status: curtir ❤️ / comentar 💬 (só dono e contato).
+app.post('/api/status/:itemKey/like', auth, (req, res) => {
+  const me = req.user;
+  const item = statusItemByKey(me.id, req.params.itemKey);
+  if (!item) return res.status(404).json({ error: 'Status não encontrado.' });
+  const likedByMe = toggleLike(me, item.key);
+  if (likedByMe) notifyPostActivity(item.author, me, 'like', 'status');
+  saveDb();
+  broadcastFeedChanged();
+  res.json({ ok: true, likedByMe,
+    ...interactionFor(me.id, item.key, item.author.id) });
+});
+app.post('/api/status/:itemKey/comments', auth, (req, res) => {
+  const me = req.user;
+  const item = statusItemByKey(me.id, req.params.itemKey);
+  if (!item) return res.status(404).json({ error: 'Status não encontrado.' });
+  const out = addComment(me, item.key, req.body && req.body.text);
+  if (out.error) return res.status(out.status).json({ error: out.error });
+  notifyPostActivity(item.author, me, 'comment', 'status', out.comment.text);
+  saveDb();
+  broadcastFeedChanged();
+  res.status(201).json({ ok: true,
+    ...interactionFor(me.id, item.key, item.author.id) });
 });
 app.post('/api/feed/posts', auth, (req, res) => {
   const me = req.user;
@@ -4527,31 +4709,20 @@ app.post('/api/feed/:itemKey/like', auth, (req, res) => {
   const me = req.user;
   const item = feedItemByKey(me.id, req.params.itemKey);
   if (!item) return res.status(404).json({ error: 'Postagem não encontrada.' });
-  if (!Array.isArray(db.feedLikes)) db.feedLikes = [];
-  const existing = feedLikes().find((x) => x.itemKey === item.key && x.userId === me.id);
-  if (existing) {
-    db.feedLikes = feedLikes().filter((x) => x.id !== existing.id);
-  } else {
-    db.feedLikes.push({ id: id(), itemKey: item.key, userId: me.id, createdAt: now() });
-  }
+  const likedByMe = toggleLike(me, item.key);
+  if (likedByMe) notifyPostActivity(item.author, me, 'like', 'post');
   saveDb();
   broadcastFeedChanged();
-  res.json({ ok: true, likedByMe: !existing,
+  res.json({ ok: true, likedByMe,
     likesCount: feedLikes().filter((x) => x.itemKey === item.key).length });
 });
 app.post('/api/feed/:itemKey/comments', auth, (req, res) => {
   const me = req.user;
   const item = feedItemByKey(me.id, req.params.itemKey);
   if (!item) return res.status(404).json({ error: 'Postagem não encontrada.' });
-  const text = cleanMessageText(req.body && req.body.text).slice(0, 300);
-  if (!text) return res.status(400).json({ error: 'Escreva o comentário. 💬' });
-  const mine = feedComments().filter((x) => x && x.itemKey === item.key);
-  if (mine.length >= 200) {
-    return res.status(409).json({ error: 'Muitos comentários nessa postagem.' });
-  }
-  const comment = { id: id(), itemKey: item.key, userId: me.id, text, createdAt: now() };
-  if (!Array.isArray(db.feedComments)) db.feedComments = [];
-  db.feedComments.push(comment);
+  const out = addComment(me, item.key, req.body && req.body.text);
+  if (out.error) return res.status(out.status).json({ error: out.error });
+  notifyPostActivity(item.author, me, 'comment', 'post', out.comment.text);
   saveDb();
   broadcastFeedChanged();
   res.status(201).json({ ok: true, item: publicFeedItem(me.id, item) });
@@ -4559,7 +4730,11 @@ app.post('/api/feed/:itemKey/comments', auth, (req, res) => {
 app.delete('/api/feed/comments/:commentId', auth, (req, res) => {
   const me = req.user;
   const comment = feedComments().find((x) => x && x.id === clean(req.params.commentId, 60));
-  if (!comment || comment.userId !== me.id) {
+  const item = comment
+    ? (feedItemByKey(me.id, comment.itemKey) || statusItemByKey(me.id, comment.itemKey))
+    : null;
+  const isItemOwner = !!item && item.author.id === me.id;
+  if (!comment || (comment.userId !== me.id && !isItemOwner)) {
     return res.status(404).json({ error: 'Comentário não encontrado.' });
   }
   db.feedComments = feedComments().filter((x) => x.id !== comment.id);
@@ -4576,8 +4751,12 @@ app.delete('/api/photos/:photoId', auth, (req, res) => {
     return res.status(404).json({ error: 'Foto não encontrada.' });
   }
   db.photos = db.photos.filter((p) => p.id !== photo.id);
+  const keys = new Set(['photo:' + photo.id, 'status:' + photo.id]);
+  db.feedLikes = feedLikes().filter((x) => !keys.has(x.itemKey));
+  db.feedComments = feedComments().filter((x) => !keys.has(x.itemKey));
   saveDb();
   notifyPhotosChanged(me.id);
+  broadcastFeedChanged();
   res.json({ ok: true });
 });
 
