@@ -4384,6 +4384,11 @@ function switchTab(name, opts = {}) {
     teardownLiveLocal();
   }
   closeFireMenu();
+  // Perfil em tela toda (wilton, 2026-12-11): a barrinha de baixo
+  // continua visível sobre o perfil; tocar numa aba sai do perfil
+  // pra aquela aba. Na restauração do voltar, quem manda é o
+  // histórico (ele reabre/fecha o perfil logo depois).
+  if (!navRestoring && navVisible('contact-profile')) closeContactProfile();
   document.querySelectorAll('#main-tabs .tab').forEach((t) => t.classList.toggle('active', t.dataset.tab === name));
   // Vídeo e Radar moram no botão de fogo: ele acende quando estão abertos.
   $('btn-fire').classList.toggle('active', name === 'video' || name === 'radar' || name === 'live');
@@ -10079,20 +10084,21 @@ function renderContactProfile() {
         <button type="button" class="btn small" data-self-edit="bar">🏷️ Barra do nome</button>
         <button type="button" class="btn small" data-self-edit="background">🎨 Fundo</button>
         <button type="button" class="btn small primary" data-self-edit="profile">✏️ Editar perfil e ajustes</button>
-      </div>` : `<div class="row contact-profile-actions">
+      </div>` : isContact ? `<div class="row contact-profile-actions">
+        <button type="button" class="btn primary" data-profile-message="${p.id}">💬 Mensagem</button>
+        ${followButtonHtml(p)}
+      </div>
+      <div class="row contact-profile-actions">
+        <button type="button" class="btn" data-profile-call="${p.id}" ${p.online ? '' : 'disabled'}>🎥 Chamar</button>
+        ${profileAddButtonHtml(p)}
+      </div>
+      ${p.online ? '' : '<p class="muted">Offline agora — a mensagem chega quando entrar. 💬</p>'}` : `<div class="row contact-profile-actions">
         ${profileAddButtonHtml(p)}
         ${followButtonHtml(p)}
       </div>`}
-      ${isContact && !isSelf ? `<div class="row contact-profile-actions">
-        <button type="button" class="btn primary" data-profile-call="${p.id}" ${p.online ? '' : 'disabled'}>🎥 Chamar</button>
-        <button type="button" class="btn" data-profile-message="${p.id}">💬 Mensagem</button>
-      </div>
-      ${p.online ? '' : '<p class="muted">Offline agora — a mensagem chega quando entrar. 💬</p>'}` : ''}
     </div>
     <div class="profile-sections">
-    ${isContact
-      ? `${statusSection}<div class="profile-media-row">${photosSection}${musicSection}</div>`
-      : `<div class="profile-media-row">${photosSection}${musicSection}</div>${statusSection}`}
+    ${photosSection}${statusSection}${musicSection}
     ${zodiacSection}
     </div>
   </div>`;
