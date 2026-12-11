@@ -4086,11 +4086,11 @@ img, video { max-width: 100%; }
 /* Cartão do perfil: foto fixa, texto encolhe e quebra dentro */
 #me-bar { width: 100%; }
 #me-avatar { flex: none; }
-#me-bar .me-info { flex: 1 1 0; min-width: 0; }
+#me-bar .me-info { flex: 1 1 calc(100% - 112px); min-width: 0; }
 .me-name { flex-wrap: wrap; min-width: 0; }
-#me-nickname { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
-#me-nickname .nick { max-width: 100%; overflow-wrap: anywhere; }
-#me-phrase, #me-nowplaying { overflow-wrap: anywhere; }
+#me-nickname { min-width: 0; max-width: 100%; overflow-wrap: normal; word-break: normal; }
+#me-nickname .nick { max-width: 100%; overflow-wrap: normal; word-break: normal; }
+#me-phrase, #me-nowplaying { overflow-wrap: break-word; }
 /* Nível + Inf + pontos + convidado + seguidores: cada item inteiro,
    quebrando pra linha de baixo dentro do cartão (nada vaza/corta) */
 .me-level {
@@ -4227,3 +4227,33 @@ body.conversation-open #tab-conversation #dm-form { flex: none; }
 @media (prefers-reduced-motion: reduce) {
   .dm-eq i { animation: none; transform: scaleY(.7); }
 }
+
+/* ===== URGENTE: perfil quebrado (wilton, 2026-12-11) =====
+   Causa: no bloco ponta a ponta, .me-info virou flex:1 1 0.
+   Com base zero, o botão Perfil (base 50%) coube na MESMA linha
+   da foto+info e espremeu a info numa coluna estreita: nome
+   vertical letra por letra, texto quebrado e botão sobreposto
+   aos chips. Correção sem perder ponta a ponta/tela toda:
+   cartão em grade fixa — foto + info na 1ª linha, Perfil e Sair
+   lado a lado na 2ª. Botão nunca sobe pra linha da info. */
+#me-bar {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas: "me-avatar me-info" "me-profile me-logout";
+  align-items: center;
+}
+#me-avatar { grid-area: me-avatar; }
+#me-bar .me-info { grid-area: me-info; min-width: 0; }
+#btn-profile { grid-area: me-profile; width: 100%; min-width: 0; }
+#btn-logout { grid-area: me-logout; width: 100%; min-width: 0; }
+/* Nome sempre horizontal: nunca quebra letra por letra */
+.me-name { flex-wrap: wrap; min-width: 0; }
+#me-nickname { min-width: 0; max-width: 100%; overflow-wrap: normal; word-break: normal; }
+#me-nickname .nick {
+  display: inline-block; max-width: 100%;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  vertical-align: middle; overflow-wrap: normal; word-break: normal;
+}
+#me-phrase, #me-nowplaying, .me-flames { overflow-wrap: break-word; word-break: normal; }
+/* Nível/pontos/convidado/seguidores quebram dentro do cartão */
+.me-level { flex-wrap: wrap; min-width: 0; max-width: 100%; }
