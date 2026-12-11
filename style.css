@@ -4056,3 +4056,65 @@ button.profile-status-card { cursor: pointer; font: inherit; }
   background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.16);
   color: var(--gr-light);
 }
+
+/* ===== Layout ponta a ponta no celular (wilton, 2026-12-11) =====
+   O cartão do perfil e o topo ficavam "fora da caixa": a linha de
+   nível/pontos/convidado/seguidores era flex sem quebra (chips fixos
+   + números) e vazava pra fora do cartão, empurrando a página e
+   deixando um vazio preto do lado. Agora: conteúdo esticado de
+   ponta a ponta da tela, sem vazio do lado, e a linha quebra
+   dentro do cartão sem cortar nada. */
+html, body { max-width: 100%; overflow-x: clip; }
+.screen { width: 100%; }
+.card, .tab-page, #me-bar { max-width: 100%; min-width: 0; }
+img, video { max-width: 100%; }
+
+/* Topo (marca + Base + Loja + sininho) cabe na largura toda */
+.app-brand {
+  width: 100%; min-width: 0; gap: 6px;
+  padding-left: 2px; padding-right: 2px;
+  font-size: clamp(22px, 6.4vw, 27px);
+}
+.app-brand .brand-flame { flex: none; font-size: clamp(24px, 7vw, 30px); }
+#btn-base, #btn-shop {
+  height: 44px; padding: 0 11px; gap: 5px; font-size: 19px;
+}
+#btn-base .base-btn-label, #btn-shop .shop-btn-label { font-size: 14px; }
+#btn-bell { flex: none; width: 44px; height: 44px; }
+.flame-alert { flex: 1 1 auto; min-width: 0; }
+
+/* Cartão do perfil: foto fixa, texto encolhe e quebra dentro */
+#me-bar { width: 100%; }
+#me-avatar { flex: none; }
+#me-bar .me-info { flex: 1 1 0; min-width: 0; }
+.me-name { flex-wrap: wrap; min-width: 0; }
+#me-nickname { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+#me-nickname .nick { max-width: 100%; overflow-wrap: anywhere; }
+#me-phrase, #me-nowplaying { overflow-wrap: anywhere; }
+/* Nível + Inf + pontos + convidado + seguidores: cada item inteiro,
+   quebrando pra linha de baixo dentro do cartão (nada vaza/corta) */
+.me-level {
+  display: flex; flex-wrap: wrap; align-items: center;
+  gap: 5px 7px; min-width: 0; max-width: 100%;
+}
+.me-level .level-chip { max-width: 100%; }
+.me-level .muted { white-space: nowrap; }
+#btn-profile, #btn-logout { min-width: 0; }
+.profile-stats { flex-wrap: wrap; min-width: 0; }
+.profile-stats > div { min-width: 0; }
+
+/* Celular: ponta a ponta, sem vazio do lado (margem mínima só pra
+   borda/brilho do cartão não colar cortado na tela) */
+@media (max-width: 600px) {
+  .screen { padding-left: 6px; padding-right: 6px; }
+  #me-bar { padding: 16px 14px; gap: 12px; }
+}
+@media (max-width: 380px) {
+  .app-brand { font-size: 20px; gap: 5px; }
+  .app-brand .brand-flame { font-size: 22px; }
+  #btn-base, #btn-shop { height: 40px; padding: 0 8px; font-size: 17px; }
+  #btn-base .base-btn-label, #btn-shop .shop-btn-label { font-size: 13px; }
+  #btn-bell { width: 40px; height: 40px; font-size: 19px; }
+  #me-avatar { width: 80px; height: 80px; font-size: 44px; }
+  .me-name { font-size: 23px; }
+}
