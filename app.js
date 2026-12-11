@@ -2381,6 +2381,38 @@ function borderOf(user) {
   if (user && user.border >= 1 && user.border <= 6) return user.border;
   return levelOf(user);
 }
+// Bordas de influencer 👑✨ (wilton, 2026-12-11): linha única só
+// pros influencers/VIPs, coroa em relevo bem brilhosa verde/ouro
+// (amostra aprovada), nível por nível pela DIVULGAÇÃO (convidados
+// pelo link). Sem mole: 10, 25, 50, 100, 250 e 500 — tem que suar.
+// Não vende na Loja; dono/Ana no máximo, VIP sua na numeração.
+// Servidor manda influencerBorder (em uso, 0 = nenhuma) no perfil
+// de todo mundo e influencerBorderUnlocked no próprio perfil.
+const INFLUENCER_BORDERS = [
+  { level: 1, name: 'Divulgador', icon: '🌱', invites: 10 },
+  { level: 2, name: 'Influencer', icon: '📣', invites: 25 },
+  { level: 3, name: 'Influencer Estrela', icon: '⭐', invites: 50 },
+  { level: 4, name: 'Influencer Ouro', icon: '👑', invites: 100 },
+  { level: 5, name: 'Influencer Diamante', icon: '💎', invites: 250 },
+  { level: 6, name: 'Influencer Lenda', icon: '🔥', invites: 500 },
+];
+function influencerBorderByLevel(level) {
+  return INFLUENCER_BORDERS.find((b) => b.level === level) || null;
+}
+function influencerBorderOf(user) {
+  const n = user ? user.influencerBorder : 0;
+  return (Number.isInteger(n) && n >= 1 && n <= INFLUENCER_BORDERS.length) ? n : 0;
+}
+function myInfluencerUnlocked() {
+  const me = state.me;
+  if (!me) return 0;
+  if (Number.isInteger(me.influencerBorderUnlocked)) return me.influencerBorderUnlocked;
+  if (me.invite && Number.isInteger(me.invite.influencerBorderUnlocked)) {
+    return me.invite.influencerBorderUnlocked;
+  }
+  return 0;
+}
+function isVipMe() { return !!(state.me && (state.me.vip || hasFullAccess())); }
 // Bordas dos estados 🇧🇷 (wilton, 2026-12-10): 26 estados + DF, cores
 // inspiradas na bandeira de cada um (anel + selo da sigla, CSS nosso).
 // Brinde ÚNICO: a primeira cidade/estado do perfil define a borda da
@@ -2435,11 +2467,17 @@ function registrationStateBorder() {
 }
 function levelClass(user) {
   const uf = stateBorderOf(user);
-  return 'lvl-' + borderOf(user) + (uf ? ' uf-' + uf.toLowerCase() : '');
+  const inf = influencerBorderOf(user);
+  return 'lvl-' + borderOf(user) + (uf ? ' uf-' + uf.toLowerCase() : '')
+    + (inf ? ' inf-' + inf : '');
 }
 function levelChipHtml(user) {
   const lvl = levelOf(user);
-  return `<span class="level-chip lvl-${lvl}" title="Nível ${lvl} ${esc(levelNameOf(user))}">${borderOf(user) === 6 ? '👑 ' : ''}Nv ${lvl} ${esc(levelNameOf(user))}</span>`;
+  const inf = influencerBorderOf(user);
+  const infChip = inf
+    ? `<span class="level-chip inf-chip inf-chip-${inf}" title="Borda influencer nível ${inf}: ${esc(influencerBorderByLevel(inf).name)} 👑✨">👑 Inf. Nv ${inf}</span>`
+    : '';
+  return `<span class="level-chip lvl-${lvl}" title="Nível ${lvl} ${esc(levelNameOf(user))}">${borderOf(user) === 6 ? '👑 ' : ''}Nv ${lvl} ${esc(levelNameOf(user))}</span>${infChip}`;
 }
 const ZODIAC_IDS = ['aries','touro','gemeos','cancer','leao','virgem','libra','escorpiao','sagitario','capricornio','aquario','peixes'];
 
@@ -2570,18 +2608,22 @@ function avatarHtml(user) {
   const inner = isPhoto ? img(a)
     : ZODIAC_IDS.includes(signoId) ? img(assetUrl(`sticker-signo-${signoId}.webp`))
     : emoji ? esc(emoji.slice(0, 8)) : fallback;
-  // Borda Lenda em uso ganha a coroa sobre a foto; borda do estado
-  // ganha o selinho com a sigla (bandeirinha do estado na foto).
+  // Borda influencer em uso ganha a coroa em relevo brilhosa sobre a
+  // foto (precedência); senão, borda do estado ganha o selinho com a
+  // sigla e borda Lenda ganha a coroazinha de sempre.
+  const inf = influencerBorderOf(user);
   const uf = stateBorderOf(user);
-  const badge = uf
-    ? `<span class="uf-badge uf-${uf.toLowerCase()}" title="Borda do ${esc(stateBorderByUf(uf).name)}">${uf}</span>`
-    : (borderOf(user) === 6 ? '<span class="crown" aria-hidden="true">👑</span>' : '');
+  const badge = inf
+    ? `<span class="inf-crown inf-crown-${inf}" title="Borda influencer nível ${inf}: ${esc(influencerBorderByLevel(inf).name)} 👑✨" aria-hidden="true">👑</span>`
+    : uf
+      ? `<span class="uf-badge uf-${uf.toLowerCase()}" title="Borda do ${esc(stateBorderByUf(uf).name)}">${uf}</span>`
+      : (borderOf(user) === 6 ? '<span class="crown" aria-hidden="true">👑</span>' : '');
   return inner + badge;
 }
 // Aplica a borda do nível num elemento .avatar já existente na tela.
 function paintAvatar(el, user) {
   if (!el) return;
-  el.className = el.className.replace(/\blvl-\d\b/g, '').replace(/\buf-[a-z]{2}\b/g, '').trim() + ' ' + levelClass(user);
+  el.className = el.className.replace(/\blvl-\d\b/g, '').replace(/\buf-[a-z]{2}\b/g, '').replace(/\binf-\d\b/g, '').trim() + ' ' + levelClass(user);
   el.innerHTML = avatarHtml(user);
 }
 function statusLabel(s) {
@@ -2696,7 +2738,16 @@ function renderInviteBox() {
       </li>`).join('')}</ul>
     ${inv.nextMilestone
       ? `<p class="muted">Faltam ${inv.nextMilestone.missing} ${inv.nextMilestone.missing === 1 ? 'convidado' : 'convidados'} pra liberar a pasta ${esc(inv.nextMilestone.label)}. 📣</p>`
-      : '<p class="muted">👑 Todos os marcos de divulgação liberados!</p>'}`;
+      : '<p class="muted">👑 Todos os marcos de divulgação liberados!</p>'}
+    <p class="muted">👑✨ Bordas de influencer (só VIPs, coroa em relevo brilhosa — sem mole, é suando na divulgação):</p>
+    <ul class="invite-milestones">${INFLUENCER_BORDERS.map((b) => {
+      const unlocked = myInfluencerUnlocked() >= b.level;
+      return `
+      <li class="invite-milestone${unlocked ? ' done' : ''}">
+        <span>${unlocked ? '✅' : '🔒'} ${b.icon} Nv ${b.level} ${esc(b.name)}</span>
+        <span class="muted">${unlocked ? 'liberada!' : (isVipMe() ? `${Math.min(count, b.invites)}/${b.invites} convidados` : `só VIP · ${b.invites} convidados`)}</span>
+      </li>`;
+    }).join('')}</ul>`;
   $('btn-invite-copy').addEventListener('click', () => {
     copyInviteText(inviteLink(), 'Link de convite copiado! 🎁');
   });
@@ -3267,17 +3318,18 @@ function renderBorderPicker() {
   if (!box || !state.me) return;
   const me = state.me;
   const myLevel = levelOf(me);
-  const chosen = stateBorderOf(me) ? -1
+  const infInUse = influencerBorderOf(me);
+  const chosen = (stateBorderOf(me) || infInUse) ? -1
     : ((me.chosenBorder >= 1 && me.chosenBorder <= 6) ? me.chosenBorder : null);
   const preview = (border) => {
-    const fake = { ...me, border };
+    const fake = { ...me, border, stateBorder: null, influencerBorder: 0 };
     return `<span class="avatar border-preview lvl-${border}">${avatarHtml(fake)}</span>`;
   };
   const auto = `
     <button type="button" class="border-option${chosen === null ? ' selected' : ''}" data-border="auto">
-      ${preview(myLevel)}
+      <span class="avatar border-preview ${levelClass(me)}">${avatarHtml(me)}</span>
       <span class="border-name">Automática</span>
-      <span class="border-sub">segue seu nível</span>
+      <span class="border-sub">${infInUse ? 'maior influencer 👑✨' : 'segue seu nível'}</span>
     </button>`;
   const options = [1, 2, 3, 4, 5, 6].map((n) => {
     const locked = !hasFullAccess() && n > myLevel;
@@ -3295,9 +3347,9 @@ function renderBorderPicker() {
   const regState = regUf ? stateBorderByUf(regUf) : null;
   const stateOptions = STATE_BORDERS.map((s) => {
     const locked = !ownedUfs.includes(s.uf);
-    const fake = { ...me, stateBorder: s.uf };
+    const fake = { ...me, stateBorder: s.uf, influencerBorder: 0 };
     return `
-    <button type="button" class="border-option${chosenUf === s.uf ? ' selected' : ''}${locked ? ' locked' : ''}"
+    <button type="button" class="border-option${chosenUf === s.uf && !infInUse ? ' selected' : ''}${locked ? ' locked' : ''}"
       data-state-border="${s.uf}" ${locked ? 'disabled' : ''}>
       <span class="avatar border-preview ${levelClass(fake)}">${avatarHtml(fake)}</span>
       <span class="border-name">${locked ? '🔒 ' : ''}${s.symbol} ${esc(s.name)}</span>
@@ -3306,7 +3358,25 @@ function renderBorderPicker() {
         : (regState && s.uf === regUf ? 'a sua · região do cadastro 🎁' : 'desbloqueada 🎁')}</span>
     </button>`;
   }).join('');
+  // Bordas de influencer 👑✨: só VIP, por divulgação (sem mole).
+  const infUnlocked = myInfluencerUnlocked();
+  const infCount = myInvitedCount();
+  const infOptions = INFLUENCER_BORDERS.map((b) => {
+    const locked = b.level > infUnlocked;
+    const fake = { ...me, stateBorder: null, influencerBorder: b.level };
+    return `
+    <button type="button" class="border-option${infInUse === b.level ? ' selected' : ''}${locked ? ' locked' : ''}"
+      data-influencer-border="${b.level}" ${locked ? 'disabled' : ''}>
+      <span class="avatar border-preview ${levelClass(fake)}">${avatarHtml(fake)}</span>
+      <span class="border-name">${locked ? '🔒 ' : ''}${b.icon} Nv ${b.level} ${esc(b.name)}</span>
+      <span class="border-sub">${locked
+        ? (isVipMe() ? `${Math.min(infCount, b.invites)}/${b.invites} convidados 🎁` : `só VIP 👑 · ${b.invites} convidados`)
+        : (infInUse === b.level ? 'em uso 👑✨' : 'desbloqueada 👑✨')}</span>
+    </button>`;
+  }).join('');
   box.innerHTML = auto + options +
+    '<p class="muted border-picker-note">👑✨ Bordas de influencer: linha única só pros VIPs, coroa em relevo bem brilhosa. Nível por nível divulgando — 10, 25, 50, 100, 250 e 500 convidados pelo seu link. Sem mole: tem que suar! 📣</p>' +
+    infOptions +
     '<p class="muted border-picker-note">🇧🇷 Borda do estado é ÚNICA: a primeira cidade/estado do perfil define a da sua região e trava. Mudar a cidade depois não libera outra!</p>' +
     stateOptions;
 }
@@ -3337,8 +3407,23 @@ async function chooseBorderValue(value) {
     toast(ex.message);
   }
 }
+// Escolher a borda influencer em uso (Missões e Loja 🛒, mesmo caminho).
+async function chooseInfluencerBorder(level) {
+  try {
+    const data = await api('/api/me', { method: 'PATCH', body: { chosenInfluencerBorder: level } });
+    state.me = { ...state.me, ...data.user };
+    renderMe();
+    paintAvatar($('level-avatar'), state.me);
+    const b = influencerBorderByLevel(level);
+    toast(`Borda ${b ? b.name : 'influencer'} em uso! 👑✨ Coroa brilhando!`);
+  } catch (ex) {
+    toast(ex.message);
+  }
+}
 $('border-picker').addEventListener('click', (ev) => {
   if (!state.me) return;
+  const infBtn = ev.target.closest('[data-influencer-border]');
+  if (infBtn && !infBtn.disabled) { chooseInfluencerBorder(Number(infBtn.dataset.influencerBorder)); return; }
   const stateBtn = ev.target.closest('[data-state-border]');
   if (stateBtn && !stateBtn.disabled) { chooseStateBorder(stateBtn.dataset.stateBorder); return; }
   const btn = ev.target.closest('[data-border]');
@@ -4080,6 +4165,7 @@ function missionNoticeToasts(notice) {
     queueToast(`🎁 ${r.nickname || 'Alguém'} entrou pelo seu convite! +${r.points} pontos`);
     if (r.milestone) queueToast(`🎉 Marco de divulgação: pasta ${r.milestone.label} liberada com ${r.milestone.count} convidados!`);
     if (r.frameMilestone) queueToast(`🏷️ Barra do nome ${r.frameMilestone.label} liberada com ${r.frameMilestone.count} convidados! Escolha no Perfil.`);
+    if (r.influencerBorder) queueToast(`👑✨ Borda influencer Nv ${r.influencerBorder.level} ${r.influencerBorder.name} liberada com ${r.influencerBorder.invites} convidados! Coroa em relevo brilhando na sua foto!`);
     sounds.wink();
     notifyIfBackground('ChamaAí 📣', `🎁 ${r.nickname || 'Alguém'} entrou pelo seu convite! +${r.points} pontos`,
       { tag: 'chamaai-convite', data: { kind: 'mission' } });
@@ -4125,6 +4211,9 @@ async function loadMissions() {
     state.me.chosenBorder = data.chosenBorder;
     if (data.stateBorder !== undefined) state.me.stateBorder = data.stateBorder;
     if (data.chosenStateBorder !== undefined) state.me.chosenStateBorder = data.chosenStateBorder;
+    if (data.influencerBorder !== undefined) state.me.influencerBorder = data.influencerBorder;
+    if (data.chosenInfluencerBorder !== undefined) state.me.chosenInfluencerBorder = data.chosenInfluencerBorder;
+    if (data.influencerBorderUnlocked !== undefined) state.me.influencerBorderUnlocked = data.influencerBorderUnlocked;
     if (Array.isArray(data.ownedStateBorders)) state.me.ownedStateBorders = data.ownedStateBorders;
     state.me.photoEffectsUnlocked = !!data.photoEffectsUnlocked;
     if (Array.isArray(data.ownedPhotoEffects)) state.me.ownedPhotoEffects = data.ownedPhotoEffects;
@@ -4824,16 +4913,18 @@ function renderShop() {
     </article>`;
   }).join('');
 
-  // 🖼️ Bordas: as de nível (grátis por missão) + pagas futuras.
+  // 🖼️ Bordas: nível (missão), influencer 👑✨ (só VIP, divulgação)
+  // e estado (brinde único) + pagas futuras.
   const chosenBorder = me && me.chosenBorder >= 1 && me.chosenBorder <= 6 ? me.chosenBorder : null;
   const chosenUf = stateBorderOf(me);
+  const infInUse = influencerBorderOf(me);
   const borderPreview = (border) => {
-    const fake = { ...(me || {}), border };
+    const fake = { ...(me || {}), border, stateBorder: null, influencerBorder: 0 };
     return `<span class="avatar border-preview shop-border-preview lvl-${border}">${avatarHtml(fake)}</span>`;
   };
   $('shop-borders').innerHTML = [1, 2, 3, 4, 5, 6].map((n) => {
     const locked = !hasFullAccess() && n > myLevel;
-    const emUso = !chosenUf && (chosenBorder === n || (chosenBorder === null && borderOf(me) === n));
+    const emUso = !chosenUf && !infInUse && (chosenBorder === n || (chosenBorder === null && borderOf(me) === n));
     return `<article class="shop-card">
       ${borderPreview(n)}
       <div class="shop-name">${n === 6 ? '👑 ' : ''}${LEVEL_NAMES[n]}</div>
@@ -4845,11 +4936,26 @@ function renderShop() {
         ? `<button type="button" class="btn shop-buy" data-shop-missions="1">🎯 Fazer missões</button>`
         : `<button type="button" class="btn${emUso ? '' : ' primary'} shop-buy" data-shop-border="${n}" ${emUso ? 'disabled' : ''}>${emUso ? '✅ Borda em uso' : '🖼️ Usar esta borda'}</button>`}
     </article>`;
+  }).join('') + INFLUENCER_BORDERS.map((b) => {
+    const locked = b.level > myInfluencerUnlocked();
+    const emUso = infInUse === b.level;
+    const fake = { ...(me || {}), stateBorder: null, influencerBorder: b.level };
+    return `<article class="shop-card">
+      <span class="avatar border-preview shop-border-preview ${levelClass(fake)}">${avatarHtml(fake)}</span>
+      <div class="shop-name">${b.icon} Nv ${b.level} ${esc(b.name)}</div>
+      <span class="shop-sub">Borda influencer 👑✨ · só VIP · ${b.invites} convidados 🎁</span>
+      ${locked
+        ? `<span class="shop-badge preco">🔒 ${isVipMe() ? `${Math.min(myInvitedCount(), b.invites)}/${b.invites} convidados` : 'Só VIP 👑'}</span>`
+        : '<span class="shop-badge liberado">✅ Desbloqueada</span>'}
+      ${locked
+        ? `<button type="button" class="btn shop-buy" data-shop-influencer-locked="${b.level}">👑 Divulgar pra liberar</button>`
+        : `<button type="button" class="btn${emUso ? '' : ' primary'} shop-buy" data-shop-influencer-border="${b.level}" ${emUso ? 'disabled' : ''}>${emUso ? '✅ Borda em uso' : '👑 Usar esta borda'}</button>`}
+    </article>`;
   }).join('') + STATE_BORDERS.map((s) => {
     const locked = !ownedStateBorders().includes(s.uf);
     const regUf = registrationStateBorder();
-    const emUso = chosenUf === s.uf;
-    const fake = { ...(me || {}), stateBorder: s.uf };
+    const emUso = chosenUf === s.uf && !infInUse;
+    const fake = { ...(me || {}), stateBorder: s.uf, influencerBorder: 0 };
     return `<article class="shop-card">
       <span class="avatar border-preview shop-border-preview ${levelClass(fake)}">${avatarHtml(fake)}</span>
       <div class="shop-name">${s.symbol} ${esc(s.name)}</div>
@@ -5005,6 +5111,16 @@ $('tab-shop').addEventListener('click', (ev) => {
   if (barBtn && !barBtn.disabled) { chooseNameBar(nameBarById(barBtn.dataset.shopNameBar)); return; }
   const borderBtn = ev.target.closest('[data-shop-border]');
   if (borderBtn && !borderBtn.disabled) { chooseBorderValue(Number(borderBtn.dataset.shopBorder)); return; }
+  const infBorderBtn = ev.target.closest('[data-shop-influencer-border]');
+  if (infBorderBtn && !infBorderBtn.disabled) { chooseInfluencerBorder(Number(infBorderBtn.dataset.shopInfluencerBorder)); return; }
+  const infLockedBtn = ev.target.closest('[data-shop-influencer-locked]');
+  if (infLockedBtn) {
+    const b = influencerBorderByLevel(Number(infLockedBtn.dataset.shopInfluencerLocked));
+    toast(isVipMe()
+      ? `👑✨ Borda ${b ? b.name : 'influencer'} destrava com ${b ? b.invites : ''} convidados pelo seu link 🎁 (você tem ${myInvitedCount()}). Sem mole: divulga que ela vem! 📣`
+      : `👑✨ Bordas de influencer são só pros VIPs do ChamaAí. Divulgue o app e peça sua carta VIP ao dono! 📣`);
+    return;
+  }
   const stateBorderBtn = ev.target.closest('[data-shop-state-border]');
   if (stateBorderBtn && !stateBorderBtn.disabled) { chooseStateBorder(stateBorderBtn.dataset.shopStateBorder); return; }
   const stateLockedBtn = ev.target.closest('[data-shop-state-locked]');

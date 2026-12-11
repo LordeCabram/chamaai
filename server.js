@@ -1878,6 +1878,57 @@ function chosenBorderOf(u) {
 function borderLevelOf(u) {
   return chosenBorderOf(u) || levelForPoints(u ? u.points : 0).level;
 }
+
+// Bordas de influencer 👑✨ (wilton, 2026-12-11): linha única só
+// pros influencers/VIPs, coroa em relevo bem brilhosa (verde/ouro da
+// amostra aprovada), nível por nível conforme a DIVULGAÇÃO (pessoas
+// que criaram conta pelo link de convite). Sem mole: a numeração é
+// pra suar — 10, 25, 50, 100, 250 e 500 convidados. Não vende na
+// Loja nem destrava por missão/pontos: só divulgando de verdade.
+// Dono (wilton) e Ana: nível máximo sempre (regra do dono). VIP
+// divulgador/manual sua igual: liberação total NÃO pula a numeração.
+// Em uso: a escolhida (chosenInfluencerBorder 1-6), ou automática na
+// maior desbloqueada quando a pessoa não escolheu outra borda
+// (nível/estado). chosenInfluencerBorder = 0 é "não usar" (escolheu
+// outra borda); null/ausente = automática. Perdeu o VIP, perde a
+// borda de influencer na hora (volta pra de nível/estado).
+const INFLUENCER_BORDERS = [
+  { level: 1, name: 'Divulgador', icon: '🌱', invites: 10 },
+  { level: 2, name: 'Influencer', icon: '📣', invites: 25 },
+  { level: 3, name: 'Influencer Estrela', icon: '⭐', invites: 50 },
+  { level: 4, name: 'Influencer Ouro', icon: '👑', invites: 100 },
+  { level: 5, name: 'Influencer Diamante', icon: '💎', invites: 250 },
+  { level: 6, name: 'Influencer Lenda', icon: '🔥', invites: 500 },
+];
+function influencerBorderByLevel(level) {
+  return INFLUENCER_BORDERS.find((b) => b.level === level) || null;
+}
+// Maior nível de borda influencer desbloqueado (0 = nenhum).
+function influencerBorderUnlockedLevel(u, invitedCount) {
+  if (!u || !isVipAccount(u)) return 0; // só influencers/VIPs
+  if (isOwnerAccount(u) || fullAccessKeyOf(u) === 'ana') return INFLUENCER_BORDERS.length;
+  const count = typeof invitedCount === 'number' ? invitedCount : invitedCountOf(u.id);
+  let lvl = 0;
+  for (const b of INFLUENCER_BORDERS) if (count >= b.invites) lvl = b.level;
+  return lvl;
+}
+function chosenInfluencerBorderOf(u, invitedCount) {
+  const c = u ? u.chosenInfluencerBorder : null;
+  if (c === 0) return 0; // escolheu outra borda: não usar influencer
+  if (Number.isInteger(c) && c >= 1 && c <= INFLUENCER_BORDERS.length
+      && c <= influencerBorderUnlockedLevel(u, invitedCount)) return c;
+  return null; // automática (ou valor antigo/inválido: ignora)
+}
+// Borda influencer em uso na foto (0 = nenhuma).
+function influencerBorderOf(u, invitedCount) {
+  const unlocked = influencerBorderUnlockedLevel(u, invitedCount);
+  if (!unlocked) return 0;
+  const chosen = chosenInfluencerBorderOf(u, invitedCount);
+  if (chosen !== null) return chosen;
+  // Automática não atropela escolha explícita de nível/estado.
+  if (chosenBorderOf(u) || chosenStateBorderOf(u)) return 0;
+  return unlocked;
+}
 // Bordas dos estados 🇧🇷 (wilton, 2026-12-10): colocou a cidade/estado
 // no perfil, ganha de brinde a borda do estado — cores inspiradas na
 // bandeira de cada estado, desenho nosso (anel em CSS + selo da sigla).
@@ -2070,6 +2121,10 @@ function missionsPayload(u) {
     ownedStateBorders: ownedStateBordersOf(u),
     registrationStateBorder: registrationStateBorderOf(u),
     stateBordersUnlocked: hasFullAccess(u),
+    // Borda influencer 👑✨: em uso, escolhida e maior desbloqueada.
+    influencerBorder: influencerBorderOf(u),
+    chosenInfluencerBorder: chosenInfluencerBorderOf(u),
+    influencerBorderUnlocked: influencerBorderUnlockedLevel(u),
     photoEffectsUnlocked: hasAllPhotoEffects(u),
     ownedPhotoEffects: ownedPhotoEffectsOf(u),
     background: backgroundOf(u),
@@ -2217,6 +2272,13 @@ function invitePayload(u) {
     nameBarMilestones: NAME_BARS.filter((f) => f.premium)
       .map((f) => ({ id: f.id, label: f.label, count: f.invites, unlocked: count >= f.invites })),
     milestones: INVITE_MILESTONES.map((m) => ({ ...m, unlocked: count >= m.count })),
+    // Bordas de influencer 👑✨ (só VIP): tabela pública da numeração
+    // pra suar (10/25/50/100/250/500 convidados), com o que já abriu.
+    influencerBorders: INFLUENCER_BORDERS.map((b) => ({
+      ...b, unlocked: influencerBorderUnlockedLevel(u, count) >= b.level,
+    })),
+    influencerBorderUnlocked: influencerBorderUnlockedLevel(u, count),
+    influencerBorder: influencerBorderOf(u, count),
     nextMilestone: next ? { ...next, missing: next.count - count } : null,
   };
 }
@@ -2232,6 +2294,11 @@ function rewardInvite(inviter, invited) {
   const count = invitedCountOf(inviter.id);
   const milestone = INVITE_MILESTONES.find((m) => m.count === count) || null;
   const frameMilestone = NAME_BARS.find((f) => f.premium && f.invites === count) || null;
+  // Borda influencer 👑✨: VIP que fecha a numeração ganha o nível na
+  // hora (dono/Ana já têm o máximo, não precisam de aviso).
+  const influencerBorder = (isVipAccount(inviter) && !isOwnerAccount(inviter)
+      && fullAccessKeyOf(inviter) !== 'ana')
+    ? INFLUENCER_BORDERS.find((b) => b.invites === count) || null : null;
   const lvl = levelForPoints(inviter.points);
   const notice = {
     inviteReward: {
@@ -2241,6 +2308,7 @@ function rewardInvite(inviter, invited) {
       milestone: milestone ? { ...milestone } : null,
       frameMilestone: frameMilestone
         ? { id: frameMilestone.id, label: frameMilestone.label, count: frameMilestone.invites } : null,
+      influencerBorder: influencerBorder ? { ...influencerBorder } : null,
     },
     leveledUp: lvl.level > beforeLevel ? { level: lvl.level, name: lvl.name } : null,
   };
@@ -2250,7 +2318,7 @@ function rewardInvite(inviter, invited) {
   } else {
     inviter.pendingToasts.push(notice);
   }
-  if (notice.leveledUp) broadcastPresence(inviter.id);
+  if (notice.leveledUp || influencerBorder) broadcastPresence(inviter.id);
   saveDb();
   return milestone;
 }
@@ -2380,6 +2448,7 @@ function coverBackgroundOf(u) {
 function publicProfile(u, includeNowPlaying = false, viewerId = null, includeCoverPhoto = false) {
   if (!u) return null;
   ensureOwnerLevel(u);
+  const invitedCount = invitedCountOf(u.id);
   return {
     id: typeof u.id === 'string' ? u.id : String(u.id ?? ''),
     nickname: typeof u.nickname === 'string' ? u.nickname.slice(0, 80) : '',
@@ -2416,8 +2485,13 @@ function publicProfile(u, includeNowPlaying = false, viewerId = null, includeCov
     // Carta VIP 👑: selo público de quem tem liberação total
     // (divulgador/influenciador; dono/Ana também mostram).
     vip: isVipAccount(u),
+    // Borda influencer em uso 👑✨ (só VIP, por divulgação): nível e
+    // nome pra coroa em relevo brilhosa na foto. 0 = nenhuma.
+    influencerBorder: influencerBorderOf(u, invitedCount),
+    influencerBorderName: influencerBorderOf(u, invitedCount)
+      ? influencerBorderByLevel(influencerBorderOf(u, invitedCount)).name : '',
     flames: flamesReceivedCount(u.id),
-    invitedCount: invitedCountOf(u.id), // selo/contador de convidados 🎁
+    invitedCount, // selo/contador de convidados 🎁
     // Moldura do cartão + barra do nome em uso: o contato vê o efeito.
     cardFrame: cardFrameOf(u),
     nameBar: nameBarOf(u),
@@ -2464,6 +2538,8 @@ function ownProfile(u) {
     chosenBorder: chosenBorderOf(u),
     stateBorder: stateBorderOf(u),
     chosenStateBorder: chosenStateBorderOf(u),
+    chosenInfluencerBorder: chosenInfluencerBorderOf(u),
+    influencerBorderUnlocked: influencerBorderUnlockedLevel(u),
     ownedStateBorders: ownedStateBordersOf(u),
     registrationStateBorder: registrationStateBorderOf(u),
     detectedState: (() => { const d = detectStateFromCity(u.city); return d ? d.uf : null; })(),
@@ -3006,7 +3082,7 @@ app.post('/api/register', async (req, res) => {
     radarOptIn: false, lat: null, lng: null, createdAt: now(),
     points: WELCOME_POINTS + (inviter ? INVITE_POINTS_INVITED : 0),
     welcomeBonus: true, missions: null, chosenBorder: null,
-    ownedStateBorders: [], chosenStateBorder: null,
+    ownedStateBorders: [], chosenStateBorder: null, chosenInfluencerBorder: null,
     background: DEFAULT_BACKGROUND, ownedBackgrounds: [], ownedPremiumEmojis: [], ownedStickerKits: [], ownedSignos: [], ownedPhotoEffects: [],
     coverPhoto: '', coverBackground: '', ownedCovers: [], flamesSpent: 0,
     musicTheme: DEFAULT_MUSIC_THEME, ownedMusicThemes: [],
@@ -3105,6 +3181,10 @@ app.get('/api/owner/profiles', auth, (req, res) => {
       levelName: lvl.name,
       border: borderLevelOf(u),
       stateBorder: stateBorderOf(u),
+      // Borda influencer 👑✨ em uso/desbloqueada, pra ele ver o
+      // nível de divulgação de cada VIP na Base.
+      influencerBorder: influencerBorderOf(u, invitedCount.get(u.id) || 0),
+      influencerBorderUnlocked: influencerBorderUnlockedLevel(u, invitedCount.get(u.id) || 0),
       online: online.has(u.id),
       status: online.has(u.id) ? (STATUSES.includes(u.status) ? u.status : 'online') : 'offline',
       createdAt: created,
@@ -3151,6 +3231,7 @@ app.get('/api/owner/profiles', auth, (req, res) => {
       followersCount: p.followersCount,
       invitedCount: p.invitedCount,
       vip: !!p.vip,
+      influencerBorder: p.influencerBorder || 0,
       lastInvitedAt: lastInvitedAt.get(p.id) || null,
       isSelf: p.isSelf,
       isContact: p.isContact,
@@ -3169,6 +3250,8 @@ app.get('/api/owner/profiles', auth, (req, res) => {
     levelName: p.levelName,
     border: p.border,
     stateBorder: p.stateBorder,
+    influencerBorder: p.influencerBorder || 0,
+    influencerBorderUnlocked: p.influencerBorderUnlocked || 0,
     online: p.online,
     status: p.status,
     createdAt: p.createdAt,
@@ -3324,6 +3407,40 @@ app.patch('/api/me', auth, (req, res) => {
     }
   } else if (pendingBorder !== undefined) {
     pendingStateBorder = null;
+  }
+  // Borda influencer 👑✨: null = automática (maior desbloqueada),
+  // 0 = não usar, 1-6 = nível escolhido. Só VIP/influencer e só até
+  // onde a divulgação chegou (10/25/50/100/250/500 convidados) —
+  // sem mole, nem liberação total pula a numeração (dono/Ana: máximo).
+  // Uma borda em uso por vez: escolher influencer limpa a do estado;
+  // escolher nível/estado desliga a influencer (0), pra automática
+  // não atropelar a escolha da pessoa.
+  let pendingInfluencerBorder;
+  if (b.chosenInfluencerBorder !== undefined) {
+    if (b.chosenInfluencerBorder === null || b.chosenInfluencerBorder === 0) {
+      pendingInfluencerBorder = b.chosenInfluencerBorder;
+    } else if (Number.isInteger(b.chosenInfluencerBorder)
+        && b.chosenInfluencerBorder >= 1
+        && b.chosenInfluencerBorder <= INFLUENCER_BORDERS.length) {
+      const want = influencerBorderByLevel(b.chosenInfluencerBorder);
+      if (!isVipAccount(u)) {
+        return res.status(403).json({
+          error: `A borda ${want.name} 👑 é só pros influencers/VIPs do ChamaAí. Divulgue o app e peça sua carta VIP ao dono! 📣`,
+        });
+      }
+      const count = invitedCountOf(u.id);
+      if (b.chosenInfluencerBorder > influencerBorderUnlockedLevel(u, count)) {
+        return res.status(403).json({
+          error: `A borda ${want.name} 👑 destrava com ${want.invites} convidados pelo seu link 🎁 (você tem ${count}, faltam ${want.invites - count}). Sem mole: divulga que ela vem! 📣`,
+        });
+      }
+      pendingInfluencerBorder = b.chosenInfluencerBorder;
+      if (pendingStateBorder === undefined) pendingStateBorder = null;
+    } else {
+      return res.status(400).json({ error: 'Borda influencer inválida.' });
+    }
+  } else if (pendingBorder !== undefined || pendingStateBorder !== undefined) {
+    pendingInfluencerBorder = 0;
   }
   // Plano de fundo: id do catálogo; premium só com liberação
   // (dono sempre; compra futura grava em ownedBackgrounds).
@@ -3511,6 +3628,7 @@ app.patch('/api/me', auth, (req, res) => {
   }
   if (pendingBorder !== undefined) u.chosenBorder = pendingBorder;
   if (pendingStateBorder !== undefined) u.chosenStateBorder = pendingStateBorder;
+  if (pendingInfluencerBorder !== undefined) u.chosenInfluencerBorder = pendingInfluencerBorder;
   if (pendingBackground !== undefined) u.background = pendingBackground;
   if (pendingCover !== undefined) {
     u.coverPhoto = pendingCover.coverPhoto;
