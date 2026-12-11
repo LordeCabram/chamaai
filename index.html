@@ -603,6 +603,79 @@
     </form>
   </div>
 
+
+  <!-- Live ChamaAí 🔴 (wilton, 2026-12-11): design da amostra
+       aprovada — neon verde/amarelo, megafone, botão ENTRAR AO VIVO
+       em chamas, comentários e presentes. Sem gravar: acabou, sumiu. -->
+  <div id="tab-live" class="tab-page hidden">
+    <div class="live-hero">
+      <div class="live-hero-top">
+        <span class="live-pill"><span class="live-dot" aria-hidden="true"></span> AO VIVO</span>
+        <span id="live-hero-count" class="live-hero-count">👥 Sua galera te espera!</span>
+      </div>
+      <h2 class="live-title">Live <span>ChamaAí</span> 📣</h2>
+      <p class="live-hero-sub">CHAME, ENTRE E <strong>INTERAJA AO VIVO!</strong></p>
+      <div class="live-hero-strip" aria-hidden="true">
+        <span>💬 <strong>COMENTÁRIOS</strong><small>Interaja em tempo real</small></span>
+        <span>🎁 <strong>PRESENTES</strong><small>Envie e surpreenda</small></span>
+        <span>👥 <strong>AO VIVO</strong><small>Com quem você gosta</small></span>
+      </div>
+    </div>
+
+    <!-- Entrar ao vivo (quem transmite) -->
+    <section id="live-start-box" aria-label="Entrar ao vivo">
+      <label>Título da sua live
+        <input id="live-title-input" type="text" maxlength="60" autocomplete="off"
+          placeholder="Ex.: Resenha com a galera 📣">
+      </label>
+      <button id="btn-live-start" class="live-enter-btn" type="button">
+        <span class="live-enter-flame" aria-hidden="true">🔥</span>
+        <span class="live-enter-text"><strong>ENTRAR AO VIVO</strong><small>Clique e participe agora</small></span>
+        <span class="live-enter-arrow" aria-hidden="true">›</span>
+      </button>
+      <p class="muted">Sua câmera e microfone abrem só na live e fecham ao encerrar. Sem gravar: acabou a live, sumiu tudo. 🔴</p>
+    </section>
+
+    <!-- Palco: quem transmite e quem assiste veem a mesma tela -->
+    <section id="live-stage" class="hidden" aria-label="Live acontecendo">
+      <div class="live-stage-head">
+        <span class="live-pill"><span class="live-dot" aria-hidden="true"></span> AO VIVO</span>
+        <span id="live-stage-host" class="live-stage-host"></span>
+        <span id="live-stage-counts" class="live-stage-counts"></span>
+      </div>
+      <p id="live-stage-title" class="live-stage-title"></p>
+      <div class="live-video-wrap">
+        <video id="live-video" autoplay playsinline></video>
+        <div id="live-video-placeholder">📣 Conectando a live…</div>
+        <div id="live-gift-burst" aria-hidden="true"></div>
+      </div>
+      <div class="row wrap live-stage-actions">
+        <button id="btn-live-mute" class="btn hidden" type="button" aria-pressed="false">🔇 Silenciar</button>
+        <button id="btn-live-camera" class="btn hidden" type="button" aria-pressed="false">📷 Desligar câmera</button>
+        <button id="btn-live-report" class="btn hidden" type="button">🚩 Denunciar</button>
+        <button id="btn-live-block" class="btn danger hidden" type="button">⛔ Bloquear</button>
+        <button id="btn-live-leave" class="btn hidden" type="button">⬅️ Sair da live</button>
+        <button id="btn-live-end" class="btn danger end-call hidden" type="button">📴 Encerrar live</button>
+      </div>
+      <div id="live-gifts" class="live-gifts" role="group" aria-label="Presentes de fogos"></div>
+      <p id="live-gift-note" class="muted"></p>
+      <div id="live-comments" aria-live="polite" aria-label="Comentários da live"></div>
+      <form id="live-comment-form" class="row">
+        <input id="live-comment-input" type="text" maxlength="200" autocomplete="off"
+          placeholder="Comenta aí… 💬" aria-label="Comentar na live">
+        <button class="btn primary" type="submit">Enviar</button>
+      </form>
+    </section>
+
+    <!-- Lista de lives agora (dono/VIP em destaque no topo) -->
+    <div class="row live-list-head">
+      <h3>🔴 Lives agora</h3>
+      <button type="button" class="btn small" id="btn-live-refresh">🔄 Atualizar</button>
+    </div>
+    <p id="live-msg" class="muted">Carregando as lives… 🔴</p>
+    <ul id="live-list" class="people"></ul>
+  </div>
+
   <!-- Navegação inferior fixa (design aprovado pelo wilton): opções
        organizadas no canto de baixo da tela, botão central de fogo 🔥
        abre Vídeo, Radar e Live. -->
@@ -639,7 +712,7 @@
       </button>
       <button type="button" class="fire-option" data-fire="live" role="menuitem">
         <span class="fire-icon" aria-hidden="true">🔴</span>
-        <span class="fire-text"><strong>Live</strong><small>Em breve 📣</small></span>
+        <span class="fire-text"><strong>Live</strong><small>Entrar ao vivo 🔴</small></span>
       </button>
     </div>
   </nav>

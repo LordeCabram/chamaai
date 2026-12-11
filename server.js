@@ -2197,6 +2197,8 @@ function publicFlame(x) {
     id: x.id,
     from: from ? publicProfile(from) : null,
     song: typeof x.song === 'string' ? x.song : '',
+    kind: typeof x.kind === 'string' ? x.kind : '',
+    giftId: typeof x.giftId === 'string' ? x.giftId : '',
     createdAt: x.createdAt,
   };
 }
@@ -2506,6 +2508,156 @@ function broadcastPresence(uid) {
 function notifyContactsChanged(a, b) {
   sendTo(a, { type: 'contacts:changed' });
   if (b) sendTo(b, { type: 'contacts:changed' });
+}
+
+// ---------- Live ChamaAí 🔴 (wilton, 2026-12-11) ----------
+// Entrar ao vivo pelo botão de fogo: lista de lives, assistir,
+// comentários em tempo real, presentes de fogos 🔥 e encerrar.
+// SEM GRAVAR: a sala, os comentários e os presentes da sessão vivem
+// só na memória do servidor e somem quando a live encerra (nada de
+// vídeo/comentário vai pro banco). O único registro permanente é a
+// chama do presente creditada no perfil de quem fez a live, igual à
+// chama da música. Dono/VIP ganham destaque no topo da lista.
+const LIVE_GIFTS = [
+  { id: 'fogo', icon: '🔥', label: 'Fogo', flames: 0, credit: 1 },
+  { id: 'rosa', icon: '🌹', label: 'Rosa', flames: 5, credit: 5 },
+  { id: 'presente', icon: '🎁', label: 'Presente', flames: 10, credit: 10 },
+  { id: 'diamante', icon: '💎', label: 'Diamante', flames: 25, credit: 25 },
+  { id: 'coroa', icon: '👑', label: 'Coroa', flames: 50, credit: 50 },
+];
+const MAX_LIVE_VIEWERS = 25; // mesh WebRTC: o aparelho de quem transmite segura as conexões
+const LIVE_COMMENT_MAX = 200;
+const lives = new Map();       // liveId -> sala (só memória, sem gravar)
+const liveByHost = new Map();  // hostId -> liveId
+const liveViewerOf = new Map(); // viewerId -> liveId
+function liveGiftById(giftId) {
+  return LIVE_GIFTS.find((g) => g.id === giftId) || null;
+}
+function publicLiveGift(g) {
+  return { id: g.id, icon: g.icon, label: g.label, flames: g.flames, credit: g.credit };
+}
+function publicLive(live, viewerId = null) {
+  const host = userById(live.hostId);
+  return {
+    id: live.id,
+    title: live.title,
+    hostId: live.hostId,
+    host: host ? publicProfile(host, false, viewerId) : null,
+    // Destaque dono/VIP 👑: topo da lista + selo na tela da live.
+    featured: !!host && isVipAccount(host),
+    ownerLive: !!host && isOwnerAccount(host),
+    ready: !!live.ready,
+    startedAt: live.startedAt,
+    viewerCount: live.viewers.size,
+    giftsTotal: live.giftsTotal,
+    giftFlames: live.giftFlames,
+    isMine: viewerId === live.hostId,
+    isWatching: !!viewerId && liveViewerOf.get(viewerId) === live.id,
+  };
+}
+function liveListPayload(me) {
+  const list = [...lives.values()]
+    .filter((l) => l.ready && userById(l.hostId))
+    .sort((a, b) => {
+      const fa = isVipAccount(userById(a.hostId)) ? 1 : 0;
+      const fb = isVipAccount(userById(b.hostId)) ? 1 : 0;
+      if (fb !== fa) return fb - fa; // dono/VIP em destaque primeiro
+      if (b.viewers.size !== a.viewers.size) return b.viewers.size - a.viewers.size;
+      return new Date(a.startedAt) - new Date(b.startedAt);
+    })
+    .map((l) => publicLive(l, me.id));
+  return {
+    lives: list,
+    gifts: LIVE_GIFTS.map(publicLiveGift),
+    myLiveId: liveByHost.get(me.id) || null,
+    watchingLiveId: liveViewerOf.get(me.id) || null,
+    flameBalance: flameBalanceOf(me),
+    maxViewers: MAX_LIVE_VIEWERS,
+  };
+}
+function broadcastLiveList() {
+  for (const uid of online.keys()) sendTo(uid, { type: 'live:list-changed' });
+}
+function broadcastLive(live, obj, exceptId = null) {
+  for (const uid of [live.hostId, ...live.viewers]) {
+    if (uid !== exceptId) sendTo(uid, obj);
+  }
+}
+function liveCountsPayload(live) {
+  return {
+    type: 'live:viewers', liveId: live.id, viewerCount: live.viewers.size,
+    giftsTotal: live.giftsTotal, giftFlames: live.giftFlames,
+  };
+}
+function endLive(live, reason = 'ended') {
+  if (!live || !lives.has(live.id)) return false;
+  const room = [live.hostId, ...live.viewers];
+  lives.delete(live.id);
+  if (liveByHost.get(live.hostId) === live.id) liveByHost.delete(live.hostId);
+  for (const uid of live.viewers) {
+    if (liveViewerOf.get(uid) === live.id) liveViewerOf.delete(uid);
+  }
+  live.viewers.clear();
+  live.comments = []; // sem gravar: comentário some junto com a live
+  for (const uid of room) sendTo(uid, { type: 'live:ended', liveId: live.id, reason });
+  broadcastLiveList();
+  return true;
+}
+function leaveLive(uid) {
+  const liveId = liveViewerOf.get(uid);
+  if (!liveId) return false;
+  liveViewerOf.delete(uid);
+  const live = lives.get(liveId);
+  if (live && live.viewers.delete(uid)) {
+    sendTo(live.hostId, { type: 'live:viewer-left', liveId: live.id, viewerId: uid, viewerCount: live.viewers.size });
+    broadcastLive(live, liveCountsPayload(live));
+    broadcastLiveList();
+  }
+  return true;
+}
+function kickFromLive(hostId, viewerId) {
+  const liveId = liveByHost.get(hostId);
+  const live = liveId ? lives.get(liveId) : null;
+  if (!live || !live.viewers.has(viewerId)) return false;
+  live.viewers.delete(viewerId);
+  if (liveViewerOf.get(viewerId) === live.id) liveViewerOf.delete(viewerId);
+  sendTo(viewerId, { type: 'live:kicked', liveId: live.id, reason: 'blocked' });
+  broadcastLive(live, liveCountsPayload(live));
+  broadcastLiveList();
+  return true;
+}
+function isInLive(uid) {
+  return liveByHost.has(uid) || liveViewerOf.has(uid);
+}
+function cleanupLiveOnDisconnect(uid) {
+  const hostLiveId = liveByHost.get(uid);
+  if (hostLiveId && lives.get(hostLiveId)) endLive(lives.get(hostLiveId), 'disconnected');
+  leaveLive(uid);
+}
+// Presente de fogos 🔥: o 🔥 é grátis e credita 1 chama pra quem fez
+// a live (uma vez por pessoa por dia, igual à chama da música, pra
+// não farmar reiniciando a live). Presente maior transfere chamas do
+// saldo trocável de quem manda pra quem recebe (conserva o total);
+// dono/Ana/VIPs têm tudo liberado e não gastam saldo.
+function creditLiveGift(sender, host, gift) {
+  let credited = 0;
+  if (gift.id === 'fogo') {
+    const today = todayKey();
+    const already = db.flames.some((x) => x && x.fromId === sender.id && x.toId === host.id
+      && x.kind === 'live-gift' && x.giftId === 'fogo'
+      && x.createdAt && todayKey(new Date(x.createdAt)) === today);
+    if (!already) credited = 1;
+  } else {
+    credited = gift.credit;
+  }
+  for (let i = 0; i < credited; i++) {
+    db.flames.push({
+      id: id(), fromId: sender.id, toId: host.id, song: '',
+      kind: 'live-gift', giftId: gift.id, createdAt: now(),
+    });
+  }
+  if (credited) saveDb();
+  return credited;
 }
 
 // ---------- Grupos de conversa 👥 (pedido do wilton, 2026-12-10) ----------
@@ -4265,6 +4417,8 @@ app.post('/api/block', auth, (req, res) => {
   );
   saveDb();
   endPair(me.id, 'blocked');
+  kickFromLive(me.id, other.id); // bloqueado sai da minha live na hora
+  kickFromLive(other.id, me.id);
   notifyContactsChanged(me.id, other.id);
   res.json({ ok: true });
 });
@@ -4478,6 +4632,62 @@ app.post('/api/owner/shop/orders/:orderId/decide', auth, (req, res) => {
   res.json({ order: shopOrderPayload(order, req.user) });
 });
 
+
+// ---------- Live ChamaAí 🔴: lista, entrar ao vivo, encerrar ----------
+// A sala em si é memória (ver helpers da Live); aqui só lista/cria/
+// marca pronta/encerra. Assistir, comentar, presente e sinalização
+// WebRTC vão pelo WebSocket (live:*), validados no servidor.
+app.get('/api/lives', auth, (req, res) => {
+  res.json(liveListPayload(req.user));
+});
+app.post('/api/lives', auth, (req, res) => {
+  const me = req.user;
+  if (partnerOf.has(me.id) || waitingRandom.includes(me.id)) {
+    return res.status(409).json({ error: 'Encerre a chamada antes de entrar ao vivo. 🔴' });
+  }
+  if (liveViewerOf.has(me.id)) {
+    return res.status(409).json({ error: 'Você está assistindo uma live. Saia dela pra entrar ao vivo. 🔴' });
+  }
+  const existingId = liveByHost.get(me.id);
+  if (existingId && lives.get(existingId)) {
+    return res.status(409).json({
+      error: 'Você já está ao vivo. Encerre a live atual pra começar outra. 🔴',
+      live: publicLive(lives.get(existingId), me.id),
+    });
+  }
+  const live = {
+    id: id(),
+    hostId: me.id,
+    title: clean(req.body && req.body.title, 60) || 'Live no ChamaAí 📣',
+    ready: false, // vira true quando a câmera abriu (POST .../ready)
+    startedAt: now(),
+    viewers: new Set(),
+    comments: [],
+    giftsTotal: 0,
+    giftFlames: 0,
+    lastCommentAt: new Map(),
+    lastGiftAt: new Map(),
+  };
+  lives.set(live.id, live);
+  liveByHost.set(me.id, live.id);
+  res.status(201).json({ live: publicLive(live, me.id), gifts: LIVE_GIFTS.map(publicLiveGift) });
+});
+app.post('/api/lives/:liveId/ready', auth, (req, res) => {
+  const live = lives.get(clean(req.params.liveId, 60));
+  if (!live) return res.status(404).json({ error: 'Essa live já terminou. 🔴' });
+  if (live.hostId !== req.user.id) return res.status(403).json({ error: 'Só quem fez a live pode abrir a câmera dela. 🔴' });
+  live.ready = true;
+  broadcastLiveList();
+  res.json({ live: publicLive(live, req.user.id) });
+});
+app.delete('/api/lives/:liveId', auth, (req, res) => {
+  const live = lives.get(clean(req.params.liveId, 60));
+  if (!live) return res.status(404).json({ error: 'Essa live já terminou. 🔴' });
+  if (live.hostId !== req.user.id) return res.status(403).json({ error: 'Só quem fez a live pode encerrar. 🔴' });
+  endLive(live, 'ended');
+  res.json({ ok: true });
+});
+
 // Erro inesperado responde JSON em pt-BR (nunca a página HTML de erro
 // do Express, que no celular vira só "Algo deu errado" sem explicação).
 // eslint-disable-next-line no-unused-vars
@@ -4526,7 +4736,7 @@ function tryRandomMatch(uid) {
   removeFromRandomQueue(uid);
   for (let i = 0; i < waitingRandom.length; i++) {
     const candidate = waitingRandom[i];
-    if (candidate === uid || !online.has(candidate) || partnerOf.has(candidate)) continue;
+    if (candidate === uid || !online.has(candidate) || partnerOf.has(candidate) || isInLive(candidate)) continue;
     if (isBlocked(uid, candidate)) continue;
     waitingRandom.splice(i, 1);
     pairUp(candidate, uid, 'random');
@@ -4535,6 +4745,110 @@ function tryRandomMatch(uid) {
   waitingRandom.push(uid);
   sendTo(uid, { type: 'random:waiting' });
   return false;
+}
+
+
+// Live pelo WebSocket: assistir, sinalização WebRTC host<->espectador,
+// comentários e presentes. Tudo validado aqui: só quem está na sala
+// comenta/presenteia, sinal só entre quem transmite e quem assiste.
+function handleLiveWs(me, ws, msg) {
+  const fail = (message) => send(ws, { type: 'live:error', message });
+  const type = msg.type;
+  if (type === 'live:leave') {
+    leaveLive(me.id);
+    send(ws, { type: 'live:left' });
+    return;
+  }
+  if (type === 'live:end') {
+    const liveId = liveByHost.get(me.id);
+    if (liveId && lives.get(liveId)) endLive(lives.get(liveId), 'ended');
+    return;
+  }
+  const live = lives.get(clean(msg.liveId, 60));
+  if (type === 'live:join') {
+    if (!live || !live.ready) return fail('Essa live já terminou. 🔴');
+    if (live.hostId === me.id) return fail('Essa live é sua! Você já está ao vivo. 🔴');
+    if (isBlocked(me.id, live.hostId)) return fail('Não foi possível assistir essa live.');
+    if (partnerOf.has(me.id) || waitingRandom.includes(me.id)) {
+      return fail('Encerre a chamada antes de assistir uma live. 🔴');
+    }
+    if (liveViewerOf.get(me.id) && liveViewerOf.get(me.id) !== live.id) leaveLive(me.id);
+    if (!live.viewers.has(me.id)) {
+      if (live.viewers.size >= MAX_LIVE_VIEWERS) {
+        return fail(`Essa live lotou (${MAX_LIVE_VIEWERS} assistindo). Tente de novo em instantes. 🔴`);
+      }
+      live.viewers.add(me.id);
+      liveViewerOf.set(me.id, live.id);
+      sendTo(live.hostId, {
+        type: 'live:viewer-joined', liveId: live.id,
+        viewer: publicProfile(me, false, live.hostId), viewerCount: live.viewers.size,
+      });
+    }
+    send(ws, { type: 'live:joined', live: publicLive(live, me.id), comments: live.comments.slice(-50) });
+    broadcastLive(live, liveCountsPayload(live));
+    broadcastLiveList();
+    return;
+  }
+  if (!live) return fail('Essa live já terminou. 🔴');
+  const isHost = live.hostId === me.id;
+  const isViewer = live.viewers.has(me.id);
+  if (type === 'live:signal') {
+    const toUserId = clean(msg.toUserId, 60);
+    const data = msg.data;
+    const allowed = (isHost && live.viewers.has(toUserId)) || (isViewer && toUserId === live.hostId);
+    if (!allowed || !data || typeof data !== 'object'
+        || !['offer', 'answer', 'ice'].includes(data.kind)) return;
+    let size = 0;
+    try { size = JSON.stringify(data).length; } catch { return; }
+    if (size > 70000) return;
+    sendTo(toUserId, { type: 'live:signal', liveId: live.id, fromUserId: me.id, data });
+    return;
+  }
+  if (!isHost && !isViewer) return fail('Você não está nessa live. 🔴');
+  if (type === 'live:comment') {
+    const text = clean(msg.text, LIVE_COMMENT_MAX);
+    if (!text) return;
+    if (Date.now() - (live.lastCommentAt.get(me.id) || 0) < 700) {
+      return fail('Calma aí! Espera um pouquinho entre um comentário e outro. 💬');
+    }
+    live.lastCommentAt.set(me.id, Date.now());
+    const comment = { id: id(), from: publicProfile(me), text, createdAt: now() };
+    live.comments.push(comment);
+    if (live.comments.length > 50) live.comments = live.comments.slice(-50);
+    broadcastLive(live, { type: 'live:comment', liveId: live.id, comment });
+    return;
+  }
+  if (type === 'live:gift') {
+    if (isHost) return fail('Presente é pra quem está assistindo mandar pra você. 🎁');
+    const gift = liveGiftById(clean(msg.giftId, 30));
+    if (!gift) return fail('Presente inválido. 🎁');
+    if (Date.now() - (live.lastGiftAt.get(me.id) || 0) < 900) {
+      return fail('Calma aí! Espera um pouquinho entre um presente e outro. 🎁');
+    }
+    const host = userById(live.hostId);
+    if (!host) return fail('Essa live já terminou. 🔴');
+    if (gift.flames > 0 && !hasFullAccess(me)) {
+      const balance = flameBalanceOf(me);
+      if (balance < gift.flames) {
+        return fail(`Faltam ${gift.flames - balance} chamas 🔥 pra mandar ${gift.icon} ${gift.label} (custa ${gift.flames}, seu saldo trocável: ${balance}). O 🔥 Fogo é grátis!`);
+      }
+      me.flamesSpent = flamesSpentOf(me) + gift.flames;
+      saveDb();
+    }
+    live.lastGiftAt.set(me.id, Date.now());
+    const credited = creditLiveGift(me, host, gift);
+    live.giftsTotal += 1;
+    live.giftFlames += credited;
+    broadcastLive(live, {
+      type: 'live:gift', liveId: live.id, gift: publicLiveGift(gift),
+      from: publicProfile(me), credited,
+      giftsTotal: live.giftsTotal, giftFlames: live.giftFlames,
+      viewerCount: live.viewers.size,
+    });
+    send(ws, { type: 'live:gift-ack', liveId: live.id, flameBalance: flameBalanceOf(me) });
+    if (credited) broadcastPresence(host.id); // contatos veem a numeração nova
+    return;
+  }
 }
 
 wss.on('connection', (ws, req) => {
@@ -4569,13 +4883,21 @@ wss.on('connection', (ws, req) => {
       return;
     }
 
+    // Live 🔴: assistir/comentar/presente/sinalização
+    if (typeof type === 'string' && type.startsWith('live:')) {
+      handleLiveWs(me, ws, msg);
+      return;
+    }
+
     // Roleta aleatória
     if (type === 'random:join') {
+      if (isInLive(me.id)) return send(ws, { type: 'error', message: 'Saia da live antes de entrar na roleta. 🔴' });
       endPair(me.id, 'next');
       tryRandomMatch(me.id);
       return;
     }
     if (type === 'random:next') {
+      if (isInLive(me.id)) return send(ws, { type: 'error', message: 'Saia da live antes de entrar na roleta. 🔴' });
       endPair(me.id, 'next');
       tryRandomMatch(me.id);
       return;
@@ -4592,6 +4914,8 @@ wss.on('connection', (ws, req) => {
       if (!other || other.id === me.id) return send(ws, { type: 'error', message: 'Usuário inválido.' });
       if (isBlocked(me.id, other.id)) return send(ws, { type: 'error', message: 'Não foi possível chamar.' });
       if (!online.has(other.id)) return send(ws, { type: 'error', message: 'A pessoa está offline.' });
+      if (isInLive(me.id)) return send(ws, { type: 'error', message: 'Saia da live antes de chamar alguém. 🔴' });
+      if (isInLive(other.id)) return send(ws, { type: 'error', message: 'A pessoa está ao vivo agora. 🔴 Assista a live dela!' });
       if (partnerOf.has(other.id)) return send(ws, { type: 'error', message: 'A pessoa está em outra chamada.' });
       const callId = id();
       pendingCalls.set(callId, { fromId: me.id, toId: other.id, mode: clean(msg.mode, 20) || 'direct' });
@@ -4686,7 +5010,9 @@ wss.on('connection', (ws, req) => {
   });
 
   ws.on('close', () => {
-    if (online.get(me.id) === ws) online.delete(me.id);
+    const wasCurrent = online.get(me.id) === ws;
+    if (wasCurrent) online.delete(me.id);
+    if (wasCurrent) cleanupLiveOnDisconnect(me.id); // caiu: live encerra / espectador sai
     removeFromRandomQueue(me.id);
     endPair(me.id, 'disconnected');
     for (const [callId, call] of pendingCalls) {

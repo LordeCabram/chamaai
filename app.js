@@ -30,6 +30,11 @@ const state = {
   callEffectRaf: 0,          // requestAnimationFrame das camadas
   callEffectStarted: 0,      // início da animação (fase do desenho)
   incomingCallId: null,
+  live: {                // Live ChamaAí 🔴 (sem gravar)
+    list: [], gifts: [], current: null, role: null, // 'host' | 'viewer'
+    stream: null, peers: new Map(), pendingIceViewer: [],
+    comments: [], starting: false, joining: false, seq: 0,
+  },
   pendingAvatar: null,
   contacts: [],          // contatos aceitos (para abrir conversa por mensagem)
   groups: [],            // meus grupos de conversa 👥
@@ -67,7 +72,7 @@ const state = {
 // app, como a pessoa espera. Fechar uma camada pelo botão da tela
 // consome a mesma entrada (history.back), pra não sobrar voltar morto.
 // NAV-PURE-START (funções puras, testáveis fora do navegador)
-const NAV_TABS = ['home', 'contacts', 'radar', 'video', 'conversation',
+const NAV_TABS = ['home', 'contacts', 'radar', 'video', 'live', 'conversation',
   'photos', 'missions', 'music', 'shop', 'base'];
 // Camadas que o voltar fecha antes de trocar de tela (de baixo pra cima).
 const NAV_LAYERS = ['fire-menu', 'dm-picker', 'emoticons', 'call-winks',
@@ -2981,6 +2986,10 @@ $('auth-form').addEventListener('submit', async (e) => {
 $('btn-logout').addEventListener('click', () => {
   pauseMusicForCall('Você saiu: música pausada.');
   endCall(true, false); // libera câmera/microfone antes de sair
+  if (state.live.current) {
+    sendWs({ type: state.live.role === 'host' ? 'live:end' : 'live:leave' });
+    teardownLiveLocal();
+  }
   if (state.ws) state.ws.close();
   state.token = ''; state.me = null;
   state.contacts = []; state.groups = []; state.openConversation = null; state.openGroup = null; state.missions = null;
@@ -4006,7 +4015,7 @@ async function loadMissions() {
 // ---------- Navegação inferior + botão central de fogo 🔥 ----------
 // Barra fixa no canto de baixo da tela (design aprovado pelo wilton):
 // Contatos | Fotos | 🔥 Chamar | Missões | Músicas. O fogo abre o menu
-// com Vídeo (roleta), Radar (pessoas perto) e Live (em breve).
+// com Vídeo (roleta), Radar (pessoas perto) e Live (ao vivo).
 document.querySelectorAll('#main-tabs .tab').forEach((tab) => {
   tab.addEventListener('click', () => switchTab(tab.dataset.tab));
 });
@@ -4032,7 +4041,7 @@ document.querySelectorAll('#fire-menu .fire-option').forEach((opt) => {
     closeFireMenu();
     if (opt.dataset.fire === 'video') switchTab('video');
     else if (opt.dataset.fire === 'radar') switchTab('radar');
-    else toast('🔴 Live em breve! Estamos preparando as salas ao vivo do ChamaAí. 📣');
+    else if (opt.dataset.fire === 'live') switchTab('live');
   });
 });
 // Tocar fora do menu (ou apertar Esc) fecha o menu do fogo.
@@ -4051,15 +4060,25 @@ document.addEventListener('keydown', (e) => {
 function switchTab(name, opts = {}) {
   // Base 👑 é só do dono: sem ser dono, nem a aba abre.
   if (name === 'base' && !(state.me && state.me.isOwner)) name = 'contacts';
+  // Sair da aba Live encerra (quem transmite) ou sai (quem assiste):
+  // câmera/microfone nunca ficam abertos escondidos em outra tela.
+  if (name !== 'live' && state.live.current) {
+    if (state.live.role === 'host') {
+      api(`/api/lives/${state.live.current.id}`, { method: 'DELETE' }).catch(() => sendWs({ type: 'live:end' }));
+    } else {
+      sendWs({ type: 'live:leave' });
+    }
+    teardownLiveLocal();
+  }
   closeFireMenu();
   document.querySelectorAll('#main-tabs .tab').forEach((t) => t.classList.toggle('active', t.dataset.tab === name));
   // Vídeo e Radar moram no botão de fogo: ele acende quando estão abertos.
-  $('btn-fire').classList.toggle('active', name === 'video' || name === 'radar');
+  $('btn-fire').classList.toggle('active', name === 'video' || name === 'radar' || name === 'live');
   // Loja mora no carrinho do topo: ele acende quando ela está aberta.
   $('btn-shop').classList.toggle('active', name === 'shop');
   const btnBase = $('btn-base');
   if (btnBase) btnBase.classList.toggle('active', name === 'base');
-  for (const page of ['home', 'contacts', 'radar', 'video', 'conversation', 'photos', 'missions', 'music', 'shop', 'base']) {
+  for (const page of ['home', 'contacts', 'radar', 'video', 'live', 'conversation', 'photos', 'missions', 'music', 'shop', 'base']) {
     $('tab-' + page).classList.toggle('hidden', page !== name);
   }
   // Saiu da conversa de texto: mensagem nova volta a contar como não lida.
@@ -4071,6 +4090,7 @@ function switchTab(name, opts = {}) {
   if (name === 'shop') { renderShop(); loadShop(); }
   if (name === 'base') loadOwnerProfiles();
   if (name === 'home' && state.me) loadFeed();
+  if (name === 'live' && state.me) loadLives();
   // Cada aba vira uma entrada do histórico interno: o voltar do
   // aparelho retorna pra aba anterior (Base, Loja, conversa…).
   if (!navRestoring && state.me && navVisible('app')) {
@@ -4890,8 +4910,8 @@ async function loadFlames() {
       <li class="flame-item">
         <div class="avatar ${f.from ? levelClass(f.from) : ''}">${f.from ? avatarHtml(f.from) : '📣'}</div>
         <div class="flame-info">
-          <div class="flame-who">🔥 ${f.from ? nameHtml(f.from) : 'Alguém'} curtiu sua música</div>
-          <div class="sub">🎵 ${esc(f.song)}</div>
+          <div class="flame-who">🔥 ${f.from ? nameHtml(f.from) : 'Alguém'} ${f.kind === 'live-gift' ? 'mandou presente na sua live' : 'curtiu sua música'}</div>
+          <div class="sub">${f.kind === 'live-gift' ? esc(liveGiftLabel(f.giftId)) : '🎵 ' + esc(f.song)}</div>
           <div class="sub">${esc(dmTime(f.createdAt))}</div>
         </div>
       </li>`).join('')
@@ -9375,13 +9395,14 @@ function connectWs() {
   const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
   const ws = new WebSocket(`${proto}//${location.host}/ws?token=${encodeURIComponent(state.token)}`);
   state.ws = ws;
-  ws.onopen = () => { loadContacts(); loadGroups(); }; // servidor voltou: listas em dia
+  ws.onopen = () => { loadContacts(); loadGroups(); if (!$('tab-live').classList.contains('hidden')) loadLives(); }; // servidor voltou: listas em dia
   ws.onmessage = (ev) => {
     let msg;
     try { msg = JSON.parse(ev.data); } catch { return; }
     handleWs(msg);
   };
   ws.onclose = (ev) => {
+    if (state.live.current) teardownLiveLocal('Conexão caiu: live encerrada e câmera/microfone liberados.');
     if (ev.code === 4001 || !state.token) return;
     setTimeout(() => { if (state.token) connectWs(); }, 2500); // reconecta sozinho
   };
@@ -9638,6 +9659,9 @@ function handleWs(msg) {
       // Música do outro nunca aparece nem toca na chamada (interferiria
       // na conversa). "Ouvindo agora" fica na lista de contatos/perfil.
       break;
+    default:
+      if (typeof msg.type === 'string' && msg.type.startsWith('live:')) handleLiveWs(msg);
+      break;
     case 'error':
       toast(msg.message);
       if (state.searching && !state.inCall) {
@@ -9650,6 +9674,611 @@ function handleWs(msg) {
       break;
   }
 }
+
+
+// ---------- Live ChamaAí 🔴 (wilton, 2026-12-11) ----------
+// Entrar ao vivo pelo botão de fogo: lista de lives (dono/VIP em
+// destaque), assistir, comentários em tempo real, presentes de
+// fogos 🔥 e encerrar. SEM GRAVAR: nada da live fica salvo — acabou,
+// sumiu. Quem transmite manda o vídeo direto (WebRTC) pra quem
+// assiste; o servidor só apresenta a galera e valida comentário/
+// presente. Câmera/microfone fecham ao encerrar, sair da aba,
+// trocar de app ou cair a conexão, igual à videochamada.
+const LIVE_GIFTS_FALLBACK = [
+  { id: 'fogo', icon: '🔥', label: 'Fogo', flames: 0, credit: 1 },
+  { id: 'rosa', icon: '🌹', label: 'Rosa', flames: 5, credit: 5 },
+  { id: 'presente', icon: '🎁', label: 'Presente', flames: 10, credit: 10 },
+  { id: 'diamante', icon: '💎', label: 'Diamante', flames: 25, credit: 25 },
+  { id: 'coroa', icon: '👑', label: 'Coroa', flames: 50, credit: 50 },
+];
+function liveGiftsCatalog() {
+  return state.live.gifts.length ? state.live.gifts : LIVE_GIFTS_FALLBACK;
+}
+function liveGiftLabel(giftId) {
+  const g = LIVE_GIFTS_FALLBACK.find((x) => x.id === giftId);
+  return g ? `${g.icon} ${g.label}` : '🎁 Presente';
+}
+async function loadLives() {
+  if (!state.me) return;
+  try {
+    const data = await api('/api/lives');
+    state.live.list = Array.isArray(data.lives) ? data.lives : [];
+    if (Array.isArray(data.gifts) && data.gifts.length) state.live.gifts = data.gifts;
+    if (typeof data.flameBalance === 'number') state.me.flameBalance = data.flameBalance;
+    // Live fantasma (recarregou a página no meio): sem câmera aberta
+    // aqui, encerra/sai no servidor pra não ficar sala vazia na lista.
+    if (data.myLiveId && !state.live.current && !state.live.starting) {
+      api(`/api/lives/${data.myLiveId}`, { method: 'DELETE' }).catch(() => {});
+      state.live.list = state.live.list.filter((l) => l.id !== data.myLiveId);
+    }
+    if (data.watchingLiveId && !state.live.current && !state.live.joining) {
+      sendWs({ type: 'live:leave' });
+    }
+    renderLiveList();
+    renderLiveGifts();
+    renderLiveStage();
+  } catch (ex) {
+    const msg = $('live-msg');
+    if (msg && !state.live.current) msg.textContent = ex.message;
+  }
+}
+function liveFeaturedChip(live) {
+  if (live.ownerLive) return '<span class="live-chip gold">👑 Dono do ChamaAí</span>';
+  if (live.featured) return '<span class="live-chip gold">👑 VIP em destaque</span>';
+  return '';
+}
+function renderLiveList() {
+  const list = $('live-list');
+  const msg = $('live-msg');
+  if (!list || !msg) return;
+  const lives = state.live.list;
+  const watching = lives.reduce((sum, l) => sum + (l.viewerCount || 0), 0);
+  $('live-hero-count').textContent = lives.length
+    ? `👥 ${watching} assistindo agora`
+    : '👥 Sua galera te espera!';
+  if (!lives.length) {
+    msg.textContent = 'Nenhuma live agora. Aperta ENTRAR AO VIVO e chama a galera! 🔥';
+    list.innerHTML = '';
+    return;
+  }
+  msg.textContent = `${lives.length} ${lives.length === 1 ? 'live acontecendo' : 'lives acontecendo'} agora:`;
+  list.innerHTML = lives.map((live) => {
+    const host = live.host || {};
+    const mine = state.live.current && state.live.current.id === live.id;
+    return `<li class="person live-card${live.featured ? ' featured' : ''}">
+      <div class="avatar ${levelClass(host)}">${avatarHtml(host)}</div>
+      <div class="info">
+        <div class="name">${nameHtml(host)}</div>
+        <div class="sub">${esc(live.title)}</div>
+        <div class="live-card-meta">
+          <span class="live-chip">🔴 AO VIVO</span>
+          <span class="live-chip">👥 ${live.viewerCount || 0} assistindo</span>
+          <span class="live-chip">🎁 ${live.giftsTotal || 0} presentes</span>
+          ${liveFeaturedChip(live)}
+        </div>
+      </div>
+      <div class="actions">
+        <button type="button" class="btn small primary live-watch-btn" data-live-watch="${esc(live.id)}"
+          ${mine ? 'disabled' : ''}>${mine ? (state.live.role === 'host' ? '🔴 Você ao vivo' : '👀 Assistindo') : '▶️ Assistir'}</button>
+      </div>
+    </li>`;
+  }).join('');
+}
+function renderLiveStage() {
+  const stage = $('live-stage');
+  const startBox = $('live-start-box');
+  if (!stage || !startBox) return;
+  const live = state.live.current;
+  stage.classList.toggle('hidden', !live);
+  startBox.classList.toggle('hidden', !!live);
+  if (!live) return;
+  const host = live.host || {};
+  $('live-stage-host').innerHTML =
+    `<span class="avatar ${levelClass(host)}">${avatarHtml(host)}</span><span>${nameHtml(host)}${live.ownerLive ? ' <span class="live-chip gold">👑 Dono</span>' : ''}</span>`;
+  $('live-stage-title').textContent = live.title || '';
+  renderLiveCounts();
+  const isHost = state.live.role === 'host';
+  $('btn-live-mute').classList.toggle('hidden', !isHost);
+  $('btn-live-camera').classList.toggle('hidden', !isHost);
+  $('btn-live-end').classList.toggle('hidden', !isHost);
+  $('btn-live-leave').classList.toggle('hidden', isHost);
+  $('btn-live-report').classList.toggle('hidden', isHost);
+  $('btn-live-block').classList.toggle('hidden', isHost);
+  updateLiveToggleButtons();
+  renderLiveGifts();
+}
+function renderLiveCounts() {
+  const live = state.live.current;
+  if (!live) return;
+  $('live-stage-counts').textContent =
+    `👥 ${live.viewerCount || 0} assistindo · 🎁 ${live.giftsTotal || 0} presentes · 🔥 ${live.giftFlames || 0}`;
+}
+function renderLiveGifts() {
+  const box = $('live-gifts');
+  const note = $('live-gift-note');
+  if (!box || !note) return;
+  const live = state.live.current;
+  const isHost = state.live.role === 'host';
+  const balance = myFlameBalance();
+  box.innerHTML = liveGiftsCatalog().map((g) => {
+    const locked = !live || isHost || (g.flames > 0 && !hasFullAccess() && balance < g.flames);
+    return `<button type="button" class="live-gift-btn" data-live-gift="${esc(g.id)}"
+      ${locked ? 'disabled' : ''} aria-label="Mandar presente ${esc(g.label)}${g.flames ? `, custa ${g.flames} chamas` : ', grátis'}">
+      <span class="gift-icon" aria-hidden="true">${g.icon}</span>
+      <span class="gift-label">${esc(g.label)}</span>
+      <span class="gift-cost">${g.flames ? `🔥 ${g.flames}` : 'grátis'}</span>
+    </button>`;
+  }).join('');
+  note.textContent = !live ? ''
+    : isHost ? 'Quem assiste manda presentes de fogos pra você. 🔥 O Fogo é grátis; presente maior transfere chamas pra sua conta.'
+    : `Seu saldo trocável: 🔁 ${balance} ${balance === 1 ? 'chama' : 'chamas'}. O 🔥 Fogo é grátis e credita 1 chama pra quem fez a live (1x por dia).`;
+}
+function renderLiveComments() {
+  const box = $('live-comments');
+  if (!box) return;
+  box.innerHTML = state.live.comments.map((entry) => {
+    if (entry.kind === 'system') {
+      return `<div class="live-comment system">${esc(entry.text)}</div>`;
+    }
+    const from = entry.from || {};
+    const body = entry.kind === 'gift'
+      ? `<span class="live-comment-text">${entry.gift.icon} mandou <strong>${esc(entry.gift.label)}</strong>${entry.credited ? ` · +${entry.credited} 🔥` : ''}</span>`
+      : `<span class="live-comment-text">${esc(entry.text)}</span>`;
+    return `<div class="live-comment${entry.kind === 'gift' ? ' gift' : ''}">
+      <div class="avatar ${levelClass(from)}">${avatarHtml(from)}</div>
+      <div class="live-comment-body">
+        <span class="live-comment-name">${nameHtml(from)}</span>
+        ${body}
+      </div>
+    </div>`;
+  }).join('');
+  box.scrollTop = box.scrollHeight;
+}
+function pushLiveEntry(entry) {
+  state.live.comments.push(entry);
+  if (state.live.comments.length > 80) state.live.comments = state.live.comments.slice(-80);
+  renderLiveComments();
+}
+function burstLiveGift(icon) {
+  const box = $('live-gift-burst');
+  if (!box) return;
+  for (let i = 0; i < 5; i++) {
+    const el = document.createElement('span');
+    el.className = 'live-gift-float';
+    el.textContent = icon;
+    el.style.left = `${8 + Math.random() * 82}%`;
+    el.style.animationDelay = `${i * 0.14}s`;
+    el.style.fontSize = `${30 + Math.random() * 26}px`;
+    box.appendChild(el);
+    setTimeout(() => el.remove(), 3400);
+  }
+}
+function setLivePlaceholder(text) {
+  const el = $('live-video-placeholder');
+  if (!el) return;
+  if (!text) { el.classList.add('hidden'); return; }
+  el.textContent = text;
+  el.classList.remove('hidden');
+}
+function updateLiveToggleButtons() {
+  const audio = state.live.stream && state.live.stream.getAudioTracks()[0];
+  const video = state.live.stream && state.live.stream.getVideoTracks()[0];
+  const muteBtn = $('btn-live-mute');
+  const camBtn = $('btn-live-camera');
+  if (muteBtn) {
+    const muted = !audio || !audio.enabled;
+    muteBtn.textContent = muted ? '🔊 Ativar som' : '🔇 Silenciar';
+    muteBtn.setAttribute('aria-pressed', muted ? 'true' : 'false');
+  }
+  if (camBtn) {
+    const off = !video || !video.enabled;
+    camBtn.textContent = off ? '📷 Ligar câmera' : '📷 Desligar câmera';
+    camBtn.setAttribute('aria-pressed', off ? 'true' : 'false');
+  }
+}
+function stopLiveStream() {
+  if (state.live.stream) {
+    for (const track of state.live.stream.getTracks()) {
+      try { track.onended = null; track.stop(); } catch { /* já parada */ }
+    }
+    state.live.stream = null;
+  }
+}
+function closeLivePeer(userId) {
+  const entry = state.live.peers.get(userId);
+  if (!entry) return;
+  state.live.peers.delete(userId);
+  try { entry.pc.onicecandidate = null; entry.pc.ontrack = null; entry.pc.close(); } catch { /* já fechada */ }
+}
+function teardownLiveLocal(message) {
+  state.live.seq += 1;
+  for (const userId of [...state.live.peers.keys()]) closeLivePeer(userId);
+  state.live.pendingIceViewer = [];
+  stopLiveStream(); // libera câmera/microfone do aparelho
+  state.live.current = null;
+  state.live.role = null;
+  state.live.comments = [];
+  state.live.starting = false;
+  state.live.joining = false;
+  const video = $('live-video');
+  if (video) { video.srcObject = null; video.muted = false; video.classList.remove('mirror'); }
+  setLivePlaceholder('📣 Conectando a live…');
+  renderLiveStage();
+  renderLiveList();
+  if (message) toast(message);
+}
+async function getLiveStream() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    throw new Error(mediaErrorMessage({ name: 'SecurityError' }));
+  }
+  try {
+    return await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: 'user' },
+      audio: { echoCancellation: true, noiseSuppression: true },
+    });
+  } catch (ex) {
+    throw new Error(mediaErrorMessage(ex));
+  }
+}
+async function startLive() {
+  if (state.live.current || state.live.starting) return;
+  if (state.inCall || state.searching) return toast('Encerre a chamada antes de entrar ao vivo. 🔴');
+  pauseMusicForCall('🎵 Música pausada para a live.');
+  state.live.starting = true;
+  const btn = $('btn-live-start');
+  btn.disabled = true;
+  let created = null;
+  try {
+    // Câmera primeiro: se a pessoa negar, nenhuma sala é criada.
+    const stream = await getLiveStream();
+    state.live.stream = stream;
+    const title = $('live-title-input').value.trim();
+    const data = await api('/api/lives', { method: 'POST', body: { title } });
+    created = data.live;
+    state.live.current = created;
+    state.live.role = 'host';
+    state.live.comments = [];
+    if (Array.isArray(data.gifts) && data.gifts.length) state.live.gifts = data.gifts;
+    const video = $('live-video');
+    video.srcObject = stream;
+    video.muted = true; // minha prévia sem eco
+    video.classList.add('mirror');
+    if (video.play) video.play().catch(() => {});
+    setLivePlaceholder('');
+    renderLiveStage();
+    await api(`/api/lives/${created.id}/ready`, { method: 'POST', body: {} });
+    state.live.current.ready = true;
+    pushLiveEntry({ kind: 'system', text: '🔴 Você está ao vivo! A galera já pode assistir, comentar e mandar presentes. Sem gravar.' });
+    toast('🔴 Você está ao vivo no ChamaAí!');
+    sounds.wink();
+    if (navigator.vibrate) navigator.vibrate(80);
+    loadLives();
+  } catch (ex) {
+    if (created) api(`/api/lives/${created.id}`, { method: 'DELETE' }).catch(() => {});
+    teardownLiveLocal();
+    toast(ex.message);
+  } finally {
+    state.live.starting = false;
+    btn.disabled = false;
+  }
+}
+function joinLive(liveId) {
+  if (!liveId || state.live.joining) return;
+  if (state.live.current && state.live.current.id === liveId) return;
+  if (state.inCall || state.searching) return toast('Encerre a chamada antes de assistir uma live. 🔴');
+  if (state.live.current) {
+    // Trocar de live: sai/encerra a atual primeiro, sem mídia escondida.
+    if (state.live.role === 'host') {
+      api(`/api/lives/${state.live.current.id}`, { method: 'DELETE' }).catch(() => {});
+    } else {
+      sendWs({ type: 'live:leave' });
+    }
+    teardownLiveLocal();
+  }
+  pauseMusicForCall('🎵 Música pausada para a live.');
+  state.live.joining = true;
+  switchTab('live');
+  setLivePlaceholder('📣 Conectando a live…');
+  sendWs({ type: 'live:join', liveId });
+  const seq = state.live.seq;
+  setTimeout(() => {
+    if (state.live.joining && seq === state.live.seq && !state.live.current) {
+      state.live.joining = false;
+      toast('Não consegui entrar nessa live. Tente de novo. 🔴');
+      loadLives();
+    }
+  }, 8000);
+}
+async function liveHostPeer(viewer) {
+  const live = state.live.current;
+  if (!live || state.live.role !== 'host' || !state.live.stream || !viewer) return;
+  closeLivePeer(viewer.id);
+  const pc = new RTCPeerConnection({ iceServers: state.iceServers });
+  const entry = { pc, pendingIce: [] };
+  state.live.peers.set(viewer.id, entry);
+  state.live.stream.getTracks().forEach((t) => pc.addTrack(t, state.live.stream));
+  pc.onicecandidate = (ev) => {
+    if (ev.candidate) {
+      sendWs({ type: 'live:signal', liveId: live.id, toUserId: viewer.id, data: { kind: 'ice', candidate: ev.candidate } });
+    }
+  };
+  pc.onconnectionstatechange = () => {
+    if (pc.connectionState === 'failed' || pc.connectionState === 'closed') closeLivePeer(viewer.id);
+  };
+  try {
+    const offer = await pc.createOffer();
+    if (state.live.peers.get(viewer.id) !== entry) return;
+    await pc.setLocalDescription(offer);
+    sendWs({ type: 'live:signal', liveId: live.id, toUserId: viewer.id, data: { kind: 'offer', sdp: pc.localDescription } });
+  } catch { closeLivePeer(viewer.id); }
+}
+async function handleLiveSignal(msg) {
+  const live = state.live.current;
+  if (!live || msg.liveId !== live.id || !msg.data) return;
+  const data = msg.data;
+  try {
+    if (state.live.role === 'host') {
+      const entry = state.live.peers.get(msg.fromUserId);
+      if (!entry) return;
+      if (data.kind === 'answer') {
+        await entry.pc.setRemoteDescription(data.sdp);
+        const queued = entry.pendingIce;
+        entry.pendingIce = [];
+        for (const c of queued) await entry.pc.addIceCandidate(c).catch(() => {});
+      } else if (data.kind === 'ice' && data.candidate) {
+        if (!entry.pc.remoteDescription) {
+          if (entry.pendingIce.length < 60) entry.pendingIce.push(data.candidate);
+        } else {
+          await entry.pc.addIceCandidate(data.candidate).catch(() => {});
+        }
+      }
+      return;
+    }
+    // Espectador: só aceita sinal de quem transmite.
+    if (msg.fromUserId !== live.hostId) return;
+    if (data.kind === 'offer') {
+      closeLivePeer(live.hostId);
+      const pc = new RTCPeerConnection({ iceServers: state.iceServers });
+      const entry = { pc, pendingIce: state.live.pendingIceViewer || [] };
+      state.live.pendingIceViewer = [];
+      state.live.peers.set(live.hostId, entry);
+      pc.addTransceiver('video', { direction: 'recvonly' });
+      pc.addTransceiver('audio', { direction: 'recvonly' });
+      pc.ontrack = (ev) => {
+        if (state.live.peers.get(live.hostId) !== entry) return;
+        const video = $('live-video');
+        video.srcObject = ev.streams[0];
+        video.muted = false;
+        video.classList.remove('mirror');
+        setLivePlaceholder('');
+        if (video.play) {
+          video.play().catch(() => setLivePlaceholder('🔊 Toque no vídeo pra ouvir a live'));
+        }
+      };
+      pc.onicecandidate = (ev) => {
+        if (ev.candidate) {
+          sendWs({ type: 'live:signal', liveId: live.id, toUserId: live.hostId, data: { kind: 'ice', candidate: ev.candidate } });
+        }
+      };
+      pc.onconnectionstatechange = () => {
+        if (pc.connectionState === 'failed') {
+          setLivePlaceholder('📡 O vídeo da live não conectou. Saia e entre de novo.');
+        }
+      };
+      await pc.setRemoteDescription(data.sdp);
+      const queued = entry.pendingIce;
+      entry.pendingIce = [];
+      for (const c of queued) await pc.addIceCandidate(c).catch(() => {});
+      const answer = await pc.createAnswer();
+      await pc.setLocalDescription(answer);
+      sendWs({ type: 'live:signal', liveId: live.id, toUserId: live.hostId, data: { kind: 'answer', sdp: pc.localDescription } });
+    } else if (data.kind === 'ice' && data.candidate) {
+      const entry = state.live.peers.get(live.hostId);
+      if (!entry || !entry.pc.remoteDescription) {
+        if (!state.live.pendingIceViewer) state.live.pendingIceViewer = [];
+        if (state.live.pendingIceViewer.length < 60) state.live.pendingIceViewer.push(data.candidate);
+        if (entry && entry.pendingIce.length < 60) entry.pendingIce.push(data.candidate);
+      } else {
+        await entry.pc.addIceCandidate(data.candidate).catch(() => {});
+      }
+    }
+  } catch { /* sinalização fora de ordem; ignora */ }
+}
+function handleLiveWs(msg) {
+  const live = state.live.current;
+  switch (msg.type) {
+    case 'live:list-changed':
+      if (state.me && !$('tab-live').classList.contains('hidden')) loadLives();
+      break;
+    case 'live:joined':
+      state.live.joining = false;
+      state.live.current = msg.live;
+      state.live.role = 'viewer';
+      state.live.comments = (msg.comments || []).map((c) => ({ kind: 'comment', ...c }));
+      switchTab('live');
+      setLivePlaceholder('📣 Conectando o vídeo da live…');
+      renderLiveStage();
+      renderLiveComments();
+      pushLiveEntry({ kind: 'system', text: '👀 Você entrou na live. Comenta aí e manda um 🔥!' });
+      loadLives();
+      break;
+    case 'live:viewer-joined':
+      if (live && msg.liveId === live.id && state.live.role === 'host') {
+        live.viewerCount = msg.viewerCount;
+        renderLiveCounts();
+        if (msg.viewer) {
+          pushLiveEntry({ kind: 'system', text: `👀 ${msg.viewer.nickname} entrou na live` });
+          liveHostPeer(msg.viewer);
+        }
+      }
+      break;
+    case 'live:viewer-left':
+      if (live && msg.liveId === live.id) {
+        live.viewerCount = msg.viewerCount;
+        renderLiveCounts();
+        closeLivePeer(msg.viewerId);
+      }
+      break;
+    case 'live:viewers':
+      if (live && msg.liveId === live.id) {
+        live.viewerCount = msg.viewerCount;
+        live.giftsTotal = msg.giftsTotal;
+        live.giftFlames = msg.giftFlames;
+        renderLiveCounts();
+      }
+      break;
+    case 'live:signal':
+      handleLiveSignal(msg);
+      break;
+    case 'live:comment':
+      if (live && msg.liveId === live.id && msg.comment) {
+        pushLiveEntry({ kind: 'comment', ...msg.comment });
+        if (!msg.comment.from || !state.me || msg.comment.from.id !== state.me.id) sounds.message();
+      }
+      break;
+    case 'live:gift':
+      if (live && msg.liveId === live.id && msg.gift) {
+        live.giftsTotal = msg.giftsTotal;
+        live.giftFlames = msg.giftFlames;
+        live.viewerCount = msg.viewerCount;
+        renderLiveCounts();
+        pushLiveEntry({ kind: 'gift', from: msg.from, gift: msg.gift, credited: msg.credited || 0 });
+        burstLiveGift(msg.gift.icon);
+        sounds.wink();
+        if (navigator.vibrate) navigator.vibrate([50, 40, 80]);
+        if (state.live.role === 'host' && msg.credited && state.me) {
+          state.me.flames = (state.me.flames || 0) + msg.credited;
+          renderMe();
+          loadFlames();
+        }
+      }
+      break;
+    case 'live:gift-ack':
+      if (state.me && typeof msg.flameBalance === 'number') {
+        state.me.flameBalance = msg.flameBalance;
+        renderLiveGifts();
+      }
+      break;
+    case 'live:ended':
+      if (live && msg.liveId === live.id) {
+        const wasHost = state.live.role === 'host';
+        teardownLiveLocal(wasHost ? 'Live encerrada. Câmera e microfone liberados. 📴' : 'A live terminou. 🔴 Obrigado por assistir!');
+      }
+      if (state.me && !$('tab-live').classList.contains('hidden')) loadLives();
+      break;
+    case 'live:kicked':
+      if (live && msg.liveId === live.id) teardownLiveLocal('Você saiu dessa live. 🔴');
+      loadLives();
+      break;
+    case 'live:left':
+      break;
+    case 'live:error':
+      state.live.joining = false;
+      toast(msg.message || 'Algo deu errado na live. 🔴');
+      if (state.me && !$('tab-live').classList.contains('hidden')) loadLives();
+      break;
+  }
+}
+$('btn-live-start').addEventListener('click', startLive);
+$('btn-live-refresh').addEventListener('click', loadLives);
+$('live-list').addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-live-watch]');
+  if (btn && !btn.disabled) joinLive(btn.dataset.liveWatch);
+});
+$('live-gifts').addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-live-gift]');
+  if (!btn || btn.disabled || !state.live.current) return;
+  sendWs({ type: 'live:gift', liveId: state.live.current.id, giftId: btn.dataset.liveGift });
+});
+$('live-comment-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const input = $('live-comment-input');
+  const text = input.value.trim();
+  if (!text || !state.live.current) return;
+  if (!state.ws || state.ws.readyState !== WebSocket.OPEN) {
+    return toast('Sem conexão com o ChamaAí. Confira sua internet e tente de novo.');
+  }
+  sendWs({ type: 'live:comment', liveId: state.live.current.id, text });
+  input.value = '';
+});
+$('btn-live-end').addEventListener('click', async () => {
+  const live = state.live.current;
+  if (!live || state.live.role !== 'host') return;
+  if (!confirm('Encerrar a live pra todo mundo? 🔴')) return;
+  try { await api(`/api/lives/${live.id}`, { method: 'DELETE' }); } catch { sendWs({ type: 'live:end' }); }
+  teardownLiveLocal('Live encerrada. Câmera e microfone liberados. 📴');
+  loadLives();
+});
+$('btn-live-leave').addEventListener('click', () => {
+  sendWs({ type: 'live:leave' });
+  teardownLiveLocal('Você saiu da live. 👀');
+  loadLives();
+});
+$('btn-live-mute').addEventListener('click', () => {
+  const track = state.live.stream && state.live.stream.getAudioTracks()[0];
+  if (!track) return;
+  track.enabled = !track.enabled;
+  updateLiveToggleButtons();
+  toast(track.enabled ? 'Microfone ligado.' : 'Microfone silenciado.');
+});
+$('btn-live-camera').addEventListener('click', () => {
+  const track = state.live.stream && state.live.stream.getVideoTracks()[0];
+  if (!track) return;
+  track.enabled = !track.enabled;
+  updateLiveToggleButtons();
+  toast(track.enabled ? 'Câmera ligada.' : 'Câmera desligada.');
+});
+$('btn-live-report').addEventListener('click', async () => {
+  const live = state.live.current;
+  if (!live) return;
+  const reason = prompt('Motivo da denúncia (a equipe do ChamaAí vai registrar):');
+  if (reason === null) return;
+  try {
+    await api('/api/report', { method: 'POST', body: { userId: live.hostId, reason, context: 'live' } });
+    toast('Denúncia registrada. Obrigado por avisar. 🚩');
+  } catch (ex) { toast(ex.message); }
+});
+$('btn-live-block').addEventListener('click', async () => {
+  const live = state.live.current;
+  if (!live) return;
+  const name = live.host ? live.host.nickname : 'essa pessoa';
+  if (!confirm(`Bloquear ${name}? A pessoa não poderá mais te chamar nem te adicionar.`)) return;
+  try {
+    await api('/api/block', { method: 'POST', body: { userId: live.hostId } });
+    sendWs({ type: 'live:leave' });
+    teardownLiveLocal('Pessoa bloqueada. ⛔');
+    loadContacts();
+    loadLives();
+  } catch (ex) { toast(ex.message); }
+});
+$('live-video').addEventListener('click', () => {
+  const video = $('live-video');
+  if (state.live.role === 'viewer' && video.srcObject) {
+    video.muted = false;
+    if (video.play) video.play().then(() => setLivePlaceholder('')).catch(() => {});
+  }
+});
+// Trocar de app/minimizar encerra/sai da live e solta câmera/mic,
+// igual à videochamada — nada fica aberto escondido.
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden || !state.live.current) return;
+  const live = state.live.current;
+  if (state.live.role === 'host') {
+    api(`/api/lives/${live.id}`, { method: 'DELETE' }).catch(() => sendWs({ type: 'live:end' }));
+    teardownLiveLocal('Live encerrada e câmera/microfone liberados.');
+  } else {
+    sendWs({ type: 'live:leave' });
+    teardownLiveLocal();
+  }
+});
+window.addEventListener('pagehide', () => {
+  if (!state.live.current) return;
+  sendWs({ type: state.live.role === 'host' ? 'live:end' : 'live:leave' });
+  teardownLiveLocal();
+});
+window.addEventListener('beforeunload', () => {
+  if (state.live.current) teardownLiveLocal();
+});
 
 // ---------- Vídeo WebRTC ----------
 // Regra de ouro: câmera/microfone SÓ ficam abertos durante a chamada
@@ -10028,6 +10657,7 @@ function startTimer() {
 function stopTimer() { if (state.timerInt) clearInterval(state.timerInt); state.timerInt = null; }
 
 async function inviteCall(userId, mode) {
+  if (state.live.current) return toast('Saia da live antes de chamar alguém. 🔴');
   pauseMusicForCall('🎵 Música pausada para a chamada.');
   const mySeq = state.callSeq;
   try {
@@ -10048,6 +10678,7 @@ async function inviteCall(userId, mode) {
   }, 45000);
 }
 $('btn-random').addEventListener('click', () => {
+  if (state.live.current) return toast('Saia da live antes de entrar na roleta. 🔴');
   pauseMusicForCall('🎵 Música pausada para a chamada.');
   // Sem abrir câmera/microfone enquanto procura: só abre ao conectar.
   state.searching = true;
@@ -10958,7 +11589,7 @@ const EMBEDDED_VERSION = window.CHAMAAI_VERSION || '';
 let updateReloading = false;
 async function checkForUpdate() {
   if (!EMBEDDED_VERSION || updateReloading) return;
-  if (state.inCall || state.searching || state.incomingCallId) return;
+  if (state.inCall || state.searching || state.incomingCallId || state.live.current) return;
   if (!musicAudio.paused && !musicAudio.ended) return; // não cortar a música
   if (!photoMusicAudio.paused && !photoMusicAudio.ended) return; // nem a da foto
   const dm = $('dm-input');
