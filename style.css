@@ -2321,6 +2321,12 @@ body[data-background="signo-peixes"]::before, .bg-swatch.bg-signo-peixes::after 
   background: rgba(255,255,255,.06);
 }
 .invite-milestone.done { background: rgba(46,204,113,.16); }
+/* Compartilhar convite nas redes (wilton, 2026-12-10) */
+.invite-share-grid {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0;
+}
+.invite-share-grid .btn { width: 100%; }
+.invite-share-grid #btn-invite-copy { grid-column: 1 / -1; }
 
 /* Molduras do cartão de perfil + barras de nome (wilton, 2026-12-10):
    efeito animado original em CSS no cartão grande do perfil e atrás

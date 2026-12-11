@@ -2538,6 +2538,52 @@ function inviteLink() {
   const code = state.me && state.me.invite && state.me.invite.code;
   return code ? `${location.origin}/?convite=${code}` : '';
 }
+// INVITE-SHARE-PURE-START (funções puras, testáveis fora do navegador)
+// Compartilhar o convite nas redes (wilton, 2026-12-10): WhatsApp,
+// Facebook, Telegram e X têm link de compartilhamento próprio, sempre
+// com o link de convite da pessoa e texto pronto. Instagram não tem
+// esse link na web: vai pelo compartilhar do aparelho ou copiando o
+// texto pra colar lá.
+function inviteShareText(link) {
+  return `📣 Fala! Tô no ChamaAí, vídeo chat com cara de MSN. Cria sua conta pelo meu link e ganha pontos de presente: ${link || ''}`.trim();
+}
+function inviteShareUrls(link) {
+  const url = String(link || '');
+  const text = inviteShareText(url);
+  const textNoLink = inviteShareText('');
+  return {
+    whatsapp: `https://wa.me/?text=${encodeURIComponent(text)}`,
+    facebook: `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}&quote=${encodeURIComponent(textNoLink)}`,
+    telegram: `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(textNoLink)}`,
+    x: `https://twitter.com/intent/tweet?text=${encodeURIComponent(textNoLink)}&url=${encodeURIComponent(url)}`,
+  };
+}
+// INVITE-SHARE-PURE-END
+async function copyInviteText(text, okMsg) {
+  try {
+    await navigator.clipboard.writeText(text);
+    toast(okMsg);
+    return true;
+  } catch {
+    const input = $('invite-link');
+    if (input) { input.focus(); input.select(); }
+    try { document.execCommand('copy'); toast(okMsg); return true; }
+    catch { toast('Segure no link pra copiar. 🎁'); return false; }
+  }
+}
+async function shareInviteFromDevice() {
+  const link = inviteLink();
+  const text = inviteShareText(link);
+  if (navigator.share) {
+    try {
+      await navigator.share({ title: 'ChamaAí 📣', text, url: link });
+      return true;
+    } catch (err) {
+      if (err && err.name === 'AbortError') return false; // pessoa desistiu
+    }
+  }
+  return copyInviteText(text, 'Texto do convite copiado! Cola onde quiser. 🎁');
+}
 function renderInviteBox() {
   const box = $('invite-box');
   if (!box) return;
@@ -2557,10 +2603,16 @@ function renderInviteBox() {
     <label>Seu link de convite
       <input id="invite-link" type="text" readonly value="${esc(inviteLink())}">
     </label>
-    <div class="row">
-      <button id="btn-invite-copy" class="btn primary" type="button">📋 Copiar link</button>
-      <button id="btn-invite-whatsapp" class="btn" type="button">💬 WhatsApp</button>
+    <div class="invite-share-grid">
+      <button id="btn-invite-whatsapp" class="btn primary" type="button">💬 WhatsApp</button>
+      <button id="btn-invite-instagram" class="btn" type="button">📸 Instagram</button>
+      <button id="btn-invite-facebook" class="btn" type="button">👍 Facebook</button>
+      <button id="btn-invite-telegram" class="btn" type="button">✈️ Telegram</button>
+      <button id="btn-invite-x" class="btn" type="button">𝕏 X</button>
+      <button id="btn-invite-share" class="btn" type="button">📲 Compartilhar</button>
+      <button id="btn-invite-copy" class="btn" type="button">📋 Copiar link</button>
     </div>
+    <p class="muted">📸 No Instagram, o convite vai pelo compartilhar do aparelho (ou copia o texto pra colar lá). Nas outras redes, já abre com o texto pronto e o seu link. 📣</p>
     <ul class="invite-milestones">${milestones}</ul>
     <p class="muted">🏷️ Barra do nome destrava divulgando (a moldura do cartão é por seguidores 👥 — Fogo 10, Gelo 25, Raio 50, Ouro 100, Diamante 250, Brasil 500):</p>
     <ul class="invite-milestones">${NAME_BARS.filter((f) => f.premium).map((f) => `
@@ -2571,22 +2623,25 @@ function renderInviteBox() {
     ${inv.nextMilestone
       ? `<p class="muted">Faltam ${inv.nextMilestone.missing} ${inv.nextMilestone.missing === 1 ? 'convidado' : 'convidados'} pra liberar a pasta ${esc(inv.nextMilestone.label)}. 📣</p>`
       : '<p class="muted">👑 Todos os marcos de divulgação liberados!</p>'}`;
-  $('btn-invite-copy').addEventListener('click', async () => {
-    const link = inviteLink();
-    try {
-      await navigator.clipboard.writeText(link);
-      toast('Link de convite copiado! 🎁');
-    } catch {
-      const input = $('invite-link');
-      if (input) { input.focus(); input.select(); }
-      try { document.execCommand('copy'); toast('Link de convite copiado! 🎁'); }
-      catch { toast('Segure no link pra copiar. 🎁'); }
-    }
+  $('btn-invite-copy').addEventListener('click', () => {
+    copyInviteText(inviteLink(), 'Link de convite copiado! 🎁');
   });
-  $('btn-invite-whatsapp').addEventListener('click', () => {
-    const text = `📣 Fala! Tô no ChamaAí, vídeo chat com cara de MSN. Cria sua conta pelo meu link e ganha pontos de presente: ${inviteLink()}`;
-    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank');
+  const openInviteShare = (network) => () => {
+    const url = inviteShareUrls(inviteLink())[network];
+    if (url) window.open(url, '_blank', 'noopener');
+  };
+  $('btn-invite-whatsapp').addEventListener('click', openInviteShare('whatsapp'));
+  $('btn-invite-facebook').addEventListener('click', openInviteShare('facebook'));
+  $('btn-invite-telegram').addEventListener('click', openInviteShare('telegram'));
+  $('btn-invite-x').addEventListener('click', openInviteShare('x'));
+  // Instagram não aceita link de compartilhamento na web: compartilhar
+  // do aparelho (escolhe o Instagram lá) ou copiar o texto pra colar.
+  $('btn-invite-instagram').addEventListener('click', async () => {
+    if (navigator.share) { await shareInviteFromDevice(); return; }
+    await copyInviteText(inviteShareText(inviteLink()),
+      'Texto copiado! Cola no Instagram. 📸');
   });
+  $('btn-invite-share').addEventListener('click', shareInviteFromDevice);
 }
 
 // ---------- Base do dono 👑 (wilton, 2026-12-10) ----------
