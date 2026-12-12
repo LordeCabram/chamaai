@@ -1450,6 +1450,11 @@ const NAME_BARS = [
   { id: 'ouro', label: 'Ouro luxo', premium: true, price: 'R$ 4,99', invites: 15 },
   { id: 'diamante', label: 'Diamante azul', premium: true, price: 'R$ 4,99', invites: 20 },
   { id: 'brasil', label: 'Verde e amarelo Brasil', premium: true, price: 'R$ 4,99', invites: 30 },
+  // Halloween 🎃 (wilton, 2026-12-12): barra da imagem aprovada
+  // (igual, trava de qualidade), varejo na Loja ou dentro da Pasta
+  // Halloween — NÃO destrava por convites (shopOnly). Dono/Ana/VIPs:
+  // liberada (regra do dono).
+  { id: 'halloween', label: '🎃 Halloween', premium: true, price: 'R$ 4,99', invites: 0, shopOnly: true },
 ];
 const DEFAULT_CARD_FRAME = 'padrao';
 const DEFAULT_NAME_BAR = 'padrao';
@@ -1485,6 +1490,7 @@ function canUseNameBar(u, bar) {
   if (!bar.premium) return true;
   if (hasFullAccess(u)) return true;
   if (ownedNameBarsOf(u).includes(bar.id)) return true;
+  if (bar.shopOnly) return false; // só Loja/pacote (ex.: Halloween 🎃)
   return invitedCountOf(u.id) >= (bar.invites || 0);
 }
 function cardFrameOf(u) {
@@ -1581,11 +1587,12 @@ const SHOP_PACKS = [
     priceCents: 1499,
     items: ['efeito:rosto-anjo', 'efeito:rosto-anjo-dourado', 'efeito:rosto-anjo-celeste'] },
   // Pasta Halloween 🎃👑 (wilton, 2026-12-12): a pasta ganhou a
-  // borda e o fundo das imagens aprovadas (iguais, trava de
-  // qualidade) junto do efeito caveira que já tinha.
+  // borda, o fundo e a barra do nome das imagens aprovadas (iguais,
+  // trava de qualidade) junto do efeito caveira que já tinha. Cada
+  // item também vende no varejo; o pacote sai mais barato que a soma.
   { id: 'halloween-rosto', label: '🎃 Pasta Halloween', icon: '🎃',
     priceCents: 1499,
-    items: ['borda:halloween', 'fundo:halloween', 'efeito:rosto-caveira'] },
+    items: ['borda:halloween', 'fundo:halloween', 'barra-nome:halloween', 'efeito:rosto-caveira'] },
 ];
 function priceToCents(price) {
   const m = String(price || '').replace(/\./g, '').match(/(\d+),(\d{2})/);
@@ -2829,7 +2836,7 @@ function invitePayload(u) {
     cardFrameMilestones: CARD_FRAMES.filter((f) => f.premium)
       .map((f) => ({ id: f.id, label: f.label, followers: f.followers, price: f.price })),
     followersCount: followersCountOf(u.id),
-    nameBarMilestones: NAME_BARS.filter((f) => f.premium)
+    nameBarMilestones: NAME_BARS.filter((f) => f.premium && !f.shopOnly)
       .map((f) => ({ id: f.id, label: f.label, count: f.invites, unlocked: count >= f.invites })),
     milestones: INVITE_MILESTONES.map((m) => ({ ...m, unlocked: count >= m.count })),
     // Bordas de influencer 👑✨ (só VIP): tabela pública da numeração
@@ -3626,7 +3633,7 @@ function sendNoCache(res, file) {
 // recarrega uma vez para pegar a versão nova (só precisa de internet).
 function frontendVersion() {
   const hash = crypto.createHash('sha256');
-  for (const file of ['index.html', 'app.js', 'style.css', 'splash.webp', 'fundo-carro-premium.webp', 'carro-neon-arte.webp', 'fundo-halloween.webp', 'borda-halloween.webp', 'sw.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', ...STICKERS.map((s) => s.file), ...PREMIUM_EMOJIS.map((e) => e.file)]) {
+  for (const file of ['index.html', 'app.js', 'style.css', 'splash.webp', 'fundo-carro-premium.webp', 'carro-neon-arte.webp', 'fundo-halloween.webp', 'borda-halloween.webp', 'barra-halloween.webp', 'sw.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', ...STICKERS.map((s) => s.file), ...PREMIUM_EMOJIS.map((e) => e.file)]) {
     try { hash.update(fs.readFileSync(path.join(__dirname, file))); } catch { /* arquivo ausente */ }
   }
   return hash.digest('hex').slice(0, 12);
@@ -3650,6 +3657,7 @@ app.get('/fundo-carro-premium.webp', (req, res) => sendNoCache(res, 'fundo-carro
 app.get('/carro-neon-arte.webp', (req, res) => sendNoCache(res, 'carro-neon-arte.webp')); // arte do carrão (figurinha/wink) 🏎️👑
 app.get('/fundo-halloween.webp', (req, res) => sendNoCache(res, 'fundo-halloween.webp')); // fundo 🎃👑 da Pasta Halloween
 app.get('/borda-halloween.webp', (req, res) => sendNoCache(res, 'borda-halloween.webp')); // borda 🎃👑 da Pasta Halloween
+app.get('/barra-halloween.webp', (req, res) => sendNoCache(res, 'barra-halloween.webp')); // barra do nome 🎃👑 da Pasta Halloween
 app.get('/sw.js', (req, res) => sendNoCache(res, 'sw.js')); // service worker (notificações + instalável)
 app.get('/manifest.webmanifest', (req, res) => { // PWA instalável 📲
   res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
@@ -4235,7 +4243,9 @@ app.patch('/api/me', auth, (req, res) => {
     }
     if (!canUseNameBar(u, bar)) {
       return res.status(403).json({
-        error: `A barra ${bar.label} destrava com ${bar.invites} convidados pelo seu link 🎁 (você tem ${invitedCountOf(u.id)}) ou na Loja por ${bar.price}. 🔒`,
+        error: bar.shopOnly
+          ? `A barra ${bar.label} é da 🛒 Loja por ${bar.price} ou vem na 🎃 Pasta Halloween. 🔒`
+          : `A barra ${bar.label} destrava com ${bar.invites} convidados pelo seu link 🎁 (você tem ${invitedCountOf(u.id)}) ou na Loja por ${bar.price}. 🔒`,
       });
     }
     pendingNameBar = bar.id;

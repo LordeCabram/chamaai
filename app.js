@@ -968,6 +968,9 @@ const NAME_BARS = [
   { id: 'ouro', label: 'Ouro luxo', icon: '👑', premium: true, price: 'R$ 4,99', invites: 15 },
   { id: 'diamante', label: 'Diamante azul', icon: '💎', premium: true, price: 'R$ 4,99', invites: 20 },
   { id: 'brasil', label: 'Verde e amarelo Brasil', icon: '🇧🇷', premium: true, price: 'R$ 4,99', invites: 30 },
+  // Halloween 🎃 (wilton, 2026-12-12): imagem aprovada igual (trava
+  // de qualidade), varejo ou Pasta Halloween — sem convites.
+  { id: 'halloween', label: 'Halloween', icon: '🎃', premium: true, price: 'R$ 4,99', invites: 0, shopOnly: true },
 ];
 function cardFrameById(id) { return CARD_FRAMES.find((f) => f.id === id) || null; }
 function nameBarById(id) { return NAME_BARS.find((f) => f.id === id) || null; }
@@ -995,7 +998,7 @@ function canUseNameBar(bar) {
   return hasFullAccess() || !!me.nameBarsUnlocked
     || (Array.isArray(me.ownedNameBars) && me.ownedNameBars.includes(bar.id))
     || (Array.isArray(me.unlockedNameBars) && me.unlockedNameBars.includes(bar.id))
-    || myInvitedCount() >= (bar.invites || 0);
+    || (!bar.shopOnly && myInvitedCount() >= (bar.invites || 0));
 }
 function currentCardFrame() {
   const f = state.me ? cardFrameById(state.me.cardFrame) : null;
@@ -1023,7 +1026,7 @@ function frameSub(frame, unlocked) {
 function barSub(bar, unlocked) {
   if (!bar.premium) return 'Grátis · padrão';
   if (unlocked) return hasFullAccess() ? 'Premium liberado' : 'Desbloqueada 🎁';
-  return `🔒 ${bar.invites} convidados ou ${bar.price}`;
+  return bar.shopOnly ? `🔒 Loja ${bar.price} ou 🎃 Pasta Halloween` : `🔒 ${bar.invites} convidados ou ${bar.price}`;
 }
 function renderCardFramePicker() {
   const box = $('card-frame-picker');
@@ -1082,7 +1085,9 @@ async function chooseCardFrame(frame) {
 async function chooseNameBar(bar) {
   if (!bar || !state.me) return false;
   if (!canUseNameBar(bar)) {
-    toast(`🔒 Barra ${bar.label}: destrava com ${bar.invites} convidados pelo seu link 🎁 (você tem ${myInvitedCount()}) ou na 🛒 Loja por ${bar.price}. Coloque no carrinho da Loja e pague no Pix!`);
+    toast(bar.shopOnly
+      ? `🔒 Barra ${bar.label}: é da 🛒 Loja por ${bar.price} ou vem na 🎃 Pasta Halloween. Coloque no carrinho da Loja e pague no Pix!`
+      : `🔒 Barra ${bar.label}: destrava com ${bar.invites} convidados pelo seu link 🎁 (você tem ${myInvitedCount()}) ou na 🛒 Loja por ${bar.price}. Coloque no carrinho da Loja e pague no Pix!`);
     return false;
   }
   const previous = state.me.nameBar;
@@ -1125,7 +1130,7 @@ function ownProfilePaletteHtml() {
     `${frame.followers} seguidores 👥 ou ${frame.price} na Loja`)).join('');
   const barDots = NAME_BARS.map((bar) => paletteDot('bar', bar,
     currentNameBar().id, !canUseNameBar(bar),
-    `${bar.invites} convidados 🎁 ou ${bar.price} na Loja`)).join('');
+    bar.shopOnly ? `Loja ${bar.price} ou 🎃 Pasta Halloween` : `${bar.invites} convidados 🎁 ou ${bar.price} na Loja`)).join('');
   return `<div class="profile-palette${open ? '' : ' closed'}">
     <button type="button" class="palette-toggle" data-palette-toggle
       aria-expanded="${open}" title="Listinha de molduras e barras"
@@ -3207,7 +3212,7 @@ function renderInviteBox() {
     <p class="muted">📸 No Instagram, o convite vai pelo compartilhar do aparelho (ou copia o texto pra colar lá). Nas outras redes, já abre com o texto pronto e o seu link. 📣</p>
     <ul class="invite-milestones">${milestones}</ul>
     <p class="muted">🏷️ Barra do nome destrava divulgando (a moldura do cartão é por seguidores 👥 — Fogo 10, Gelo 25, Raio 50, Ouro 100, Diamante 250, Brasil 500):</p>
-    <ul class="invite-milestones">${NAME_BARS.filter((f) => f.premium).map((f) => `
+    <ul class="invite-milestones">${NAME_BARS.filter((f) => f.premium && !f.shopOnly).map((f) => `
       <li class="invite-milestone${count >= f.invites || hasFullAccess() ? ' done' : ''}">
         <span>${count >= f.invites || hasFullAccess() ? '✅' : '🔒'} ${f.icon} ${esc(f.label)}</span>
         <span class="muted">${count >= f.invites || hasFullAccess() ? 'liberada!' : `${Math.min(count, f.invites)}/${f.invites} convidados`}</span>
@@ -3915,7 +3920,7 @@ function renderBorderPicker() {
     </button>`;
   }).join('');
   box.innerHTML = auto + options +
-    '<p class="muted border-picker-note">👑 Bordas Premium: a do carro de corrida frenético 🏎️ (Pacote Carros: wink + fundo + borda) e a Halloween 🎃 (Pasta Halloween: borda + fundo + caveira) — ou avulsas na Loja. Dono, Ana e VIPs já têm liberadas!</p>' +
+    '<p class="muted border-picker-note">👑 Bordas Premium: a do carro de corrida frenético 🏎️ (Pacote Carros: wink + fundo + borda) e a Halloween 🎃 (Pasta Halloween: borda + fundo + barra do nome + caveira) — ou avulsas na Loja. Dono, Ana e VIPs já têm liberadas!</p>' +
     premiumOptions +
     '<p class="muted border-picker-note">👑✨ Bordas de influencer: linha única só pros VIPs, coroa em relevo bem brilhosa. Nível por nível divulgando — 10, 25, 50, 100, 250 e 500 convidados pelo seu link. Sem mole: tem que suar! 📣</p>' +
     infOptions +
@@ -6048,15 +6053,23 @@ function shopPreviewHtml(key) {
       ? `<span class="nick">${esc(nick)}</span>`
       : `<span class="nick name-bar name-bar-${bar.id} lvl-${myLevel}">${esc(nick)}</span>`;
     return shopPreviewHead(`${bar.icon} ${bar.label}`,
-      `Barra com efeito atrás do apelido${bar.premium
+      `Barra com efeito atrás do apelido${bar.shopOnly
+        ? ' · varejo na Loja ou dentro da 🎃 Pasta Halloween'
+        : bar.premium
         ? ` · destrava com ${bar.invites} convidados 🎁 (você tem ${myInvitedCount()}) ou comprando`
         : ' · padrão grátis'}`,
       bar.premium ? shopBadge(owned, bar.price, liberado) : '<span class="shop-badge liberado">✅ Grátis</span>')
+      + (bar.id === 'halloween'
+        ? `<div class="shop-preview-stage">${artImg('barra-halloween.webp', 'Barra Halloween aprovada', 'shop-preview-stage-art')}</div>`
+        : '')
       + `<div class="shop-preview-stage shop-preview-bar-stage">${barHtml}</div>
         <div class="shop-preview-contexts">
           <span>👥 Contatos: ${barHtml}</span><span>💬 Conversa: ${barHtml}</span>
         </div>
-        <p class="muted">Aparece atrás do seu nome no cartão, nos contatos, na conversa e no grupo, brilhando. 🏷️</p>`
+        <p class="muted">${bar.id === 'halloween'
+          ? 'A arte Halloween aprovada, igualzinha: abóbora acesa, lua cheia, castelo, ' +
+            'fantasma e o ChamaAí pingando — doces ou travessuras? 🎃👑 '
+          : ''}Aparece atrás do seu nome no cartão, nos contatos, na conversa e no grupo, brilhando. 🏷️</p>`
       + (liberado
         ? `<button type="button" class="btn${emUso ? '' : ' primary'} shop-buy" data-shop-name-bar="${bar.id}" ${emUso ? 'disabled' : ''}>${emUso ? '✅ Barra em uso' : '🏷️ Usar barra'}</button>`
         : shopBuyButton(`barra-nome:${bar.id}`, `barra ${bar.label}`, bar.price));
@@ -6178,7 +6191,7 @@ function shopPreviewHtml(key) {
     const halloween = b.id === 'halloween';
     return shopPreviewHead(b.label,
       halloween
-        ? 'Borda Premium 🎃👑 · vem na Pasta Halloween (borda + fundo + caveira) ou avulsa'
+        ? 'Borda Premium 🎃👑 · vem na Pasta Halloween (borda + fundo + barra do nome + caveira) ou avulsa'
         : 'Borda Premium 🏎️👑 · vem no Pacote Carros Premium (wink + fundo + borda) ou avulsa',
       shopBadge(owned, b.price, liberado && !owned))
       + `<div class="shop-preview-stage"><span class="avatar shop-preview-border ${levelClass(fake)}">${avatarHtml(fake)}</span>
@@ -6227,7 +6240,7 @@ function shopPreviewHtml(key) {
       const halloweenFolder = e.faceFolder === 'halloween-rosto';
       return shopPreviewHead(e.folderLabel,
         halloweenFolder
-          ? 'Pasta Halloween 🎃: borda + fundo das imagens aprovadas + efeito caveira grudado no rosto · vende a pasta completa'
+          ? 'Pasta Halloween 🎃: borda + fundo + barra do nome das imagens aprovadas + efeito caveira grudado no rosto · vende a pasta completa ou cada item no varejo'
           : `Pasta com ${folder.length} efeito${folder.length > 1 ? 's' : ''} grudado${folder.length > 1 ? 's' : ''} no rosto · videochamada, câmera e foto · vende só a pasta`,
         liberado && !owned
           ? '<span class="shop-badge liberado">✅ Liberado</span>'
@@ -6237,12 +6250,13 @@ function shopPreviewHtml(key) {
             <div class="shop-preview-stage-label" id="shop-preview-fx-label">${esc(e.label)}</div></div>
           <p class="muted">O efeito agarra no rosto e acompanha quando você vira a cara. ` +
           (halloweenFolder
-            ? 'A borda e o fundo são as imagens aprovadas, igualzinhas. Toque pra ver cada um. 🎃</p>'
+            ? 'A borda, o fundo e a barra do nome são as imagens aprovadas, igualzinhas. Toque pra ver cada um. 🎃</p>'
             : 'Toque num efeito da pasta pra ver ele na foto de exemplo. 👼</p>')
           + `<h3 class="shop-preview-inside">🎁 O que vem na pasta</h3>
           <div class="shop-preview-grid">${halloweenFolder
             ? `<button type="button" class="shop-preview-sticker" data-shop-preview-open="borda:halloween" aria-label="Ver a borda Halloween">${shopPreviewMini('borda:halloween')}<small>🎃 Borda Halloween</small></button>`
               + `<button type="button" class="shop-preview-sticker" data-shop-preview-open="fundo:halloween" aria-label="Ver o fundo Halloween">${shopPreviewMini('fundo:halloween')}<small>🎃 Fundo Halloween</small></button>`
+              + `<button type="button" class="shop-preview-sticker" data-shop-preview-open="barra-nome:halloween" aria-label="Ver a barra do nome Halloween">${shopPreviewMini('barra-nome:halloween')}<small>🎃 Barra do nome</small></button>`
             : ''}${grid}</div>`
         + (liberado
           ? '<button type="button" class="btn primary shop-buy" data-shop-photos="1">📷 Usar em Fotos</button>'
@@ -6527,7 +6541,7 @@ function renderShop() {
       return `<article class="shop-card" data-shop-preview="barra-nome:${bar.id}" tabindex="0" role="button" aria-label="Ver prévia da barra ${esc(bar.label)}">
         <span class="name-bar-preview shop-name-bar-preview"><span class="nick name-bar name-bar-${bar.id} lvl-${levelOf(me)}">${esc(nick)}</span></span>
         <div class="shop-name">${bar.icon} ${esc(bar.label)}</div>
-        <span class="shop-sub">Barra atrás do nome${bar.premium ? ` · ou ${bar.invites} convidados 🎁` : ' · padrão grátis'}</span>
+        <span class="shop-sub">Barra atrás do nome${bar.shopOnly ? ' · ou na 🎃 Pasta Halloween' : bar.premium ? ` · ou ${bar.invites} convidados 🎁` : ' · padrão grátis'}</span>
         ${bar.premium ? shopBadge(owned, bar.price, liberado) : '<span class="shop-badge liberado">✅ Grátis</span>'}
         ${liberado
           ? `<button type="button" class="btn${emUso ? '' : ' primary'} shop-buy" data-shop-name-bar="${bar.id}" ${emUso ? 'disabled' : ''}>${emUso ? '✅ Barra em uso' : '🏷️ Usar barra'}</button>`

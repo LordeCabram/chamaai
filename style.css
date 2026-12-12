@@ -2483,6 +2483,23 @@ body[data-background="signo-peixes"]::before, .bg-swatch.bg-signo-peixes::after 
 .name-bar-ouro { --b1: #b8860b; --b2: #ffd700; --b3: #fff3b0; --bglow: rgba(245,197,66,.65); }
 .name-bar-diamante { --b1: #1565c0; --b2: #40c4ff; --b3: #e1f5fe; --bglow: rgba(64,196,255,.7); }
 .name-bar-brasil { --b1: #00a651; --b2: #ffd500; --b3: #00c853; --bglow: rgba(0,200,83,.6); }
+/* Halloween 🎃 (wilton, 2026-12-12): a imagem aprovada igual (trava
+   de qualidade) atrás do apelido — faixa central da arte (abóbora,
+   lua, castelo, fantasma) com véu escuro leve pra leitura do nome. */
+.name-bar-halloween { --b1: #ff6d00; --b2: #7c3aed; --b3: #ffb74d; --bglow: rgba(255,109,0,.75); }
+.nick.name-bar-halloween {
+  background:
+    linear-gradient(rgba(20,4,36,.55), rgba(20,4,36,.62)) padding-box,
+    url('barra-halloween.webp') center 30% / cover no-repeat padding-box,
+    linear-gradient(120deg, #ff6d00, #7c3aed, #ffb74d, #7c3aed, #ff6d00) border-box;
+  background-size: auto, cover, 300% 300%;
+  text-shadow: 0 1px 3px #000, 0 0 9px rgba(0,0,0,.9);
+}
+.palette-dot.name-bar-halloween {
+  background:
+    url('barra-halloween.webp') center 30% / cover no-repeat padding-box,
+    linear-gradient(130deg, #ff6d00, #7c3aed, #ffb74d) border-box;
+}
 @keyframes name-bar-glow {
   from { box-shadow: 0 0 6px var(--bglow); }
   to { box-shadow: 0 0 16px var(--bglow); }
