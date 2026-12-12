@@ -626,7 +626,7 @@ const CALL_EFFECTS = [
   { id: 'rosto-anjo', label: 'Anjo Angelical', short: 'Anjo', icon: '👼', draw: 'rosto-anjo', group: 'face-folder', folder: 'anjo-angelical', folderLabel: '👼 Pasta Anjo Angelical', folderPrice: 'R$ 14,99' },
   { id: 'rosto-anjo-dourado', label: 'Anjo Dourado', short: 'Anjo ouro', icon: '🌟', draw: 'rosto-anjo-dourado', group: 'face-folder', folder: 'anjo-angelical', folderLabel: '👼 Pasta Anjo Angelical', folderPrice: 'R$ 14,99' },
   { id: 'rosto-anjo-celeste', label: 'Anjo Celeste', short: 'Celeste', icon: '☁️', draw: 'rosto-anjo-celeste', group: 'face-folder', folder: 'anjo-angelical', folderLabel: '👼 Pasta Anjo Angelical', folderPrice: 'R$ 14,99' },
-  { id: 'rosto-caveira', label: 'Caveira', short: 'Caveira', icon: '💀', draw: 'rosto-caveira', group: 'face-folder', folder: 'halloween-rosto', folderLabel: '🎃 Pasta Halloween de Rosto', folderPrice: 'R$ 4,99' },
+  { id: 'rosto-caveira', label: 'Caveira', short: 'Caveira', icon: '💀', draw: 'rosto-caveira', group: 'face-folder', folder: 'halloween-rosto', folderLabel: '🎃 Pasta Halloween', folderPrice: 'R$ 14,99' },
 ];
 function callEffectById(id) { return CALL_EFFECTS.find((e) => e.id === id) || null; }
 // Progresso/missão de cada bicho vem do servidor (state.me.animalEffects,
@@ -681,6 +681,9 @@ const BACKGROUNDS = [
   { id: 'carnaval', label: 'Carnaval', icon: '🎭', premium: true, price: 'R$ 4,99' },
   { id: 'ouro-lenda', label: 'Ouro Lenda', icon: '👑', premium: true, price: 'R$ 9,99' },
   { id: 'carro-premium', label: 'Carro Premium Neon', icon: '🏎️', premium: true, price: 'R$ 9,99' },
+  // Halloween 🎃 (wilton, 2026-12-12): pôster aprovado entra igual
+  // (trava de qualidade), na Pasta Halloween com borda + caveira.
+  { id: 'halloween', label: 'Halloween', icon: '🎃', premium: true, price: 'R$ 9,99' },
   // Signos do zodíaco ♈–♓ (premium, pedido do wilton 2026-12-10)
   { id: 'signo-aries', label: 'Áries', icon: '♈', premium: true, price: 'R$ 4,99', signo: true },
   { id: 'signo-touro', label: 'Touro', icon: '♉', premium: true, price: 'R$ 4,99', signo: true },
@@ -723,7 +726,7 @@ const COVER_BACKGROUND_FLAMES = {
   // 50 chamas 🔥
   brasil: 50, futebol: 50, carnaval: 50, grafite: 50, 'anime-rosa': 50, fogo: 50,
   // 100 chamas 🔥: os mais frenéticos + signos
-  ninja: 100, dragao: 100, mafia: 100, galaxia: 100, luxo: 100, 'ouro-lenda': 100, 'carro-premium': 100,
+  ninja: 100, dragao: 100, mafia: 100, galaxia: 100, luxo: 100, 'ouro-lenda': 100, 'carro-premium': 100, halloween: 100,
   'signo-aries': 100, 'signo-touro': 100, 'signo-gemeos': 100, 'signo-cancer': 100,
   'signo-leao': 100, 'signo-virgem': 100, 'signo-libra': 100, 'signo-escorpiao': 100,
   'signo-sagitario': 100, 'signo-capricornio': 100, 'signo-aquario': 100, 'signo-peixes': 100,
@@ -2755,8 +2758,9 @@ function influencerBorderOf(user) {
   const n = user ? user.influencerBorder : 0;
   return (Number.isInteger(n) && n >= 1 && n <= INFLUENCER_BORDERS.length) ? n : 0;
 }
-// Borda Premium 🏎️👑 (wilton, 2026-12-12): a do carro de corrida
-// frenético, do Pacote Carros Premium (wink + fundo + borda).
+// Bordas Premium 🏎️🎃 (wilton, 2026-12-12): a do carro de corrida
+// frenético (Pacote Carros Premium) e a Halloween (Pasta Halloween:
+// borda + fundo + efeito caveira, imagens aprovadas iguais).
 // Servidor manda premiumBorder (em uso) no perfil de todo mundo e
 // ownedBorders/chosenPremiumBorder no próprio. Dono/Ana/VIPs: liberada.
 function premiumBorderOf(user) {
@@ -3075,6 +3079,14 @@ function avatarHtml(user) {
   const inf = influencerBorderOf(user);
   const uf = stateBorderOf(user);
   const pb = premiumBorderOf(user);
+  // Borda Halloween 🎃 (wilton, 2026-12-12): a imagem aprovada entra
+  // IGUAL (trava de qualidade, sem redesenhar) como quadro atrás da
+  // foto — logo/HALLOWEEN em cima, abóboras embaixo, foto no centro
+  // vazio do pôster. Só otimização de tamanho do arquivo.
+  if (pb === 'halloween') {
+    return `<img class="halloween-frame" src="${assetUrl('borda-halloween.webp')}" alt="" aria-hidden="true" onerror="avatarImgRetry(this)">`
+      + `<span class="halloween-photo">${inner}</span>`;
+  }
   const badge = pb
     ? carPremiumBorderSvg()
     : inf
@@ -3899,11 +3911,11 @@ function renderBorderPicker() {
       data-premium-border="${b.id}" ${locked ? 'disabled' : ''}>
       <span class="avatar border-preview ${levelClass(fake)}">${avatarHtml(fake)}</span>
       <span class="border-name">${locked ? '🔒 ' : ''}${esc(b.label)}</span>
-      <span class="border-sub">${locked ? `Premium · ${esc(b.price)} · pacote Carros 🏎️` : (premiumInUse === b.id ? 'em uso 🏎️👑' : 'desbloqueada 🏎️👑')}</span>
+      <span class="border-sub">${locked ? `Premium · ${esc(b.price)} · ${b.id === 'halloween' ? 'Pasta Halloween 🎃' : 'pacote Carros 🏎️'}` : (premiumInUse === b.id ? `em uso ${b.icon}👑` : `desbloqueada ${b.icon}👑`)}</span>
     </button>`;
   }).join('');
   box.innerHTML = auto + options +
-    '<p class="muted border-picker-note">🏎️👑 Borda Premium do carro de corrida frenético: vem no Pacote Carros Premium (wink + fundo + borda) ou avulsa na Loja. Dono, Ana e VIPs já têm liberada!</p>' +
+    '<p class="muted border-picker-note">👑 Bordas Premium: a do carro de corrida frenético 🏎️ (Pacote Carros: wink + fundo + borda) e a Halloween 🎃 (Pasta Halloween: borda + fundo + caveira) — ou avulsas na Loja. Dono, Ana e VIPs já têm liberadas!</p>' +
     premiumOptions +
     '<p class="muted border-picker-note">👑✨ Bordas de influencer: linha única só pros VIPs, coroa em relevo bem brilhosa. Nível por nível divulgando — 10, 25, 50, 100, 250 e 500 convidados pelo seu link. Sem mole: tem que suar! 📣</p>' +
     infOptions +
@@ -3957,7 +3969,8 @@ async function choosePremiumBorder(id) {
     state.me = { ...state.me, ...data.user };
     renderMe();
     paintAvatar($('level-avatar'), state.me);
-    toast('Borda 🏎️👑 Carro Premium Neon em uso! Frenética!');
+    const b = PAID_BORDERS.find((x) => x.id === id);
+  toast(b ? `Borda ${b.label} em uso! 👑` : 'Borda Premium em uso! 👑');
   } catch (ex) {
     toast(ex.message);
   }
@@ -5556,7 +5569,8 @@ window.addEventListener('pagehide', () => {
 // na Loja sozinhos (hoje são por nível/missão, grátis).
 const PAID_BORDERS = [
   { id: 'carro-premium', label: '🏎️ Carro Premium Neon', icon: '🏎️', price: 'R$ 4,99' },
-]; // borda paga de verdade: pacote Carros Premium ou avulsa
+  { id: 'halloween', label: '🎃 Halloween', icon: '🎃', price: 'R$ 4,99' },
+]; // bordas pagas de verdade: pacote/pasta ou avulsas na Loja
 const PAID_PHOTO_EFFECTS = []; // premium de verdade vive em PHOTO_EFFECTS (premium: true)
 function shopBadge(owned, price, unlocked = false) {
   if (hasFullAccess()) return '<span class="shop-badge liberado">✅ Liberado</span>';
@@ -5957,6 +5971,9 @@ function shopPreviewHtml(key) {
         <p class="muted">${bg.id === 'carro-premium'
           ? 'O pôster completo da edição premium: logo ChamaAí com coroa e chamas neon, ' +
             'cidade à noite e o carrão preto com neon rosa no asfalto molhado. 🏎️👑 '
+          : bg.id === 'halloween'
+          ? 'O pôster Halloween aprovado, igualzinho: lua cheia, castelo, morcegos, ' +
+            'abóboras acesas e o ChamaAí em chamas — doces ou travessuras? 🎃👑 '
           : ''}É assim que o app fica com este fundo: atrás do perfil, dos contatos, ` +
         `da conversa e da Loja — o fundo é o que você escolheu, nunca branco. 🎨</p>`
       + (liberado
@@ -6158,15 +6175,20 @@ function shopPreviewHtml(key) {
     const liberado = canUsePaidBorder(b);
     const emUso = premiumInUse === b.id;
     fake = { ...me, stateBorder: null, influencerBorder: 0, premiumBorder: b.id };
+    const halloween = b.id === 'halloween';
     return shopPreviewHead(b.label,
-      'Borda Premium 🏎️👑 · vem no Pacote Carros Premium (wink + fundo + borda) ou avulsa',
+      halloween
+        ? 'Borda Premium 🎃👑 · vem na Pasta Halloween (borda + fundo + caveira) ou avulsa'
+        : 'Borda Premium 🏎️👑 · vem no Pacote Carros Premium (wink + fundo + borda) ou avulsa',
       shopBadge(owned, b.price, liberado && !owned))
       + `<div class="shop-preview-stage"><span class="avatar shop-preview-border ${levelClass(fake)}">${avatarHtml(fake)}</span>
-          <div class="shop-preview-stage-label">${esc(me.nickname || '')} · 🏎️👑 edição premium</div></div>
-        <p class="muted">Igual à amostra: anel de carbono preto com fogo laranja, xadrez de corrida, velocímetro, chamas, fumaça e o carrão soltando poeira embaixo com o ChamaAí — `
-      + `é assim que todo mundo te vê, em todo lugar onde seu apelido aparece. 🏎️💨</p>`
+          <div class="shop-preview-stage-label">${esc(me.nickname || '')} · ${b.icon}👑 edição premium</div></div>
+        <p class="muted">${halloween
+          ? 'A imagem aprovada, igualzinha: ChamaAí em chamas, HALLOWEEN pingando, lua, teias, caveiras e abóboras acesas em volta da sua foto — '
+          : 'Igual à amostra: anel de carbono preto com fogo laranja, xadrez de corrida, velocímetro, chamas, fumaça e o carrão soltando poeira embaixo com o ChamaAí — '}`
+      + `é assim que todo mundo te vê, em todo lugar onde seu apelido aparece. ${halloween ? '🎃' : '🏎️💨'}</p>`
       + (liberado
-        ? `<button type="button" class="btn${emUso ? '' : ' primary'} shop-buy" data-shop-premium-border="${b.id}" ${emUso ? 'disabled' : ''}>${emUso ? '✅ Borda em uso' : '🏎️ Usar esta borda'}</button>`
+        ? `<button type="button" class="btn${emUso ? '' : ' primary'} shop-buy" data-shop-premium-border="${b.id}" ${emUso ? 'disabled' : ''}>${emUso ? '✅ Borda em uso' : `${b.icon} Usar esta borda`}</button>`
         : shopBuyButton(`borda:${b.id}`, `borda ${b.label}`, b.price));
   }
 
@@ -6202,8 +6224,11 @@ function shopPreviewHtml(key) {
           data-shop-preview-effect="${esc(x.id)}" aria-label="Ver o efeito ${esc(x.label)}">
           <span class="shop-preview-wink-icon" aria-hidden="true">${x.icon}</span>
           <small>${esc(x.label)}</small></button>`).join('');
+      const halloweenFolder = e.faceFolder === 'halloween-rosto';
       return shopPreviewHead(e.folderLabel,
-        `Pasta com ${folder.length} efeito${folder.length > 1 ? 's' : ''} grudado${folder.length > 1 ? 's' : ''} no rosto · videochamada, câmera e foto · vende só a pasta`,
+        halloweenFolder
+          ? 'Pasta Halloween 🎃: borda + fundo das imagens aprovadas + efeito caveira grudado no rosto · vende a pasta completa'
+          : `Pasta com ${folder.length} efeito${folder.length > 1 ? 's' : ''} grudado${folder.length > 1 ? 's' : ''} no rosto · videochamada, câmera e foto · vende só a pasta`,
         liberado && !owned
           ? '<span class="shop-badge liberado">✅ Liberado</span>'
           : owned ? '<span class="shop-badge comprado">✅ Comprado</span>'
@@ -6211,9 +6236,14 @@ function shopPreviewHtml(key) {
         + `<div class="shop-preview-stage">${canvas(e.id)}
             <div class="shop-preview-stage-label" id="shop-preview-fx-label">${esc(e.label)}</div></div>
           <p class="muted">O efeito agarra no rosto e acompanha quando você vira a cara. ` +
-          `Toque num efeito da pasta pra ver ele na foto de exemplo. 👼</p>
-          <h3 class="shop-preview-inside">🎁 O que vem na pasta</h3>
-          <div class="shop-preview-grid">${grid}</div>`
+          (halloweenFolder
+            ? 'A borda e o fundo são as imagens aprovadas, igualzinhas. Toque pra ver cada um. 🎃</p>'
+            : 'Toque num efeito da pasta pra ver ele na foto de exemplo. 👼</p>')
+          + `<h3 class="shop-preview-inside">🎁 O que vem na pasta</h3>
+          <div class="shop-preview-grid">${halloweenFolder
+            ? `<button type="button" class="shop-preview-sticker" data-shop-preview-open="borda:halloween" aria-label="Ver a borda Halloween">${shopPreviewMini('borda:halloween')}<small>🎃 Borda Halloween</small></button>`
+              + `<button type="button" class="shop-preview-sticker" data-shop-preview-open="fundo:halloween" aria-label="Ver o fundo Halloween">${shopPreviewMini('fundo:halloween')}<small>🎃 Fundo Halloween</small></button>`
+            : ''}${grid}</div>`
         + (liberado
           ? '<button type="button" class="btn primary shop-buy" data-shop-photos="1">📷 Usar em Fotos</button>'
           : shopBuyButton(`pacote:${e.faceFolder}`, e.folderLabel, e.folderPrice));
@@ -6603,10 +6633,10 @@ function renderShop() {
     return `<article class="shop-card" data-shop-preview="borda:${b.id}" tabindex="0" role="button" aria-label="Ver prévia da borda ${esc(b.label)}">
       <span class="avatar border-preview shop-border-preview ${levelClass(fake)}">${avatarHtml(fake)}</span>
       <div class="shop-name">${esc(b.label)}</div>
-      <span class="shop-sub">Borda Premium 🏎️👑 · pacote Carros ou avulsa</span>
+      <span class="shop-sub">Borda Premium ${b.icon}👑 · ${b.id === 'halloween' ? 'Pasta Halloween' : 'pacote Carros'} ou avulsa</span>
       ${shopBadge(owned, b.price, liberado && !owned)}
       ${liberado
-        ? `<button type="button" class="btn${emUso ? '' : ' primary'} shop-buy" data-shop-premium-border="${b.id}" ${emUso ? 'disabled' : ''}>${emUso ? '✅ Borda em uso' : '🏎️ Usar esta borda'}</button>`
+        ? `<button type="button" class="btn${emUso ? '' : ' primary'} shop-buy" data-shop-premium-border="${b.id}" ${emUso ? 'disabled' : ''}>${emUso ? '✅ Borda em uso' : `${b.icon} Usar esta borda`}</button>`
         : shopBuyButton(`borda:${b.id}`, `borda ${b.label}`, b.price)}
     </article>`;
   }).join('');
@@ -8250,7 +8280,7 @@ const PHOTO_EFFECTS = [
   { id: 'rosto-anjo', label: 'Anjo Angelical', short: 'Anjo', icon: '👼', premium: true, price: 'R$ 7,99', faceFolder: 'anjo-angelical', folderLabel: '👼 Pasta Anjo Angelical', folderPrice: 'R$ 14,99' },
   { id: 'rosto-anjo-dourado', label: 'Anjo Dourado', short: 'Anjo ouro', icon: '🌟', premium: true, price: 'R$ 7,99', faceFolder: 'anjo-angelical', folderLabel: '👼 Pasta Anjo Angelical', folderPrice: 'R$ 14,99' },
   { id: 'rosto-anjo-celeste', label: 'Anjo Celeste', short: 'Celeste', icon: '☁️', premium: true, price: 'R$ 7,99', faceFolder: 'anjo-angelical', folderLabel: '👼 Pasta Anjo Angelical', folderPrice: 'R$ 14,99' },
-  { id: 'rosto-caveira', label: 'Caveira', short: 'Caveira', icon: '💀', premium: true, price: 'R$ 7,99', faceFolder: 'halloween-rosto', folderLabel: '🎃 Pasta Halloween de Rosto', folderPrice: 'R$ 4,99' },
+  { id: 'rosto-caveira', label: 'Caveira', short: 'Caveira', icon: '💀', premium: true, price: 'R$ 7,99', faceFolder: 'halloween-rosto', folderLabel: '🎃 Pasta Halloween', folderPrice: 'R$ 14,99' },
   // Efeitos SAZONAIS (wilton, 2026-12-10): mesmo pique das figurinhas
   // sazonais, gratis so nos dias do evento, sem misturar as janelas:
   // Natal 24-28 dez; Ano Novo 31 dez-2 jan. Fora da janela, cadeado

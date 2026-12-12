@@ -5071,3 +5071,87 @@ body[data-background="carro-premium"] #app { position: relative; z-index: 1; }
 @media (prefers-reduced-motion: reduce) {
   .radar-switch, .radar-switch::after { transition: none; }
 }
+
+/* ---------- Halloween 🎃👑 (wilton, 2026-12-12) ----------
+   Trava de qualidade: as imagens aprovadas entram IGUAIS, sem
+   redesenhar — só otimização de tamanho. Fundo = pôster fixo atrás
+   do app inteiro (lua, castelo, abóboras, ChamaAí em chamas), véu
+   escuro leve só pra leitura, nunca branco. Borda = o pôster-quadro
+   atrás da foto, foto no centro vazio dele. Vem na Pasta Halloween
+   (borda + fundo + caveira); dono/Ana/VIPs liberado. */
+body[data-background="halloween"] { background-color: #12041f; }
+body[data-background="halloween"]::before {
+  content: ""; position: fixed; inset: 0; z-index: 0;
+  pointer-events: none;
+  background-color: #12041f;
+  background-image:
+    linear-gradient(180deg, rgba(10,2,24,.46), rgba(10,2,24,.18) 38%,
+      rgba(10,2,24,.32) 68%, rgba(10,2,24,.6)),
+    url("fundo-halloween.webp");
+  background-size: cover;
+  background-position: center 32%;
+  background-repeat: no-repeat;
+}
+body[data-background="halloween"]::after {
+  content: ""; position: fixed; inset: 0; z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(60% 26% at 16% 100%, rgba(255,109,0,.2), transparent 70%),
+    radial-gradient(60% 26% at 86% 0%, rgba(255,149,0,.18), transparent 70%),
+    radial-gradient(90% 30% at 50% 0%, rgba(124,0,255,.2), transparent 70%);
+}
+body[data-background="halloween"] #app { position: relative; z-index: 1; }
+.bg-swatch.bg-halloween {
+  position: relative; overflow: hidden;
+  background-color: #12041f;
+  background-image:
+    linear-gradient(180deg, rgba(10,2,24,.1), rgba(10,2,24,.3)),
+    url("fundo-halloween.webp");
+  background-size: cover;
+  background-position: center 30%;
+  background-repeat: no-repeat;
+}
+.bg-swatch.bg-halloween::after { content: none; }
+.shop-preview-bg.bg-halloween { background-position: center 34%; }
+.profile-cover .profile-cover-bg.bg-halloween { background-position: center 38%; }
+/* Borda: quadro-pôster atrás da foto (foto no centro vazio). */
+.avatar.pb-halloween {
+  border-width: 3px; border-style: solid; border-color: #ff6d00;
+  box-shadow: 0 0 0 2px #1a0533, 0 0 16px rgba(255,109,0,.95),
+    0 0 30px rgba(124,0,255,.65);
+  animation: halloween-border-glow 1.6s ease-in-out infinite;
+}
+@keyframes halloween-border-glow {
+  0%, 100% { box-shadow: 0 0 0 2px #1a0533, 0 0 13px rgba(255,109,0,.85),
+    0 0 24px rgba(124,0,255,.55); }
+  50% { box-shadow: 0 0 0 2px #1a0533, 0 0 22px rgba(255,149,0,1),
+    0 0 38px rgba(255,77,0,.75); }
+}
+.avatar.pb-halloween img.halloween-frame {
+  position: absolute; left: 50%; top: 50%; inset: auto;
+  width: 124%; height: auto; max-width: none;
+  transform: translate(-50%, -50%);
+  object-fit: contain; border-radius: 0; z-index: 0;
+  pointer-events: none;
+  filter: drop-shadow(0 3px 7px rgba(0,0,0,.65))
+    drop-shadow(0 0 9px rgba(255,109,0,.5));
+}
+.avatar.pb-halloween .halloween-photo {
+  position: relative; z-index: 1; width: 100%; height: 100%;
+  display: flex; align-items: center; justify-content: center;
+}
+.avatar.mini.pb-halloween img.halloween-frame { width: 130%; }
+.avatar.big.pb-halloween img.halloween-frame { width: 146%; }
+.avatar.big.pb-halloween { margin-top: 62px; margin-bottom: 58px; }
+.avatar.big.contact-profile-avatar.pb-halloween img.halloween-frame { width: 152%; }
+.avatar.big.contact-profile-avatar.pb-halloween { margin-top: 88px; margin-bottom: 82px; }
+.border-option .avatar.border-preview.pb-halloween img.halloween-frame { width: 138%; }
+.border-option .avatar.border-preview.pb-halloween { margin-top: 34px; margin-bottom: 30px; }
+.shop-border-preview.pb-halloween img.halloween-frame { width: 138%; }
+.shop-border-preview.pb-halloween { margin-top: 38px; margin-bottom: 34px; }
+.avatar.shop-preview-border.pb-halloween img.halloween-frame { width: 158%; }
+.avatar.shop-preview-border.pb-halloween { margin: 128px 0 118px; }
+.shop-preview-mini-border.pb-halloween img.halloween-frame { width: 138%; }
+@media (prefers-reduced-motion: reduce) {
+  .avatar.pb-halloween { animation: none !important; }
+}

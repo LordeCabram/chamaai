@@ -1201,6 +1201,9 @@ const BACKGROUNDS = [
   // brilhando de plano de fundo; no Pacote Carros Premium ele já
   // vem junto (comprou o pacote, ganhou o fundo).
   { id: 'carro-premium', label: 'Carro Premium Neon', premium: true, price: 'R$ 9,99' },
+  // Halloween 🎃 (wilton, 2026-12-12): pôster aprovado entra igual
+  // (trava de qualidade); vem na Pasta Halloween (borda+fundo+caveira).
+  { id: 'halloween', label: 'Halloween', premium: true, price: 'R$ 9,99' },
   // Signos do zodíaco (premium, pedido do wilton 2026-12-10)
   { id: 'signo-aries', label: 'Áries', premium: true, price: 'R$ 4,99' },
   { id: 'signo-touro', label: 'Touro', premium: true, price: 'R$ 4,99' },
@@ -1256,7 +1259,7 @@ const COVER_BACKGROUND_FLAMES = {
   // 50 chamas 🔥
   brasil: 50, futebol: 50, carnaval: 50, grafite: 50, 'anime-rosa': 50, fogo: 50,
   // 100 chamas 🔥: os mais frenéticos + signos
-  ninja: 100, dragao: 100, mafia: 100, galaxia: 100, luxo: 100, 'ouro-lenda': 100, 'carro-premium': 100,
+  ninja: 100, dragao: 100, mafia: 100, galaxia: 100, luxo: 100, 'ouro-lenda': 100, 'carro-premium': 100, halloween: 100,
   'signo-aries': 100, 'signo-touro': 100, 'signo-gemeos': 100, 'signo-cancer': 100,
   'signo-leao': 100, 'signo-virgem': 100, 'signo-libra': 100, 'signo-escorpiao': 100,
   'signo-sagitario': 100, 'signo-capricornio': 100, 'signo-aquario': 100, 'signo-peixes': 100,
@@ -1507,6 +1510,9 @@ function unlockedNameBars(u) {
 // e escolher outra desliga a Premium.
 const PREMIUM_BORDERS = [
   { id: 'carro-premium', label: '🏎️ Carro Premium Neon', icon: '🏎️', price: 'R$ 4,99' },
+  // Halloween 🎃 (wilton, 2026-12-12): imagem aprovada igual, na
+  // Pasta Halloween ou avulsa. Dono/Ana/VIPs: liberada.
+  { id: 'halloween', label: '🎃 Halloween', icon: '🎃', price: 'R$ 4,99' },
 ];
 function premiumBorderById(id) {
   return typeof id === 'string' ? (PREMIUM_BORDERS.find((b) => b.id === id) || null) : null;
@@ -1574,9 +1580,12 @@ const SHOP_PACKS = [
   { id: 'anjo-angelical', label: '👼 Pasta Anjo Angelical', icon: '👼',
     priceCents: 1499,
     items: ['efeito:rosto-anjo', 'efeito:rosto-anjo-dourado', 'efeito:rosto-anjo-celeste'] },
-  { id: 'halloween-rosto', label: '🎃 Pasta Halloween de Rosto', icon: '🎃',
-    priceCents: 499,
-    items: ['efeito:rosto-caveira'] },
+  // Pasta Halloween 🎃👑 (wilton, 2026-12-12): a pasta ganhou a
+  // borda e o fundo das imagens aprovadas (iguais, trava de
+  // qualidade) junto do efeito caveira que já tinha.
+  { id: 'halloween-rosto', label: '🎃 Pasta Halloween', icon: '🎃',
+    priceCents: 1499,
+    items: ['borda:halloween', 'fundo:halloween', 'efeito:rosto-caveira'] },
 ];
 function priceToCents(price) {
   const m = String(price || '').replace(/\./g, '').match(/(\d+),(\d{2})/);
@@ -1719,7 +1728,7 @@ const BLESS_KIND_LABELS = {
   fundo: '🎨 Planos de fundo', capa: '🖼️ Capas de desenho',
   efeito: '✨ Efeitos de foto', premium: '💎 Emojis Premium', wink: '💋 Winks pagos',
   moldura: '🖼️ Molduras do cartão', 'barra-nome': '🏷️ Barras do nome',
-  borda: '🏎️ Bordas Premium',
+  borda: '🖼️ Bordas Premium',
   'tema-musica': '🎵 Temas de música', toque: '🔔 Toques de chamada', pacote: '📦 Pacotes',
 };
 function blessCatalog() {
@@ -3617,7 +3626,7 @@ function sendNoCache(res, file) {
 // recarrega uma vez para pegar a versão nova (só precisa de internet).
 function frontendVersion() {
   const hash = crypto.createHash('sha256');
-  for (const file of ['index.html', 'app.js', 'style.css', 'splash.webp', 'fundo-carro-premium.webp', 'carro-neon-arte.webp', 'sw.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', ...STICKERS.map((s) => s.file), ...PREMIUM_EMOJIS.map((e) => e.file)]) {
+  for (const file of ['index.html', 'app.js', 'style.css', 'splash.webp', 'fundo-carro-premium.webp', 'carro-neon-arte.webp', 'fundo-halloween.webp', 'borda-halloween.webp', 'sw.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', ...STICKERS.map((s) => s.file), ...PREMIUM_EMOJIS.map((e) => e.file)]) {
     try { hash.update(fs.readFileSync(path.join(__dirname, file))); } catch { /* arquivo ausente */ }
   }
   return hash.digest('hex').slice(0, 12);
@@ -3639,6 +3648,8 @@ app.get('/app.js', (req, res) => sendNoCache(res, 'app.js'));
 app.get('/splash.webp', (req, res) => sendNoCache(res, 'splash.webp'));
 app.get('/fundo-carro-premium.webp', (req, res) => sendNoCache(res, 'fundo-carro-premium.webp')); // fundo 🏎️👑 do Pacote Carros Premium
 app.get('/carro-neon-arte.webp', (req, res) => sendNoCache(res, 'carro-neon-arte.webp')); // arte do carrão (figurinha/wink) 🏎️👑
+app.get('/fundo-halloween.webp', (req, res) => sendNoCache(res, 'fundo-halloween.webp')); // fundo 🎃👑 da Pasta Halloween
+app.get('/borda-halloween.webp', (req, res) => sendNoCache(res, 'borda-halloween.webp')); // borda 🎃👑 da Pasta Halloween
 app.get('/sw.js', (req, res) => sendNoCache(res, 'sw.js')); // service worker (notificações + instalável)
 app.get('/manifest.webmanifest', (req, res) => { // PWA instalável 📲
   res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
@@ -4141,7 +4152,9 @@ app.patch('/api/me', auth, (req, res) => {
       if (!pb) return res.status(400).json({ error: 'Borda Premium inválida.' });
       if (!canUsePremiumBorder(u, pb)) {
         return res.status(403).json({
-          error: `A borda ${pb.label} é Premium (${pb.price}) e vem no Pacote Carros Premium da 🛒 Loja, junto com os winks e o fundo. 🔒`,
+          error: pb.id === 'halloween'
+            ? `A borda ${pb.label} é Premium (${pb.price}) e vem na Pasta Halloween da 🛒 Loja, junto com o fundo e a caveira. 🔒`
+            : `A borda ${pb.label} é Premium (${pb.price}) e vem no Pacote Carros Premium da 🛒 Loja, junto com os winks e o fundo. 🔒`,
         });
       }
       pendingPremiumBorder = pb.id;
@@ -6139,7 +6152,7 @@ wss.on('connection', (ws, req) => {
         if (!effect) return send(ws, { type: 'error', message: 'Efeito inválido.' });
         if (!canUseCallEffect(me, effect)) {
           return send(ws, { type: 'error', message: effect.kind === 'face-folder'
-            ? '🔒 Esse efeito é de pasta paga de rosto na Loja (Anjo Angelical ou Halloween de Rosto). 🛒'
+            ? '🔒 Esse efeito é de pasta paga de rosto na Loja (Anjo Angelical ou Pasta Halloween). 🛒'
             : `🔒 ${effect.icon} ${effect.label} desbloqueia na missão: ${effect.mission} (${animalProgress(me, effect)}/${effect.goal}).` });
         }
         if (Date.now() - (lastCallEffectAt.get(me.id) || 0) < 200) return; // troca rápida demais: ignora
