@@ -658,6 +658,11 @@ const WINK_KITS = [
   // 2026-12-12): Piscadinha, Cafézinho, Música, Meme e Rolê em
   // tela cheia. Pasta paga de desenho; wilton/Ana/VIPs liberado.
   { id: 'convites-animados', label: '🔥 Convites Animados', icon: '🔥', price: 'R$ 4,99' },
+  // Carros Premium 🏎️👑 (wilton, 2026-12-12): o design elaborado
+  // da amostra vira WINK grandão em tela cheia (não figurinha
+  // basiquinha) — edição premium, preço acima das pastas comuns.
+  // No pacote, comprar já ganha o fundo Carro Premium Neon.
+  { id: 'carros-premium', label: '🏎️ Carros Premium', icon: '🏎️', price: 'R$ 9,99' },
 ];
 const WINKS = [
   { id: 'mao', label: 'Mão na tela', icon: '✋', minLevel: 1 },
@@ -676,6 +681,18 @@ const WINKS = [
   { id: 'musica-pra-voce', label: 'Música pra você', icon: '🎧', minLevel: 1, paid: true, kit: 'convites-animados', price: 'R$ 4,99' },
   { id: 'meme-pra-voce', label: 'Meme pra você', icon: '😂', minLevel: 1, paid: true, kit: 'convites-animados', price: 'R$ 4,99' },
   { id: 'bora-role', label: 'Bora sair?', icon: '📍', minLevel: 1, paid: true, kit: 'convites-animados', price: 'R$ 4,99' },
+  { id: 'wink-carro-bora-ali', label: 'Carro Premium: Bora ali!', icon: '🏎️', minLevel: 1, paid: true, kit: 'carros-premium', price: 'R$ 9,99' },
+  { id: 'wink-carro-vem-comigo', label: 'Carro Premium: Vem comigo!', icon: '🏎️', minLevel: 1, paid: true, kit: 'carros-premium', price: 'R$ 9,99' },
+  { id: 'wink-carro-fui', label: 'Carro Premium: Fui!', icon: '🏎️', minLevel: 1, paid: true, kit: 'carros-premium', price: 'R$ 9,99' },
+  { id: 'wink-carro-partiu-aventura', label: 'Carro Premium: Partiu aventura!', icon: '🏎️', minLevel: 1, paid: true, kit: 'carros-premium', price: 'R$ 9,99' },
+  { id: 'wink-carro-pega-a-visao', label: 'Carro Premium: Pega a visão!', icon: '🏎️', minLevel: 1, paid: true, kit: 'carros-premium', price: 'R$ 9,99' },
+  { id: 'wink-carro-na-pista', label: 'Carro Premium: Na pista!', icon: '🏎️', minLevel: 1, paid: true, kit: 'carros-premium', price: 'R$ 9,99' },
+  { id: 'wink-carro-chama-no-role', label: 'Carro Premium: Chama no rolê!', icon: '🏎️', minLevel: 1, paid: true, kit: 'carros-premium', price: 'R$ 9,99' },
+  { id: 'wink-carro-noite-afora', label: 'Carro Premium: Noite afora!', icon: '🏎️', minLevel: 1, paid: true, kit: 'carros-premium', price: 'R$ 9,99' },
+  { id: 'wink-carro-estrada-livre', label: 'Carro Premium: Estrada livre!', icon: '🏎️', minLevel: 1, paid: true, kit: 'carros-premium', price: 'R$ 9,99' },
+  { id: 'wink-carro-vento-na-cara', label: 'Carro Premium: Vento na cara!', icon: '🏎️', minLevel: 1, paid: true, kit: 'carros-premium', price: 'R$ 9,99' },
+  { id: 'wink-carro-por-do-sol', label: 'Carro Premium: Rumo ao pôr do sol!', icon: '🏎️', minLevel: 1, paid: true, kit: 'carros-premium', price: 'R$ 9,99' },
+  { id: 'wink-carro-ate-a-proxima', label: 'Carro Premium: Até a próxima!', icon: '🏎️', minLevel: 1, paid: true, kit: 'carros-premium', price: 'R$ 9,99' },
 ];
 function winkKitById(id) {
   return typeof id === 'string' ? (WINK_KITS.find((k) => k.id === id) || null) : null;
@@ -1180,6 +1197,10 @@ const BACKGROUNDS = [
   { id: 'luxo', label: 'Luxo preto e dourado', premium: true, price: 'R$ 9,99' },
   { id: 'carnaval', label: 'Carnaval', premium: true, price: 'R$ 4,99' },
   { id: 'ouro-lenda', label: 'Ouro Lenda', premium: true, price: 'R$ 9,99' },
+  // Carro Premium Neon 🏎️ (wilton, 2026-12-12): carrão detalhado
+  // brilhando de plano de fundo; no Pacote Carros Premium ele já
+  // vem junto (comprou o pacote, ganhou o fundo).
+  { id: 'carro-premium', label: 'Carro Premium Neon', premium: true, price: 'R$ 9,99' },
   // Signos do zodíaco (premium, pedido do wilton 2026-12-10)
   { id: 'signo-aries', label: 'Áries', premium: true, price: 'R$ 4,99' },
   { id: 'signo-touro', label: 'Touro', premium: true, price: 'R$ 4,99' },
@@ -1235,7 +1256,7 @@ const COVER_BACKGROUND_FLAMES = {
   // 50 chamas 🔥
   brasil: 50, futebol: 50, carnaval: 50, grafite: 50, 'anime-rosa': 50, fogo: 50,
   // 100 chamas 🔥: os mais frenéticos + signos
-  ninja: 100, dragao: 100, mafia: 100, galaxia: 100, luxo: 100, 'ouro-lenda': 100,
+  ninja: 100, dragao: 100, mafia: 100, galaxia: 100, luxo: 100, 'ouro-lenda': 100, 'carro-premium': 100,
   'signo-aries': 100, 'signo-touro': 100, 'signo-gemeos': 100, 'signo-cancer': 100,
   'signo-leao': 100, 'signo-virgem': 100, 'signo-libra': 100, 'signo-escorpiao': 100,
   'signo-sagitario': 100, 'signo-capricornio': 100, 'signo-aquario': 100, 'signo-peixes': 100,
@@ -1472,6 +1493,12 @@ const SHOP_PACKS = [
   { id: 'perfil-lenda', label: '👑 Pack Perfil Lenda', icon: '👑',
     priceCents: 1499,
     items: ['fundo:luxo', 'moldura:ouro', 'barra-nome:ouro'] },
+  // Pacote Carros Premium 🏎️👑 (wilton, 2026-12-12): comprou o
+  // pacote da edição do carro, ganhou o plano de fundo junto —
+  // winks grandões em tela cheia + fundo Carro Premium Neon.
+  { id: 'carros-premium', label: '🏎️ Pacote Carros Premium', icon: '🏎️',
+    priceCents: 1499,
+    items: ['wink:carros-premium', 'fundo:carro-premium'] },
   // Pastas pagas de rosto 👼🎃 (wilton, 2026-12-11): os efeitos NÃO
   // vendem soltos (faceFolder fora do catálogo avulso); a pasta
   // libera todos de uma vez, preço maior que pasta comum.

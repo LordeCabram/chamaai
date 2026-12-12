@@ -528,6 +528,10 @@ const WINK_KITS = [
   // Novos winks de convite (amostra aprovada pelo wilton em
   // 2026-12-12): cinco convites animados em tela cheia.
   { id: 'convites-animados', label: '🔥 Convites Animados', icon: '🔥', price: 'R$ 4,99', blurb: 'tela cheia pra chamar 🔥' },
+  // Carros Premium 🏎️👑 (wilton, 2026-12-12): wink GRANDÃO
+  // detalhado em tela cheia, edição premium; no pacote já vem
+  // o fundo Carro Premium Neon junto.
+  { id: 'carros-premium', label: '🏎️ Carros Premium', icon: '🏎️', price: 'R$ 9,99', blurb: 'wink grandão + fundo no pacote 👑' },
 ];
 const WINKS = [
   { id: 'mao', label: 'Mão na tela', icon: '✋', minLevel: 1 },
@@ -546,6 +550,18 @@ const WINKS = [
   { id: 'musica-pra-voce', label: 'Música pra você', icon: '🎧', minLevel: 1, paid: true, kit: 'convites-animados', price: 'R$ 4,99', phrase: 'Te mandei uma música', sub: 'Mostra sua vibe sem precisar falar muito.' },
   { id: 'meme-pra-voce', label: 'Meme pra você', icon: '😂', minLevel: 1, paid: true, kit: 'convites-animados', price: 'R$ 4,99', phrase: 'Isso é a sua cara', sub: 'Humor que aproxima. Leve e rápido.' },
   { id: 'bora-role', label: 'Bora sair?', icon: '📍', minLevel: 1, paid: true, kit: 'convites-animados', price: 'R$ 4,99', phrase: 'Bora pra um rolê?', sub: 'Menos “oi”, mais plano.' },
+  { id: 'wink-carro-bora-ali', label: 'Carro Premium: Bora ali!', icon: '🏎️', minLevel: 1, paid: true, kit: 'carros-premium', price: 'R$ 9,99', phrase: 'Bora ali!', carSticker: 'carro-bora-ali', carBody: '#e53935', carNeon: '#ff4081' },
+  { id: 'wink-carro-vem-comigo', label: 'Carro Premium: Vem comigo!', icon: '🏎️', minLevel: 1, paid: true, kit: 'carros-premium', price: 'R$ 9,99', phrase: 'Vem comigo!', carSticker: 'carro-vem-comigo', carBody: '#1e88e5', carNeon: '#00e5ff' },
+  { id: 'wink-carro-fui', label: 'Carro Premium: Fui!', icon: '🏎️', minLevel: 1, paid: true, kit: 'carros-premium', price: 'R$ 9,99', phrase: 'Fui!', carSticker: 'carro-fui', carBody: '#fdd835', carNeon: '#76ff03' },
+  { id: 'wink-carro-partiu-aventura', label: 'Carro Premium: Partiu aventura!', icon: '🏎️', minLevel: 1, paid: true, kit: 'carros-premium', price: 'R$ 9,99', phrase: 'Partiu aventura!', carSticker: 'carro-partiu-aventura', carBody: '#43a047', carNeon: '#b2ff59' },
+  { id: 'wink-carro-pega-a-visao', label: 'Carro Premium: Pega a visão!', icon: '🏎️', minLevel: 1, paid: true, kit: 'carros-premium', price: 'R$ 9,99', phrase: 'Pega a visão!', carSticker: 'carro-pega-a-visao', carBody: '#8e24aa', carNeon: '#e040fb' },
+  { id: 'wink-carro-na-pista', label: 'Carro Premium: Na pista!', icon: '🏎️', minLevel: 1, paid: true, kit: 'carros-premium', price: 'R$ 9,99', phrase: 'Na pista!', carSticker: 'carro-na-pista', carBody: '#fb8c00', carNeon: '#ffea00' },
+  { id: 'wink-carro-chama-no-role', label: 'Carro Premium: Chama no rolê!', icon: '🏎️', minLevel: 1, paid: true, kit: 'carros-premium', price: 'R$ 9,99', phrase: 'Chama no rolê!', carSticker: 'carro-chama-no-role', carBody: '#ec407a', carNeon: '#ff80ab' },
+  { id: 'wink-carro-noite-afora', label: 'Carro Premium: Noite afora!', icon: '🏎️', minLevel: 1, paid: true, kit: 'carros-premium', price: 'R$ 9,99', phrase: 'Noite afora!', carSticker: 'carro-noite-afora', carBody: '#263238', carNeon: '#448aff' },
+  { id: 'wink-carro-estrada-livre', label: 'Carro Premium: Estrada livre!', icon: '🏎️', minLevel: 1, paid: true, kit: 'carros-premium', price: 'R$ 9,99', phrase: 'Estrada livre!', carSticker: 'carro-estrada-livre', carBody: '#eceff1', carNeon: '#18ffff' },
+  { id: 'wink-carro-vento-na-cara', label: 'Carro Premium: Vento na cara!', icon: '🏎️', minLevel: 1, paid: true, kit: 'carros-premium', price: 'R$ 9,99', phrase: 'Vento na cara!', carSticker: 'carro-vento-na-cara', carBody: '#00acc1', carNeon: '#69f0ae' },
+  { id: 'wink-carro-por-do-sol', label: 'Carro Premium: Rumo ao pôr do sol!', icon: '🏎️', minLevel: 1, paid: true, kit: 'carros-premium', price: 'R$ 9,99', phrase: 'Rumo ao pôr do sol!', carSticker: 'carro-por-do-sol', carBody: '#ffb300', carNeon: '#ff6d00' },
+  { id: 'wink-carro-ate-a-proxima', label: 'Carro Premium: Até a próxima!', icon: '🏎️', minLevel: 1, paid: true, kit: 'carros-premium', price: 'R$ 9,99', phrase: 'Até a próxima!', carSticker: 'carro-ate-a-proxima', carBody: '#90a4ae', carNeon: '#b388ff' },
 ];
 function canUseWink(wink) {
   if (!wink || !state.me) return false;
@@ -663,6 +679,7 @@ const BACKGROUNDS = [
   { id: 'luxo', label: 'Luxo preto e dourado', icon: '🥂', premium: true, price: 'R$ 9,99' },
   { id: 'carnaval', label: 'Carnaval', icon: '🎭', premium: true, price: 'R$ 4,99' },
   { id: 'ouro-lenda', label: 'Ouro Lenda', icon: '👑', premium: true, price: 'R$ 9,99' },
+  { id: 'carro-premium', label: 'Carro Premium Neon', icon: '🏎️', premium: true, price: 'R$ 9,99' },
   // Signos do zodíaco ♈–♓ (premium, pedido do wilton 2026-12-10)
   { id: 'signo-aries', label: 'Áries', icon: '♈', premium: true, price: 'R$ 4,99', signo: true },
   { id: 'signo-touro', label: 'Touro', icon: '♉', premium: true, price: 'R$ 4,99', signo: true },
@@ -705,7 +722,7 @@ const COVER_BACKGROUND_FLAMES = {
   // 50 chamas 🔥
   brasil: 50, futebol: 50, carnaval: 50, grafite: 50, 'anime-rosa': 50, fogo: 50,
   // 100 chamas 🔥: os mais frenéticos + signos
-  ninja: 100, dragao: 100, mafia: 100, galaxia: 100, luxo: 100, 'ouro-lenda': 100,
+  ninja: 100, dragao: 100, mafia: 100, galaxia: 100, luxo: 100, 'ouro-lenda': 100, 'carro-premium': 100,
   'signo-aries': 100, 'signo-touro': 100, 'signo-gemeos': 100, 'signo-cancer': 100,
   'signo-leao': 100, 'signo-virgem': 100, 'signo-libra': 100, 'signo-escorpiao': 100,
   'signo-sagitario': 100, 'signo-capricornio': 100, 'signo-aquario': 100, 'signo-peixes': 100,
@@ -13066,6 +13083,18 @@ const WINK_SOUNDS = {
   piscadinha: 'winkPiscadinha', cafezinho: 'winkCafezinho',
   'musica-pra-voce': 'winkMusica', 'meme-pra-voce': 'winkMeme',
   'bora-role': 'winkRole',
+  'wink-carro-bora-ali': 'carRace',
+  'wink-carro-vem-comigo': 'carRace',
+  'wink-carro-fui': 'carRace',
+  'wink-carro-partiu-aventura': 'carRace',
+  'wink-carro-pega-a-visao': 'carRace',
+  'wink-carro-na-pista': 'carRace',
+  'wink-carro-chama-no-role': 'carRace',
+  'wink-carro-noite-afora': 'carRace',
+  'wink-carro-estrada-livre': 'carRace',
+  'wink-carro-vento-na-cara': 'carRace',
+  'wink-carro-por-do-sol': 'carRace',
+  'wink-carro-ate-a-proxima': 'carRace',
 };
 const WINK_VIBRATE = {
   // Mão na tela vibra igual ao chamar atenção: três batidas fortes.
@@ -13077,6 +13106,18 @@ const WINK_VIBRATE = {
   piscadinha: [45, 60, 45], cafezinho: [55, 70, 55],
   'musica-pra-voce': [45, 55, 45, 55, 90],
   'meme-pra-voce': [40, 45, 40, 45, 80], 'bora-role': [70, 60, 110],
+  'wink-carro-bora-ali': [90, 45, 130, 45, 220, 60, 140],
+  'wink-carro-vem-comigo': [90, 45, 130, 45, 220, 60, 140],
+  'wink-carro-fui': [90, 45, 130, 45, 220, 60, 140],
+  'wink-carro-partiu-aventura': [90, 45, 130, 45, 220, 60, 140],
+  'wink-carro-pega-a-visao': [90, 45, 130, 45, 220, 60, 140],
+  'wink-carro-na-pista': [90, 45, 130, 45, 220, 60, 140],
+  'wink-carro-chama-no-role': [90, 45, 130, 45, 220, 60, 140],
+  'wink-carro-noite-afora': [90, 45, 130, 45, 220, 60, 140],
+  'wink-carro-estrada-livre': [90, 45, 130, 45, 220, 60, 140],
+  'wink-carro-vento-na-cara': [90, 45, 130, 45, 220, 60, 140],
+  'wink-carro-por-do-sol': [90, 45, 130, 45, 220, 60, 140],
+  'wink-carro-ate-a-proxima': [90, 45, 130, 45, 220, 60, 140],
 };
 function winkOverlayHtml(wink) {
   if (wink.id === 'chamanego') {
@@ -13250,7 +13291,7 @@ function showHeroEffect(stickerId) {
 // Carro passando na tela 🏎️💨 (wilton, 2026-12-12): o carro
 // atravessa com neon, poeira levantando atrás e a frase de
 // aventura dele. Um efeito de tela cheia por vez, igual herói.
-function showCarEffect(stickerId) {
+function showCarEffect(stickerId, opts = {}) {
   const sticker = stickerById(stickerId);
   if (!sticker || sticker.kit !== 'carros') return false;
   if (heroFxActive) return false;
@@ -13282,13 +13323,14 @@ function showCarEffect(stickerId) {
         `animation-delay:${((i * 11) % 12) / 10}s"></span>`;
     }
   }
-  overlay.innerHTML = `<div class="hero-stage car-fx-stage${reduced ? ' hero-reduced' : ''}" ` +
+  overlay.innerHTML = `<div class="hero-stage car-fx-stage${opts.premium ? ' car-fx-premium' : ''}${reduced ? ' hero-reduced' : ''}" ` +
     `style="--car-body:${sticker.carBody || '#e53935'};--car-neon:${sticker.carNeon || '#00e5ff'}">` +
     `<div class="car-fx-bg" aria-hidden="true"></div>` +
     `<div class="car-fx-sun" aria-hidden="true"></div>${fxHtml}` +
     `<div class="car-fx-road" aria-hidden="true"><span class="car-fx-road-dashes"></span></div>` +
     `<div class="car-fx-car">${carStickerSvg(sticker, 'car-fx-art')}</div>` +
-    `<div class="car-fx-shout">${esc(sticker.phrase || sticker.label)}</div></div>`;
+    `<div class="car-fx-shout">${esc(sticker.phrase || sticker.label)}</div>` +
+    (opts.premium ? '<div class="car-fx-premium-pill">👑 EDIÇÃO PREMIUM 🏎️</div>' : '') + '</div>';
   overlay.classList.remove('hidden');
   overlay.classList.remove('play');
   void overlay.offsetWidth;
@@ -13318,6 +13360,11 @@ function showCarEffect(stickerId) {
 function showWink(id) {
   const wink = winkById(id);
   if (!wink) return false;
+  // Carros Premium: wink grandão = cena elaborada do carro em
+  // tela cheia (vento, poeira, neon, ronco), edição premium.
+  if (wink.kit === 'carros-premium' && wink.carSticker) {
+    return showCarEffect(wink.carSticker, { premium: true });
+  }
   if (heroFxActive) { // um efeito de tela cheia por vez
     pendingFullscreenFx = { kind: 'wink', id: wink.id };
     return true;
