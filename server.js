@@ -654,6 +654,10 @@ function canUsePremiumEmoji(user, emoji) {
 // que ter a pasta — servidor exige aqui e na chamada.
 const WINK_KITS = [
   { id: 'beijos-animados', label: '💋 Beijos Animados', icon: '💋', price: 'R$ 4,99' },
+  // Novos winks de convite (amostra aprovada pelo wilton em
+  // 2026-12-12): Piscadinha, Cafézinho, Música, Meme e Rolê em
+  // tela cheia. Pasta paga de desenho; wilton/Ana/VIPs liberado.
+  { id: 'convites-animados', label: '🔥 Convites Animados', icon: '🔥', price: 'R$ 4,99' },
 ];
 const WINKS = [
   { id: 'mao', label: 'Mão na tela', icon: '✋', minLevel: 1 },
@@ -667,6 +671,11 @@ const WINKS = [
   { id: 'beijo-coracao', label: 'Beijo Coração', icon: '💗', minLevel: 1, paid: true, kit: 'beijos-animados', price: 'R$ 4,99' },
   { id: 'beijo-muah', label: 'Beijo MUAH', icon: '😘', minLevel: 1, paid: true, kit: 'beijos-animados', price: 'R$ 4,99' },
   { id: 'coracao-beijando', label: 'Coração Beijando', icon: '🥰', minLevel: 1, paid: true, kit: 'beijos-animados', price: 'R$ 4,99' },
+  { id: 'piscadinha', label: 'Piscadinha', icon: '😉', minLevel: 1, paid: true, kit: 'convites-animados', price: 'R$ 4,99' },
+  { id: 'cafezinho', label: 'Cafézinho', icon: '☕', minLevel: 1, paid: true, kit: 'convites-animados', price: 'R$ 4,99' },
+  { id: 'musica-pra-voce', label: 'Música pra você', icon: '🎧', minLevel: 1, paid: true, kit: 'convites-animados', price: 'R$ 4,99' },
+  { id: 'meme-pra-voce', label: 'Meme pra você', icon: '😂', minLevel: 1, paid: true, kit: 'convites-animados', price: 'R$ 4,99' },
+  { id: 'bora-role', label: 'Bora sair?', icon: '📍', minLevel: 1, paid: true, kit: 'convites-animados', price: 'R$ 4,99' },
 ];
 function winkKitById(id) {
   return typeof id === 'string' ? (WINK_KITS.find((k) => k.id === id) || null) : null;
@@ -3233,7 +3242,7 @@ function parseMessageContent(me, body) {
     if (!wink) return { status: 400, error: 'Wink inválido.' };
     if (!canUseWink(me, wink)) {
       return { status: 403, error: wink.paid
-        ? `🔒 ${wink.label} é da pasta paga Beijos Animados (${wink.price} a pasta) e fica na 🛒 Loja. Ver pode, mandar só comprando! 💋`
+        ? `🔒 ${wink.label} é da pasta paga ${(winkKitById(wink.kit) || {}).label || 'de winks'} (${wink.price} a pasta) e fica na 🛒 Loja. Ver pode, mandar só comprando! 🔥`
         : 'Esse wink ainda está bloqueado para o seu nível.' };
     }
     if (winkTooSoon(me.id)) {
@@ -5780,7 +5789,7 @@ wss.on('connection', (ws, req) => {
       if (!wink) return send(ws, { type: 'error', message: 'Wink inválido.' });
       if (!canUseWink(me, wink)) {
         return send(ws, { type: 'error', message: wink.paid
-          ? `🔒 ${wink.label} é da pasta paga Beijos Animados (${wink.price} a pasta) e fica na 🛒 Loja. Ver pode, mandar só comprando! 💋`
+          ? `🔒 ${wink.label} é da pasta paga ${(winkKitById(wink.kit) || {}).label || 'de winks'} (${wink.price} a pasta) e fica na 🛒 Loja. Ver pode, mandar só comprando! 🔥`
           : 'Esse wink ainda está bloqueado para o seu nível.' });
       }
       if (winkTooSoon(me.id)) {

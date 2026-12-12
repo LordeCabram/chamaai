@@ -523,7 +523,10 @@ const AVATAR_EMOJIS = ['📣','😎','🦁','🐼','🦊','🐸','🚀','🎧','
 // corações voando, MUAH e coração piscando. wilton/Ana/VIPs liberado.
 // Quem recebe vê e toca pra ver de novo; mandar exige a pasta.
 const WINK_KITS = [
-  { id: 'beijos-animados', label: '💋 Beijos Animados', icon: '💋', price: 'R$ 4,99' },
+  { id: 'beijos-animados', label: '💋 Beijos Animados', icon: '💋', price: 'R$ 4,99', blurb: 'movimento leve 💋' },
+  // Novos winks de convite (amostra aprovada pelo wilton em
+  // 2026-12-12): cinco convites animados em tela cheia.
+  { id: 'convites-animados', label: '🔥 Convites Animados', icon: '🔥', price: 'R$ 4,99', blurb: 'tela cheia pra chamar 🔥' },
 ];
 const WINKS = [
   { id: 'mao', label: 'Mão na tela', icon: '✋', minLevel: 1 },
@@ -537,6 +540,11 @@ const WINKS = [
   { id: 'beijo-coracao', label: 'Beijo Coração', icon: '💗', minLevel: 1, paid: true, kit: 'beijos-animados', price: 'R$ 4,99' },
   { id: 'beijo-muah', label: 'Beijo MUAH', icon: '😘', minLevel: 1, paid: true, kit: 'beijos-animados', price: 'R$ 4,99' },
   { id: 'coracao-beijando', label: 'Coração Beijando', icon: '🥰', minLevel: 1, paid: true, kit: 'beijos-animados', price: 'R$ 4,99' },
+  { id: 'piscadinha', label: 'Piscadinha', icon: '😉', minLevel: 1, paid: true, kit: 'convites-animados', price: 'R$ 4,99', phrase: 'Piscadinha', sub: 'Piscou, chamou. Sem pressão, só um sinal.' },
+  { id: 'cafezinho', label: 'Cafézinho', icon: '☕', minLevel: 1, paid: true, kit: 'convites-animados', price: 'R$ 4,99', phrase: 'Bora um cafézinho?', sub: 'Um convite real, do seu jeito.' },
+  { id: 'musica-pra-voce', label: 'Música pra você', icon: '🎧', minLevel: 1, paid: true, kit: 'convites-animados', price: 'R$ 4,99', phrase: 'Te mandei uma música', sub: 'Mostra sua vibe sem precisar falar muito.' },
+  { id: 'meme-pra-voce', label: 'Meme pra você', icon: '😂', minLevel: 1, paid: true, kit: 'convites-animados', price: 'R$ 4,99', phrase: 'Isso é a sua cara', sub: 'Humor que aproxima. Leve e rápido.' },
+  { id: 'bora-role', label: 'Bora sair?', icon: '📍', minLevel: 1, paid: true, kit: 'convites-animados', price: 'R$ 4,99', phrase: 'Bora pra um rolê?', sub: 'Menos “oi”, mais plano.' },
 ];
 function canUseWink(wink) {
   if (!wink || !state.me) return false;
@@ -548,7 +556,8 @@ function canUseWink(wink) {
   return levelOf(state.me) >= (wink.minLevel || 1);
 }
 function winkLockedNote(wink) {
-  return `🔒 ${wink.label} é da pasta paga Beijos Animados (${wink.price} a pasta) e fica na 🛒 Loja. Coloque no carrinho da Loja e pague no Pix! 💋`;
+  const kit = WINK_KITS.find((k) => k.id === wink.kit);
+  return `🔒 ${wink.label} é da pasta paga ${kit ? kit.label : 'de winks'} (${wink.price} a pasta) e fica na 🛒 Loja. Coloque no carrinho da Loja e pague no Pix! 🔥`;
 }
 const LEGACY_WINK_KINDS = { '❤️': 'coracao', '😘': 'beijo', '🥳': 'confete', '🔥': 'chama', '⭐': 'confete', '💃': 'confete' };
 
@@ -1783,6 +1792,12 @@ const sounds = {
   winkConfete: () => { [784, 988, 1175, 1568].forEach((f, i) => tone(f, i * .09, .18, 'triangle', .1)); },
   // Apito de juiz: dois apitos curtos e agudos, com tremidinha.
   winkCartao: () => { [0, .34].forEach((start) => { for (let i = 0; i < 6; i++) tone(i % 2 ? 2637 : 2217, start + i * .035, .045, 'square', .045); }); },
+  // Convites Animados: um som curto próprio pra cada convite.
+  winkPiscadinha: () => { tone(1319, 0, .12, 'sine', .1); tone(1760, .14, .2, 'sine', .1); },
+  winkCafezinho: () => { tone(659, 0, .16, 'triangle', .1); tone(880, .16, .22, 'triangle', .1); noiseBurst(.05, .25, 900, 1800, .025); },
+  winkMusica: () => { [523, 659, 784, 1047].forEach((f, i) => tone(f, i * .13, .2, 'triangle', .1)); },
+  winkMeme: () => { [880, 740, 880, 1175].forEach((f, i) => tone(f, i * .11, .13, 'square', .055)); },
+  winkRole: () => { toneSlide(523, 1047, 0, .32, 'triangle', .11); tone(1319, .34, .24, 'triangle', .1); },
   // Poder de cada herói (pedido do wilton, 2026-12-10): som BEM
   // marcante e próprio, com a vibração no ritmo do poder
   // (HERO_EFFECTS.vibrate). Tudo WebAudio gerado na hora, sem arquivo.
@@ -5531,7 +5546,7 @@ function renderShop() {
     </article>`;
   }).join('');
 
-  // 💋 Winks pagos: pasta Beijos Animados (paga uma vez, ganha os 4).
+  // Winks pagos em pasta (paga uma vez, ganha todos da pasta).
   const winksBox = $('shop-winks');
   if (winksBox) winksBox.innerHTML = WINK_KITS.map((kit) => {
     const items = WINKS.filter((w) => w.kit === kit.id);
@@ -5542,7 +5557,7 @@ function renderShop() {
     return `<article class="shop-card">
       <div class="shop-preview">${preview}</div>
       <div class="shop-name">${esc(kit.label)}</div>
-      <span class="shop-sub">${items.length} winks animados · pasta · movimento leve 💋</span>
+      <span class="shop-sub">${items.length} winks animados · pasta · ${esc(kit.blurb || 'tela cheia 🔥')}</span>
       ${shopBadge(owned, kit.price, liberado)}
       ${liberado
         ? shopOwnedButton(owned && !hasFullAccess() ? '✅ Comprado — já está nos winks' : '✅ Liberado — já está nos winks')
@@ -6486,7 +6501,7 @@ function renderDmWinks() {
     const locked = !canUseWink(w);
     return `<button type="button" data-dm-wink="${w.id}" ${locked && !w.paid ? 'disabled' : ''} ` +
       `aria-label="Wink ${esc(w.label)}${locked ? ' (bloqueado)' : ''}">` +
-      `<span class="wink-icon${w.paid ? ' wink-kiss-icon' : ''}">${w.icon}</span><span class="wink-label">${esc(w.label)}</span>` +
+      `<span class="wink-icon${w.paid ? (w.kit === 'beijos-animados' ? ' wink-kiss-icon' : ' wink-paid-icon') : ''}">${w.icon}</span><span class="wink-label">${esc(w.label)}</span>` +
       `${locked ? `<span class="sticker-lock">🔒${w.paid ? ' ' + esc(w.price) : ''}</span>` : ''}</button>`;
   }).join('');
 }
@@ -12343,6 +12358,9 @@ const WINK_SOUNDS = {
   'cartao-vermelho': 'winkCartao',
   'beijo-biquinho': 'winkBeijo', 'beijo-coracao': 'winkBeijo',
   'beijo-muah': 'winkBeijo', 'coracao-beijando': 'winkBeijo',
+  piscadinha: 'winkPiscadinha', cafezinho: 'winkCafezinho',
+  'musica-pra-voce': 'winkMusica', 'meme-pra-voce': 'winkMeme',
+  'bora-role': 'winkRole',
 };
 const WINK_VIBRATE = {
   // Mão na tela vibra igual ao chamar atenção: três batidas fortes.
@@ -12351,6 +12369,9 @@ const WINK_VIBRATE = {
   'cartao-vermelho': [130, 60, 130],
   'beijo-biquinho': [40, 50, 40], 'beijo-coracao': [40, 50, 40],
   'beijo-muah': [55], 'coracao-beijando': [40, 50, 40],
+  piscadinha: [45, 60, 45], cafezinho: [55, 70, 55],
+  'musica-pra-voce': [45, 55, 45, 55, 90],
+  'meme-pra-voce': [40, 45, 40, 45, 80], 'bora-role': [70, 60, 110],
 };
 function winkOverlayHtml(wink) {
   if (wink.id === 'chamanego') {
@@ -12387,6 +12408,24 @@ function winkOverlayHtml(wink) {
     return `<div class="wink-stage wink-anim-${wink.id} wink-kiss-stage">` +
       `<span class="wink-kiss-heart h1">💗</span><span class="wink-kiss-heart h2">💖</span>` +
       `<span class="wink-kiss-heart h3">💋</span>${side}${main}${burst}</div>`;
+  }
+  if (wink.paid && wink.kit === 'convites-animados') {
+    // Convite em tela cheia, desenho/emoji nosso (nada pra copiar):
+    // cartão grande com frase da amostra e partículas do tema.
+    const decor = {
+      piscadinha: ['🔥', '💗', '✨', '😉'],
+      cafezinho: ['☕', '🤎', '✨', '💗'],
+      'musica-pra-voce': ['🎵', '🎶', '💜', '✨'],
+      'meme-pra-voce': ['😂', '⭐', '🎉', '🤣'],
+      'bora-role': ['📍', '🔥', '🌙', '✨'],
+    }[wink.id] || ['🔥', '✨'];
+    const particles = decor.concat(decor).map((glyph, i) =>
+      `<span class="wink-invite-particle p${i + 1}" aria-hidden="true">${glyph}</span>`).join('');
+    return `<div class="wink-stage wink-invite-stage wink-anim-${wink.id}">` +
+      `${particles}<div class="wink-invite-icon" aria-hidden="true">${wink.icon}</div>` +
+      `<div class="wink-invite-phrase">${esc(wink.phrase || wink.label)}</div>` +
+      `<div class="wink-invite-sub">${esc(wink.sub || '')}</div>` +
+      `<div class="wink-invite-pill">🔥 ChamaAí · wink enviado</div></div>`;
   }
   if (wink.id === 'confete') {
     const cores = ['#ffd500', '#1a9e4b', '#ff5b8f', '#29b6f6', '#ab47bc', '#ff7043'];
