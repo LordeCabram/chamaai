@@ -2851,6 +2851,85 @@ function avatarImgRetry(img) {
     img.src = clean + (clean.includes('?') ? '&' : '?') + 'r=' + (tries + 1);
   }, 1500 * (tries + 1));
 }
+// Borda Premium do carro refeita igual à amostra aprovada
+// (wilton, 2026-12-12 reclamou: "nada a ver com a imagem"):
+// anel grosso de carbono preto com fogo laranja, xadrez de corrida,
+// velocímetro no topo, VELOCIDADE/ADRENALINA no anel, lâminas
+// laterais, chamas, fumaça/poeira e o carrão preto/laranja soltando
+// fumaça embaixo com o ChamaAí — desenho SVG nosso, sem marca.
+let carFrameSeq = 0;
+function carPremiumBorderSvg() {
+  const u = 'cf' + (++carFrameSeq);
+  const tickSeg = (a) => {
+    const r1 = 17, r2 = a % 45 === 0 ? 11 : 13.5, rad = (a - 90) * Math.PI / 180;
+    return `M${(120 + r1 * Math.cos(rad)).toFixed(1)} ${(34 + r1 * Math.sin(rad)).toFixed(1)}L${(120 + r2 * Math.cos(rad)).toFixed(1)} ${(34 + r2 * Math.sin(rad)).toFixed(1)}`;
+  };
+  const ticks = `<path d="${[-70,-45,-20,0,20,45].map(tickSeg).join('')}" stroke="#fff" stroke-width="2"/>`
+    + `<path d="${tickSeg(70)}" stroke="#ff2d00" stroke-width="2"/>`;
+  const checkers = (x, y, rot) =>
+    `<rect x="0" y="0" width="42" height="21" fill="url(#${u}check)" transform="translate(${x} ${y}) rotate(${rot})"/>`;
+  const sparks = [[28,62],[204,54],[216,112],[18,132],[196,176],[40,196],[168,22],[66,20]]
+    .map(([x,y],i) => `<circle class="car-frame-spark s${i % 3}" cx="${x}" cy="${y}" r="${i % 2 ? 2.2 : 1.6}" fill="#ffb300"/>`).join('');
+  return `<span class="car-frame" title="Borda Premium 🏎️👑 Carro Premium Neon" aria-hidden="true">` +
+  `<svg viewBox="0 0 240 240" aria-hidden="true"><defs>` +
+    `<linearGradient id="${u}fire" x1="0" y1="1" x2="1" y2="0">` +
+      `<stop offset="0" stop-color="#c40000"/><stop offset=".45" stop-color="#ff4d00"/>` +
+      `<stop offset=".75" stop-color="#ff9500"/><stop offset="1" stop-color="#ffe600"/></linearGradient>` +
+    `<linearGradient id="${u}metal" x1="0" y1="0" x2="0" y2="1">` +
+      `<stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#cfd8dc"/>` +
+      `<stop offset="1" stop-color="#607d8b"/></linearGradient>` +
+    `<linearGradient id="${u}body" x1="0" y1="0" x2="0" y2="1">` +
+      `<stop offset="0" stop-color="#37474f"/><stop offset=".45" stop-color="#050505"/>` +
+      `<stop offset="1" stop-color="#000"/></linearGradient>` +
+    `<pattern id="${u}check" width="14" height="14" patternUnits="userSpaceOnUse">` +
+      `<rect width="14" height="14" fill="#f5f5f5"/><rect width="7" height="7" fill="#0a0a0a"/>` +
+      `<rect x="7" y="7" width="7" height="7" fill="#0a0a0a"/></pattern>` +
+    `<path id="${u}left" d="M34 132 A88 88 0 0 1 92 42"/>` +
+    `<path id="${u}right" d="M152 40 A88 88 0 0 1 208 128"/>` +
+  `</defs>` +
+  // lâminas laterais de carbono com fio de fogo (como na amostra)
+  `<path d="M38 96 L8 150 L34 158 L22 196 L52 150 L44 118 Z" fill="#0d0d0d" stroke="url(#${u}fire)" stroke-width="2.5"/>` +
+  `<path d="M202 96 L232 146 L206 156 L220 192 L188 148 L196 116 Z" fill="#0d0d0d" stroke="url(#${u}fire)" stroke-width="2.5"/>` +
+  // anel grosso de carbono + trama + fios de fogo dentro/fora
+  `<circle cx="120" cy="118" r="91" fill="none" stroke="#0a0a0a" stroke-width="30"/>` +
+  `<circle cx="120" cy="118" r="91" fill="none" stroke="#2e2e2e" stroke-width="30" stroke-dasharray="3 5" opacity=".65"/>` +
+  `<circle cx="120" cy="118" r="91" fill="none" stroke="#1c1c1c" stroke-width="30" stroke-dasharray="3 5" stroke-dashoffset="4" opacity=".5" transform="rotate(3 120 118)"/>` +
+  `<circle cx="120" cy="118" r="105" fill="none" stroke="url(#${u}fire)" stroke-width="4"/>` +
+  `<circle cx="120" cy="118" r="77" fill="none" stroke="url(#${u}fire)" stroke-width="4"/>` +
+  `<circle cx="120" cy="118" r="105" fill="none" stroke="#fff" stroke-width="1.4" stroke-dasharray="70 590" opacity=".8" transform="rotate(-38 120 118)"/>` +
+  `<circle class="car-frame-shine" cx="120" cy="118" r="99" fill="none" stroke="#ffe600" stroke-width="5" stroke-linecap="round" stroke-dasharray="46 576" opacity=".85"/>` +
+  checkers(38, 34, -32) + checkers(188, 150, 24) +
+  // velocímetro no topo, ponteiro no vermelho
+  `<path d="M96 40 A25 25 0 0 1 144 40 L138 40 A19 19 0 0 0 102 40 Z" fill="#050505" stroke="url(#${u}fire)" stroke-width="2"/>${ticks}` +
+  `<line x1="120" y1="34" x2="134" y2="21" stroke="#ff2d00" stroke-width="3" stroke-linecap="round"/>` +
+  `<circle cx="120" cy="34" r="3.4" fill="#ff9500" stroke="#000"/>` +
+  `<text font-size="11.5" font-weight="900" font-style="italic" fill="#fff" letter-spacing="2.5"><textPath href="#${u}left" startOffset="4%">VELOCIDADE</textPath></text>` +
+  `<text font-size="11.5" font-weight="900" font-style="italic" fill="#fff" letter-spacing="2.5"><textPath href="#${u}right" startOffset="6%">ADRENALINA</textPath></text>` +
+  `<path d="M52 66 l10 6 M58 56 l10 6 M182 62 l-10 7 M176 52 l-10 7" stroke="#ff6d00" stroke-width="4" stroke-linecap="round"/>` +
+  // chamas subindo dos lados
+  `<g class="car-frame-flame"><path d="M30 178 C8 156 16 128 28 108 C28 128 38 134 40 118 C52 140 46 168 38 182 Z" fill="#c40000"/><path d="M34 176 C20 158 26 138 34 124 C36 140 44 144 44 132 C50 150 46 168 40 180 Z" fill="#ff6d00"/><path d="M37 174 C29 160 33 146 38 137 C41 149 45 152 44 144 C47 157 44 169 41 177 Z" fill="#ffe600"/></g>` +
+  `<g class="car-frame-flame f2"><path d="M210 172 C230 150 224 122 212 104 C212 124 202 130 200 114 C188 136 194 162 202 176 Z" fill="#c40000"/><path d="M206 170 C220 152 214 134 206 120 C204 136 196 140 196 128 C190 146 194 162 200 174 Z" fill="#ff6d00"/><path d="M203 168 C211 154 207 142 202 133 C199 145 195 148 196 140 C193 153 196 165 199 171 Z" fill="#ffe600"/></g>` +
+  sparks +
+  // fumaça / poeira do drift atrás do carrão
+  `<g class="car-frame-smoke"><ellipse cx="52" cy="202" rx="34" ry="15" fill="#eceff1" opacity=".75"/><ellipse cx="76" cy="194" rx="26" ry="13" fill="#cfd8dc" opacity=".7"/><ellipse cx="34" cy="194" rx="20" ry="11" fill="#fff" opacity=".65"/></g>` +
+  `<g class="car-frame-smoke s2"><ellipse cx="190" cy="202" rx="32" ry="14" fill="#eceff1" opacity=".7"/><ellipse cx="166" cy="195" rx="24" ry="12" fill="#cfd8dc" opacity=".65"/></g>` +
+  // carrão preto/laranja embaixo, igual ao da amostra
+  `<g class="car-frame-car">` +
+    `<ellipse cx="120" cy="216" rx="82" ry="9" fill="#ff4d00" opacity=".55"/>` +
+    `<path d="M58 188 L34 176 L38 168 L66 180 Z" fill="#050505" stroke="#ff6d00" stroke-width="1.6"/><rect x="28" y="163" width="42" height="7" rx="3" fill="#050505" stroke="#ff6d00"/>` +
+    `<path d="M42 206 C44 192 58 186 80 183 L98 168 C106 161 118 158 132 159 L152 161 C166 163 176 172 184 182 C198 185 204 191 203 200 C202 208 194 211 184 211 L172 211 A17 17 0 0 0 138 211 L102 211 A17 17 0 0 0 68 211 L52 211 C45 211 41 209 42 206 Z" fill="url(#${u}body)" stroke="#ff6d00" stroke-width="1.8"/>` +
+    `<path d="M102 181 L116 166 C121 162 128 161 134 161 L135 181 Z M142 161 L151 162 C161 164 168 171 174 181 L142 181 Z" fill="#90caf9" opacity=".9"/>` +
+    `<path d="M48 198 C78 186 108 200 132 190 C112 204 76 210 50 206 Z M140 188 C164 180 188 188 200 196 C180 204 154 202 140 196 Z" fill="url(#${u}fire)" opacity=".95"/>` +
+    `<path d="M84 184 L122 160 L132 160 L102 184 Z" fill="#fff" opacity=".28"/>` +
+    `<path d="M188 192 L204 188 L203 198 L189 198 Z" fill="#fffde7"/><circle cx="193" cy="193" r="3" fill="#fff"/>` +
+    `<rect x="42" y="191" width="11" height="6" rx="3" fill="#ff1744"/>` +
+    `<path d="M150 202 h44 l-3 8 h-38 Z" fill="#000" stroke="#37474f"/>` +
+    `<g><circle cx="85" cy="211" r="16" fill="#050505" stroke="#263238" stroke-width="3"/><circle cx="85" cy="211" r="8.5" fill="none" stroke="#ff6d00" stroke-width="3.4"/><path d="M85 203 v16 M77 211 h16 M79 205 l12 12 M91 205 l-12 12" stroke="#ff9500" stroke-width="2.2"/></g>` +
+    `<g><circle cx="155" cy="211" r="16" fill="#050505" stroke="#263238" stroke-width="3"/><circle cx="155" cy="211" r="8.5" fill="none" stroke="#ff6d00" stroke-width="3.4"/><path d="M155 203 v16 M147 211 h16 M149 205 l12 12 M161 205 l-12 12" stroke="#ff9500" stroke-width="2.2"/></g>` +
+  `</g>` +
+  `<text x="120" y="238" text-anchor="middle" font-size="25" font-weight="1000" font-style="italic" letter-spacing=".5" stroke="#000" stroke-width="3.4" paint-order="stroke"><tspan fill="url(#${u}metal)">Chama</tspan><tspan fill="url(#${u}fire)">Aí</tspan><tspan fill="#ff9500" font-size="17"> 🔥</tspan></text>` +
+  `</svg></span>`;
+}
 function avatarHtml(user) {
   const a = user && typeof user.avatar === 'string' ? user.avatar.trim() : '';
   const signoId = a.startsWith('signo:') ? a.slice(6) : '';
@@ -2872,7 +2951,7 @@ function avatarHtml(user) {
   const uf = stateBorderOf(user);
   const pb = premiumBorderOf(user);
   const badge = pb
-    ? `<span class="car-badge" title="Borda Premium 🏎️👑 Carro Premium Neon" aria-hidden="true">🏎️</span>`
+    ? carPremiumBorderSvg()
     : inf
     ? `<span class="inf-crown inf-crown-${inf}" title="Borda influencer nível ${inf}: ${esc(influencerBorderByLevel(inf).name)} 👑✨" aria-hidden="true">👑</span>`
     : uf
@@ -5929,7 +6008,7 @@ function shopPreviewHtml(key) {
       shopBadge(owned, b.price, liberado && !owned))
       + `<div class="shop-preview-stage"><span class="avatar shop-preview-border ${levelClass(fake)}">${avatarHtml(fake)}</span>
           <div class="shop-preview-stage-label">${esc(me.nickname || '')} · 🏎️👑 edição premium</div></div>
-        <p class="muted">Anel neon rosa/ciano brilhando e se mexendo, com o selinho do carrão na foto — `
+        <p class="muted">Igual à amostra: anel de carbono preto com fogo laranja, xadrez de corrida, velocímetro, chamas, fumaça e o carrão soltando poeira embaixo com o ChamaAí — `
       + `é assim que todo mundo te vê, em todo lugar onde seu apelido aparece. 🏎️💨</p>`
       + (liberado
         ? `<button type="button" class="btn${emUso ? '' : ' primary'} shop-buy" data-shop-premium-border="${b.id}" ${emUso ? 'disabled' : ''}>${emUso ? '✅ Borda em uso' : '🏎️ Usar esta borda'}</button>`

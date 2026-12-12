@@ -4897,33 +4897,62 @@ body[data-background="carro-premium"]::after {
 }
 body[data-background="carro-premium"] #app { position: relative; z-index: 1; }
 
-/* Borda Premium do carro 🏎️👑 (wilton, 2026-12-12): anel neon
-   rosa/ciano frenético + selinho do carrão. Vem no Pacote Carros
-   Premium (wink + fundo + borda); dono/Ana/VIPs liberada. */
+/* Borda Premium do carro 🏎️👑 refeita igual à amostra aprovada
+   (wilton, 2026-12-12: a anterior "nada a ver com a imagem"):
+   quadro SVG detalhado sobre a foto — anel de carbono preto com
+   fogo laranja, xadrez, velocímetro, VELOCIDADE/ADRENALINA,
+   lâminas, chamas, fumaça e o carrão embaixo com o ChamaAí.
+   Vem no Pacote Carros Premium; dono/Ana/VIPs liberada. */
 .avatar.pb-carro-premium {
-  border-width: 4px; border-style: solid; border-color: #ff2fb3;
-  box-shadow: 0 0 0 2px #00e5ff, 0 0 0 4px #ffd500,
-    0 0 18px rgba(255,47,179,.95), 0 0 30px rgba(0,229,255,.65);
-  animation: car-border-glow 1.4s ease-in-out infinite;
+  border-width: 3px; border-style: solid; border-color: #ff6d00;
+  box-shadow: 0 0 0 2px #0a0a0a, 0 0 16px rgba(255,77,0,.95),
+    0 0 30px rgba(255,149,0,.6);
+  animation: car-border-glow 1.5s ease-in-out infinite;
 }
 @keyframes car-border-glow {
-  0%, 100% { box-shadow: 0 0 0 2px #00e5ff, 0 0 0 4px #ffd500,
-    0 0 14px rgba(255,47,179,.8), 0 0 24px rgba(0,229,255,.5); }
-  50% { box-shadow: 0 0 0 2px #ffd500, 0 0 0 4px #ff2fb3,
-    0 0 22px rgba(0,229,255,.95), 0 0 36px rgba(255,47,179,.7); }
+  0%, 100% { box-shadow: 0 0 0 2px #0a0a0a, 0 0 13px rgba(255,77,0,.85),
+    0 0 24px rgba(255,149,0,.5); }
+  50% { box-shadow: 0 0 0 2px #0a0a0a, 0 0 22px rgba(255,109,0,1),
+    0 0 38px rgba(255,45,0,.7); }
 }
-.car-badge {
-  position: absolute; bottom: -8px; right: -11px; z-index: 2;
-  font-size: 15px; line-height: 1; pointer-events: none;
-  filter: drop-shadow(0 0 6px rgba(255,47,179,.95)) drop-shadow(0 2px 3px rgba(0,0,0,.5));
-  animation: car-badge-bounce 1.6s ease-in-out infinite;
+.car-frame {
+  position: absolute; inset: -27%; z-index: 3; pointer-events: none;
+  filter: drop-shadow(0 3px 7px rgba(0,0,0,.65))
+    drop-shadow(0 0 9px rgba(255,77,0,.55));
 }
-@keyframes car-badge-bounce {
-  0%, 100% { transform: translateY(0) rotate(-4deg); }
-  50% { transform: translateY(-2px) rotate(3deg); }
+.car-frame svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.car-frame-shine { transform-origin: 120px 118px; animation: inf-shine-spin 2.6s linear infinite; }
+.car-frame-flame { transform-origin: 36px 182px; animation: car-frame-flicker .8s ease-in-out infinite; }
+.car-frame-flame.f2 { transform-origin: 204px 176px; animation-delay: .35s; }
+@keyframes car-frame-flicker {
+  0%, 100% { transform: scaleY(1); opacity: 1; }
+  50% { transform: scaleY(1.09) skewX(-2deg); opacity: .88; }
 }
-.avatar.big .car-badge { font-size: 22px; bottom: -10px; right: -14px; }
-.avatar.mini .car-badge { display: none; }
+.car-frame-smoke { animation: car-frame-drift 2.2s ease-in-out infinite; }
+.car-frame-smoke.s2 { animation-delay: .9s; }
+@keyframes car-frame-drift {
+  0%, 100% { transform: translateX(0); opacity: .95; }
+  50% { transform: translateX(-5px); opacity: .7; }
+}
+.car-frame-car { animation: car-frame-rumble .55s ease-in-out infinite; }
+@keyframes car-frame-rumble {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-1.4px); }
+}
+.car-frame-spark { animation: car-frame-sparkle 1.3s ease-in-out infinite; }
+.car-frame-spark.s1 { animation-delay: .4s; }
+.car-frame-spark.s2 { animation-delay: .8s; }
+@keyframes car-frame-sparkle {
+  0%, 100% { opacity: .25; }
+  50% { opacity: 1; }
+}
+/* Espaço pro quadro grandão não ser cortado nas prévias/perfil */
+.avatar.big.pb-carro-premium { margin-top: 34px; margin-bottom: 32px; }
+.avatar.big.contact-profile-avatar.pb-carro-premium { margin-top: 42px; margin-bottom: 40px; }
+.border-option .avatar.border-preview.pb-carro-premium { margin-top: 18px; margin-bottom: 14px; }
+.shop-border-preview.pb-carro-premium { margin-top: 20px; margin-bottom: 16px; }
+.avatar.shop-preview-border.pb-carro-premium { margin: 44px 0 40px; }
+.avatar.mini .car-frame { inset: -22%; }
 @media (prefers-reduced-motion: reduce) {
-  .avatar.pb-carro-premium, .car-badge { animation: none; }
+  .avatar.pb-carro-premium, .car-frame *, .car-frame-shine { animation: none !important; }
 }
