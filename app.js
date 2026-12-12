@@ -5963,7 +5963,10 @@ function shopPreviewHtml(key) {
             <span class="shop-preview-phone-bar">🏠 👥 📷 🔥 🎯 🎵</span>
           </span>
         </div>
-        <p class="muted">É assim que o app fica com este fundo: atrás do perfil, dos contatos, ` +
+        <p class="muted">${bg.id === 'carro-premium'
+          ? 'O pôster completo da edição premium: logo ChamaAí com coroa e chamas neon, ' +
+            'cidade à noite e o carrão preto com neon rosa no asfalto molhado. 🏎️👑 '
+          : ''}É assim que o app fica com este fundo: atrás do perfil, dos contatos, ` +
         `da conversa e da Loja — o fundo é o que você escolheu, nunca branco. 🎨</p>`
       + (liberado
         ? `<button type="button" class="btn${emUso ? '' : ' primary'} shop-buy" data-shop-background="${bg.id}" ${emUso ? 'disabled' : ''}>${emUso ? '✅ Fundo em uso' : '🎨 Aplicar fundo'}</button>`
