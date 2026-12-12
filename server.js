@@ -1382,6 +1382,46 @@ function musicThemeOf(u) {
   return (theme && canUseMusicTheme(u, theme)) ? theme.id : DEFAULT_MUSIC_THEME;
 }
 
+// Toques de chamada 🔔 (wilton, 2026-12-12): igual celular, vários
+// sons pra escolher na aba Músicas — todos PRÓPRIOS, gerados via
+// WebAudio no cliente (nenhum arquivo/música de famoso). Três são
+// grátis pra todo mundo; os outros são premium por unidade na Loja.
+// wilton/Ana/VIPs: todos liberados, sempre (regra do dono). Quem
+// recebe a chamada ouve o toque que escolheu, repetindo até 30s.
+const RINGTONES = [
+  { id: 'chamaai', label: 'ChamaAí — ou, ou, ou!', premium: false },
+  { id: 'chama-viva', label: 'Chama viva', premium: false },
+  { id: 'vinil', label: 'Vinil girando', premium: false },
+  { id: 'neon', label: 'Ondas neon', premium: true, price: 'R$ 2,99' },
+  { id: 'cassete', label: 'Fita cassete retrô', premium: true, price: 'R$ 2,99' },
+  { id: 'palco', label: 'Palco de show', premium: true, price: 'R$ 2,99' },
+  { id: 'equalizador', label: 'Equalizador de fogo', premium: true, price: 'R$ 2,99' },
+  { id: 'corrida', label: 'Corrida neon', premium: true, price: 'R$ 2,99' },
+];
+const DEFAULT_RINGTONE = 'chamaai';
+function ringtoneById(id) {
+  return typeof id === 'string' ? (RINGTONES.find((t) => t.id === id) || null) : null;
+}
+function ownedRingtonesOf(u) {
+  if (!u || !Array.isArray(u.ownedRingtones)) return [];
+  return [...new Set(u.ownedRingtones.filter((id) => {
+    const tone = ringtoneById(id);
+    return !!tone && tone.premium;
+  }))];
+}
+function canUseRingtone(u, tone) {
+  if (!u || !tone) return false;
+  if (!tone.premium) return true; // os três de base: grátis pra todos
+  if (hasFullAccess(u)) return true; // wilton, Ana e VIPs: liberado
+  return ownedRingtonesOf(u).includes(tone.id);
+}
+// Toque em uso: o guardado, se válido e liberado; senão o ChamaAí
+// de base (ex.: bênção tirada na Base volta pro toque grátis).
+function ringtoneOf(u) {
+  const tone = u ? ringtoneById(u.ringtone) : null;
+  return (tone && canUseRingtone(u, tone)) ? tone.id : DEFAULT_RINGTONE;
+}
+
 // Molduras do cartão de perfil + barras de nome (wilton, 2026-12-10):
 // a barra/cartão grande do perfil (foto, nome, frase, nível, botões)
 // ganha moldura com efeito, e o apelido ganha barra personalizada
@@ -1565,6 +1605,7 @@ function shopCatalog() {
   }
   for (const bg of BACKGROUNDS) if (bg.premium) add('fundo', bg.id, `Fundo ${bg.label}`, priceToCents(bg.price));
   for (const t of MUSIC_THEMES) if (t.premium) add('tema-musica', t.id, `Tema de música ${t.label}`, priceToCents(t.price));
+  for (const t of RINGTONES) if (t.premium) add('toque', t.id, `Toque de chamada ${t.label}`, priceToCents(t.price));
   for (const f of CARD_FRAMES) if (f.premium) add('moldura', f.id, `Moldura ${f.label}`, priceToCents(f.price));
   for (const b of NAME_BARS) if (b.premium) add('barra-nome', b.id, `Barra de nome ${b.label}`, priceToCents(b.price));
   for (const b of PREMIUM_BORDERS) add('borda', b.id, `Borda ${b.label}`, priceToCents(b.price));
@@ -1614,6 +1655,7 @@ function shopItemOwned(u, item) {
     }
     case 'fundo': return canUseBackground(u, backgroundById(item.id));
     case 'tema-musica': return canUseMusicTheme(u, musicThemeById(item.id));
+    case 'toque': return canUseRingtone(u, ringtoneById(item.id));
     case 'moldura': return canUseCardFrame(u, cardFrameById(item.id));
     case 'barra-nome': return canUseNameBar(u, nameBarById(item.id));
     case 'borda': return canUsePremiumBorder(u, premiumBorderById(item.id));
@@ -1643,6 +1685,7 @@ function grantShopItem(u, item) {
     case 'signo': push('ownedSignos', item.id); break;
     case 'fundo': push('ownedBackgrounds', item.id); break;
     case 'tema-musica': push('ownedMusicThemes', item.id); break;
+    case 'toque': push('ownedRingtones', item.id); break;
     case 'moldura': push('ownedCardFrames', item.id); break;
     case 'barra-nome': push('ownedNameBars', item.id); break;
     case 'borda': push('ownedBorders', item.id); break;
@@ -1677,7 +1720,7 @@ const BLESS_KIND_LABELS = {
   efeito: '✨ Efeitos de foto', premium: '💎 Emojis Premium', wink: '💋 Winks pagos',
   moldura: '🖼️ Molduras do cartão', 'barra-nome': '🏷️ Barras do nome',
   borda: '🏎️ Bordas Premium',
-  'tema-musica': '🎵 Temas de música', pacote: '📦 Pacotes',
+  'tema-musica': '🎵 Temas de música', toque: '🔔 Toques de chamada', pacote: '📦 Pacotes',
 };
 function blessCatalog() {
   const items = [...shopCatalog().values()].map((item) => ({
@@ -1717,7 +1760,7 @@ function grantBlessItem(u, item) {
 // troca por chamas) e o signo do aniversário fica.
 const BLESS_FIELD_BY_KIND = {
   figurinhas: 'ownedStickerKits', signo: 'ownedSignos',
-  fundo: 'ownedBackgrounds', 'tema-musica': 'ownedMusicThemes',
+  fundo: 'ownedBackgrounds', 'tema-musica': 'ownedMusicThemes', toque: 'ownedRingtones',
   moldura: 'ownedCardFrames', 'barra-nome': 'ownedNameBars',
   borda: 'ownedBorders',
   premium: 'ownedPremiumEmojis', wink: 'ownedWinks',
@@ -2644,6 +2687,9 @@ function missionsPayload(u) {
     musicTheme: musicThemeOf(u),
     ownedMusicThemes: ownedMusicThemesOf(u),
     musicThemesUnlocked: hasFullAccess(u),
+    ringtone: ringtoneOf(u),
+    ownedRingtones: ownedRingtonesOf(u),
+    ringtonesUnlocked: hasFullAccess(u),
     cardFrame: cardFrameOf(u),
     ownedCardFrames: ownedCardFramesOf(u),
     unlockedCardFrames: unlockedCardFrames(u),
@@ -3080,6 +3126,9 @@ function ownProfile(u) {
     musicTheme: musicThemeOf(u),
     ownedMusicThemes: ownedMusicThemesOf(u),
     musicThemesUnlocked: hasFullAccess(u),
+    ringtone: ringtoneOf(u),
+    ownedRingtones: ownedRingtonesOf(u),
+    ringtonesUnlocked: hasFullAccess(u),
     cardFrame: cardFrameOf(u),
     ownedCardFrames: ownedCardFramesOf(u),
     unlockedCardFrames: unlockedCardFrames(u),
@@ -3669,6 +3718,7 @@ app.post('/api/register', async (req, res) => {
     background: DEFAULT_BACKGROUND, ownedBackgrounds: [], ownedPremiumEmojis: [], ownedWinks: [], ownedStickerKits: [], ownedSignos: [], ownedPhotoEffects: [],
     coverPhoto: '', coverBackground: '', ownedCovers: [], flamesSpent: 0,
     musicTheme: DEFAULT_MUSIC_THEME, ownedMusicThemes: [],
+    ringtone: DEFAULT_RINGTONE, ownedRingtones: [],
     cardFrame: DEFAULT_CARD_FRAME, ownedCardFrames: [],
     nameBar: DEFAULT_NAME_BAR, ownedNameBars: [], shopCart: [], shopWishlist: [],
     birthDay: birth ? birth.day : null, birthMonth: birth ? birth.month : null,
@@ -4131,6 +4181,21 @@ app.patch('/api/me', auth, (req, res) => {
     }
     pendingMusicTheme = theme.id;
   }
+  // Toque de chamada 🔔: três grátis; premium só com compra/liberação
+  // (wilton/Ana/VIPs sempre). Servidor valida, cliente nunca decide.
+  let pendingRingtone;
+  if (b.ringtone !== undefined) {
+    const tone = ringtoneById(b.ringtone);
+    if (!tone) {
+      return res.status(400).json({ error: 'Toque de chamada inválido.' });
+    }
+    if (!canUseRingtone(u, tone)) {
+      return res.status(403).json({
+        error: `O toque ${tone.label} é Premium (${tone.price}) e fica na Loja. 🔒 Ouça a prévia na aba Músicas!`,
+      });
+    }
+    pendingRingtone = tone.id;
+  }
   // Moldura do cartão: padrão grátis; as de efeito destravam por
   // PONTOS, compra futura (ownedCardFrames) ou dono/Ana.
   let pendingCardFrame;
@@ -4283,7 +4348,20 @@ app.patch('/api/me', auth, (req, res) => {
   if (pendingShowNowPlaying !== undefined) u.showNowPlaying = pendingShowNowPlaying;
   if (pendingRadarOptIn !== undefined) {
     u.radarOptIn = pendingRadarOptIn;
-    if (!u.radarOptIn) { u.lat = null; u.lng = null; }
+    if (!u.radarOptIn) {
+      // Disponível desligado (wilton, 2026-12-12): some do radar,
+      // apaga a localização e NÃO recebe chamada de quem não é
+      // contato — nem a que já estava tocando. Contato mútuo
+      // continua podendo ligar normal.
+      u.lat = null; u.lng = null;
+      for (const [callId, call] of pendingCalls) {
+        if (call.toId === u.id && !areContacts(call.fromId, u.id)) {
+          pendingCalls.delete(callId);
+          sendTo(call.fromId, { type: 'call:declined' });
+          sendTo(u.id, { type: 'call:cancelled' });
+        }
+      }
+    }
   }
   if (pendingBorder !== undefined) u.chosenBorder = pendingBorder;
   if (pendingStateBorder !== undefined) u.chosenStateBorder = pendingStateBorder;
@@ -4295,6 +4373,7 @@ app.patch('/api/me', auth, (req, res) => {
     u.coverBackground = pendingCover.coverBackground;
   }
   if (pendingMusicTheme !== undefined) u.musicTheme = pendingMusicTheme;
+  if (pendingRingtone !== undefined) u.ringtone = pendingRingtone;
   if (pendingCardFrame !== undefined) u.cardFrame = pendingCardFrame;
   if (pendingNameBar !== undefined) u.nameBar = pendingNameBar;
   // Brinde da cidade 📍: a PRIMEIRA cidade com estado reconhecido
@@ -4315,6 +4394,9 @@ app.post('/api/location', auth, (req, res) => {
   if (typeof lat !== 'number' || typeof lng !== 'number' ||
       lat < -90 || lat > 90 || lng < -180 || lng > 180) {
     return res.status(400).json({ error: 'Localização inválida.' });
+  }
+  if (!req.user.radarOptIn) {
+    return res.status(403).json({ error: 'Radar desligado: ligue o Disponível no radar pra aparecer. 📡' });
   }
   req.user.lat = roundCoord(lat);
   req.user.lng = roundCoord(lng);
@@ -5988,14 +6070,25 @@ wss.on('connection', (ws, req) => {
       if (!other || other.id === me.id) return send(ws, { type: 'error', message: 'Usuário inválido.' });
       if (isBlocked(me.id, other.id)) return send(ws, { type: 'error', message: 'Não foi possível chamar.' });
       if (!online.has(other.id)) return send(ws, { type: 'error', message: 'A pessoa está offline.' });
+      // Disponível no radar 📡 (wilton, 2026-12-12): quem NÃO é
+      // contato só chama quem ligou o interruptor — desligado, a
+      // pessoa some do radar e não recebe chamada de estranho no
+      // trabalho. Chamada do radar exige os dois disponíveis.
+      const callMode = clean(msg.mode, 20) || 'direct';
+      if (callMode === 'radar' && !me.radarOptIn) {
+        return send(ws, { type: 'error', message: 'Ligue o Disponível no radar pra chamar pelo radar. 📡' });
+      }
+      if (!areContacts(me.id, other.id) && !other.radarOptIn) {
+        return send(ws, { type: 'error', message: 'A pessoa não está disponível no radar agora. 📡 Adicione como contato pra poder ligar.' });
+      }
       if (isInLive(me.id)) return send(ws, { type: 'error', message: 'Saia da live antes de chamar alguém. 🔴' });
       if (isInLive(other.id)) return send(ws, { type: 'error', message: 'A pessoa está ao vivo agora. 🔴 Assista a live dela!' });
       if (partnerOf.has(other.id)) return send(ws, { type: 'error', message: 'A pessoa está em outra chamada.' });
       const callId = id();
       // Lista fechada: só 'voice' (ligar normal) ou 'video'.
       const kind = msg.kind === 'voice' ? 'voice' : 'video';
-      pendingCalls.set(callId, { fromId: me.id, toId: other.id, mode: clean(msg.mode, 20) || 'direct', kind });
-      sendTo(other.id, { type: 'call:incoming', callId, from: publicProfile(me, false, other.id), mode: msg.mode || 'direct', kind });
+      pendingCalls.set(callId, { fromId: me.id, toId: other.id, mode: callMode, kind });
+      sendTo(other.id, { type: 'call:incoming', callId, from: publicProfile(me, false, other.id), mode: callMode, kind });
       send(ws, { type: 'call:ringing', callId });
       return;
     }

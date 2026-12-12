@@ -441,6 +441,10 @@
       </div>
     </div>
 
+    <h3>🔔 Toque de chamada</h3>
+    <p class="muted">Igual celular: escolha o som que toca quando alguém te liga no ChamaAí. São sons próprios do app — toque em ▶️ pra ouvir antes. Na chamada ele repete até <strong>30 segundos</strong> ou até você atender/recusar. Três são grátis; os outros são Premium na 🛒 Loja.</p>
+    <div id="ringtone-picker" class="ringtone-picker"></div>
+
     <h3>🎨 Tema do player</h3>
     <p class="muted">O vinil girando é a base grátis pra todo mundo. Os outros designs são Premium e ficam na 🛒 Loja.</p>
     <div id="music-theme-picker" class="background-picker"></div>
@@ -516,6 +520,7 @@
       <button type="button" class="btn small" data-shop-cat="shop-sec-stickers">📣 Figurinhas</button>
       <button type="button" class="btn small" data-shop-cat="shop-sec-backgrounds">🎨 Fundos</button>
       <button type="button" class="btn small" data-shop-cat="shop-sec-music">🎵 Temas de música</button>
+      <button type="button" class="btn small" data-shop-cat="shop-sec-ringtones">🔔 Toques</button>
       <button type="button" class="btn small" data-shop-cat="shop-sec-premium">👑 Emojis Premium</button>
       <button type="button" class="btn small" data-shop-cat="shop-sec-winks">💋 Winks</button>
       <button type="button" class="btn small" data-shop-cat="shop-sec-borders">🖼️ Bordas</button>
@@ -539,6 +544,10 @@
     <h3 id="shop-sec-music">🎵 Temas de música</h3>
     <p class="muted">Design do player da aba Músicas. O vinil girando é a base grátis pra todo mundo; os outros são Premium.</p>
     <div id="shop-music-themes" class="shop-grid"></div>
+
+    <h3 id="shop-sec-ringtones">🔔 Toques de chamada</h3>
+    <p class="muted">Sons próprios do ChamaAí pra quando alguém te liga — escolha e ouça a prévia na aba Músicas. Três são grátis pra todo mundo; os Premium vendem por unidade aqui.</p>
+    <div id="shop-ringtones" class="shop-grid"></div>
 
     <h3 id="shop-sec-premium">👑 Emojis Premium</h3>
     <p class="muted">Animados, mandam grande e se mexendo na conversa. Emoji comum continua grátis pra todo mundo.</p>
@@ -633,8 +642,12 @@
       <p id="radar-people-search-msg" class="muted">Não precisa estar por perto nem com o radar ligado pra procurar pelo nome.</p>
       <ul id="radar-people-search-results" class="people"></ul>
     </section>
-    <label class="check"><input type="checkbox" id="radar-toggle"> Aparecer no radar (distância aproximada)</label>
-    <p class="muted">Quem estiver online e com o radar ligado aparece aqui com distância em faixas (ex.: 1–5 km). Ninguém vê seu endereço ou coordenada exata.</p>
+    <label class="radar-available">
+      <span class="radar-available-text"><strong>📡 Disponível no radar</strong><small id="radar-available-note">Desligado: você some do radar e não recebe chamada de quem não é contato.</small></span>
+      <input type="checkbox" id="radar-toggle" role="switch" aria-label="Disponível no radar">
+      <span class="radar-switch" aria-hidden="true"></span>
+    </label>
+    <p class="muted">Ligado, quem estiver online e disponível aparece aqui com distância em faixas (ex.: 1–5 km) e pode te chamar pelo radar. Desligado, você some, sua localização é apagada e estranho não te liga — só contato mútuo continua podendo chamar. Ninguém vê seu endereço ou coordenada exata.</p>
     <button id="radar-refresh" class="btn">🔄 Atualizar radar</button>
     <p id="radar-msg" class="muted"></p>
     <ul id="radar-list" class="people"></ul>

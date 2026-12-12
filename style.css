@@ -4956,3 +4956,47 @@ body[data-background="carro-premium"] #app { position: relative; z-index: 1; }
 @media (prefers-reduced-motion: reduce) {
   .avatar.pb-carro-premium, .car-frame *, .car-frame-shine { animation: none !important; }
 }
+
+/* Disponível no radar 📡 (wilton, 2026-12-12): interruptor grande,
+   ligado = aparece e recebe chamada do radar; desligado = some. */
+.radar-available {
+  display: flex; align-items: center; gap: 12px; cursor: pointer;
+  padding: 14px; margin: 10px 0; border-radius: var(--radius);
+  background: rgba(8, 47, 58, .55); color: #eafff6;
+  border: 1px solid rgba(122, 199, 79, .45);
+}
+.radar-available-text { flex: 1; display: flex; flex-direction: column; gap: 3px; }
+.radar-available-text strong { font-size: 1.05rem; }
+.radar-available-text small { opacity: .85; line-height: 1.35; }
+.radar-available input { position: absolute; opacity: 0; pointer-events: none; }
+.radar-switch {
+  flex: none; width: 62px; height: 34px; border-radius: 999px;
+  background: rgba(255, 255, 255, .22); position: relative;
+  transition: background .2s ease;
+}
+.radar-switch::after {
+  content: ''; position: absolute; top: 3px; left: 3px;
+  width: 28px; height: 28px; border-radius: 50%;
+  background: #eafff6; transition: transform .2s ease;
+  box-shadow: 0 2px 8px rgba(0,0,0,.35);
+}
+.radar-available input:checked + .radar-switch { background: #1a9e4b; }
+.radar-available input:checked + .radar-switch::after { transform: translateX(28px); }
+.radar-available input:focus-visible + .radar-switch { outline: 3px solid var(--accent2); outline-offset: 2px; }
+
+/* Toque de chamada 🔔 (wilton, 2026-12-12): lista na aba Músicas. */
+.ringtone-picker { display: flex; flex-direction: column; gap: 8px; margin: 10px 0 18px; }
+.ringtone-option {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 12px; border-radius: var(--radius);
+  background: rgba(8, 47, 58, .45); color: #eafff6;
+  border: 1px solid rgba(255, 255, 255, .18);
+}
+.ringtone-option.selected { border-color: #1a9e4b; box-shadow: 0 0 0 1px #1a9e4b inset; }
+.ringtone-option.locked { opacity: .82; }
+.ringtone-icon { font-size: 1.5rem; flex: none; }
+.ringtone-info { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ringtone-info small { opacity: .85; }
+@media (prefers-reduced-motion: reduce) {
+  .radar-switch, .radar-switch::after { transition: none; }
+}

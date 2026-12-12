@@ -342,6 +342,7 @@ function navRestoreSnapshot(rawSnap) {
         && !(snap.layers.includes('incoming-call')
           && String(state.incomingCallId) === snap.callId)) {
       sendWs({ type: 'call:decline', callId: state.incomingCallId });
+      stopIncomingRing();
       state.incomingCallId = null;
       $('incoming-call').classList.add('hidden');
     }
@@ -865,11 +866,73 @@ async function chooseMusicTheme(theme) {
     const data = await api('/api/me', { method: 'PATCH', body: { musicTheme: theme.id } });
     state.me = { ...state.me, ...data.user };
     renderMusicThemePicker();
+  renderRingtonePicker();
     renderShop();
     toast(`Tema ${theme.label} no player! 🎵`);
   } catch (ex) {
     toast(ex.message);
   }
+}
+
+// Toques de chamada 🔔 (wilton, 2026-12-12): igual celular, vários
+// sons próprios pra escolher na aba Músicas — gerados via WebAudio
+// (playRingtonePattern), nenhum arquivo/música de famoso. Três
+// grátis; premium por unidade na Loja; wilton/Ana/VIPs tudo
+// liberado. Servidor valida (PATCH ringtone); escolha salva na
+// conta. Na chamada recebida repete até 30s (startIncomingRing).
+const RINGTONES = [
+  { id: 'chamaai', label: 'ChamaAí — ou, ou, ou!', icon: '📣', premium: false },
+  { id: 'chama-viva', label: 'Chama viva', icon: '🔥', premium: false },
+  { id: 'vinil', label: 'Vinil girando', icon: '💿', premium: false },
+  { id: 'neon', label: 'Ondas neon', icon: '🌊', premium: true, price: 'R$ 2,99' },
+  { id: 'cassete', label: 'Fita cassete retrô', icon: '📼', premium: true, price: 'R$ 2,99' },
+  { id: 'palco', label: 'Palco de show', icon: '🎤', premium: true, price: 'R$ 2,99' },
+  { id: 'equalizador', label: 'Equalizador de fogo', icon: '🎚️', premium: true, price: 'R$ 2,99' },
+  { id: 'corrida', label: 'Corrida neon', icon: '🏎️', premium: true, price: 'R$ 2,99' },
+];
+function ringtoneById(id) { return RINGTONES.find((t) => t.id === id) || null; }
+function canUseRingtone(tone) {
+  if (!tone) return false;
+  if (!tone.premium) return true;
+  const me = state.me;
+  if (!me) return false;
+  return hasFullAccess() || !!me.ringtonesUnlocked
+    || (Array.isArray(me.ownedRingtones) && me.ownedRingtones.includes(tone.id));
+}
+function currentRingtone() {
+  const tone = state.me ? ringtoneById(state.me.ringtone) : null;
+  return (tone && canUseRingtone(tone)) ? tone : RINGTONES[0];
+}
+function renderRingtonePicker() {
+  const box = $('ringtone-picker');
+  if (!box || !state.me) return;
+  const current = currentRingtone().id;
+  box.innerHTML = RINGTONES.map((tone) => {
+    const locked = !canUseRingtone(tone);
+    const sub = locked ? `🔒 Premium · ${tone.price}`
+      : (tone.premium ? 'Premium liberado' : 'Grátis');
+    return `<div class="ringtone-option${current === tone.id ? ' selected' : ''}${locked ? ' locked' : ''}">
+      <span class="ringtone-icon" aria-hidden="true">${tone.icon}</span>
+      <span class="ringtone-info"><strong>${esc(tone.label)}</strong><small>${sub}${current === tone.id ? ' · ✅ em uso' : ''}</small></span>
+      <button type="button" class="btn small" data-ringtone-preview="${tone.id}" aria-label="Ouvir prévia do toque ${esc(tone.label)}">▶️ Ouvir</button>
+      <button type="button" class="btn small${current === tone.id ? '' : ' primary'}" data-ringtone-choose="${tone.id}" ${current === tone.id ? 'disabled' : ''}>${current === tone.id ? '✅ Em uso' : 'Usar'}</button>
+    </div>`;
+  }).join('');
+}
+async function chooseRingtone(tone) {
+  if (!tone || !state.me) return;
+  if (!canUseRingtone(tone)) {
+    toast(`🔒 Toque ${tone.label} é Premium (${tone.price}) e fica na 🛒 Loja. Ouvir a prévia pode! ▶️`);
+    return;
+  }
+  try {
+    const data = await api('/api/me', { method: 'PATCH', body: { ringtone: tone.id } });
+    state.me = { ...state.me, ...data.user };
+    renderRingtonePicker();
+    renderShop();
+    toast(`🔔 Toque ${tone.label} escolhido! É ele que toca quando te ligarem.`);
+    playRingtonePattern(tone.id);
+  } catch (ex) { toast(ex.message); }
 }
 
 // Molduras do cartão de perfil + barras de nome (wilton, 2026-12-10):
@@ -2031,6 +2094,77 @@ const PREMIUM_EMOJI_SOUNDS = {
     tone(3136, .72, .5, 'sine', .05); // sininho de ouro
   } },
 };
+// Toques de chamada 🔔: padrões próprios via WebAudio, cada um com
+// ~3s de melodia; na chamada recebida repete com vibração até 30s
+// (tempo que wilton definiu) ou até atender/recusar/cancelar.
+const RINGTONE_MAX_MS = 30000;
+let incomingRingTimer = null;
+let incomingRingStopTimer = null;
+function playRingtonePattern(id) {
+  switch (id) {
+    case 'chama-viva': // labareda + sininhos subindo
+      noiseBurst(0, 1.6, 300, 1600, .13);
+      [659, 880, 1109, 1319].forEach((f, i) => tone(f, i * .22, .5, 'triangle', .1));
+      tone(98, 0, 1.2, 'sine', .14);
+      return 2400;
+    case 'vinil': // agulha no disco + melodia retrô
+      noiseBurst(0, .35, 3000, 5000, .04);
+      [523, 659, 784, 659, 880, 784].forEach((f, i) => tone(f, .3 + i * .3, .34, 'triangle', .1));
+      return 2600;
+    case 'neon': // ondas brilhando
+      [784, 988, 1175, 1568, 1175, 988].forEach((f, i) => {
+        tone(f, i * .24, .42, 'sine', .1);
+        tone(f * 2, i * .24, .3, 'sine', .035);
+      });
+      return 2400;
+    case 'cassete': // play apertando + fita rodando
+      tone(220, 0, .1, 'square', .08); tone(220, .16, .1, 'square', .08);
+      [440, 554, 659, 554, 440, 659].forEach((f, i) => tone(f, .4 + i * .28, .32, 'triangle', .09));
+      noiseBurst(.4, 1.7, 4000, 6000, .02);
+      return 2600;
+    case 'palco': // holofote + acorde de show
+      toneSlide(300, 1200, 0, .5, 'sawtooth', .05);
+      [523, 659, 784, 1047].forEach((f, i) => tone(f, .45 + i * .16, .8, 'triangle', .1));
+      [1047, 1319, 1568].forEach((f, i) => tone(f, 1.25 + i * .16, .7, 'triangle', .09));
+      return 2600;
+    case 'equalizador': // batida grave + barras subindo
+      [0, .5, 1.0, 1.5].forEach((start) => tone(65, start, .3, 'sine', .2));
+      [392, 494, 587, 740, 880, 740, 587, 880].forEach((f, i) => tone(f, i * .24, .3, 'square', .05));
+      return 2400;
+    case 'corrida': // motor acelerando + buzina neon
+      toneSlide(90, 420, 0, 1.1, 'sawtooth', .09);
+      noiseBurst(0, 1.1, 500, 2400, .08);
+      [880, 880, 1175].forEach((f, i) => tone(f, 1.2 + i * .3, .26, 'square', .07));
+      return 2600;
+    case 'chamaai':
+    default: // 📣 OU, OU, OU! — o som próprio do ChamaAí
+      [0, .42, .84].forEach((start, i) => {
+        toneSlide(420 + i * 60, 760 + i * 90, start, .3, 'square', .11);
+        toneSlide(840 + i * 120, 1520 + i * 180, start, .3, 'sawtooth', .04);
+        noiseBurst(start, .18, 1200, 2400, .045);
+      });
+      [784, 988, 1319].forEach((f, i) => tone(f, 1.35 + i * .18, .4, 'triangle', .09));
+      return 2600;
+  }
+}
+function stopIncomingRing() {
+  if (incomingRingTimer) { clearInterval(incomingRingTimer); incomingRingTimer = null; }
+  if (incomingRingStopTimer) { clearTimeout(incomingRingStopTimer); incomingRingStopTimer = null; }
+}
+function startIncomingRing() {
+  stopIncomingRing();
+  const id = currentRingtone().id;
+  const cycle = () => {
+    playRingtonePattern(id);
+    if (navigator.vibrate) navigator.vibrate([220, 120, 220, 120, 320]);
+  };
+  cycle();
+  incomingRingTimer = setInterval(cycle, 2800);
+  // Até 30s tocando: depois para o som (a chamada segue na tela
+  // até atender/recusar/quem chamou desistir).
+  incomingRingStopTimer = setTimeout(stopIncomingRing, RINGTONE_MAX_MS);
+}
+
 // Signos ✨: som místico pelo elemento (fogo/terra/ar/água), com a
 // nota base mudando por signo — cada um tem sua variação própria.
 const SIGNO_ELEMENTS = {
@@ -3664,7 +3798,7 @@ async function enterApp() {
   api('/api/config')
     .then((cfg) => { if (cfg && cfg.iceServers) state.iceServers = cfg.iceServers; })
     .catch(() => { /* mantém STUN */ });
-  $('radar-toggle').checked = !!state.me.radarOptIn;
+  renderRadarAvailable();
   if (state.me.radarOptIn) refreshRadar();
 }
 
@@ -3695,6 +3829,7 @@ function renderMe() {
   renderBackgroundPicker();
   renderCoverPicker();
   renderMusicThemePicker();
+  renderRingtonePicker();
   renderCardFramePicker();
   renderNameBarPicker();
   renderShop(); // selos da Loja 🛒 acompanham o que já está liberado
@@ -4664,6 +4799,9 @@ async function loadMissions() {
     if (data.musicTheme) state.me.musicTheme = data.musicTheme;
     if (Array.isArray(data.ownedMusicThemes)) state.me.ownedMusicThemes = data.ownedMusicThemes;
     state.me.musicThemesUnlocked = !!data.musicThemesUnlocked;
+    if (data.ringtone) state.me.ringtone = data.ringtone;
+    if (Array.isArray(data.ownedRingtones)) state.me.ownedRingtones = data.ownedRingtones;
+    state.me.ringtonesUnlocked = !!data.ringtonesUnlocked;
     if (data.cardFrame) state.me.cardFrame = data.cardFrame;
     if (Array.isArray(data.ownedCardFrames)) state.me.ownedCardFrames = data.ownedCardFrames;
     if (Array.isArray(data.unlockedCardFrames)) state.me.unlockedCardFrames = data.unlockedCardFrames;
@@ -4683,6 +4821,7 @@ async function loadMissions() {
     renderBorderPicker();
     renderDmStickers(); // pasta comprada/liberada entra na lista do 😀
     renderMusicThemePicker();
+  renderRingtonePicker();
     renderShop();
     paintAvatar($('level-avatar'), state.me);
     $('level-title').innerHTML = `🎯 Nível ${data.level} — ${esc(data.levelName)}`;
@@ -5682,6 +5821,10 @@ function shopPreviewMini(key) {
     const t = musicThemeById(id);
     return `<span class="music-swatch shop-preview-mini-swatch theme-${id}" aria-hidden="true">${t ? t.icon : '🎵'}</span>`;
   }
+  if (kind === 'toque') {
+    const t = ringtoneById(id);
+    return `<span class="shop-preview-mini-icon" aria-hidden="true">${t ? t.icon : '🔔'}</span>`;
+  }
   if (kind === 'borda') {
     const fake = { ...(state.me || {}), stateBorder: null, influencerBorder: 0, premiumBorder: id };
     return `<span class="avatar border-preview shop-preview-mini-border ${levelClass(fake)}">${avatarHtml(fake)}</span>`;
@@ -5704,6 +5847,7 @@ function shopPreviewItemMeta(key) {
   }
   if (kind === 'fundo') { const b = backgroundById(id); return b && { label: `Fundo ${b.label}`, price: b.price }; }
   if (kind === 'tema-musica') { const t = musicThemeById(id); return t && { label: `Tema de música ${t.label}`, price: t.price }; }
+  if (kind === 'toque') { const t = ringtoneById(id); return t && { label: `Toque de chamada ${t.label}`, price: t.price }; }
   if (kind === 'moldura') { const f = cardFrameById(id); return f && { label: `Moldura ${f.label}`, price: f.price }; }
   if (kind === 'barra-nome') { const b = nameBarById(id); return b && { label: `Barra de nome ${b.label}`, price: b.price }; }
   if (kind === 'premium') { const e = premiumEmojiById(id); return e && { label: `Emoji Premium ${e.label}`, price: e.price }; }
@@ -5840,6 +5984,23 @@ function shopPreviewHtml(key) {
       + (liberado
         ? `<button type="button" class="btn${emUso ? '' : ' primary'} shop-buy" data-shop-music-theme="${theme.id}" ${emUso ? 'disabled' : ''}>${emUso ? '✅ Tema em uso' : '🎵 Usar tema'}</button>`
         : shopBuyButton(`tema-musica:${theme.id}`, `tema ${theme.label}`, theme.price));
+  }
+
+  if (kind === 'toque') {
+    const tone = ringtoneById(id);
+    if (!tone) return null;
+    const owned = !!(Array.isArray(me.ownedRingtones) && me.ownedRingtones.includes(tone.id));
+    const liberado = canUseRingtone(tone);
+    const emUso = currentRingtone().id === tone.id;
+    return shopPreviewHead(`${tone.icon} ${tone.label}`,
+      `Toque de chamada próprio do ChamaAí${tone.premium ? '' : ' · grátis pra todo mundo'}`,
+      tone.premium ? shopBadge(owned, tone.price) : '<span class="shop-badge liberado">✅ Grátis</span>')
+      + `<div class="shop-preview-stage"><span class="shop-preview-big-icon" aria-hidden="true">${tone.icon}</span></div>
+        <p class="muted">É esse som que toca quando alguém te liga — repete até 30 segundos ou até você atender. Ouça antes de comprar: ▶️</p>
+        <button type="button" class="btn shop-buy" data-ringtone-preview="${tone.id}">▶️ Ouvir o toque</button>`
+      + (liberado
+        ? `<button type="button" class="btn${emUso ? '' : ' primary'} shop-buy" data-shop-ringtone="${tone.id}" ${emUso ? 'disabled' : ''}>${emUso ? '✅ Toque em uso' : '🔔 Usar este toque'}</button>`
+        : shopBuyButton(`toque:${tone.id}`, `toque ${tone.label}`, tone.price));
   }
 
   if (kind === 'moldura') {
@@ -6289,6 +6450,27 @@ function renderShop() {
     }).join('');
   }
 
+  // 🔔 Toques de chamada: três grátis; premium por unidade.
+  const ringtonesBox = $('shop-ringtones');
+  if (ringtonesBox) {
+    const currentTone = currentRingtone().id;
+    ringtonesBox.innerHTML = RINGTONES.map((tone) => {
+      const owned = !!(me && Array.isArray(me.ownedRingtones) && me.ownedRingtones.includes(tone.id));
+      const liberado = canUseRingtone(tone);
+      const emUso = currentTone === tone.id;
+      return `<article class="shop-card" data-shop-preview="toque:${tone.id}" tabindex="0" role="button" aria-label="Ver prévia do toque ${esc(tone.label)}">
+        <span class="shop-preview-mini-icon shop-swatch" aria-hidden="true">${tone.icon}</span>
+        <div class="shop-name">${tone.icon} ${esc(tone.label)}</div>
+        <span class="shop-sub">Toque de chamada${tone.premium ? '' : ' · grátis'}</span>
+        ${tone.premium ? shopBadge(owned, tone.price) : '<span class="shop-badge liberado">✅ Grátis</span>'}
+        <button type="button" class="btn small shop-buy" data-ringtone-preview="${tone.id}">▶️ Ouvir</button>
+        ${liberado
+          ? `<button type="button" class="btn${emUso ? '' : ' primary'} shop-buy" data-shop-ringtone="${tone.id}" ${emUso ? 'disabled' : ''}>${emUso ? '✅ Toque em uso' : '🔔 Usar toque'}</button>`
+          : shopBuyButton(`toque:${tone.id}`, `toque ${tone.label}`, tone.price)}
+      </article>`;
+    }).join('');
+  }
+
   // 🖼️ Molduras do cartão: destrava por seguidores ou compra direto.
   const framesBox = $('shop-card-frames');
   if (framesBox) {
@@ -6618,6 +6800,8 @@ $('tab-shop').addEventListener('click', (ev) => {
   if (bgBtn && !bgBtn.disabled) { applyBackgroundChoice(backgroundById(bgBtn.dataset.shopBackground)); return; }
   const themeBtn = ev.target.closest('[data-shop-music-theme]');
   if (themeBtn && !themeBtn.disabled) { chooseMusicTheme(musicThemeById(themeBtn.dataset.shopMusicTheme)); return; }
+  const toneBtn = ev.target.closest('[data-shop-ringtone]');
+  if (toneBtn && !toneBtn.disabled) { chooseRingtone(ringtoneById(toneBtn.dataset.shopRingtone)); return; }
   const frameBtn = ev.target.closest('[data-shop-card-frame]');
   if (frameBtn && !frameBtn.disabled) { chooseCardFrame(cardFrameById(frameBtn.dataset.shopCardFrame)); return; }
   const barBtn = ev.target.closest('[data-shop-name-bar]');
@@ -6894,7 +7078,7 @@ document.addEventListener('click', async (e) => {
     if (decline) { await api(`/api/contacts/${decline.dataset.decline}/respond`, { method: 'POST', body: { accept: false } }); loadContacts(); }
     if (remove) { await api(`/api/contacts/${remove.dataset.remove}`, { method: 'DELETE' }); loadContacts(); }
     if (e.target.closest('[data-reload-contacts]')) loadContacts();
-    if (call) inviteCall(call.dataset.call, 'direct');
+    if (call) inviteCall(call.dataset.call, call.dataset.callMode || 'direct');
     if (message) openConversation(message.dataset.message);
     if (profile) openContactProfile(profile.dataset.profile);
     if (delPhoto) {
@@ -11578,14 +11762,29 @@ $('photos-close').addEventListener('click', () =>
     (cur, prev) => !!cur.photosUserId && cur.photosUserId !== prev.photosUserId));
 
 // ---------- Radar ----------
+function renderRadarAvailable() {
+  const on = !!(state.me && state.me.radarOptIn);
+  const toggle = $('radar-toggle');
+  if (toggle) toggle.checked = on;
+  const note = $('radar-available-note');
+  if (note) note.textContent = on
+    ? 'Ligado: você aparece pra quem está perto e pode receber chamada pelo radar. 📡'
+    : 'Desligado: você some do radar e não recebe chamada de quem não é contato.';
+}
 $('radar-toggle').addEventListener('change', async (e) => {
   const on = e.target.checked;
   try {
     const data = await api('/api/me', { method: 'PATCH', body: { radarOptIn: on } });
     state.me = data.user;
-    if (on) await updateLocation();
+    renderRadarAvailable();
+    if (on) {
+      await updateLocation();
+      toast('📡 Disponível no radar! Quem estiver perto pode te chamar.');
+    } else {
+      toast('📡 Radar desligado: você sumiu e estranho não te liga. Só contato.');
+    }
     refreshRadar();
-  } catch (ex) { toast(ex.message); e.target.checked = !on; }
+  } catch (ex) { toast(ex.message); e.target.checked = !on; renderRadarAvailable(); }
 });
 $('radar-refresh').addEventListener('click', async () => {
   if (state.me.radarOptIn) await updateLocation();
@@ -11609,11 +11808,11 @@ function updateLocation() {
 async function refreshRadar() {
   try {
     const data = await api('/api/radar');
-    if (data.radarOff) { $('radar-msg').textContent = 'Radar desligado. Ligue aqui em cima para aparecer e ver quem está por perto.'; $('radar-list').innerHTML = ''; return; }
+    if (data.radarOff) { $('radar-msg').textContent = 'Você está invisível no radar. Ligue o Disponível aqui em cima pra aparecer, ver quem está perto e receber chamada pelo radar.'; $('radar-list').innerHTML = ''; return; }
     if (data.needsLocation) { $('radar-msg').textContent = 'Preciso da sua localização aproximada para montar o radar.'; return; }
     $('radar-msg').textContent = data.people.length ? `${data.people.length} pessoa(s) por perto agora:` : 'Ninguém por perto no radar agora. Chame a galera! 📣';
     $('radar-list').innerHTML = data.people.map((p) => personHtml(p,
-      followButtonHtml(p, true) + `<button class="btn small primary" data-call="${p.id}">🎥 Chamar</button>`,
+      followButtonHtml(p, true) + `<button class="btn small primary" data-call="${p.id}" data-call-mode="radar">🎥 Chamar</button>`,
       ` · 📍 ${esc(p.distanceBand)} · 👥 ${p.followersCount || 0}`, false, true, true)).join('');
   } catch (ex) { toast(ex.message); }
 }
@@ -11720,7 +11919,7 @@ function handleWs(msg) {
         : `${msg.from.nickname} quer falar com você por vídeo.`;
       $('incoming-call').classList.remove('hidden');
       navPushSnapshot();
-      sounds.ring();
+      startIncomingRing(); // toque escolhido em Músicas, até 30s 🔔
       // Urgente: fica na tela até tocar/recusar, fora do app.
       notifyIfBackground('ChamaAí 📣', voice
         ? `📞 ${msg.from.nickname} está te ligando (só voz)!`
@@ -11731,6 +11930,7 @@ function handleWs(msg) {
     }
       break;
     case 'call:cancelled':
+      stopIncomingRing();
       $('incoming-call').classList.add('hidden');
       state.incomingCallId = null;
       navReplaceSnapshot();
@@ -11745,6 +11945,7 @@ function handleWs(msg) {
       resetCallUi(true);
       break;
     case 'call:matched':
+      stopIncomingRing();
       clearRingTimer();
       startPeer(msg.partner, msg.initiator, msg.kind);
       break;
@@ -12993,6 +13194,7 @@ $('btn-camera').addEventListener('click', () => {
   toast(track.enabled ? 'Câmera ligada.' : 'Câmera desligada.');
 });
 $('btn-accept').addEventListener('click', async () => {
+  stopIncomingRing();
   pauseMusicForCall('🎵 Música pausada para a chamada.');
   $('incoming-call').classList.add('hidden');
   navReplaceSnapshot();
@@ -13011,6 +13213,7 @@ $('btn-accept').addEventListener('click', async () => {
   sendWs({ type: 'call:accept', callId });
 });
 $('btn-decline').addEventListener('click', () => {
+  stopIncomingRing();
   $('incoming-call').classList.add('hidden');
   navReplaceSnapshot();
   closeAppNotification('chamaai-chamada');
@@ -13963,6 +14166,21 @@ $('music-theme-picker').addEventListener('click', (ev) => {
   const btn = ev.target.closest('[data-music-theme]');
   if (!btn || !state.me) return;
   chooseMusicTheme(musicThemeById(btn.dataset.musicTheme));
+});
+// 🔔 Toque de chamada: ouvir prévia (pode sempre) e escolher (premium
+// só liberado/comprado — servidor valida de novo no PATCH).
+document.addEventListener('click', (ev) => {
+  const preview = ev.target.closest('[data-ringtone-preview]');
+  if (preview) {
+    ev.stopPropagation();
+    playRingtonePattern(preview.dataset.ringtonePreview);
+    if (navigator.vibrate) navigator.vibrate(60);
+    return;
+  }
+  const choose = ev.target.closest('[data-ringtone-choose]');
+  if (choose && !choose.disabled && state.me) {
+    chooseRingtone(ringtoneById(choose.dataset.ringtoneChoose));
+  }
 });
 $('music-play').addEventListener('click', toggleMusic);
 $('music-next').addEventListener('click', () => stepMusic(1));
