@@ -5172,3 +5172,103 @@ body[data-background="halloween"] #app { position: relative; z-index: 1; }
 @media (prefers-reduced-motion: reduce) {
   .avatar.pb-halloween { animation: none !important; }
 }
+
+/* ---------- Natal 🎄👑 (wilton, 2026-12-12) ----------
+   Trava de qualidade: as imagens aprovadas entram IGUAIS, sem
+   redesenhar — só otimização de tamanho. Fundo = pôster fixo atrás
+   do app inteiro (Feliz Natal, presentes, guirlanda), véu escuro
+   leve só pra leitura, nunca branco. Borda = quadro aprovado atrás
+   da foto, foto no centro vazio, Borda Natal ChamaAí embaixo.
+   Barra = faixa da arte aprovada atrás do apelido. Varejo ou
+   Pacote Natal; uso sazonal 24-28 dez, dono/Ana/VIPs sempre. */
+body[data-background="natal"] { background-color: #2b0505; }
+body[data-background="natal"]::before {
+  content: ""; position: fixed; inset: 0; z-index: 0;
+  pointer-events: none;
+  background-color: #2b0505;
+  background-image:
+    linear-gradient(180deg, rgba(43,5,5,.5), rgba(43,5,5,.2) 38%,
+      rgba(20,40,20,.34) 68%, rgba(43,5,5,.62)),
+    url("fundo-natal.webp");
+  background-size: cover;
+  background-position: center 42%;
+  background-repeat: no-repeat;
+}
+body[data-background="natal"]::after {
+  content: ""; position: fixed; inset: 0; z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(60% 26% at 16% 100%, rgba(198,40,40,.22), transparent 70%),
+    radial-gradient(60% 26% at 86% 0%, rgba(255,193,7,.18), transparent 70%),
+    radial-gradient(90% 30% at 50% 0%, rgba(46,125,50,.2), transparent 70%);
+}
+body[data-background="natal"] #app { position: relative; z-index: 1; }
+.bg-swatch.bg-natal {
+  position: relative; overflow: hidden;
+  background-color: #2b0505;
+  background-image:
+    linear-gradient(180deg, rgba(43,5,5,.08), rgba(43,5,5,.28)),
+    url("fundo-natal.webp");
+  background-size: cover;
+  background-position: center 42%;
+  background-repeat: no-repeat;
+}
+.bg-swatch.bg-natal::after { content: none; }
+.shop-preview-bg.bg-natal { background-position: center 42%; }
+.profile-cover .profile-cover-bg.bg-natal { background-position: center 44%; }
+/* Borda: quadro aprovado atrás da foto (foto no centro vazio). */
+.avatar.pb-natal {
+  border-width: 3px; border-style: solid; border-color: #c62828;
+  box-shadow: 0 0 0 2px #1b3a1b, 0 0 16px rgba(198,40,40,.9),
+    0 0 30px rgba(255,193,7,.55);
+  animation: natal-border-glow 1.8s ease-in-out infinite;
+}
+@keyframes natal-border-glow {
+  0%, 100% { box-shadow: 0 0 0 2px #1b3a1b, 0 0 13px rgba(198,40,40,.8),
+    0 0 24px rgba(255,193,7,.45); }
+  50% { box-shadow: 0 0 0 2px #1b3a1b, 0 0 22px rgba(229,57,53,.95),
+    0 0 38px rgba(255,213,79,.7); }
+}
+.avatar.pb-natal img.natal-frame {
+  position: absolute; left: 50%; top: 50%; inset: auto;
+  width: 164%; height: auto; max-width: none;
+  transform: translate(-50%, -38%);
+  object-fit: contain; border-radius: 0; z-index: 0;
+  pointer-events: none;
+  filter: drop-shadow(0 3px 7px rgba(0,0,0,.55))
+    drop-shadow(0 0 9px rgba(198,40,40,.45));
+}
+.avatar.pb-natal .natal-photo {
+  position: relative; z-index: 1; width: 100%; height: 100%;
+  display: flex; align-items: center; justify-content: center;
+}
+.avatar.mini.pb-natal img.natal-frame { width: 172%; }
+.avatar.big.pb-natal img.natal-frame { width: 178%; }
+.avatar.big.pb-natal { margin-top: 26px; margin-bottom: 72px; }
+.avatar.big.contact-profile-avatar.pb-natal img.natal-frame { width: 184%; }
+.avatar.big.contact-profile-avatar.pb-natal { margin-top: 36px; margin-bottom: 102px; }
+.border-option .avatar.border-preview.pb-natal img.natal-frame { width: 172%; }
+.border-option .avatar.border-preview.pb-natal { margin-top: 18px; margin-bottom: 46px; }
+.shop-border-preview.pb-natal img.natal-frame { width: 172%; }
+.shop-border-preview.pb-natal { margin-top: 20px; margin-bottom: 50px; }
+.avatar.shop-preview-border.pb-natal img.natal-frame { width: 190%; }
+.avatar.shop-preview-border.pb-natal { margin: 54px 0 142px; }
+.shop-preview-mini-border.pb-natal img.natal-frame { width: 172%; }
+@media (prefers-reduced-motion: reduce) {
+  .avatar.pb-natal { animation: none !important; }
+}
+/* Barra do nome: arte aprovada igual atrás do apelido, véu leve. */
+.name-bar-natal { --b1: #c62828; --b2: #2e7d32; --b3: #ffd54f; --bglow: rgba(198,40,40,.75); }
+.nick.name-bar-natal {
+  background:
+    linear-gradient(rgba(24,8,8,.52), rgba(24,8,8,.6)) padding-box,
+    url('barra-natal.webp') center 42% / cover no-repeat padding-box,
+    linear-gradient(120deg, #c62828, #2e7d32, #ffd54f, #2e7d32, #c62828) border-box;
+  background-size: auto, cover, 300% 300%;
+  text-shadow: 0 1px 3px #000, 0 0 9px rgba(0,0,0,.9);
+}
+.palette-dot.name-bar-natal {
+  background:
+    url('barra-natal.webp') center 42% / cover no-repeat padding-box,
+    linear-gradient(130deg, #c62828, #2e7d32, #ffd54f) border-box;
+}
