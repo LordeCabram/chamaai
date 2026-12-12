@@ -591,18 +591,22 @@ function seasonalLockedError(sticker) {
   const season = seasonalKitOf(sticker);
   return season ? `🔒 Pasta ${season.label} libera dia ${season.opensLabel}!` : null;
 }
-// Item sazonal pago (Natal 🎄, wilton, 2026-12-12): varejo/pacote
-// compra a qualquer dia e a posse fica na conta, mas USAR só na
-// janela do evento (Natal: 24 a 28 de dezembro). wilton, Ana e VIPs
-// (liberação total) usam sempre, fora da época também.
+// Item sazonal pago (Natal 🎄 e Ano Novo 🎆, wilton, 2026-12-12):
+// varejo/pacote compra a qualquer dia e a posse fica na conta, mas
+// USAR só na janela do evento (Natal: 24 a 28 de dezembro; Ano Novo:
+// 31 de dezembro a 2 de janeiro). wilton, Ana e VIPs (liberação
+// total) usam sempre, fora da época também.
 function seasonalItemOpen(u, item) {
   if (!item || !item.seasonal) return true;
   return hasFullAccess(u) || seasonalKitOpen(item.seasonal);
 }
+function seasonalPackLabel(item) {
+  return item && item.seasonal === 'ano-novo' ? 'Pacote Ano Novo' : 'Pacote Natal';
+}
 function seasonalItemLockedError(item) {
   const season = item && SEASONAL_STICKER_KITS[item.seasonal];
   return season
-    ? `🔒 É de época: libera dia ${season.opensLabel} e fica até o fim da janela (${season.seasonLabel}). wilton, Ana e VIPs usam sempre! 🎄`
+    ? `🔒 É de época: libera dia ${season.opensLabel} e fica até o fim da janela (${season.seasonLabel}). wilton, Ana e VIPs usam sempre! ${season.label}`
     : null;
 }
 function canUseSticker(user, sticker) {
@@ -1222,6 +1226,10 @@ const BACKGROUNDS = [
   // (trava de qualidade), varejo ou Pacote Natal; uso sazonal
   // 24-28 dez, wilton/Ana/VIPs sempre.
   { id: 'natal', label: 'Natal', premium: true, price: 'R$ 9,99', seasonal: 'natal' },
+  // Ano Novo 🎆 (wilton, 2026-12-12): pôster aprovado entra igual
+  // (trava de qualidade), varejo ou Pacote Ano Novo; uso sazonal
+  // 31 dez-2 jan, wilton/Ana/VIPs sempre.
+  { id: 'ano-novo', label: 'Ano Novo', premium: true, price: 'R$ 9,99', seasonal: 'ano-novo' },
   // Signos do zodíaco (premium, pedido do wilton 2026-12-10)
   { id: 'signo-aries', label: 'Áries', premium: true, price: 'R$ 4,99' },
   { id: 'signo-touro', label: 'Touro', premium: true, price: 'R$ 4,99' },
@@ -1278,7 +1286,7 @@ const COVER_BACKGROUND_FLAMES = {
   // 50 chamas 🔥
   brasil: 50, futebol: 50, carnaval: 50, grafite: 50, 'anime-rosa': 50, fogo: 50,
   // 100 chamas 🔥: os mais frenéticos + signos
-  ninja: 100, dragao: 100, mafia: 100, galaxia: 100, luxo: 100, 'ouro-lenda': 100, 'carro-premium': 100, halloween: 100, natal: 100,
+  ninja: 100, dragao: 100, mafia: 100, galaxia: 100, luxo: 100, 'ouro-lenda': 100, 'carro-premium': 100, halloween: 100, natal: 100, 'ano-novo': 100,
   'signo-aries': 100, 'signo-touro': 100, 'signo-gemeos': 100, 'signo-cancer': 100,
   'signo-leao': 100, 'signo-virgem': 100, 'signo-libra': 100, 'signo-escorpiao': 100,
   'signo-sagitario': 100, 'signo-capricornio': 100, 'signo-aquario': 100, 'signo-peixes': 100,
@@ -1479,6 +1487,10 @@ const NAME_BARS = [
   // varejo ou Pacote Natal, sem convites; uso sazonal 24-28 dez,
   // wilton/Ana/VIPs sempre.
   { id: 'natal', label: '🎄 Natal', premium: true, price: 'R$ 4,99', invites: 0, shopOnly: true, seasonal: 'natal' },
+  // Ano Novo 🎆 (wilton, 2026-12-12): barra da imagem aprovada igual,
+  // varejo ou Pacote Ano Novo, sem convites; uso sazonal 31 dez-2 jan,
+  // wilton/Ana/VIPs sempre.
+  { id: 'ano-novo', label: '🎆 Ano Novo', premium: true, price: 'R$ 4,99', invites: 0, shopOnly: true, seasonal: 'ano-novo' },
 ];
 const DEFAULT_CARD_FRAME = 'padrao';
 const DEFAULT_NAME_BAR = 'padrao';
@@ -1515,7 +1527,7 @@ function canUseNameBar(u, bar) {
   if (hasFullAccess(u)) return true;
   if (!seasonalItemOpen(u, bar)) return false; // sazonal fora da janela
   if (ownedNameBarsOf(u).includes(bar.id)) return true;
-  if (bar.shopOnly) return false; // só Loja/pacote (Halloween 🎃/Natal 🎄)
+  if (bar.shopOnly) return false; // só Loja/pacote (Halloween 🎃/Natal 🎄/Ano Novo 🎆)
   return invitedCountOf(u.id) >= (bar.invites || 0);
 }
 function cardFrameOf(u) {
@@ -1547,6 +1559,9 @@ const PREMIUM_BORDERS = [
   // Natal 🎄 (wilton, 2026-12-12): imagem aprovada igual, varejo ou
   // Pacote Natal; uso sazonal 24-28 dez, wilton/Ana/VIPs sempre.
   { id: 'natal', label: '🎄 Natal', icon: '🎄', price: 'R$ 4,99', seasonal: 'natal' },
+  // Ano Novo 🎆 (wilton, 2026-12-12): imagem aprovada igual, varejo ou
+  // Pacote Ano Novo; uso sazonal 31 dez-2 jan, wilton/Ana/VIPs sempre.
+  { id: 'ano-novo', label: '🎆 Ano Novo', icon: '🎆', price: 'R$ 4,99', seasonal: 'ano-novo' },
 ];
 function premiumBorderById(id) {
   return typeof id === 'string' ? (PREMIUM_BORDERS.find((b) => b.id === id) || null) : null;
@@ -1630,6 +1645,13 @@ const SHOP_PACKS = [
   { id: 'natal', label: '🎄 Pacote Natal', icon: '🎄',
     priceCents: 1499,
     items: ['borda:natal', 'fundo:natal', 'barra-nome:natal'] },
+  // Pacote Ano Novo 🎆👑 (wilton, 2026-12-12): borda + fundo + barra
+  // do nome das imagens aprovadas (iguais, trava de qualidade). Cada
+  // item também vende no varejo; uso sazonal 31 dez-2 jan pra quem
+  // comprou, wilton/Ana/VIPs sempre.
+  { id: 'ano-novo', label: '🎆 Pacote Ano Novo', icon: '🎆',
+    priceCents: 1499,
+    items: ['borda:ano-novo', 'fundo:ano-novo', 'barra-nome:ano-novo'] },
 ];
 function priceToCents(price) {
   const m = String(price || '').replace(/\./g, '').match(/(\d+),(\d{2})/);
@@ -3686,7 +3708,7 @@ function sendNoCache(res, file) {
 // recarrega uma vez para pegar a versão nova (só precisa de internet).
 function frontendVersion() {
   const hash = crypto.createHash('sha256');
-  for (const file of ['index.html', 'app.js', 'style.css', 'splash.webp', 'fundo-carro-premium.webp', 'carro-neon-arte.webp', 'fundo-halloween.webp', 'borda-halloween.webp', 'barra-halloween.webp', 'fundo-natal.webp', 'borda-natal.webp', 'barra-natal.webp', 'sw.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', ...STICKERS.map((s) => s.file), ...PREMIUM_EMOJIS.map((e) => e.file)]) {
+  for (const file of ['index.html', 'app.js', 'style.css', 'splash.webp', 'fundo-carro-premium.webp', 'carro-neon-arte.webp', 'fundo-halloween.webp', 'borda-halloween.webp', 'barra-halloween.webp', 'fundo-natal.webp', 'borda-natal.webp', 'barra-natal.webp', 'fundo-ano-novo.webp', 'borda-ano-novo.webp', 'barra-ano-novo.webp', 'sw.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', ...STICKERS.map((s) => s.file), ...PREMIUM_EMOJIS.map((e) => e.file)]) {
     try { hash.update(fs.readFileSync(path.join(__dirname, file))); } catch { /* arquivo ausente */ }
   }
   return hash.digest('hex').slice(0, 12);
@@ -3714,6 +3736,9 @@ app.get('/barra-halloween.webp', (req, res) => sendNoCache(res, 'barra-halloween
 app.get('/fundo-natal.webp', (req, res) => sendNoCache(res, 'fundo-natal.webp')); // fundo 🎄👑 do Pacote Natal
 app.get('/borda-natal.webp', (req, res) => sendNoCache(res, 'borda-natal.webp')); // borda 🎄👑 do Pacote Natal
 app.get('/barra-natal.webp', (req, res) => sendNoCache(res, 'barra-natal.webp')); // barra do nome 🎄👑 do Pacote Natal
+app.get('/fundo-ano-novo.webp', (req, res) => sendNoCache(res, 'fundo-ano-novo.webp')); // fundo 🎆👑 do Pacote Ano Novo
+app.get('/borda-ano-novo.webp', (req, res) => sendNoCache(res, 'borda-ano-novo.webp')); // borda 🎆👑 do Pacote Ano Novo
+app.get('/barra-ano-novo.webp', (req, res) => sendNoCache(res, 'barra-ano-novo.webp')); // barra do nome 🎆👑 do Pacote Ano Novo
 app.get('/sw.js', (req, res) => sendNoCache(res, 'sw.js')); // service worker (notificações + instalável)
 app.get('/manifest.webmanifest', (req, res) => { // PWA instalável 📲
   res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
@@ -4216,10 +4241,10 @@ app.patch('/api/me', auth, (req, res) => {
       if (!pb) return res.status(400).json({ error: 'Borda Premium inválida.' });
       if (!canUsePremiumBorder(u, pb)) {
         return res.status(403).json({
-          error: pb.id === 'natal' && ownedBordersOf(u).includes(pb.id)
+          error: pb.seasonal && ownedBordersOf(u).includes(pb.id)
             ? `A borda ${pb.label} já é sua! ${seasonalItemLockedError(pb)}`
-            : pb.id === 'natal'
-            ? `A borda ${pb.label} é Premium (${pb.price}), vem no Pacote Natal da 🛒 Loja (borda + fundo + barra do nome) e o uso é sazonal, de 24 a 28 de dezembro. 🔒`
+            : pb.seasonal
+            ? `A borda ${pb.label} é Premium (${pb.price}), vem no ${seasonalPackLabel(pb)} da 🛒 Loja (borda + fundo + barra do nome) e o uso é sazonal, de ${SEASONAL_STICKER_KITS[pb.seasonal].seasonLabel}. 🔒`
             : pb.id === 'halloween'
             ? `A borda ${pb.label} é Premium (${pb.price}) e vem na Pasta Halloween da 🛒 Loja, junto com o fundo e a caveira. 🔒`
             : `A borda ${pb.label} é Premium (${pb.price}) e vem no Pacote Carros Premium da 🛒 Loja, junto com os winks e o fundo. 🔒`,
@@ -4247,7 +4272,7 @@ app.patch('/api/me', auth, (req, res) => {
         error: bg.seasonal && ownedBackgroundsOf(u).includes(bg.id)
           ? `O fundo ${bg.label} já é seu! ${seasonalItemLockedError(bg)}`
           : bg.seasonal
-          ? `O fundo ${bg.label} é Premium (${bg.price}), vem no Pacote Natal da 🛒 Loja e o uso é sazonal, de 24 a 28 de dezembro. 🔒`
+          ? `O fundo ${bg.label} é Premium (${bg.price}), vem no ${seasonalPackLabel(bg)} da 🛒 Loja e o uso é sazonal, de ${SEASONAL_STICKER_KITS[bg.seasonal].seasonLabel}. 🔒`
           : `O fundo ${bg.label} é Premium (${bg.price}) e fica na 🛒 Loja. 🔒`,
       });
     }
@@ -4309,8 +4334,8 @@ app.patch('/api/me', auth, (req, res) => {
       return res.status(403).json({
         error: bar.seasonal && ownedNameBarsOf(u).includes(bar.id)
           ? `A barra ${bar.label} já é sua! ${seasonalItemLockedError(bar)}`
-          : bar.id === 'natal'
-          ? `A barra ${bar.label} é da 🛒 Loja por ${bar.price} ou vem no 🎄 Pacote Natal, e o uso é sazonal, de 24 a 28 de dezembro. 🔒`
+          : bar.seasonal
+          ? `A barra ${bar.label} é da 🛒 Loja por ${bar.price} ou vem no ${seasonalPackLabel(bar)}, e o uso é sazonal, de ${SEASONAL_STICKER_KITS[bar.seasonal].seasonLabel}. 🔒`
           : bar.shopOnly
           ? `A barra ${bar.label} é da 🛒 Loja por ${bar.price} ou vem na 🎃 Pasta Halloween. 🔒`
           : `A barra ${bar.label} destrava com ${bar.invites} convidados pelo seu link 🎁 (você tem ${invitedCountOf(u.id)}) ou na Loja por ${bar.price}. 🔒`,

@@ -688,6 +688,10 @@ const BACKGROUNDS = [
   // qualidade), varejo ou Pacote Natal; uso sazonal 24-28 dez,
   // wilton/Ana/VIPs sempre.
   { id: 'natal', label: 'Natal', icon: '🎄', premium: true, price: 'R$ 9,99', seasonal: 'natal' },
+  // Ano Novo 🎆 (wilton, 2026-12-12): pôster aprovado igual (trava de
+  // qualidade), varejo ou Pacote Ano Novo; uso sazonal 31 dez-2 jan,
+  // wilton/Ana/VIPs sempre.
+  { id: 'ano-novo', label: 'Ano Novo', icon: '🎆', premium: true, price: 'R$ 9,99', seasonal: 'ano-novo' },
   // Signos do zodíaco ♈–♓ (premium, pedido do wilton 2026-12-10)
   { id: 'signo-aries', label: 'Áries', icon: '♈', premium: true, price: 'R$ 4,99', signo: true },
   { id: 'signo-touro', label: 'Touro', icon: '♉', premium: true, price: 'R$ 4,99', signo: true },
@@ -705,18 +709,35 @@ const BACKGROUNDS = [
 function backgroundById(id) { return BACKGROUNDS.find((b) => b.id === id) || null; }
 // Liberação total (dono, Ana e VIPs, regra do wilton): nada bloqueado.
 function hasFullAccess() { return !!(state.me && state.me.fullAccessUnlocked); }
-// Item sazonal pago (Natal 🎄, wilton, 2026-12-12): compra a qualquer
-// dia e a posse fica, mas USAR só de 24 a 28 de dezembro
-// (America/Sao_Paulo). wilton/Ana/VIPs usam sempre. Servidor valida igual.
-function natalSeasonOpen(at = new Date()) {
+// Item sazonal pago (Natal 🎄 e Ano Novo 🎆, wilton, 2026-12-12):
+// compra a qualquer dia e a posse fica, mas USAR só na janela do
+// evento (America/Sao_Paulo): Natal 24-28 dez; Ano Novo 31 dez-2 jan
+// (janela que vira o ano). wilton/Ana/VIPs usam sempre. Servidor
+// valida igual.
+const SEASONAL_ITEM_INFO = {
+  natal: { icon: '🎄', pack: '🎄 Pacote Natal', short: '24–28 dez',
+    long: '24 a 28 de dezembro', start: [12, 24], end: [12, 28] },
+  'ano-novo': { icon: '🎆', pack: '🎆 Pacote Ano Novo', short: '31 dez–2 jan',
+    long: '31 de dezembro a 2 de janeiro', start: [12, 31], end: [1, 2] },
+};
+function seasonalInfo(item) {
+  return (item && SEASONAL_ITEM_INFO[item.seasonal]) || null;
+}
+function seasonalWindowOpen(seasonal, at = new Date()) {
+  const info = SEASONAL_ITEM_INFO[seasonal];
+  if (!info) return false;
   const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'America/Sao_Paulo', month: '2-digit', day: '2-digit',
   }).formatToParts(at);
   const get = (t) => Number(parts.find((p) => p.type === t).value);
-  return get('month') === 12 && get('day') >= 24 && get('day') <= 28;
+  const today = get('month') * 100 + get('day');
+  const start = info.start[0] * 100 + info.start[1];
+  const end = info.end[0] * 100 + info.end[1];
+  return start <= end ? (today >= start && today <= end) : (today >= start || today <= end);
 }
+function natalSeasonOpen(at = new Date()) { return seasonalWindowOpen('natal', at); }
 function seasonalItemOpen(item) {
-  return !item || !item.seasonal || hasFullAccess() || natalSeasonOpen();
+  return !item || !item.seasonal || hasFullAccess() || seasonalWindowOpen(item.seasonal);
 }
 function canUseBackground(bg) {
   if (!bg) return false;
@@ -744,7 +765,7 @@ const COVER_BACKGROUND_FLAMES = {
   // 50 chamas 🔥
   brasil: 50, futebol: 50, carnaval: 50, grafite: 50, 'anime-rosa': 50, fogo: 50,
   // 100 chamas 🔥: os mais frenéticos + signos
-  ninja: 100, dragao: 100, mafia: 100, galaxia: 100, luxo: 100, 'ouro-lenda': 100, 'carro-premium': 100, halloween: 100, natal: 100,
+  ninja: 100, dragao: 100, mafia: 100, galaxia: 100, luxo: 100, 'ouro-lenda': 100, 'carro-premium': 100, halloween: 100, natal: 100, 'ano-novo': 100,
   'signo-aries': 100, 'signo-touro': 100, 'signo-gemeos': 100, 'signo-cancer': 100,
   'signo-leao': 100, 'signo-virgem': 100, 'signo-libra': 100, 'signo-escorpiao': 100,
   'signo-sagitario': 100, 'signo-capricornio': 100, 'signo-aquario': 100, 'signo-peixes': 100,
@@ -993,6 +1014,9 @@ const NAME_BARS = [
   // Natal 🎄 (wilton, 2026-12-12): imagem aprovada igual, varejo ou
   // Pacote Natal, sem convites; uso sazonal 24-28 dez, dono/Ana/VIPs sempre.
   { id: 'natal', label: 'Natal', icon: '🎄', premium: true, price: 'R$ 4,99', invites: 0, shopOnly: true, seasonal: 'natal' },
+  // Ano Novo 🎆 (wilton, 2026-12-12): imagem aprovada igual, varejo ou
+  // Pacote Ano Novo, sem convites; uso sazonal 31 dez-2 jan, dono/Ana/VIPs sempre.
+  { id: 'ano-novo', label: 'Ano Novo', icon: '🎆', premium: true, price: 'R$ 4,99', invites: 0, shopOnly: true, seasonal: 'ano-novo' },
 ];
 function cardFrameById(id) { return CARD_FRAMES.find((f) => f.id === id) || null; }
 function nameBarById(id) { return NAME_BARS.find((f) => f.id === id) || null; }
@@ -1049,10 +1073,11 @@ function frameSub(frame, unlocked) {
 function barSub(bar, unlocked) {
   if (!bar.premium) return 'Grátis · padrão';
   if (unlocked) return hasFullAccess() ? 'Premium liberado' : 'Desbloqueada 🎁';
-  if (bar.id === 'natal') {
+  const season = seasonalInfo(bar);
+  if (season) {
     const owned = !!(state.me && Array.isArray(state.me.ownedNameBars)
       && state.me.ownedNameBars.includes(bar.id));
-    return owned ? '🎄 Sua · libera 24–28 dez' : `🔒 Loja ${bar.price} ou 🎄 Pacote Natal · 24–28 dez`;
+    return owned ? `${season.icon} Sua · libera ${season.short}` : `🔒 Loja ${bar.price} ou ${season.pack} · ${season.short}`;
   }
   return bar.shopOnly ? `🔒 Loja ${bar.price} ou 🎃 Pasta Halloween` : `🔒 ${bar.invites} convidados ou ${bar.price}`;
 }
@@ -1113,12 +1138,13 @@ async function chooseCardFrame(frame) {
 async function chooseNameBar(bar) {
   if (!bar || !state.me) return false;
   if (!canUseNameBar(bar)) {
-    const ownedNatal = bar.id === 'natal' && state.me && Array.isArray(state.me.ownedNameBars)
+    const season = seasonalInfo(bar);
+    const ownedSeasonal = !!season && state.me && Array.isArray(state.me.ownedNameBars)
       && state.me.ownedNameBars.includes(bar.id);
-    toast(ownedNatal
-      ? '🎄 A barra Natal já é sua! É de época: libera de 24 a 28 de dezembro. wilton, Ana e VIPs usam sempre!'
-      : bar.id === 'natal'
-      ? `🔒 Barra ${bar.label}: é da 🛒 Loja por ${bar.price} ou vem no 🎄 Pacote Natal, e o uso é sazonal, de 24 a 28 de dezembro. Coloque no carrinho da Loja e pague no Pix!`
+    toast(ownedSeasonal
+      ? `${season.icon} A barra ${bar.label} já é sua! É de época: libera de ${season.long}. wilton, Ana e VIPs usam sempre!`
+      : season
+      ? `🔒 Barra ${bar.label}: é da 🛒 Loja por ${bar.price} ou vem no ${season.pack}, e o uso é sazonal, de ${season.long}. Coloque no carrinho da Loja e pague no Pix!`
       : bar.shopOnly
       ? `🔒 Barra ${bar.label}: é da 🛒 Loja por ${bar.price} ou vem na 🎃 Pasta Halloween. Coloque no carrinho da Loja e pague no Pix!`
       : `🔒 Barra ${bar.label}: destrava com ${bar.invites} convidados pelo seu link 🎁 (você tem ${myInvitedCount()}) ou na 🛒 Loja por ${bar.price}. Coloque no carrinho da Loja e pague no Pix!`);
@@ -1164,7 +1190,7 @@ function ownProfilePaletteHtml() {
     `${frame.followers} seguidores 👥 ou ${frame.price} na Loja`)).join('');
   const barDots = NAME_BARS.map((bar) => paletteDot('bar', bar,
     currentNameBar().id, !canUseNameBar(bar),
-    bar.id === 'natal' ? `Loja ${bar.price} ou 🎄 Pacote Natal · 24–28 dez` : bar.shopOnly ? `Loja ${bar.price} ou 🎃 Pasta Halloween` : `${bar.invites} convidados 🎁 ou ${bar.price} na Loja`)).join('');
+    seasonalInfo(bar) ? `Loja ${bar.price} ou ${seasonalInfo(bar).pack} · ${seasonalInfo(bar).short}` : bar.shopOnly ? `Loja ${bar.price} ou 🎃 Pasta Halloween` : `${bar.invites} convidados 🎁 ou ${bar.price} na Loja`)).join('');
   return `<div class="profile-palette${open ? '' : ' closed'}">
     <button type="button" class="palette-toggle" data-palette-toggle
       aria-expanded="${open}" title="Listinha de molduras e barras"
@@ -3135,6 +3161,14 @@ function avatarHtml(user) {
     return `<img class="natal-frame" src="${assetUrl('borda-natal.webp')}" alt="" aria-hidden="true" onerror="avatarImgRetry(this)">`
       + `<span class="natal-photo">${inner}</span>`;
   }
+  // Borda Ano Novo 🎆 (wilton, 2026-12-12): imagem aprovada igual
+  // (trava de qualidade) como quadro atrás da foto — fogos, balões
+  // dourados/azuis e taças em volta, foto no centro, Feliz Ano Novo
+  // 2027 e ChamaAí embaixo. Só otimização de tamanho do arquivo.
+  if (pb === 'ano-novo') {
+    return `<img class="ano-novo-frame" src="${assetUrl('borda-ano-novo.webp')}" alt="" aria-hidden="true" onerror="avatarImgRetry(this)">`
+      + `<span class="ano-novo-photo">${inner}</span>`;
+  }
   const badge = pb
     ? carPremiumBorderSvg()
     : inf
@@ -3960,14 +3994,14 @@ function renderBorderPicker() {
       <span class="avatar border-preview ${levelClass(fake)}">${avatarHtml(fake)}</span>
       <span class="border-name">${locked ? '🔒 ' : ''}${esc(b.label)}</span>
       <span class="border-sub">${locked
-        ? (b.id === 'natal' && Array.isArray(me.ownedBorders) && me.ownedBorders.includes(b.id)
-          ? '🎄 Sua · libera 24–28 dez'
-          : `Premium · ${esc(b.price)} · ${b.id === 'natal' ? 'Pacote Natal 🎄 · 24–28 dez' : b.id === 'halloween' ? 'Pasta Halloween 🎃' : 'pacote Carros 🏎️'}`)
+        ? (seasonalInfo(b) && Array.isArray(me.ownedBorders) && me.ownedBorders.includes(b.id)
+          ? `${seasonalInfo(b).icon} Sua · libera ${seasonalInfo(b).short}`
+          : `Premium · ${esc(b.price)} · ${seasonalInfo(b) ? `${seasonalInfo(b).pack} · ${seasonalInfo(b).short}` : b.id === 'halloween' ? 'Pasta Halloween 🎃' : 'pacote Carros 🏎️'}`)
         : (premiumInUse === b.id ? `em uso ${b.icon}👑` : `desbloqueada ${b.icon}👑`)}</span>
     </button>`;
   }).join('');
   box.innerHTML = auto + options +
-    '<p class="muted border-picker-note">👑 Bordas Premium: a do carro de corrida frenético 🏎️ (Pacote Carros: wink + fundo + borda), a Halloween 🎃 (Pasta Halloween: borda + fundo + barra do nome + caveira) e a Natal 🎄 (Pacote Natal: borda + fundo + barra do nome, uso de 24 a 28 de dezembro) — ou avulsas na Loja. Dono, Ana e VIPs já têm liberadas sempre!</p>' +
+    '<p class="muted border-picker-note">👑 Bordas Premium: a do carro de corrida frenético 🏎️ (Pacote Carros: wink + fundo + borda), a Halloween 🎃 (Pasta Halloween: borda + fundo + barra do nome + caveira), a Natal 🎄 (Pacote Natal: borda + fundo + barra do nome, uso de 24 a 28 de dezembro) e a Ano Novo 🎆 (Pacote Ano Novo: borda + fundo + barra do nome, uso de 31 de dezembro a 2 de janeiro) — ou avulsas na Loja. Dono, Ana e VIPs já têm liberadas sempre!</p>' +
     premiumOptions +
     '<p class="muted border-picker-note">👑✨ Bordas de influencer: linha única só pros VIPs, coroa em relevo bem brilhosa. Nível por nível divulgando — 10, 25, 50, 100, 250 e 500 convidados pelo seu link. Sem mole: tem que suar! 📣</p>' +
     infOptions +
@@ -4046,11 +4080,12 @@ function renderBackgroundPicker() {
   const current = backgroundById(state.me.background) ? state.me.background : 'azul-classico';
   box.innerHTML = BACKGROUNDS.map((bg) => {
     const locked = !canUseBackground(bg);
-    const ownedNatal = bg.id === 'natal' && Array.isArray(state.me.ownedBackgrounds)
+    const season = seasonalInfo(bg);
+    const ownedSeasonal = !!season && Array.isArray(state.me.ownedBackgrounds)
       && state.me.ownedBackgrounds.includes(bg.id);
     const sub = locked
-      ? (ownedNatal ? '🎄 Seu · libera 24–28 dez'
-        : bg.id === 'natal' ? `🔒 Premium · ${bg.price} · 24–28 dez` : `🔒 Premium · ${bg.price}`)
+      ? (ownedSeasonal ? `${season.icon} Seu · libera ${season.short}`
+        : season ? `🔒 Premium · ${bg.price} · ${season.short}` : `🔒 Premium · ${bg.price}`)
       : (bg.premium ? 'Premium liberado' : 'Grátis');
     return `
     <button type="button" class="background-option${current === bg.id ? ' selected' : ''}${locked ? ' locked' : ''}"
@@ -4066,12 +4101,13 @@ async function applyBackgroundChoice(bg) {
   if (!bg || !state.me) return;
   if (!canUseBackground(bg)) {
     // Premium sem liberação: aviso honesto, nada é cobrado nem aplicado.
-    const ownedNatal = bg.id === 'natal' && Array.isArray(state.me.ownedBackgrounds)
+    const season = seasonalInfo(bg);
+    const ownedSeasonal = !!season && Array.isArray(state.me.ownedBackgrounds)
       && state.me.ownedBackgrounds.includes(bg.id);
-    toast(ownedNatal
-      ? '🎄 O fundo Natal já é seu! É de época: libera de 24 a 28 de dezembro. wilton, Ana e VIPs usam sempre!'
-      : bg.id === 'natal'
-      ? `🔒 Fundo ${bg.label} é Premium (${bg.price}), vem no 🎄 Pacote Natal da 🛒 Loja e o uso é sazonal, de 24 a 28 de dezembro. Coloque no carrinho da Loja e pague no Pix!`
+    toast(ownedSeasonal
+      ? `${season.icon} O fundo ${bg.label} já é seu! É de época: libera de ${season.long}. wilton, Ana e VIPs usam sempre!`
+      : season
+      ? `🔒 Fundo ${bg.label} é Premium (${bg.price}), vem no ${season.pack} da 🛒 Loja e o uso é sazonal, de ${season.long}. Coloque no carrinho da Loja e pague no Pix!`
       : `🔒 Fundo ${bg.label} é Premium (${bg.price}) e fica na 🛒 Loja. Coloque no carrinho da Loja e pague no Pix!`);
     return;
   }
@@ -5632,6 +5668,7 @@ const PAID_BORDERS = [
   { id: 'carro-premium', label: '🏎️ Carro Premium Neon', icon: '🏎️', price: 'R$ 4,99' },
   { id: 'halloween', label: '🎃 Halloween', icon: '🎃', price: 'R$ 4,99' },
   { id: 'natal', label: '🎄 Natal', icon: '🎄', price: 'R$ 4,99', seasonal: 'natal' },
+  { id: 'ano-novo', label: '🎆 Ano Novo', icon: '🎆', price: 'R$ 4,99', seasonal: 'ano-novo' },
 ]; // bordas pagas de verdade: pacote/pasta ou avulsas na Loja
 const PAID_PHOTO_EFFECTS = []; // premium de verdade vive em PHOTO_EFFECTS (premium: true)
 function shopBadge(owned, price, unlocked = false) {
@@ -6020,7 +6057,7 @@ function shopPreviewHtml(key) {
     const liberado = canUseBackground(bg);
     const emUso = (backgroundById(me.background) ? me.background : 'azul-classico') === bg.id;
     return shopPreviewHead(`${bg.icon} ${bg.label}`,
-      `${bg.signo ? 'Signo do zodíaco · ' : ''}Plano de fundo Premium do app inteiro${bg.id === 'natal' ? ' · varejo ou 🎄 Pacote Natal · uso 24–28 dez' : ''}`,
+      `${bg.signo ? 'Signo do zodíaco · ' : ''}Plano de fundo Premium do app inteiro${seasonalInfo(bg) ? ` · varejo ou ${seasonalInfo(bg).pack} · uso ${seasonalInfo(bg).short}` : ''}`,
       shopBadge(owned, bg.price))
       + `<div class="bg-swatch shop-preview-bg bg-${bg.id}" aria-hidden="true">
           <span class="shop-preview-phone">
@@ -6040,12 +6077,16 @@ function shopPreviewHtml(key) {
           ? 'O pôster Natal aprovado, igualzinho: ChamaAí, Feliz Natal, presentes, ' +
             'bolas douradas e guirlanda — uso sazonal de 24 a 28 de dezembro, ' +
             'wilton/Ana/VIPs sempre. 🎄👑 '
+          : bg.id === 'ano-novo'
+          ? 'O pôster Ano Novo aprovado, igualzinho: Feliz Ano Novo 2027 dourado, ' +
+            'fogos, taças, balões e o ChamaAí — uso sazonal de 31 de dezembro ' +
+            'a 2 de janeiro, wilton/Ana/VIPs sempre. 🎆👑 '
           : ''}É assim que o app fica com este fundo: atrás do perfil, dos contatos, ` +
         `da conversa e da Loja — o fundo é o que você escolheu, nunca branco. 🎨</p>`
       + (liberado
         ? `<button type="button" class="btn${emUso ? '' : ' primary'} shop-buy" data-shop-background="${bg.id}" ${emUso ? 'disabled' : ''}>${emUso ? '✅ Fundo em uso' : '🎨 Aplicar fundo'}</button>`
         : owned
-        ? shopOwnedButton('✅ Comprado · libera 24–28 dez 🎄')
+        ? shopOwnedButton(`✅ Comprado · libera ${seasonalInfo(bg) ? seasonalInfo(bg).short : '24–28 dez'} ${seasonalInfo(bg) ? seasonalInfo(bg).icon : '🎄'}`)
         : shopBuyButton(`fundo:${bg.id}`, `fundo ${bg.label}`, bg.price));
   }
 
@@ -6116,8 +6157,8 @@ function shopPreviewHtml(key) {
       ? `<span class="nick">${esc(nick)}</span>`
       : `<span class="nick name-bar name-bar-${bar.id} lvl-${myLevel}">${esc(nick)}</span>`;
     return shopPreviewHead(`${bar.icon} ${bar.label}`,
-      `Barra com efeito atrás do apelido${bar.id === 'natal'
-        ? ' · varejo na Loja ou dentro do 🎄 Pacote Natal · uso 24–28 dez'
+      `Barra com efeito atrás do apelido${seasonalInfo(bar)
+        ? ` · varejo na Loja ou dentro do ${seasonalInfo(bar).pack} · uso ${seasonalInfo(bar).short}`
         : bar.shopOnly
         ? ' · varejo na Loja ou dentro da 🎃 Pasta Halloween'
         : bar.premium
@@ -6128,6 +6169,8 @@ function shopPreviewHtml(key) {
         ? `<div class="shop-preview-stage">${artImg('barra-halloween.webp', 'Barra Halloween aprovada', 'shop-preview-stage-art')}</div>`
         : bar.id === 'natal'
         ? `<div class="shop-preview-stage">${artImg('barra-natal.webp', 'Barra Natal aprovada', 'shop-preview-stage-art')}</div>`
+        : bar.id === 'ano-novo'
+        ? `<div class="shop-preview-stage">${artImg('barra-ano-novo.webp', 'Barra Ano Novo aprovada', 'shop-preview-stage-art')}</div>`
         : '')
       + `<div class="shop-preview-stage shop-preview-bar-stage">${barHtml}</div>
         <div class="shop-preview-contexts">
@@ -6140,11 +6183,15 @@ function shopPreviewHtml(key) {
           ? 'A arte Natal aprovada, igualzinha: gorro, Natal ChamaAí dourado e ' +
             'vermelho, guirlanda e luzinhas — uso sazonal de 24 a 28 de dezembro, ' +
             'wilton/Ana/VIPs sempre. 🎄👑 '
+          : bar.id === 'ano-novo'
+          ? 'A arte Ano Novo aprovada, igualzinha: Ano Novo ChamaAí dourado, ' +
+            'taça, fogos e relógio da meia-noite — uso sazonal de 31 de dezembro ' +
+            'a 2 de janeiro, wilton/Ana/VIPs sempre. 🎆👑 '
           : ''}Aparece atrás do seu nome no cartão, nos contatos, na conversa e no grupo, brilhando. 🏷️</p>`
       + (liberado
         ? `<button type="button" class="btn${emUso ? '' : ' primary'} shop-buy" data-shop-name-bar="${bar.id}" ${emUso ? 'disabled' : ''}>${emUso ? '✅ Barra em uso' : '🏷️ Usar barra'}</button>`
         : owned
-        ? shopOwnedButton('✅ Comprado · libera 24–28 dez 🎄')
+        ? shopOwnedButton(`✅ Comprado · libera ${seasonalInfo(bar) ? seasonalInfo(bar).short : '24–28 dez'} ${seasonalInfo(bar) ? seasonalInfo(bar).icon : '🎄'}`)
         : shopBuyButton(`barra-nome:${bar.id}`, `barra ${bar.label}`, bar.price));
   }
 
@@ -6263,9 +6310,11 @@ function shopPreviewHtml(key) {
     fake = { ...me, stateBorder: null, influencerBorder: 0, premiumBorder: b.id };
     const halloween = b.id === 'halloween';
     const natal = b.id === 'natal';
+    const anoNovo = b.id === 'ano-novo';
+    const season = seasonalInfo(b);
     return shopPreviewHead(b.label,
-      natal
-        ? 'Borda Premium 🎄👑 · vem no Pacote Natal (borda + fundo + barra do nome) ou avulsa · uso 24–28 dez'
+      season
+        ? `Borda Premium ${season.icon}👑 · vem no ${season.pack} (borda + fundo + barra do nome) ou avulsa · uso ${season.short}`
         : halloween
         ? 'Borda Premium 🎃👑 · vem na Pasta Halloween (borda + fundo + barra do nome + caveira) ou avulsa'
         : 'Borda Premium 🏎️👑 · vem no Pacote Carros Premium (wink + fundo + borda) ou avulsa',
@@ -6274,14 +6323,16 @@ function shopPreviewHtml(key) {
           <div class="shop-preview-stage-label">${esc(me.nickname || '')} · ${b.icon}👑 edição premium</div></div>
         <p class="muted">${natal
           ? 'A imagem aprovada, igualzinha: guirlanda, bolas vermelhas e douradas, presentes e Borda Natal ChamaAí em volta da sua foto, uso sazonal de 24 a 28 de dezembro, wilton/Ana/VIPs sempre — '
+          : anoNovo
+          ? 'A imagem aprovada, igualzinha: fogos, balões dourados e azuis, taças, relógio da meia-noite e Feliz Ano Novo 2027 ChamaAí em volta da sua foto, uso sazonal de 31 de dezembro a 2 de janeiro, wilton/Ana/VIPs sempre — '
           : halloween
           ? 'A imagem aprovada, igualzinha: ChamaAí em chamas, HALLOWEEN pingando, lua, teias, caveiras e abóboras acesas em volta da sua foto — '
           : 'Igual à amostra: anel de carbono preto com fogo laranja, xadrez de corrida, velocímetro, chamas, fumaça e o carrão soltando poeira embaixo com o ChamaAí — '}`
-      + `é assim que todo mundo te vê, em todo lugar onde seu apelido aparece. ${natal ? '🎄' : halloween ? '🎃' : '🏎️💨'}</p>`
+      + `é assim que todo mundo te vê, em todo lugar onde seu apelido aparece. ${season ? season.icon : halloween ? '🎃' : '🏎️💨'}</p>`
       + (liberado
         ? `<button type="button" class="btn${emUso ? '' : ' primary'} shop-buy" data-shop-premium-border="${b.id}" ${emUso ? 'disabled' : ''}>${emUso ? '✅ Borda em uso' : `${b.icon} Usar esta borda`}</button>`
         : owned
-        ? shopOwnedButton('✅ Comprado · libera 24–28 dez 🎄')
+        ? shopOwnedButton(`✅ Comprado · libera ${season ? season.short : '24–28 dez'} ${season ? season.icon : '🎄'}`)
         : shopBuyButton(`borda:${b.id}`, `borda ${b.label}`, b.price));
   }
 
@@ -6540,12 +6591,12 @@ function renderShop() {
     return `<article class="shop-card" data-shop-preview="fundo:${bg.id}" tabindex="0" role="button" aria-label="Ver prévia do fundo ${esc(bg.label)}">
       <span class="bg-swatch shop-swatch bg-${bg.id}" aria-hidden="true"></span>
       <div class="shop-name">${bg.icon} ${esc(bg.label)}</div>
-      <span class="shop-sub">${bg.signo ? 'Signo do zodíaco · ' : ''}Plano de fundo${bg.id === 'natal' ? ' · 🎄 Pacote Natal · 24–28 dez' : ''}</span>
+      <span class="shop-sub">${bg.signo ? 'Signo do zodíaco · ' : ''}Plano de fundo${seasonalInfo(bg) ? ` · ${seasonalInfo(bg).pack} · ${seasonalInfo(bg).short}` : ''}</span>
       ${shopBadge(owned, bg.price)}
       ${liberado
         ? `<button type="button" class="btn${emUso ? '' : ' primary'} shop-buy" data-shop-background="${bg.id}" ${emUso ? 'disabled' : ''}>${emUso ? '✅ Fundo em uso' : '🎨 Aplicar fundo'}</button>`
         : owned
-        ? shopOwnedButton('✅ Comprado · libera 24–28 dez 🎄')
+        ? shopOwnedButton(`✅ Comprado · libera ${seasonalInfo(bg) ? seasonalInfo(bg).short : '24–28 dez'} ${seasonalInfo(bg) ? seasonalInfo(bg).icon : '🎄'}`)
         : shopBuyButton(`fundo:${bg.id}`, `fundo ${bg.label}`, bg.price)}
     </article>`;
   }).join('');
@@ -6623,12 +6674,12 @@ function renderShop() {
       return `<article class="shop-card" data-shop-preview="barra-nome:${bar.id}" tabindex="0" role="button" aria-label="Ver prévia da barra ${esc(bar.label)}">
         <span class="name-bar-preview shop-name-bar-preview"><span class="nick name-bar name-bar-${bar.id} lvl-${levelOf(me)}">${esc(nick)}</span></span>
         <div class="shop-name">${bar.icon} ${esc(bar.label)}</div>
-        <span class="shop-sub">Barra atrás do nome${bar.id === 'natal' ? ' · ou no 🎄 Pacote Natal · 24–28 dez' : bar.shopOnly ? ' · ou na 🎃 Pasta Halloween' : bar.premium ? ` · ou ${bar.invites} convidados 🎁` : ' · padrão grátis'}</span>
+        <span class="shop-sub">Barra atrás do nome${seasonalInfo(bar) ? ` · ou no ${seasonalInfo(bar).pack} · ${seasonalInfo(bar).short}` : bar.shopOnly ? ' · ou na 🎃 Pasta Halloween' : bar.premium ? ` · ou ${bar.invites} convidados 🎁` : ' · padrão grátis'}</span>
         ${bar.premium ? shopBadge(owned, bar.price, liberado) : '<span class="shop-badge liberado">✅ Grátis</span>'}
         ${liberado
           ? `<button type="button" class="btn${emUso ? '' : ' primary'} shop-buy" data-shop-name-bar="${bar.id}" ${emUso ? 'disabled' : ''}>${emUso ? '✅ Barra em uso' : '🏷️ Usar barra'}</button>`
           : owned
-          ? shopOwnedButton('✅ Comprado · libera 24–28 dez 🎄')
+          ? shopOwnedButton(`✅ Comprado · libera ${seasonalInfo(bar) ? seasonalInfo(bar).short : '24–28 dez'} ${seasonalInfo(bar) ? seasonalInfo(bar).icon : '🎄'}`)
           : shopBuyButton(`barra-nome:${bar.id}`, `barra ${bar.label}`, bar.price)}
       </article>`;
     }).join('');
@@ -6731,12 +6782,12 @@ function renderShop() {
     return `<article class="shop-card" data-shop-preview="borda:${b.id}" tabindex="0" role="button" aria-label="Ver prévia da borda ${esc(b.label)}">
       <span class="avatar border-preview shop-border-preview ${levelClass(fake)}">${avatarHtml(fake)}</span>
       <div class="shop-name">${esc(b.label)}</div>
-      <span class="shop-sub">Borda Premium ${b.icon}👑 · ${b.id === 'natal' ? 'Pacote Natal · 24–28 dez' : b.id === 'halloween' ? 'Pasta Halloween' : 'pacote Carros'} ou avulsa</span>
+      <span class="shop-sub">Borda Premium ${b.icon}👑 · ${seasonalInfo(b) ? `${seasonalInfo(b).pack} · ${seasonalInfo(b).short}` : b.id === 'halloween' ? 'Pasta Halloween' : 'pacote Carros'} ou avulsa</span>
       ${shopBadge(owned, b.price, liberado && !owned)}
       ${liberado
         ? `<button type="button" class="btn${emUso ? '' : ' primary'} shop-buy" data-shop-premium-border="${b.id}" ${emUso ? 'disabled' : ''}>${emUso ? '✅ Borda em uso' : `${b.icon} Usar esta borda`}</button>`
         : owned
-        ? shopOwnedButton('✅ Comprado · libera 24–28 dez 🎄')
+        ? shopOwnedButton(`✅ Comprado · libera ${seasonalInfo(b) ? seasonalInfo(b).short : '24–28 dez'} ${seasonalInfo(b) ? seasonalInfo(b).icon : '🎄'}`)
         : shopBuyButton(`borda:${b.id}`, `borda ${b.label}`, b.price)}
     </article>`;
   }).join('');
@@ -11242,7 +11293,7 @@ function coverOptionsHtml() {
     const missing = Math.max(0, price - myFlameBalance());
     const sub = selected ? '✅ Capa em uso'
       : !locked ? (bg.minLevel ? `${coverRequirementText(bg)} · liberado` : '✅ Sua · liberado')
-      : bg.seasonal && myOwnedCovers().includes(bg.id) ? '🎄 Sua · libera 24–28 dez'
+      : seasonalInfo(bg) && myOwnedCovers().includes(bg.id) ? `${seasonalInfo(bg).icon} Sua · libera ${seasonalInfo(bg).short}`
       : bg.minLevel ? `🔒 ${coverRequirementText(bg)}`
       : missing > 0 ? `🔒 Faltam ${missing} 🔥 · troca: ${price}`
       : `🔁 Trocar por ${price} 🔥`;
@@ -11312,8 +11363,8 @@ async function saveCover(body, successMsg) {
 }
 async function chooseCoverBackground(bg) {
   if (!bg || !state.me) return;
-  if (bg.seasonal && myOwnedCovers().includes(bg.id) && !canUseCoverBackground(bg)) {
-    toast('🎄 A capa Natal já é sua! É de época: libera de 24 a 28 de dezembro. wilton, Ana e VIPs usam sempre!');
+  if (seasonalInfo(bg) && myOwnedCovers().includes(bg.id) && !canUseCoverBackground(bg)) {
+    toast(`${seasonalInfo(bg).icon} A capa ${bg.label} já é sua! É de época: libera de ${seasonalInfo(bg).long}. wilton, Ana e VIPs usam sempre!`);
     return;
   }
   if (!canUseCoverBackground(bg)) {
@@ -11336,8 +11387,8 @@ async function chooseCoverBackground(bg) {
       if (Array.isArray(data.ownedCovers)) state.me.ownedCovers = data.ownedCovers;
       renderCoverPicker();
       toast(`🔁 Troca feita! Capa ${bg.label} é sua. Saldo trocável: ${myFlameBalance()} 🔥`);
-      if (bg.seasonal && !canUseCoverBackground(bg)) {
-        toast('🎄 Capa Natal guardada: ela libera de 24 a 28 de dezembro!');
+      if (seasonalInfo(bg) && !canUseCoverBackground(bg)) {
+        toast(`${seasonalInfo(bg).icon} Capa ${bg.label} guardada: ela libera de ${seasonalInfo(bg).long}!`);
         return;
       }
     } catch (ex) {
