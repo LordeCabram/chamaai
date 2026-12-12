@@ -1510,10 +1510,16 @@ function carStickerSvg(s, cls = '') {
     `<path d="M28 138 C34 112 62 104 96 100 L128 66 C140 54 158 48 182 50 L226 54 C252 58 268 76 282 96 C300 102 310 112 308 126 C306 138 296 142 282 142 L262 142 A30 30 0 0 0 202 142 L128 142 A30 30 0 0 0 68 142 L42 142 C32 142 26 140 28 138 Z" fill="${body}"/>` +
     `<path d="M132 96 L158 64 C166 58 178 57 192 58 L196 96 Z M206 58 L224 61 C240 65 252 78 262 96 L206 96 Z" fill="#b3e5fc" opacity=".92"/>` +
     `<path d="M36 118 C110 104 220 102 302 116" fill="none" stroke="#ffffff" stroke-width="7" stroke-linecap="round" opacity=".55"/>` +
+    `<path class="car-exhaust-flame" d="M30 132 C8 126 -6 134 4 142 C-4 148 10 156 32 148 Z" fill="#ff9100"/>` +
+    `<path class="car-exhaust-flame f2" d="M32 136 C16 132 8 138 14 143 C8 147 18 152 34 146 Z" fill="#ffd54f"/>` +
+    `<path d="M40 104 L18 82 L52 80 L66 100 Z" fill="${body}"/><rect x="10" y="74" width="52" height="9" rx="4" fill="#263238"/>` +
+    `<path d="M96 102 L150 58 L172 58 L132 102 Z" fill="#ffffff" opacity=".38"/>` +
+    `<path class="car-shine" d="M58 122 C130 106 230 104 296 118 L292 128 C220 116 130 118 62 132 Z" fill="#ffffff" opacity=".5"/>` +
+    `<path d="M300 112 L320 104 L320 132 L302 126 Z" fill="#fff9c4" opacity=".45"/>` +
     `<rect x="288" y="112" width="18" height="10" rx="5" fill="#fff9c4"/>` +
     `<rect x="28" y="112" width="14" height="10" rx="5" fill="#ff1744"/>` +
-    `<g class="car-wheel w1"><circle cx="98" cy="142" r="27" fill="#212121"/><circle cx="98" cy="142" r="13" fill="#cfd8dc"/><path d="M98 129 V155 M85 142 H111" stroke="#37474f" stroke-width="5"/></g>` +
-    `<g class="car-wheel w2"><circle cx="232" cy="142" r="27" fill="#212121"/><circle cx="232" cy="142" r="13" fill="#cfd8dc"/><path d="M232 129 V155 M219 142 H245" stroke="#37474f" stroke-width="5"/></g>` +
+    `<g class="car-wheel w1"><circle cx="98" cy="142" r="27" fill="#212121"/><circle cx="98" cy="142" r="13" fill="#cfd8dc"/><path d="M98 129 V155 M85 142 H111" stroke="#37474f" stroke-width="5"/><path d="M89 133 L107 151 M107 133 L89 151" stroke="#78909c" stroke-width="4"/></g>` +
+    `<g class="car-wheel w2"><circle cx="232" cy="142" r="27" fill="#212121"/><circle cx="232" cy="142" r="13" fill="#cfd8dc"/><path d="M232 129 V155 M219 142 H245" stroke="#37474f" stroke-width="5"/><path d="M223 133 L241 151 M241 133 L223 151" stroke="#78909c" stroke-width="4"/></g>` +
     `</svg><span class="car-phrase">${esc(s.phrase || s.label)}</span></span>`;
 }
 // Israel 🇮🇱 feminina e masculina (wilton, 2026-12-12): personagens
@@ -1870,6 +1876,37 @@ const sounds = {
     noiseBurst(.7, 1.2, 600, 2600, .19);
     toneSlide(300, 950, 0, .9, 'sine', .05); // assobio do vento
     toneSlide(950, 380, .9, .9, 'sine', .045);
+  },
+  // 🏎️ Carro de corrida (wilton, 2026-12-12): mesmo capricho dos
+  // heróis — motor roncando e trocando de marcha, turbo assobiando,
+  // vento varrendo, pneu cantando na largada e o carro passando com
+  // efeito Doppler (o som cai quando ele some na pista).
+  carRace: () => {
+    // largada: pneu cantando + ronco subindo
+    noiseBurst(0, .45, 2600, 4200, .12);
+    toneSlide(70, 240, 0, .55, 'sawtooth', .14);
+    toneSlide(140, 480, 0, .55, 'square', .05);
+    tone(46, 0, .7, 'sine', .2);
+    // marchas: sobe, cai um pouco, sobe mais forte
+    toneSlide(210, 520, .5, .55, 'sawtooth', .13);
+    toneSlide(420, 1040, .5, .55, 'square', .045);
+    toneSlide(300, 760, 1.05, .7, 'sawtooth', .14);
+    toneSlide(600, 1520, 1.05, .7, 'square', .04);
+    // turbo assobiando por cima do motor
+    toneSlide(1800, 3400, .65, 1.0, 'sine', .045);
+    toneSlide(3400, 2100, 1.7, .6, 'sine', .035);
+    // vento varrendo a tela enquanto ele atravessa
+    noiseBurst(.25, 1.5, 500, 2400, .16);
+    noiseBurst(.9, 1.3, 700, 3000, .13);
+    noiseBurst(1.7, 1.1, 2400, 500, .11);
+    // escapamento estourando
+    [1.02, 1.72, 2.28].forEach((start) => {
+      noiseBurst(start, .09, 900, 250, .14);
+      tone(82, start, .16, 'sine', .16);
+    });
+    // passando e sumindo: pitch despenca (Doppler)
+    toneSlide(680, 150, 1.85, 1.05, 'sawtooth', .1);
+    toneSlide(1360, 300, 1.85, 1.05, 'square', .03);
   },
 };
 
@@ -12554,21 +12591,48 @@ function showCarEffect(stickerId) {
   if (!overlay) return false;
   const reduced = reducedMotion();
   heroFxActive = true;
-  let dust = '';
-  if (!reduced) for (let i = 0; i < 22; i++) {
-    dust += `<span class="car-fx-dust" aria-hidden="true" style="left:${(i * 41) % 96}%;` +
-      `bottom:${8 + ((i * 17) % 22)}%;width:${16 + ((i * 13) % 42)}px;height:${16 + ((i * 13) % 42)}px;` +
-      `animation-delay:${((i * 11) % 10) / 9}s"></span>`;
+  // Cena elaborada no padrão dos heróis (wilton, 2026-12-12): fundo
+  // tingido pelo neon do carro, vento varrendo, faíscas brilhando,
+  // poeira levantando atrás, pista com faixa correndo e a frase
+  // gritada igual ao OU, OU, OU! do megafone.
+  let fxHtml = '';
+  if (!reduced) {
+    for (let i = 0; i < 16; i++) { // rajadas de vento / linhas de velocidade
+      fxHtml += `<span class="car-fx-wind" aria-hidden="true" style="top:${4 + ((i * 13) % 78)}%;` +
+        `width:${110 + ((i * 47) % 220)}px;animation-delay:${((i * 7) % 12) / 10}s"></span>`;
+    }
+    for (let i = 0; i < 30; i++) { // faíscas do neon voando
+      const size = 5 + ((i * 11) % 12);
+      fxHtml += `<span class="car-fx-spark" aria-hidden="true" style="left:${(i * 37 + 5) % 98}%;` +
+        `top:${12 + ((i * 29) % 72)}%;width:${size}px;height:${size}px;` +
+        `animation-delay:${((i * 13) % 14) / 10}s;--drift:${((i * 53) % 201) - 140}px"></span>`;
+    }
+    for (let i = 0; i < 38; i++) { // poeira levantando atrás do carro
+      const size = 18 + ((i * 17) % 64);
+      fxHtml += `<span class="car-fx-dust" aria-hidden="true" style="left:${(i * 41) % 96}%;` +
+        `bottom:${6 + ((i * 17) % 30)}%;width:${size}px;height:${size}px;` +
+        `animation-delay:${((i * 11) % 12) / 10}s"></span>`;
+    }
   }
-  overlay.innerHTML = `<div class="hero-stage car-fx-stage${reduced ? ' hero-reduced' : ''}">` +
-    `<div class="car-fx-road" aria-hidden="true"></div>${dust}` +
-    `<div class="car-fx-car">${carStickerSvg(sticker, 'car-fx-art')}</div></div>`;
+  overlay.innerHTML = `<div class="hero-stage car-fx-stage${reduced ? ' hero-reduced' : ''}" ` +
+    `style="--car-body:${sticker.carBody || '#e53935'};--car-neon:${sticker.carNeon || '#00e5ff'}">` +
+    `<div class="car-fx-bg" aria-hidden="true"></div>` +
+    `<div class="car-fx-sun" aria-hidden="true"></div>${fxHtml}` +
+    `<div class="car-fx-road" aria-hidden="true"><span class="car-fx-road-dashes"></span></div>` +
+    `<div class="car-fx-car">${carStickerSvg(sticker, 'car-fx-art')}</div>` +
+    `<div class="car-fx-shout">${esc(sticker.phrase || sticker.label)}</div></div>`;
   overlay.classList.remove('hidden');
   overlay.classList.remove('play');
   void overlay.offsetWidth;
   overlay.classList.add('play');
-  try { tone(90, 0, .5, 'sawtooth', .05); tone(140, .18, .55, 'sawtooth', .06); tone(210, .42, .6, 'sawtooth', .05); } catch { /* sem som */ }
-  vibratePattern([60, 60, 90]);
+  if (!reduced) { // largada treme a tela, igual à pedra do herói
+    document.body.classList.remove('wink-shake');
+    void document.body.offsetWidth;
+    document.body.classList.add('wink-shake');
+    setTimeout(() => document.body.classList.remove('wink-shake'), 650);
+  }
+  (sounds.carRace || sounds.wink)();
+  vibratePattern([90, 45, 130, 45, 220, 60, 140, 60, 90]);
   clearTimeout(showHeroEffect._t);
   showHeroEffect._t = setTimeout(() => {
     overlay.classList.add('hidden');
@@ -12580,7 +12644,7 @@ function showCarEffect(stickerId) {
     if (pending && pending.kind === 'wink') showWink(pending.id);
     else if (pending && pending.kind === 'hero') showHeroEffect(pending.id);
     else if (pending && pending.kind === 'car') showCarEffect(pending.id);
-  }, reduced ? 1400 : 2600);
+  }, reduced ? 1400 : 3000);
   return true;
 }
 function showWink(id) {

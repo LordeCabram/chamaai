@@ -4583,3 +4583,116 @@ body.conversation-open #tab-conversation #dm-form { flex: none; }
   #wink-fullscreen.play .wink-invite-particle { animation-duration: .01s; }
 }
 
+/* Carro de corrida elaborado 🏎️💨 (wilton, 2026-12-12): mesmo
+   capricho do poder dos heróis — fundo tingido pelo neon do carro,
+   sol brilhando, vento varrendo, faíscas, poeira levantando, pista
+   com faixa correndo, carro tremendo de motor e frase gritada. */
+.car-exhaust-flame { transform-box: fill-box; transform-origin: right center; animation: car-flame-flicker .28s ease-in-out infinite alternate; }
+.car-exhaust-flame.f2 { animation-duration: .2s; }
+@keyframes car-flame-flicker { from { transform: scaleX(.75) scaleY(.9); opacity: .8; } to { transform: scaleX(1.25) scaleY(1.12); opacity: 1; } }
+.car-shine { animation: car-shine-sweep 1.6s ease-in-out infinite; }
+@keyframes car-shine-sweep { 0%,100% { opacity: .22; } 50% { opacity: .68; } }
+#hero-fullscreen.play .car-fx-stage { animation: hero-stage-life 3s ease forwards; }
+.car-fx-bg {
+  position: absolute; inset: -6%; opacity: 0;
+  background:
+    radial-gradient(ellipse 115% 60% at 50% 112%, var(--car-neon), transparent 68%),
+    radial-gradient(circle at 82% 14%, rgba(255,241,180,.75), transparent 34%),
+    linear-gradient(180deg, rgba(8,12,34,.55), rgba(10,10,28,.18) 46%, rgba(0,0,0,.5));
+  box-shadow: inset 0 -16vh 18vh var(--car-neon), inset 0 0 16vw rgba(0,0,0,.45);
+}
+#hero-fullscreen.play .car-fx-bg { animation: car-bg-life 3s ease forwards; }
+@keyframes car-bg-life {
+  0% { opacity: 0; } 14% { opacity: .92; } 34% { opacity: .72; }
+  52% { opacity: 1; } 72% { opacity: .78; } 100% { opacity: 0; }
+}
+.car-fx-sun {
+  position: absolute; z-index: 1; top: 6%; right: 8%;
+  width: min(26vw, 130px); height: min(26vw, 130px); border-radius: 50%;
+  background: radial-gradient(circle, #fffde7 0 26%, #ffe082 52%, rgba(255,183,77,0) 72%);
+  filter: drop-shadow(0 0 34px rgba(255,213,79,.95)); opacity: 0;
+}
+#hero-fullscreen.play .car-fx-sun { animation: car-sun-glow 3s ease forwards; }
+@keyframes car-sun-glow {
+  0% { transform: scale(.55); opacity: 0; } 22% { transform: scale(1.14); opacity: 1; }
+  70% { transform: scale(1); opacity: .95; } 100% { transform: scale(.82); opacity: 0; }
+}
+.car-fx-wind {
+  position: absolute; z-index: 2; left: -36%; height: 5px; border-radius: 99px;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.95), var(--car-neon), transparent);
+  filter: drop-shadow(0 0 8px var(--car-neon)); opacity: 0; pointer-events: none;
+}
+#hero-fullscreen.play .car-fx-wind { animation: car-wind-sweep 1.15s ease-in forwards; }
+@keyframes car-wind-sweep {
+  0% { transform: translateX(0) scaleX(.6); opacity: 0; }
+  16% { opacity: .95; }
+  100% { transform: translateX(185vw) scaleX(1.25); opacity: 0; }
+}
+.car-fx-spark {
+  position: absolute; z-index: 2; border-radius: 50%; opacity: 0; pointer-events: none;
+  background: radial-gradient(circle, #ffffff 0 22%, var(--car-neon) 55%, transparent 78%);
+  filter: drop-shadow(0 0 10px var(--car-neon));
+}
+#hero-fullscreen.play .car-fx-spark { animation: car-spark-fly 1.7s ease-out forwards; }
+@keyframes car-spark-fly {
+  0% { transform: translate(0, 30px) scale(.5); opacity: 0; }
+  18% { opacity: 1; }
+  100% { transform: translate(var(--drift), -150px) scale(1.35); opacity: 0; }
+}
+.car-fx-road {
+  z-index: 1; bottom: 13%; height: 15%; overflow: hidden;
+  background: linear-gradient(180deg, rgba(55,71,79,.55), rgba(18,24,30,.96));
+  border-top: 5px solid var(--car-neon);
+  box-shadow: 0 -8px 34px var(--car-neon), inset 0 14px 28px rgba(255,255,255,.14);
+}
+.car-fx-road-dashes {
+  position: absolute; left: -30%; right: -30%; top: 46%; height: 9px;
+  background: repeating-linear-gradient(90deg, #fff9c4 0 74px, transparent 74px 132px);
+  filter: drop-shadow(0 0 8px rgba(255,249,196,.85));
+}
+#hero-fullscreen.play .car-fx-road-dashes { animation: car-road-run .42s linear infinite; }
+@keyframes car-road-run { to { transform: translateX(-132px); } }
+.car-fx-car { z-index: 3; width: min(94vw, 580px); }
+.car-fx-car .car-sticker svg {
+  filter: drop-shadow(0 0 30px var(--car-neon)) drop-shadow(0 18px 26px rgba(0,0,0,.55));
+}
+.car-fx-car .car-phrase { display: none; }
+#hero-fullscreen.play .car-fx-car { animation: car-drive-by 3s cubic-bezier(.22,.75,.3,1) forwards; }
+@keyframes car-drive-by {
+  0% { transform: translateX(-78vw) translateY(8px) scale(.8) rotate(-1deg); opacity: 0; }
+  14% { opacity: 1; }
+  34% { transform: translateX(-7vw) translateY(-5px) scale(1.05) rotate(.6deg); }
+  48% { transform: translateX(0) translateY(3px) scale(1.1) rotate(-.6deg); }
+  62% { transform: translateX(7vw) translateY(-4px) scale(1.06) rotate(.5deg); opacity: 1; }
+  82% { transform: translateX(34vw) translateY(2px) scale(.98); opacity: 1; }
+  100% { transform: translateX(86vw) translateY(-8px) scale(.88) rotate(1deg); opacity: 0; }
+}
+#hero-fullscreen.play .car-fx-dust { animation: car-fx-dust-rise 2.2s ease-out forwards; }
+@keyframes car-fx-dust-rise {
+  0% { opacity: 0; transform: translate(30px, 26px) scale(.45); }
+  28% { opacity: .95; }
+  100% { opacity: 0; transform: translate(-170px, -130px) scale(2.3); }
+}
+.car-fx-shout {
+  position: absolute; z-index: 4; left: 0; right: 0; bottom: 6%;
+  text-align: center; font-size: clamp(40px, 12vw, 76px); font-weight: 900;
+  font-style: italic; letter-spacing: .5px; color: #ffffff;
+  text-shadow: 0 3px 0 var(--car-body), 0 0 26px var(--car-neon), 0 12px 30px rgba(0,0,0,.55);
+}
+#hero-fullscreen.play .car-fx-shout { animation: car-shout-pop 3s ease forwards; }
+@keyframes car-shout-pop {
+  0%, 18% { transform: scale(.4) rotate(-5deg); opacity: 0; }
+  32% { transform: scale(1.24) rotate(2deg); opacity: 1; }
+  46% { transform: scale(1); }
+  62% { transform: scale(1.14) rotate(-2deg); }
+  78% { transform: scale(1.02); opacity: 1; }
+  100% { transform: scale(.68) translateX(70px); opacity: 0; }
+}
+.car-fx-stage.hero-reduced .car-fx-bg { animation: none; opacity: .45; }
+.car-fx-stage.hero-reduced .car-fx-car { animation: hero-reduced-hero 1.4s ease forwards; }
+@media (prefers-reduced-motion: reduce) {
+  .car-exhaust-flame, .car-shine { animation: none; }
+  #hero-fullscreen.play .car-fx-wind, #hero-fullscreen.play .car-fx-spark,
+  #hero-fullscreen.play .car-fx-road-dashes, #hero-fullscreen.play .car-fx-sun { animation: none; opacity: 0; }
+  #hero-fullscreen.play .car-fx-shout { animation-duration: .01s; }
+}
