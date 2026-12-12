@@ -4908,6 +4908,64 @@ body[data-background="carro-premium"]::after {
   .car-fx-premium-pill { animation: none; opacity: 1; }
   .car-fx-stage.car-fx-premium .car-fx-art { transform: none; }
 }
+/* Carrão da imagem 🏎️👑 (wilton, 2026-12-12): figurinha/wink com
+   o recorte do fundo premium — moldura neon da cor do carro,
+   brilho varrendo o pôster e fumaça do drift. */
+.car-sticker { max-width: 232px; width: 100%; }
+.car-art-frame {
+  position: relative; display: block; width: 100%; aspect-ratio: 864 / 578;
+  border-radius: 18px; overflow: hidden; background: #05001a;
+  border: 2px solid var(--car-neon);
+  box-shadow: 0 10px 26px rgba(0,0,0,.55), 0 0 20px var(--car-neon);
+  animation: car-art-frame-pulse 1.5s ease-in-out infinite;
+}
+@keyframes car-art-frame-pulse {
+  0%,100% { box-shadow: 0 10px 26px rgba(0,0,0,.55), 0 0 14px var(--car-neon); }
+  50% { box-shadow: 0 10px 26px rgba(0,0,0,.55), 0 0 30px var(--car-neon); }
+}
+.car-art-img {
+  width: 100%; height: 100%; object-fit: cover; display: block;
+  filter: hue-rotate(var(--car-hue, 0deg)) saturate(1.18) contrast(1.06);
+  animation: car-art-zoom 2.8s ease-in-out infinite alternate;
+}
+@keyframes car-art-zoom {
+  from { transform: scale(1.03) translateX(.6%); }
+  to { transform: scale(1.1) translateX(-.8%); }
+}
+.car-art-shine {
+  position: absolute; inset: -25% -65%; pointer-events: none;
+  background: linear-gradient(105deg, transparent 42%, rgba(255,255,255,.34) 50%, transparent 58%);
+  animation: car-art-shine 2.6s ease-in-out infinite;
+}
+@keyframes car-art-shine {
+  0%,18% { transform: translateX(-58%); }
+  62%,100% { transform: translateX(58%); }
+}
+.car-art-smoke {
+  position: absolute; right: -6%; bottom: 2%; width: 44%; height: 36%;
+  border-radius: 50%; pointer-events: none; filter: blur(6px); opacity: .45;
+  background: radial-gradient(circle, rgba(255,255,255,.6), rgba(255,255,255,0) 68%);
+  animation: car-art-smoke 1.7s ease-out infinite;
+}
+.car-art-smoke.s2 { right: 16%; bottom: 0; width: 30%; height: 26%; animation-delay: .8s; }
+@keyframes car-art-smoke {
+  0% { opacity: 0; transform: translate(8%, 18%) scale(.65); }
+  35% { opacity: .55; }
+  100% { opacity: 0; transform: translate(38%, -34%) scale(1.35); }
+}
+.car-sticker .car-phrase { margin-top: 7px; font-size: 19px; }
+#dm-sticker-grid .car-sticker, .shop-preview .car-sticker { max-width: 122px; }
+#dm-sticker-grid .car-phrase, .shop-preview .car-phrase { font-size: 12px; }
+.car-sticker.shop-preview-stage-art { width: min(80vw, 350px); height: auto; }
+.paid-replay-img.car-sticker { max-width: min(86vw, 430px); }
+.car-fx-car { width: min(96vw, 640px); }
+.car-fx-car .car-art-frame { border-radius: 26px; border-width: 3px; }
+.car-fx-stage.car-fx-premium .car-fx-art { transform: scale(1.04); }
+.car-fx-stage.car-fx-premium .car-fx-sun,
+.car-fx-stage.car-fx-premium .car-fx-road { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .car-art-frame, .car-art-img, .car-art-shine, .car-art-smoke { animation: none; }
+}
 body[data-background="carro-premium"] #app { position: relative; z-index: 1; }
 
 /* Borda Premium do carro 🏎️👑 refeita igual à amostra aprovada
