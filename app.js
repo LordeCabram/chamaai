@@ -2382,7 +2382,13 @@ async function api(path, opts = {}) {
     if (res.ok) return data;
     lastError = new Error(data.error || 'Algo deu errado. Tente de novo.');
     lastError.status = res.status;
-    if (res.status < 500) break;
+    // 404 numa leitura conhecida pode ser o servidor reiniciando numa
+    // publicação (wilton, 2026-12-12: contatos deram "erro 404" logo
+    // após atualizar e a lista ficou vazia). Repete igual a 5xx; 404
+    // de item específico (perfil/pedido) continua imediato.
+    const transient404 = method === 'GET' && res.status === 404
+      && /^\/api\/(contacts|me|groups|feed|missions|health|version|radar|shop|lives|flames\/me|followers\/me)(\?|$)/.test(path);
+    if (res.status < 500 && !transient404) break;
   }
   throw lastError;
 }
@@ -2620,6 +2626,21 @@ function renderZodiacBox() {
   const btn = $('btn-zodiac-use');
   if (btn) btn.addEventListener('click', useZodiacAvatar);
 }
+// Foto que falhou uma vez (servidor reiniciando numa publicação)
+// tenta de novo sozinha em vez de sumir e ficar só a inicial
+// (wilton, 2026-12-12: foto virou a letra "E"). Só arquivo do
+// servidor; foto base64 quebrada sai de uma vez pro fallback.
+function avatarImgRetry(img) {
+  const src = img.getAttribute('src') || '';
+  const tries = Number(img.dataset.retry || 0);
+  if (!src || src.startsWith('data:') || tries >= 4) { img.remove(); return; }
+  img.dataset.retry = String(tries + 1);
+  const clean = src.replace(/([?&])r=\d+&?/, '$1').replace(/[?&]$/, '');
+  setTimeout(() => {
+    if (!img.isConnected) return;
+    img.src = clean + (clean.includes('?') ? '&' : '?') + 'r=' + (tries + 1);
+  }, 1500 * (tries + 1));
+}
 function avatarHtml(user) {
   const a = user && typeof user.avatar === 'string' ? user.avatar.trim() : '';
   const signoId = a.startsWith('signo:') ? a.slice(6) : '';
@@ -2628,7 +2649,7 @@ function avatarHtml(user) {
   // apelido (ou 📣) — nunca um círculo vazio.
   const nick = user && typeof user.nickname === 'string' ? user.nickname.replace(/[^\p{L}\p{N}]/gu, '') : '';
   const fallback = `<span class="avatar-fallback" aria-hidden="true">${nick ? esc(nick[0].toUpperCase()) : '📣'}</span>`;
-  const img = (src) => `${fallback}<img src="${src}" alt="" onerror="this.remove()">`;
+  const img = (src) => `${fallback}<img src="${src}" alt="" onerror="avatarImgRetry(this)">`;
   const isPhoto = /^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=\s]+$/.test(a) && a.length > 100;
   const emoji = a.startsWith('emoji:') ? a.slice(6).trim() : '';
   const inner = isPhoto ? img(a)

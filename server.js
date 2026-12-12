@@ -5431,6 +5431,12 @@ app.delete('/api/lives/:liveId', auth, (req, res) => {
   res.json({ ok: true });
 });
 
+// Rota /api desconhecida responde JSON (nunca HTML do Express):
+// o cliente distingue 404 de verdade de servidor reiniciando.
+app.use('/api', (req, res) => {
+  res.status(404).json({ error: 'Rota não encontrada no ChamaAí.' });
+});
+
 // Erro inesperado responde JSON em pt-BR (nunca a página HTML de erro
 // do Express, que no celular vira só "Algo deu errado" sem explicação).
 // eslint-disable-next-line no-unused-vars
