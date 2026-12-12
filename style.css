@@ -4476,3 +4476,28 @@ body.conversation-open #tab-conversation #dm-form { flex: none; }
   #hero-fullscreen.play .car-fx-car { animation-duration: .01s; }
   #hero-fullscreen.play .car-fx-dust { animation: none; }
 }
+
+/* Israel 🇮🇱 feminina/masculina: personagem SVG nosso, movimento leve */
+.israel-sticker { display: inline-flex; max-width: 170px; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.israel-sticker svg { width: 100%; height: auto; overflow: visible; filter: drop-shadow(0 6px 14px rgba(0,0,0,.35)); }
+#dm-sticker-grid .israel-sticker, .shop-preview .israel-sticker { max-width: 104px; }
+.paid-replay-img.israel-sticker { max-width: min(78vw, 340px); }
+.israel-tear { animation: israel-tear-drop 1s ease-in infinite; }
+.israel-tear.t2 { animation-delay: .45s; }
+@keyframes israel-tear-drop { 0% { transform: translateY(0); opacity: 0; } 30% { opacity: 1; } 100% { transform: translateY(16px); opacity: 0; } }
+.israel-spark { transform-box: fill-box; transform-origin: center; animation: israel-spark-pop 1.2s ease-in-out infinite; }
+.israel-spark.s2 { animation-delay: .5s; }
+@keyframes israel-spark-pop { 0%,100% { transform: scale(.7) rotate(0deg); opacity: .6; } 50% { transform: scale(1.15) rotate(20deg); opacity: 1; } }
+.israel-kiss { animation: israel-kiss-fly 1.4s ease-out infinite; }
+.israel-kiss.k2 { animation-delay: .6s; }
+@keyframes israel-kiss-fly { 0% { transform: translate(0,0) scale(.7); opacity: 0; } 30% { opacity: 1; } 100% { transform: translate(14px,-20px) scale(1.1); opacity: 0; } }
+.israel-float { animation: israel-float-y 1.6s ease-in-out infinite; }
+.israel-float.f2 { animation-delay: .7s; }
+@keyframes israel-float-y { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+.israel-anger { transform-box: fill-box; transform-origin: center; animation: israel-anger-pulse .6s ease-in-out infinite; }
+@keyframes israel-anger-pulse { 0%,100% { transform: scale(.85); } 50% { transform: scale(1.15); } }
+.israel-big-heart { transform-box: fill-box; transform-origin: center; animation: israel-heart-beat 1s ease-in-out infinite; }
+@keyframes israel-heart-beat { 0%,100% { transform: scale(1); } 30% { transform: scale(1.12); } 55% { transform: scale(.96); } }
+@media (prefers-reduced-motion: reduce) {
+  .israel-tear, .israel-spark, .israel-kiss, .israel-float, .israel-anger, .israel-big-heart { animation: none; }
+}

@@ -1157,6 +1157,8 @@ const STICKER_KITS = [
   { id: 'vietna-menino', label: '🇻🇳 Vietnã 🧢', minLevel: 1, paid: true, price: 'R$ 4,99' },
   { id: 'coreia-menino', label: '🇰🇷 Coreia 🧢', minLevel: 1, paid: true, price: 'R$ 4,99' },
   { id: 'china-menino', label: '🇨🇳 China 🧢', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'israel', label: '🇮🇱 Israel', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'israel-menino', label: '🇮🇱 Israel 🧢', minLevel: 1, paid: true, price: 'R$ 4,99' },
   { id: 'halloween', label: '🎃 Halloween', minLevel: 4 },
   { id: 'natal', label: '🎄 Natal', minLevel: 1, seasonal: { start: [12, 24], end: [12, 28], seasonLabel: '24 a 28 de dezembro', shortLabel: '24–28 dez', opensLabel: '24 de dezembro' } },
   { id: 'ano-novo', label: '🥂 Ano Novo', minLevel: 1, seasonal: { start: [12, 31], end: [1, 2], seasonLabel: '31 de dezembro a 2 de janeiro', shortLabel: '31 dez–2 jan', opensLabel: '31 de dezembro' } },
@@ -1453,6 +1455,22 @@ const STICKERS = [
   { id: 'carro-vento-na-cara', label: '🏎️ Vento na cara!', file: 'sticker-carro-vento-na-cara.svg', kit: 'carros', minLevel: 1, paid: true, price: 'R$ 7,99', animation: 'carro', carBody: '#00acc1', carNeon: '#69f0ae', phrase: 'Vento na cara!' },
   { id: 'carro-por-do-sol', label: '🏎️ Rumo ao pôr do sol!', file: 'sticker-carro-por-do-sol.svg', kit: 'carros', minLevel: 1, paid: true, price: 'R$ 7,99', animation: 'carro', carBody: '#ffb300', carNeon: '#ff6d00', phrase: 'Rumo ao pôr do sol!' },
   { id: 'carro-ate-a-proxima', label: '🏎️ Até a próxima!', file: 'sticker-carro-ate-a-proxima.svg', kit: 'carros', minLevel: 1, paid: true, price: 'R$ 7,99', animation: 'carro', carBody: '#90a4ae', carNeon: '#b388ff', phrase: 'Até a próxima!' },
+  { id: 'israel-chorando', label: 'Snif… tô chorando…', file: 'sticker-israel-chorando.svg', kit: 'israel', minLevel: 1, paid: true, price: 'R$ 4,99', expr: 'chorando', gender: 'f' },
+  { id: 'israel-alegre', label: 'HAHAHA ai, amei!', file: 'sticker-israel-alegre.svg', kit: 'israel', minLevel: 1, paid: true, price: 'R$ 4,99', expr: 'alegre', gender: 'f' },
+  { id: 'israel-autoestima', label: 'Sou israelense, né?', file: 'sticker-israel-autoestima.svg', kit: 'israel', minLevel: 1, paid: true, price: 'R$ 4,99', expr: 'autoestima', gender: 'f' },
+  { id: 'israel-beijo', label: 'Beijos de Israel!', file: 'sticker-israel-beijo.svg', kit: 'israel', minLevel: 1, paid: true, price: 'R$ 4,99', expr: 'beijo', gender: 'f' },
+  { id: 'israel-apaixonada', label: 'Tô apaixonada!', file: 'sticker-israel-apaixonada.svg', kit: 'israel', minLevel: 1, paid: true, price: 'R$ 4,99', expr: 'apaixonada', gender: 'f' },
+  { id: 'israel-brava', label: 'Tô brava, tá?!', file: 'sticker-israel-brava.svg', kit: 'israel', minLevel: 1, paid: true, price: 'R$ 4,99', expr: 'brava', gender: 'f' },
+  { id: 'israel-vergonha', label: 'Ai, que vergonha…', file: 'sticker-israel-vergonha.svg', kit: 'israel', minLevel: 1, paid: true, price: 'R$ 4,99', expr: 'vergonha', gender: 'f' },
+  { id: 'israel-coracao', label: 'Te amo, chama aí!', file: 'sticker-israel-coracao.svg', kit: 'israel', minLevel: 1, paid: true, price: 'R$ 4,99', expr: 'coracao', gender: 'f' },
+  { id: 'israel-menino-chorando', label: 'Snif… me desculpa…', file: 'sticker-israel-menino-chorando.svg', kit: 'israel-menino', minLevel: 1, paid: true, price: 'R$ 4,99', expr: 'chorando', gender: 'm' },
+  { id: 'israel-menino-alegre', label: 'Hahaha! Muito bom!', file: 'sticker-israel-menino-alegre.svg', kit: 'israel-menino', minLevel: 1, paid: true, price: 'R$ 4,99', expr: 'alegre', gender: 'm' },
+  { id: 'israel-menino-autoestima', label: 'Sou diferenciado', file: 'sticker-israel-menino-autoestima.svg', kit: 'israel-menino', minLevel: 1, paid: true, price: 'R$ 4,99', expr: 'autoestima', gender: 'm' },
+  { id: 'israel-menino-beijo', label: 'Um beijo pra você!', file: 'sticker-israel-menino-beijo.svg', kit: 'israel-menino', minLevel: 1, paid: true, price: 'R$ 4,99', expr: 'beijo', gender: 'm' },
+  { id: 'israel-menino-apaixonado', label: 'Tô apaixonado por você', file: 'sticker-israel-menino-apaixonado.svg', kit: 'israel-menino', minLevel: 1, paid: true, price: 'R$ 4,99', expr: 'apaixonado', gender: 'm' },
+  { id: 'israel-menino-bravo', label: 'Não mexe comigo!', file: 'sticker-israel-menino-bravo.svg', kit: 'israel-menino', minLevel: 1, paid: true, price: 'R$ 4,99', expr: 'bravo', gender: 'm' },
+  { id: 'israel-menino-vergonha', label: 'Ai… fiquei sem jeito…', file: 'sticker-israel-menino-vergonha.svg', kit: 'israel-menino', minLevel: 1, paid: true, price: 'R$ 4,99', expr: 'vergonha', gender: 'm' },
+  { id: 'israel-menino-coracao', label: 'Meu coração é seu', file: 'sticker-israel-menino-coracao.svg', kit: 'israel-menino', minLevel: 1, paid: true, price: 'R$ 4,99', expr: 'coracao', gender: 'm' },
   { id: 'signos-aries', label: '♈ Áries', file: 'sticker-signo-aries.webp', kit: 'meus-signos', signo: 'aries', minLevel: 1, paid: true, price: 'R$ 1,99' },
   { id: 'signos-touro', label: '♉ Touro', file: 'sticker-signo-touro.webp', kit: 'meus-signos', signo: 'touro', minLevel: 1, paid: true, price: 'R$ 1,99' },
   { id: 'signos-gemeos', label: '♊ Gêmeos', file: 'sticker-signo-gemeos.webp', kit: 'meus-signos', signo: 'gemeos', minLevel: 1, paid: true, price: 'R$ 1,99' },
@@ -1489,8 +1507,73 @@ function carStickerSvg(s, cls = '') {
     `<g class="car-wheel w2"><circle cx="232" cy="142" r="27" fill="#212121"/><circle cx="232" cy="142" r="13" fill="#cfd8dc"/><path d="M232 129 V155 M219 142 H245" stroke="#37474f" stroke-width="5"/></g>` +
     `</svg><span class="car-phrase">${esc(s.phrase || s.label)}</span></span>`;
 }
+// Israel 🇮🇱 feminina e masculina (wilton, 2026-12-12): personagens
+// desenhados em SVG nosso (sem arquivo pra copiar), roupa azul e
+// branca da bandeira, estrela azul no peito e 8 expressões cada.
+function israelStickerSvg(s, cls = '') {
+  const fem = s.gender !== 'm';
+  const expr = s.expr || 'alegre';
+  const skin = fem ? '#ffd9b3' : '#f2c094';
+  const hair = '#4a2c1a';
+  const heart = (x, y, sc, fill) => `<path d="M0 6 C-9 -4 -22 2 -22 12 C-22 22 -10 28 0 36 C10 28 22 22 22 12 C22 2 9 -4 0 6 Z" fill="${fill}" transform="translate(${x} ${y}) scale(${sc})"/>`;
+  const star = (x, y, sc) => `<g transform="translate(${x} ${y}) scale(${sc})" fill="none" stroke="#1565c0" stroke-width="3"><path d="M0 -14 L12 7 L-12 7 Z"/><path d="M0 14 L12 -7 L-12 -7 Z"/></g>`;
+  let eyes = '', mouth = '', extra = '', brows = '';
+  if (expr === 'chorando') {
+    eyes = '<path d="M62 92 q10 8 20 0 M118 92 q10 8 20 0" fill="none" stroke="#333" stroke-width="5" stroke-linecap="round"/>';
+    mouth = '<path d="M88 128 q6 -6 12 0 q6 6 12 0" fill="none" stroke="#b23a48" stroke-width="5" stroke-linecap="round"/>';
+    extra = '<path class="israel-tear" d="M58 100 q-8 16 0 22 q8 -6 0 -22" fill="#4fc3f7"/><path class="israel-tear t2" d="M142 100 q-8 16 0 22 q8 -6 0 -22" fill="#4fc3f7"/>';
+  } else if (expr === 'alegre') {
+    eyes = '<path d="M60 94 q11 -12 22 0 M118 94 q11 -12 22 0" fill="none" stroke="#333" stroke-width="6" stroke-linecap="round"/>';
+    mouth = '<path d="M76 118 q24 26 48 0 q-4 24 -24 24 q-20 0 -24 -24" fill="#8e2f3c"/><path d="M88 136 q12 7 24 0 q-3 8 -12 8 q-9 0 -12 -8" fill="#ff8fa3"/>';
+  } else if (expr === 'autoestima') {
+    eyes = '<path d="M60 92 q11 6 22 0" fill="none" stroke="#333" stroke-width="6" stroke-linecap="round"/><circle cx="129" cy="90" r="6" fill="#333"/>';
+    brows = '<path d="M58 76 q12 -7 24 -2 M116 72 q13 -5 25 2" fill="none" stroke="#4a2c1a" stroke-width="5" stroke-linecap="round"/>';
+    mouth = '<path d="M84 124 q20 10 36 -4" fill="none" stroke="#b23a48" stroke-width="6" stroke-linecap="round"/>';
+    extra = '<path class="israel-spark" d="M162 52 l4 12 12 4 -12 4 -4 12 -4 -12 -12 -4 12 -4 Z" fill="#ffd54f"/><path class="israel-spark s2" d="M34 66 l3 9 9 3 -9 3 -3 9 -3 -9 -9 -3 9 -3 Z" fill="#ffd54f"/>';
+  } else if (expr === 'beijo') {
+    eyes = '<path d="M60 94 q11 -10 22 0 M118 94 q11 -10 22 0" fill="none" stroke="#333" stroke-width="6" stroke-linecap="round"/>';
+    mouth = '<ellipse cx="100" cy="124" rx="11" ry="8" fill="#e91e63"/><ellipse cx="100" cy="124" rx="5" ry="3.5" fill="#ad1457"/>';
+    extra = `<g class="israel-kiss">${heart(148, 96, .8, '#ec407a')}</g><g class="israel-kiss k2">${heart(164, 66, .55, '#f48fb1')}</g>`;
+  } else if (expr === 'apaixonada' || expr === 'apaixonado') {
+    eyes = heart(71, 76, .62, '#e91e63') + heart(129, 76, .62, '#e91e63');
+    mouth = '<path d="M82 122 q18 14 36 0" fill="none" stroke="#b23a48" stroke-width="6" stroke-linecap="round"/>';
+    extra = `<g class="israel-float">${heart(34, 52, .6, '#f48fb1')}</g><g class="israel-float f2">${heart(162, 44, .7, '#ec407a')}</g>`;
+  } else if (expr === 'brava' || expr === 'bravo') {
+    brows = '<path d="M56 74 L86 88 M144 74 L114 88" stroke="#4a2c1a" stroke-width="7" stroke-linecap="round"/>';
+    eyes = '<circle cx="71" cy="98" r="6" fill="#333"/><circle cx="129" cy="98" r="6" fill="#333"/>';
+    mouth = '<path d="M84 134 q16 -12 32 0" fill="none" stroke="#b23a48" stroke-width="6" stroke-linecap="round"/>';
+    extra = '<g class="israel-anger" stroke="#e53935" stroke-width="6" stroke-linecap="round"><path d="M156 44 v18 M147 53 h18 M150 47 l12 12 M162 47 l-12 12"/></g>';
+  } else if (expr === 'vergonha') {
+    eyes = '<circle cx="76" cy="94" r="6" fill="#333"/><circle cx="134" cy="94" r="6" fill="#333"/>';
+    brows = '<path d="M58 78 q12 -6 24 0 M118 78 q12 -6 24 0" fill="none" stroke="#4a2c1a" stroke-width="5" stroke-linecap="round"/>';
+    mouth = '<ellipse cx="100" cy="126" rx="7" ry="5" fill="#b23a48"/>';
+    extra = '<ellipse cx="56" cy="114" rx="15" ry="9" fill="#ff9eb5" opacity=".85"/><ellipse cx="144" cy="114" rx="15" ry="9" fill="#ff9eb5" opacity=".85"/>';
+  } else { // coracao
+    eyes = '<path d="M60 94 q11 -12 22 0 M118 94 q11 -12 22 0" fill="none" stroke="#333" stroke-width="6" stroke-linecap="round"/>';
+    mouth = '<path d="M84 120 q16 12 32 0" fill="none" stroke="#b23a48" stroke-width="6" stroke-linecap="round"/>';
+    extra = `<g class="israel-big-heart">${heart(100, 138, 1.05, '#e91e63')}</g>`;
+  }
+  const backHair = fem
+    ? `<path d="M38 178 C26 110 34 34 100 30 C166 34 174 110 162 178 L132 178 C142 128 140 84 128 62 L72 62 C60 84 58 128 68 178 Z" fill="${hair}"/>`
+    : '';
+  const topHair = fem
+    ? `<path d="M44 96 C40 44 66 26 100 26 C134 26 160 44 156 96 C148 62 130 50 100 50 C70 50 52 62 44 96 Z" fill="${hair}"/><circle cx="150" cy="58" r="9" fill="#1565c0"/><circle cx="150" cy="58" r="4" fill="#fff"/>`
+    : `<path d="M46 88 C44 40 70 24 100 24 C130 24 156 40 154 88 C146 58 128 46 100 46 C72 46 54 58 46 88 Z" fill="${hair}"/>`;
+  const body = fem
+    ? `<path d="M58 200 C62 168 78 156 100 156 C122 156 138 168 142 200 Z" fill="#1565c0"/><path d="M58 200 C62 176 72 164 84 159 L84 200 Z M142 200 C138 176 128 164 116 159 L116 200 Z" fill="#ffffff" opacity=".9"/>`
+    : `<path d="M56 200 C60 168 78 156 100 156 C122 156 140 168 144 200 Z" fill="#ffffff"/><path d="M56 186 h88 v14 h-88 Z" fill="#1565c0"/><path d="M92 156 h16 l-8 16 Z" fill="#1565c0"/>`;
+  return `<span class="israel-sticker ${cls}" role="img" aria-label="${esc(s.label)}">` +
+    `<svg viewBox="0 0 200 200" aria-hidden="true">${backHair}` +
+    `<circle cx="100" cy="98" r="56" fill="${skin}"/>` +
+    `<circle cx="46" cy="100" r="10" fill="${skin}"/><circle cx="154" cy="100" r="10" fill="${skin}"/>` +
+    topHair + brows + eyes +
+    `<ellipse cx="100" cy="110" rx="5" ry="7" fill="#e8a87c"/>` + mouth +
+    (expr === 'vergonha' ? '' : '<ellipse cx="58" cy="114" rx="11" ry="7" fill="#ffb3c1" opacity=".55"/><ellipse cx="142" cy="114" rx="11" ry="7" fill="#ffb3c1" opacity=".55"/>') +
+    body + star(100, 178, .62) + extra + `</svg></span>`;
+}
 function stickerArt(s, cls = '') {
   if (s && s.kit === 'carros') return carStickerSvg(s, cls);
+  if (s && (s.kit === 'israel' || s.kit === 'israel-menino')) return israelStickerSvg(s, cls);
   return artImg(s.file, s.label, cls);
 }
 // Pasta sazonal: janela de datas (mês/dia, America/Sao_Paulo) liberada
@@ -1928,6 +2011,7 @@ const COUNTRY_KIT_SOUNDS = {
   brasil: { style: 'tambor', base: 523 }, 'brasil-menino': { style: 'tambor', base: 466 },
   mexico: { style: 'tambor', base: 587 }, chile: { style: 'flauta', base: 659 },
   eua: { style: 'tambor', base: 659 }, mongolia: { style: 'tambor', base: 392 },
+  israel: { style: 'flauta', base: 880 }, 'israel-menino': { style: 'flauta', base: 740 },
 };
 function playCountrySound(sticker) {
   const kit = sticker && COUNTRY_KIT_SOUNDS[sticker.kit];

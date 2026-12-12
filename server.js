@@ -201,7 +201,8 @@ function publicMessage(m) {
 // 2026-12-11) livres para todo mundo (Nv1, sem preço); Gato Nv2,
 // Cachorro Nv3, Sapo Nv4 e Menina Nv3 desbloqueiam por nível/missão.
 // Pastas por país (Japão, Tailândia, Vietnã, Filipinas, Coreia,
-// China, Indonésia, Brasil, México, EUA) são PAGAS
+// China, Indonésia, Brasil, México, EUA, Mongólia, Chile e Israel
+// feminina/masculina, wilton 2026-12-12) são PAGAS
 // (correção do wilton, 2026-12-10): R$ 4,99 a pasta, estrutura de
 // compra futura ownedStickerKits; sem compra, 403 honesto.
 // Halloween é de missão (Nv4 Ouro), não paga.
@@ -507,6 +508,22 @@ const STICKERS = [
   { id: 'carro-vento-na-cara', label: '🏎️ Vento na cara!', file: 'sticker-carro-vento-na-cara.svg', kit: 'carros', minLevel: 1, paid: true, price: 'R$ 7,99', animation: 'carro' },
   { id: 'carro-por-do-sol', label: '🏎️ Rumo ao pôr do sol!', file: 'sticker-carro-por-do-sol.svg', kit: 'carros', minLevel: 1, paid: true, price: 'R$ 7,99', animation: 'carro' },
   { id: 'carro-ate-a-proxima', label: '🏎️ Até a próxima!', file: 'sticker-carro-ate-a-proxima.svg', kit: 'carros', minLevel: 1, paid: true, price: 'R$ 7,99', animation: 'carro' },
+  { id: 'israel-chorando', label: 'Snif… tô chorando…', file: 'sticker-israel-chorando.svg', kit: 'israel', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'israel-alegre', label: 'HAHAHA ai, amei!', file: 'sticker-israel-alegre.svg', kit: 'israel', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'israel-autoestima', label: 'Sou israelense, né?', file: 'sticker-israel-autoestima.svg', kit: 'israel', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'israel-beijo', label: 'Beijos de Israel!', file: 'sticker-israel-beijo.svg', kit: 'israel', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'israel-apaixonada', label: 'Tô apaixonada!', file: 'sticker-israel-apaixonada.svg', kit: 'israel', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'israel-brava', label: 'Tô brava, tá?!', file: 'sticker-israel-brava.svg', kit: 'israel', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'israel-vergonha', label: 'Ai, que vergonha…', file: 'sticker-israel-vergonha.svg', kit: 'israel', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'israel-coracao', label: 'Te amo, chama aí!', file: 'sticker-israel-coracao.svg', kit: 'israel', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'israel-menino-chorando', label: 'Snif… me desculpa…', file: 'sticker-israel-menino-chorando.svg', kit: 'israel-menino', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'israel-menino-alegre', label: 'Hahaha! Muito bom!', file: 'sticker-israel-menino-alegre.svg', kit: 'israel-menino', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'israel-menino-autoestima', label: 'Sou diferenciado', file: 'sticker-israel-menino-autoestima.svg', kit: 'israel-menino', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'israel-menino-beijo', label: 'Um beijo pra você!', file: 'sticker-israel-menino-beijo.svg', kit: 'israel-menino', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'israel-menino-apaixonado', label: 'Tô apaixonado por você', file: 'sticker-israel-menino-apaixonado.svg', kit: 'israel-menino', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'israel-menino-bravo', label: 'Não mexe comigo!', file: 'sticker-israel-menino-bravo.svg', kit: 'israel-menino', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'israel-menino-vergonha', label: 'Ai… fiquei sem jeito…', file: 'sticker-israel-menino-vergonha.svg', kit: 'israel-menino', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'israel-menino-coracao', label: 'Meu coração é seu', file: 'sticker-israel-menino-coracao.svg', kit: 'israel-menino', minLevel: 1, paid: true, price: 'R$ 4,99' },
   { id: 'signos-aries', label: '♈ Áries', file: 'sticker-signo-aries.webp', kit: 'meus-signos', signo: 'aries', minLevel: 1, paid: true, price: 'R$ 1,99' },
   { id: 'signos-touro', label: '♉ Touro', file: 'sticker-signo-touro.webp', kit: 'meus-signos', signo: 'touro', minLevel: 1, paid: true, price: 'R$ 1,99' },
   { id: 'signos-gemeos', label: '♊ Gêmeos', file: 'sticker-signo-gemeos.webp', kit: 'meus-signos', signo: 'gemeos', minLevel: 1, paid: true, price: 'R$ 1,99' },
@@ -521,7 +538,7 @@ const STICKERS = [
   { id: 'signos-peixes', label: '♓ Peixes', file: 'sticker-signo-peixes.webp', kit: 'meus-signos', signo: 'peixes', minLevel: 1, paid: true, price: 'R$ 1,99' },
 ];
 function stickerById(id) { return STICKERS.find((s) => s.id === id) || null; }
-const PAID_STICKER_KITS = ['japao', 'tailandia', 'vietna', 'filipinas', 'coreia', 'china', 'indonesia', 'brasil', 'mexico', 'eua', 'mongolia', 'chile', 'brasil-menino', 'japao-menino', 'tailandia-menino', 'vietna-menino', 'coreia-menino', 'china-menino', 'herois', 'carros'];
+const PAID_STICKER_KITS = ['japao', 'tailandia', 'vietna', 'filipinas', 'coreia', 'china', 'indonesia', 'brasil', 'mexico', 'eua', 'mongolia', 'chile', 'brasil-menino', 'japao-menino', 'tailandia-menino', 'vietna-menino', 'coreia-menino', 'china-menino', 'israel', 'israel-menino', 'herois', 'carros'];
 function ownedStickerKitsOf(u) {
   if (!u || !Array.isArray(u.ownedStickerKits)) return [];
   return u.ownedStickerKits.filter((id) => PAID_STICKER_KITS.includes(id));
@@ -1425,6 +1442,7 @@ const SHOP_KIT_LABELS = {
   'brasil-menino': '🇧🇷 Brasil 🧢', 'japao-menino': '🇯🇵 Japão 🧢',
   'tailandia-menino': '🇹🇭 Tailândia 🧢', 'vietna-menino': '🇻🇳 Vietnã 🧢',
   'coreia-menino': '🇰🇷 Coreia 🧢', 'china-menino': '🇨🇳 China 🧢',
+  israel: '🇮🇱 Israel', 'israel-menino': '🇮🇱 Israel 🧢',
   herois: '🦸 Heróis', carros: '🏎️ Carros Neon',
 };
 // Preço por pasta: comum R$ 4,99; carros é a pasta média (R$ 7,99).
