@@ -1161,6 +1161,7 @@ const STICKER_KITS = [
   { id: 'natal', label: '🎄 Natal', minLevel: 1, seasonal: { start: [12, 24], end: [12, 28], seasonLabel: '24 a 28 de dezembro', shortLabel: '24–28 dez', opensLabel: '24 de dezembro' } },
   { id: 'ano-novo', label: '🥂 Ano Novo', minLevel: 1, seasonal: { start: [12, 31], end: [1, 2], seasonLabel: '31 de dezembro a 2 de janeiro', shortLabel: '31 dez–2 jan', opensLabel: '31 de dezembro' } },
   { id: 'herois', label: '🦸 Heróis', minLevel: 1, paid: true, price: 'R$ 4,99', animated: true },
+  { id: 'carros', label: '🏎️ Carros Neon', minLevel: 1, paid: true, price: 'R$ 7,99', animated: true },
   { id: 'meus-signos', label: '✨ Meus signos', minLevel: 1, signos: true },
 ];
 const STICKERS = [
@@ -1438,6 +1439,20 @@ const STICKERS = [
   { id: 'heroi-flora', label: 'Heroína das flores', file: 'sticker-heroi-flora.webp', kit: 'herois', minLevel: 1, paid: true, price: 'R$ 4,99', animation: 'flores' },
   { id: 'heroi-rocha', label: 'Herói de pedra', file: 'sticker-heroi-rocha.webp', kit: 'herois', minLevel: 1, paid: true, price: 'R$ 4,99', animation: 'pedra' },
   { id: 'heroi-ventania', label: 'Heroína do vento', file: 'sticker-heroi-ventania.webp', kit: 'herois', minLevel: 1, paid: true, price: 'R$ 4,99', animation: 'vento' },
+  // Carros 🏎️ (wilton, 2026-12-12): 12 inventados, sem marca,
+  // cada um com frase de aventura, neon embaixo e poeira.
+  { id: 'carro-bora-ali', label: '🏎️ Bora ali!', file: 'sticker-carro-bora-ali.svg', kit: 'carros', minLevel: 1, paid: true, price: 'R$ 7,99', animation: 'carro', carBody: '#e53935', carNeon: '#ff4081', phrase: 'Bora ali!' },
+  { id: 'carro-vem-comigo', label: '🏎️ Vem comigo!', file: 'sticker-carro-vem-comigo.svg', kit: 'carros', minLevel: 1, paid: true, price: 'R$ 7,99', animation: 'carro', carBody: '#1e88e5', carNeon: '#00e5ff', phrase: 'Vem comigo!' },
+  { id: 'carro-fui', label: '🏎️ Fui!', file: 'sticker-carro-fui.svg', kit: 'carros', minLevel: 1, paid: true, price: 'R$ 7,99', animation: 'carro', carBody: '#fdd835', carNeon: '#76ff03', phrase: 'Fui!' },
+  { id: 'carro-partiu-aventura', label: '🏎️ Partiu aventura!', file: 'sticker-carro-partiu-aventura.svg', kit: 'carros', minLevel: 1, paid: true, price: 'R$ 7,99', animation: 'carro', carBody: '#43a047', carNeon: '#b2ff59', phrase: 'Partiu aventura!' },
+  { id: 'carro-pega-a-visao', label: '🏎️ Pega a visão!', file: 'sticker-carro-pega-a-visao.svg', kit: 'carros', minLevel: 1, paid: true, price: 'R$ 7,99', animation: 'carro', carBody: '#8e24aa', carNeon: '#e040fb', phrase: 'Pega a visão!' },
+  { id: 'carro-na-pista', label: '🏎️ Na pista!', file: 'sticker-carro-na-pista.svg', kit: 'carros', minLevel: 1, paid: true, price: 'R$ 7,99', animation: 'carro', carBody: '#fb8c00', carNeon: '#ffea00', phrase: 'Na pista!' },
+  { id: 'carro-chama-no-role', label: '🏎️ Chama no rolê!', file: 'sticker-carro-chama-no-role.svg', kit: 'carros', minLevel: 1, paid: true, price: 'R$ 7,99', animation: 'carro', carBody: '#ec407a', carNeon: '#ff80ab', phrase: 'Chama no rolê!' },
+  { id: 'carro-noite-afora', label: '🏎️ Noite afora!', file: 'sticker-carro-noite-afora.svg', kit: 'carros', minLevel: 1, paid: true, price: 'R$ 7,99', animation: 'carro', carBody: '#263238', carNeon: '#448aff', phrase: 'Noite afora!' },
+  { id: 'carro-estrada-livre', label: '🏎️ Estrada livre!', file: 'sticker-carro-estrada-livre.svg', kit: 'carros', minLevel: 1, paid: true, price: 'R$ 7,99', animation: 'carro', carBody: '#eceff1', carNeon: '#18ffff', phrase: 'Estrada livre!' },
+  { id: 'carro-vento-na-cara', label: '🏎️ Vento na cara!', file: 'sticker-carro-vento-na-cara.svg', kit: 'carros', minLevel: 1, paid: true, price: 'R$ 7,99', animation: 'carro', carBody: '#00acc1', carNeon: '#69f0ae', phrase: 'Vento na cara!' },
+  { id: 'carro-por-do-sol', label: '🏎️ Rumo ao pôr do sol!', file: 'sticker-carro-por-do-sol.svg', kit: 'carros', minLevel: 1, paid: true, price: 'R$ 7,99', animation: 'carro', carBody: '#ffb300', carNeon: '#ff6d00', phrase: 'Rumo ao pôr do sol!' },
+  { id: 'carro-ate-a-proxima', label: '🏎️ Até a próxima!', file: 'sticker-carro-ate-a-proxima.svg', kit: 'carros', minLevel: 1, paid: true, price: 'R$ 7,99', animation: 'carro', carBody: '#90a4ae', carNeon: '#b388ff', phrase: 'Até a próxima!' },
   { id: 'signos-aries', label: '♈ Áries', file: 'sticker-signo-aries.webp', kit: 'meus-signos', signo: 'aries', minLevel: 1, paid: true, price: 'R$ 1,99' },
   { id: 'signos-touro', label: '♉ Touro', file: 'sticker-signo-touro.webp', kit: 'meus-signos', signo: 'touro', minLevel: 1, paid: true, price: 'R$ 1,99' },
   { id: 'signos-gemeos', label: '♊ Gêmeos', file: 'sticker-signo-gemeos.webp', kit: 'meus-signos', signo: 'gemeos', minLevel: 1, paid: true, price: 'R$ 1,99' },
@@ -1452,6 +1467,32 @@ const STICKERS = [
   { id: 'signos-peixes', label: '♓ Peixes', file: 'sticker-signo-peixes.webp', kit: 'meus-signos', signo: 'peixes', minLevel: 1, paid: true, price: 'R$ 1,99' },
 ];
 function stickerById(id) { return STICKERS.find((s) => s.id === id) || null; }
+// Carro desenhado em SVG nosso (sem marca, sem arquivo pra
+// copiar): carroceria colorida, neon brilhando embaixo, rodas
+// girando, poeira atrás e a frase de aventura do carro.
+function carStickerSvg(s, cls = '') {
+  const body = s.carBody || '#e53935';
+  const neon = s.carNeon || '#00e5ff';
+  return `<span class="car-sticker ${cls}" role="img" aria-label="${esc(s.label)}" ` +
+    `style="--car-body:${body};--car-neon:${neon}">` +
+    `<svg viewBox="0 0 320 190" aria-hidden="true">` +
+    `<ellipse class="car-neon-glow" cx="165" cy="158" rx="128" ry="16" fill="${neon}"/>` +
+    `<circle class="car-dust d1" cx="38" cy="140" r="16" fill="#d7ccc8"/>` +
+    `<circle class="car-dust d2" cx="62" cy="150" r="11" fill="#efebe9"/>` +
+    `<circle class="car-dust d3" cx="20" cy="152" r="9" fill="#bcaaa4"/>` +
+    `<path d="M28 138 C34 112 62 104 96 100 L128 66 C140 54 158 48 182 50 L226 54 C252 58 268 76 282 96 C300 102 310 112 308 126 C306 138 296 142 282 142 L262 142 A30 30 0 0 0 202 142 L128 142 A30 30 0 0 0 68 142 L42 142 C32 142 26 140 28 138 Z" fill="${body}"/>` +
+    `<path d="M132 96 L158 64 C166 58 178 57 192 58 L196 96 Z M206 58 L224 61 C240 65 252 78 262 96 L206 96 Z" fill="#b3e5fc" opacity=".92"/>` +
+    `<path d="M36 118 C110 104 220 102 302 116" fill="none" stroke="#ffffff" stroke-width="7" stroke-linecap="round" opacity=".55"/>` +
+    `<rect x="288" y="112" width="18" height="10" rx="5" fill="#fff9c4"/>` +
+    `<rect x="28" y="112" width="14" height="10" rx="5" fill="#ff1744"/>` +
+    `<g class="car-wheel w1"><circle cx="98" cy="142" r="27" fill="#212121"/><circle cx="98" cy="142" r="13" fill="#cfd8dc"/><path d="M98 129 V155 M85 142 H111" stroke="#37474f" stroke-width="5"/></g>` +
+    `<g class="car-wheel w2"><circle cx="232" cy="142" r="27" fill="#212121"/><circle cx="232" cy="142" r="13" fill="#cfd8dc"/><path d="M232 129 V155 M219 142 H245" stroke="#37474f" stroke-width="5"/></g>` +
+    `</svg><span class="car-phrase">${esc(s.phrase || s.label)}</span></span>`;
+}
+function stickerArt(s, cls = '') {
+  if (s && s.kit === 'carros') return carStickerSvg(s, cls);
+  return artImg(s.file, s.label, cls);
+}
 // Pasta sazonal: janela de datas (mês/dia, America/Sao_Paulo) liberada
 // de graça na época; janela que vira o ano (Ano Novo) funciona igual.
 function seasonalKitOpen(kit, at = new Date()) {
@@ -5274,7 +5315,7 @@ function renderShop() {
     const owned = ownsStickerKit(kit);
     const liberado = canUseStickerKit(kit);
     const preview = items.slice(0, 4).map((s) =>
-      artImg(s.file, s.label, s.animation ? `sticker-anim sticker-anim-${s.animation}` : '')).join('');
+      stickerArt(s, s.animation ? `sticker-anim sticker-anim-${s.animation}` : '')).join('');
     const sample = items.some((s) => s.sample)
       ? '<span class="shop-sub">🎁 1 figurinha grátis de amostra</span>' : '';
     return `<article class="shop-card">
@@ -6127,7 +6168,7 @@ function addDmMsg(m) {
       `<span class="time">${esc(dmTime(m.createdAt))}${status}</span>`;
   } else if (sticker) {
     div.classList.add('sticker-msg');
-    const img = artImg(sticker.file, sticker.label, `sticker-img${sticker.animation ? ` sticker-anim sticker-anim-${sticker.animation}` : ''}`);
+    const img = stickerArt(sticker, `sticker-img${sticker.animation ? ` sticker-anim sticker-anim-${sticker.animation}` : ''}`);
     // Tocar na figurinha mostra ela de novo na tela (herói lança o
     // poder). Figurinha paga: ver pode, salvar/copiar/reenviar não —
     // pra usar, tem que comprar (servidor exige na hora de enviar).
@@ -6348,7 +6389,7 @@ function renderDmStickers() {
     const locked = !canUseStickerItem(s, kit);
     return `<button type="button" data-dm-sticker="${s.id}" ${locked && !s.paid && !s.seasonal ? 'disabled' : ''} ` +
       `aria-label="Figurinha ${esc(s.label)}${s.sample ? ' (amostra grátis)' : ''}${locked ? ' (bloqueada)' : ''}">` +
-      artImg(s.file, s.label, s.animation ? `sticker-anim sticker-anim-${s.animation}` : '') +
+      stickerArt(s, s.animation ? `sticker-anim sticker-anim-${s.animation}` : '') +
       `${locked ? '<span class="sticker-lock">🔒</span>' : ''}</button>`;
   }).join('');
   $('dm-sticker-grid').scrollTop = 0;
@@ -6440,6 +6481,7 @@ $('dm-stickers').addEventListener('click', async (e) => {
     // Herói: quem manda também vê o poder em tela cheia. Item
     // premium/elite (signo, país pago): quem manda ouve o som dele.
     if (sticker && sticker.kit === 'herois') showHeroEffect(sticker.id);
+    else if (sticker && sticker.kit === 'carros') showCarEffect(sticker.id);
     else if (sticker) playPremiumItemSound('sticker', sticker.id);
     loadMissions(); // figurinha conta na missão de conversar
   } catch (ex) { toast(ex.message); }
@@ -6496,6 +6538,7 @@ function showPaidReplay(spec) {
   const [kind, itemId] = String(spec || '').split(':');
   const item = kind === 'premium' ? premiumEmojiById(itemId) : stickerById(itemId);
   if (!item) return;
+  if (item.kit === 'carros') { showCarEffect(item.id); return; }
   let overlay = $('paid-replay-overlay');
   if (!overlay) {
     overlay = document.createElement('div');
@@ -6508,7 +6551,7 @@ function showPaidReplay(spec) {
   const anim = item.animation
     ? (kind === 'premium' ? ` premium-anim-${item.animation}` : ` sticker-anim sticker-anim-${item.animation}`) : '';
   // Só ver de novo: nenhum botão de salvar, copiar ou reenviar.
-  overlay.innerHTML = artImg(item.file, item.label, `paid-replay-img${anim}`);
+  overlay.innerHTML = kind === 'premium' ? artImg(item.file, item.label, `paid-replay-img${anim}`) : stickerArt(item, `paid-replay-img${anim}`);
   overlay.classList.remove('hidden');
   clearTimeout(overlay._t);
   overlay._t = setTimeout(() => overlay.classList.add('hidden'), 2600);
@@ -10761,6 +10804,7 @@ function handleWs(msg) {
       const liveSticker = msg.message && msg.message.type === 'sticker'
         ? stickerById(msg.message.sticker) : null;
       const liveHero = liveSticker && liveSticker.kit === 'herois' ? liveSticker : null;
+      const liveCar = liveSticker && liveSticker.kit === 'carros' ? liveSticker : null;
       // Aviso fora do app: nome + prévia (texto cortado ou o tipo).
       const senderName = msg.from ? msg.from.nickname : 'Um contato';
       const preview = liveWink ? `${liveWink.icon} Wink: ${liveWink.label}`
@@ -10792,6 +10836,7 @@ function handleWs(msg) {
       // Wink/herói ao vivo: efeito grande na tela na hora, esteja onde
       // estiver. (No histórico, só reproduz quando a pessoa toca.)
       if (liveWink) showWink(liveWink.id);
+      else if (liveCar) { if (!showCarEffect(liveCar.id)) sounds.message(); }
       else if (liveHero) { if (!showHeroEffect(liveHero.id)) sounds.message(); }
       else if (!playMessagePremiumSound(msg.message)) sounds.message();
       break;
@@ -10806,6 +10851,7 @@ function handleWs(msg) {
       const liveSticker = msg.message && msg.message.type === 'sticker'
         ? stickerById(msg.message.sticker) : null;
       const liveHero = liveSticker && liveSticker.kit === 'herois' ? liveSticker : null;
+      const liveCar = liveSticker && liveSticker.kit === 'carros' ? liveSticker : null;
       const preview = liveWink ? `${liveWink.icon} Wink: ${liveWink.label}`
         : (msg.message && msg.message.type === 'sticker' ? '📣 Figurinha'
           : (msg.message && msg.message.type === 'premium-emoji' ? '👑 Emoji Premium'
@@ -10827,6 +10873,7 @@ function handleWs(msg) {
       // Wink/herói ao vivo no grupo: efeito grande na tela, igual à
       // conversa individual. Pago continua só pra ver, sem copiar.
       if (liveWink) showWink(liveWink.id);
+      else if (liveCar) { if (!showCarEffect(liveCar.id)) sounds.message(); }
       else if (liveHero) { if (!showHeroEffect(liveHero.id)) sounds.message(); }
       else if (!playMessagePremiumSound(msg.message)) sounds.message();
       loadGroups();
@@ -12368,6 +12415,48 @@ function showHeroEffect(stickerId) {
     pendingFullscreenFx = null;
     if (pending && pending.kind === 'wink') showWink(pending.id);
     else if (pending && pending.kind === 'hero') showHeroEffect(pending.id);
+    else if (pending && pending.kind === 'car') showCarEffect(pending.id);
+  }, reduced ? 1400 : 2600);
+  return true;
+}
+// Carro passando na tela 🏎️💨 (wilton, 2026-12-12): o carro
+// atravessa com neon, poeira levantando atrás e a frase de
+// aventura dele. Um efeito de tela cheia por vez, igual herói.
+function showCarEffect(stickerId) {
+  const sticker = stickerById(stickerId);
+  if (!sticker || sticker.kit !== 'carros') return false;
+  if (heroFxActive) return false;
+  if (winkFxActive) { pendingFullscreenFx = { kind: 'car', id: sticker.id }; return true; }
+  const overlay = $('hero-fullscreen');
+  if (!overlay) return false;
+  const reduced = reducedMotion();
+  heroFxActive = true;
+  let dust = '';
+  if (!reduced) for (let i = 0; i < 22; i++) {
+    dust += `<span class="car-fx-dust" aria-hidden="true" style="left:${(i * 41) % 96}%;` +
+      `bottom:${8 + ((i * 17) % 22)}%;width:${16 + ((i * 13) % 42)}px;height:${16 + ((i * 13) % 42)}px;` +
+      `animation-delay:${((i * 11) % 10) / 9}s"></span>`;
+  }
+  overlay.innerHTML = `<div class="hero-stage car-fx-stage${reduced ? ' hero-reduced' : ''}">` +
+    `<div class="car-fx-road" aria-hidden="true"></div>${dust}` +
+    `<div class="car-fx-car">${carStickerSvg(sticker, 'car-fx-art')}</div></div>`;
+  overlay.classList.remove('hidden');
+  overlay.classList.remove('play');
+  void overlay.offsetWidth;
+  overlay.classList.add('play');
+  try { tone(90, 0, .5, 'sawtooth', .05); tone(140, .18, .55, 'sawtooth', .06); tone(210, .42, .6, 'sawtooth', .05); } catch { /* sem som */ }
+  vibratePattern([60, 60, 90]);
+  clearTimeout(showHeroEffect._t);
+  showHeroEffect._t = setTimeout(() => {
+    overlay.classList.add('hidden');
+    overlay.classList.remove('play');
+    overlay.innerHTML = '';
+    heroFxActive = false;
+    const pending = pendingFullscreenFx;
+    pendingFullscreenFx = null;
+    if (pending && pending.kind === 'wink') showWink(pending.id);
+    else if (pending && pending.kind === 'hero') showHeroEffect(pending.id);
+    else if (pending && pending.kind === 'car') showCarEffect(pending.id);
   }, reduced ? 1400 : 2600);
   return true;
 }
@@ -12404,6 +12493,7 @@ function showWink(id) {
     const pending = pendingFullscreenFx;
     pendingFullscreenFx = null;
     if (pending && pending.kind === 'hero') showHeroEffect(pending.id);
+    else if (pending && pending.kind === 'car') showCarEffect(pending.id);
     else if (pending && pending.kind === 'wink') showWink(pending.id);
   }, 2700);
   return true;

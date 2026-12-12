@@ -4443,3 +4443,36 @@ body.conversation-open #tab-conversation #dm-form { flex: none; }
   #wink-fullscreen.play .wink-anim-coracao-beijando .wink-heart-face,
   #wink-fullscreen.play .wink-muah { animation-duration: .01s; }
 }
+
+/* Carros Neon 🏎️ (wilton, 2026-12-12): SVG nosso, neon embaixo,
+   rodas girando, poeira atrás, frase de aventura. */
+.car-sticker { display: inline-flex; flex-direction: column; align-items: center; max-width: 190px; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.car-sticker svg { width: 100%; height: auto; overflow: visible; filter: drop-shadow(0 6px 14px rgba(0,0,0,.35)); }
+.car-neon-glow { opacity: .75; animation: car-neon-pulse 1.1s ease-in-out infinite; }
+@keyframes car-neon-pulse { 0%,100% { opacity: .45; } 50% { opacity: .95; } }
+.car-wheel { transform-box: fill-box; transform-origin: center; animation: car-wheel-spin .55s linear infinite; }
+@keyframes car-wheel-spin { to { transform: rotate(360deg); } }
+.car-dust { opacity: .65; animation: car-dust-puff 1.15s ease-out infinite; }
+.car-dust.d2 { animation-delay: .35s; } .car-dust.d3 { animation-delay: .7s; }
+@keyframes car-dust-puff { 0% { opacity: .75; transform: translateX(0) scale(.7); } 100% { opacity: 0; transform: translateX(-26px) translateY(-14px) scale(1.5); } }
+.car-phrase { margin-top: -8px; font-weight: 900; font-style: italic; color: #fff; text-shadow: 0 2px 0 rgba(0,0,0,.45), 0 0 14px var(--car-neon); transform: rotate(-3deg); }
+.sticker-anim-carro { animation: car-bob .8s ease-in-out infinite; }
+@keyframes car-bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+#dm-sticker-grid .car-sticker, .shop-preview .car-sticker { max-width: 104px; }
+#dm-sticker-grid .car-phrase, .shop-preview .car-phrase { font-size: 12px; }
+.paid-replay-img.car-sticker { max-width: min(78vw, 360px); }
+.car-fx-stage { overflow: hidden; }
+.car-fx-road { position: absolute; left: 0; right: 0; bottom: 16%; height: 12%; background: linear-gradient(180deg, rgba(38,50,56,.25), rgba(38,50,56,.85)); border-top: 4px dashed rgba(255,255,255,.75); }
+.car-fx-car { position: relative; z-index: 2; width: min(88vw, 520px); }
+.car-fx-car .car-sticker { max-width: none; width: 100%; }
+.car-fx-car .car-phrase { font-size: clamp(30px, 9vw, 58px); }
+#hero-fullscreen.play .car-fx-car { animation: car-drive-by 2.6s ease-in-out forwards; }
+@keyframes car-drive-by { 0% { transform: translateX(-72vw) scale(.82); opacity: 0; } 18% { opacity: 1; } 52% { transform: translateX(0) scale(1.06); } 78% { transform: translateX(16vw) scale(1); opacity: 1; } 100% { transform: translateX(78vw) scale(.9); opacity: 0; } }
+.car-fx-dust { position: absolute; z-index: 1; border-radius: 50%; background: radial-gradient(circle, rgba(239,235,233,.9), rgba(188,170,164,0) 70%); opacity: 0; }
+#hero-fullscreen.play .car-fx-dust { animation: car-fx-dust-rise 1.9s ease-out forwards; }
+@keyframes car-fx-dust-rise { 0% { opacity: 0; transform: translateY(24px) scale(.5); } 30% { opacity: .9; } 100% { opacity: 0; transform: translateY(-90px) translateX(-70px) scale(1.9); } }
+@media (prefers-reduced-motion: reduce) {
+  .car-neon-glow, .car-wheel, .car-dust, .sticker-anim-carro { animation: none; }
+  #hero-fullscreen.play .car-fx-car { animation-duration: .01s; }
+  #hero-fullscreen.play .car-fx-dust { animation: none; }
+}

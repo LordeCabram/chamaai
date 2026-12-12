@@ -489,6 +489,24 @@ const STICKERS = [
   { id: 'heroi-flora', label: 'Heroína das flores', file: 'sticker-heroi-flora.webp', kit: 'herois', minLevel: 1, paid: true, price: 'R$ 4,99', animation: 'flores' },
   { id: 'heroi-rocha', label: 'Herói de pedra', file: 'sticker-heroi-rocha.webp', kit: 'herois', minLevel: 1, paid: true, price: 'R$ 4,99', animation: 'pedra' },
   { id: 'heroi-ventania', label: 'Heroína do vento', file: 'sticker-heroi-ventania.webp', kit: 'herois', minLevel: 1, paid: true, price: 'R$ 4,99', animation: 'vento' },
+  // Carros 🏎️ (wilton, 2026-12-12): 12 carros INVENTADOS, sem
+  // marca/logo de ninguém, cada um com sua frase de aventura.
+  // Pasta paga de preço MÉDIO (R$ 7,99: acima da pasta comum de
+  // R$ 4,99, abaixo dos packs de R$ 9,99). Arte desenhada em SVG
+  // no cliente (neon embaixo, roda girando, poeira) — sem arquivo
+  // pra copiar/salvar. wilton/Ana/VIPs: liberado sem pagar.
+  { id: 'carro-bora-ali', label: '🏎️ Bora ali!', file: 'sticker-carro-bora-ali.svg', kit: 'carros', minLevel: 1, paid: true, price: 'R$ 7,99', animation: 'carro' },
+  { id: 'carro-vem-comigo', label: '🏎️ Vem comigo!', file: 'sticker-carro-vem-comigo.svg', kit: 'carros', minLevel: 1, paid: true, price: 'R$ 7,99', animation: 'carro' },
+  { id: 'carro-fui', label: '🏎️ Fui!', file: 'sticker-carro-fui.svg', kit: 'carros', minLevel: 1, paid: true, price: 'R$ 7,99', animation: 'carro' },
+  { id: 'carro-partiu-aventura', label: '🏎️ Partiu aventura!', file: 'sticker-carro-partiu-aventura.svg', kit: 'carros', minLevel: 1, paid: true, price: 'R$ 7,99', animation: 'carro' },
+  { id: 'carro-pega-a-visao', label: '🏎️ Pega a visão!', file: 'sticker-carro-pega-a-visao.svg', kit: 'carros', minLevel: 1, paid: true, price: 'R$ 7,99', animation: 'carro' },
+  { id: 'carro-na-pista', label: '🏎️ Na pista!', file: 'sticker-carro-na-pista.svg', kit: 'carros', minLevel: 1, paid: true, price: 'R$ 7,99', animation: 'carro' },
+  { id: 'carro-chama-no-role', label: '🏎️ Chama no rolê!', file: 'sticker-carro-chama-no-role.svg', kit: 'carros', minLevel: 1, paid: true, price: 'R$ 7,99', animation: 'carro' },
+  { id: 'carro-noite-afora', label: '🏎️ Noite afora!', file: 'sticker-carro-noite-afora.svg', kit: 'carros', minLevel: 1, paid: true, price: 'R$ 7,99', animation: 'carro' },
+  { id: 'carro-estrada-livre', label: '🏎️ Estrada livre!', file: 'sticker-carro-estrada-livre.svg', kit: 'carros', minLevel: 1, paid: true, price: 'R$ 7,99', animation: 'carro' },
+  { id: 'carro-vento-na-cara', label: '🏎️ Vento na cara!', file: 'sticker-carro-vento-na-cara.svg', kit: 'carros', minLevel: 1, paid: true, price: 'R$ 7,99', animation: 'carro' },
+  { id: 'carro-por-do-sol', label: '🏎️ Rumo ao pôr do sol!', file: 'sticker-carro-por-do-sol.svg', kit: 'carros', minLevel: 1, paid: true, price: 'R$ 7,99', animation: 'carro' },
+  { id: 'carro-ate-a-proxima', label: '🏎️ Até a próxima!', file: 'sticker-carro-ate-a-proxima.svg', kit: 'carros', minLevel: 1, paid: true, price: 'R$ 7,99', animation: 'carro' },
   { id: 'signos-aries', label: '♈ Áries', file: 'sticker-signo-aries.webp', kit: 'meus-signos', signo: 'aries', minLevel: 1, paid: true, price: 'R$ 1,99' },
   { id: 'signos-touro', label: '♉ Touro', file: 'sticker-signo-touro.webp', kit: 'meus-signos', signo: 'touro', minLevel: 1, paid: true, price: 'R$ 1,99' },
   { id: 'signos-gemeos', label: '♊ Gêmeos', file: 'sticker-signo-gemeos.webp', kit: 'meus-signos', signo: 'gemeos', minLevel: 1, paid: true, price: 'R$ 1,99' },
@@ -503,7 +521,7 @@ const STICKERS = [
   { id: 'signos-peixes', label: '♓ Peixes', file: 'sticker-signo-peixes.webp', kit: 'meus-signos', signo: 'peixes', minLevel: 1, paid: true, price: 'R$ 1,99' },
 ];
 function stickerById(id) { return STICKERS.find((s) => s.id === id) || null; }
-const PAID_STICKER_KITS = ['japao', 'tailandia', 'vietna', 'filipinas', 'coreia', 'china', 'indonesia', 'brasil', 'mexico', 'eua', 'mongolia', 'chile', 'brasil-menino', 'japao-menino', 'tailandia-menino', 'vietna-menino', 'coreia-menino', 'china-menino', 'herois'];
+const PAID_STICKER_KITS = ['japao', 'tailandia', 'vietna', 'filipinas', 'coreia', 'china', 'indonesia', 'brasil', 'mexico', 'eua', 'mongolia', 'chile', 'brasil-menino', 'japao-menino', 'tailandia-menino', 'vietna-menino', 'coreia-menino', 'china-menino', 'herois', 'carros'];
 function ownedStickerKitsOf(u) {
   if (!u || !Array.isArray(u.ownedStickerKits)) return [];
   return u.ownedStickerKits.filter((id) => PAID_STICKER_KITS.includes(id));
@@ -1407,8 +1425,10 @@ const SHOP_KIT_LABELS = {
   'brasil-menino': '🇧🇷 Brasil 🧢', 'japao-menino': '🇯🇵 Japão 🧢',
   'tailandia-menino': '🇹🇭 Tailândia 🧢', 'vietna-menino': '🇻🇳 Vietnã 🧢',
   'coreia-menino': '🇰🇷 Coreia 🧢', 'china-menino': '🇨🇳 China 🧢',
-  herois: '🦸 Heróis',
+  herois: '🦸 Heróis', carros: '🏎️ Carros Neon',
 };
+// Preço por pasta: comum R$ 4,99; carros é a pasta média (R$ 7,99).
+const SHOP_KIT_PRICES = { carros: 'R$ 7,99' };
 // Pacotes/ofertas: juntam itens que já existem na Loja por menos que
 // a soma (desconto de verdade, calculado da soma — nada de -70% fake).
 const SHOP_PACKS = [
@@ -1450,7 +1470,7 @@ function shopCatalog() {
     map.set(key, { key, kind, id: itemId, label, priceCents, price: formatBRL(priceCents), ...extra });
   };
   for (const kitId of PAID_STICKER_KITS) {
-    add('figurinhas', kitId, `Pasta ${SHOP_KIT_LABELS[kitId] || kitId}`, priceToCents('R$ 4,99'));
+    add('figurinhas', kitId, `Pasta ${SHOP_KIT_LABELS[kitId] || kitId}`, priceToCents(SHOP_KIT_PRICES[kitId] || 'R$ 4,99'));
   }
   for (const signoId of SIGNO_IDS) {
     const s = STICKERS.find((x) => x.signo === signoId);
