@@ -611,8 +611,15 @@ function canUsePremiumEmoji(user, emoji) {
 // Pedido do wilton (2026-12-10): mandou, rola um efeito GRANDE na tela
 // de quem recebe e depois diminui voltando ao normal (ex.: a mão que
 // batia na tela). Desenho/animação próprios no cliente, custo zero.
-// Estrutura pronta para desbloqueio por nível/pago depois (minLevel);
-// nesta versão todos livres e o dono sempre tem tudo liberado.
+// Beijos animados 💋 (wilton aprovou a amostra em 2026-12-12): pasta
+// PAGA de desenho (regra dele: desenho vende em pasta, paga uma vez e
+// ganha todos), movimento leve no cliente (biquinho, corações voando,
+// MUAH, coração piscando). wilton/Ana/VIPs: liberado sem pagar.
+// Quem recebe VÊ e pode tocar pra ver de novo, mas pra MANDAR tem
+// que ter a pasta — servidor exige aqui e na chamada.
+const WINK_KITS = [
+  { id: 'beijos-animados', label: '💋 Beijos Animados', icon: '💋', price: 'R$ 4,99' },
+];
 const WINKS = [
   { id: 'mao', label: 'Mão na tela', icon: '✋', minLevel: 1 },
   { id: 'beijo', label: 'Beijo', icon: '💋', minLevel: 1 },
@@ -621,7 +628,18 @@ const WINKS = [
   { id: 'chama', label: 'Chama', icon: '🔥', minLevel: 1 },
   { id: 'confete', label: 'Confete', icon: '🎉', minLevel: 1 },
   { id: 'cartao-vermelho', label: 'Cartão vermelho', icon: '🟥', minLevel: 1 },
+  { id: 'beijo-biquinho', label: 'Beijo Biquinho', icon: '💋', minLevel: 1, paid: true, kit: 'beijos-animados', price: 'R$ 4,99' },
+  { id: 'beijo-coracao', label: 'Beijo Coração', icon: '💗', minLevel: 1, paid: true, kit: 'beijos-animados', price: 'R$ 4,99' },
+  { id: 'beijo-muah', label: 'Beijo MUAH', icon: '😘', minLevel: 1, paid: true, kit: 'beijos-animados', price: 'R$ 4,99' },
+  { id: 'coracao-beijando', label: 'Coração Beijando', icon: '🥰', minLevel: 1, paid: true, kit: 'beijos-animados', price: 'R$ 4,99' },
 ];
+function winkKitById(id) {
+  return typeof id === 'string' ? (WINK_KITS.find((k) => k.id === id) || null) : null;
+}
+function ownedWinksOf(u) {
+  if (!u || !Array.isArray(u.ownedWinks)) return [];
+  return u.ownedWinks.filter((id) => !!winkKitById(id) || !!winkById(id));
+}
 // Cliente antigo mandava o emoji como kind; traduz para o id novo.
 const LEGACY_WINK_KINDS = { '❤️': 'coracao', '😘': 'beijo', '🥳': 'confete', '🔥': 'chama', '⭐': 'confete', '💃': 'confete' };
 function winkById(id) {
@@ -631,7 +649,11 @@ function winkById(id) {
 }
 function canUseWink(user, wink) {
   if (!user || !wink) return false;
-  if (hasFullAccess(user)) return true; // dono e Ana: tudo liberado
+  if (hasFullAccess(user)) return true; // dono, Ana e VIPs: tudo liberado
+  if (wink.paid) {
+    const owned = ownedWinksOf(user);
+    return owned.includes(wink.kit) || owned.includes(wink.id);
+  }
   ensureOwnerLevel(user);
   return levelForPoints(user.points || 0).level >= (wink.minLevel || 1);
 }
@@ -1439,6 +1461,7 @@ function shopCatalog() {
   for (const f of CARD_FRAMES) if (f.premium) add('moldura', f.id, `Moldura ${f.label}`, priceToCents(f.price));
   for (const b of NAME_BARS) if (b.premium) add('barra-nome', b.id, `Barra de nome ${b.label}`, priceToCents(b.price));
   for (const e of PREMIUM_EMOJIS) add('premium', e.id, `Emoji Premium ${e.label}`, priceToCents(e.price));
+  for (const k of WINK_KITS) add('wink', k.id, `Pasta de winks ${k.label}`, priceToCents(k.price));
   // Efeito de pasta de rosto não vende solto: só dentro da pasta.
   for (const e of PHOTO_EFFECTS) if (e.premium && !e.faceFolder) add('efeito', e.id, `Efeito ${e.label}`, priceToCents(e.price));
   for (const pack of SHOP_PACKS) {
@@ -1486,6 +1509,7 @@ function shopItemOwned(u, item) {
     case 'moldura': return canUseCardFrame(u, cardFrameById(item.id));
     case 'barra-nome': return canUseNameBar(u, nameBarById(item.id));
     case 'premium': return canUsePremiumEmoji(u, premiumEmojiById(item.id));
+    case 'wink': return ownedWinksOf(u).includes(item.id);
     case 'efeito': return canUsePhotoEffect(u, photoEffectById(item.id));
     case 'pacote': return (item.items || []).every((k) => {
       const part = shopItemOf(k);
@@ -1513,6 +1537,7 @@ function grantShopItem(u, item) {
     case 'moldura': push('ownedCardFrames', item.id); break;
     case 'barra-nome': push('ownedNameBars', item.id); break;
     case 'premium': push('ownedPremiumEmojis', item.id); break;
+    case 'wink': push('ownedWinks', item.id); break;
     case 'efeito': push('ownedPhotoEffects', item.id); break;
     case 'pacote':
       for (const k of item.items || []) {
@@ -1537,7 +1562,7 @@ function grantShopItem(u, item) {
 const BLESS_KIND_LABELS = {
   figurinhas: '🎁 Pastas de figurinhas', signo: '✨ Signos (unidade)',
   fundo: '🎨 Planos de fundo', capa: '🖼️ Capas de desenho',
-  efeito: '✨ Efeitos de foto', premium: '💎 Emojis Premium',
+  efeito: '✨ Efeitos de foto', premium: '💎 Emojis Premium', wink: '💋 Winks pagos',
   moldura: '🖼️ Molduras do cartão', 'barra-nome': '🏷️ Barras do nome',
   'tema-musica': '🎵 Temas de música', pacote: '📦 Pacotes',
 };
@@ -2364,6 +2389,8 @@ function missionsPayload(u) {
     backgroundsUnlocked: hasFullAccess(u),
     ownedPremiumEmojis: ownedPremiumEmojisOf(u),
     premiumEmojisUnlocked: hasFullAccess(u),
+    ownedWinks: ownedWinksOf(u),
+    winksUnlocked: hasFullAccess(u),
     ownedStickerKits: ownedStickerKitsOf(u),
     ownedSignos: ownedSignosOf(u),
     // Cliente destrava pastas pagas/signos na lista e na Loja (Sussu).
@@ -2791,6 +2818,8 @@ function ownProfile(u) {
     ownedCovers: ownedCoversOf(u),
     ownedPremiumEmojis: ownedPremiumEmojisOf(u),
     premiumEmojisUnlocked: hasFullAccess(u),
+    ownedWinks: ownedWinksOf(u),
+    winksUnlocked: hasFullAccess(u),
     ownedStickerKits: ownedStickerKitsOf(u),
     ownedSignos: ownedSignosOf(u),
     // Cliente destrava pastas pagas/signos na lista e na Loja (Sussu).
@@ -3165,7 +3194,9 @@ function parseMessageContent(me, body) {
     wink = winkById(clean(b.wink, 40));
     if (!wink) return { status: 400, error: 'Wink inválido.' };
     if (!canUseWink(me, wink)) {
-      return { status: 403, error: 'Esse wink ainda está bloqueado para o seu nível.' };
+      return { status: 403, error: wink.paid
+        ? `🔒 ${wink.label} é da pasta paga Beijos Animados (${wink.price} a pasta) e fica na 🛒 Loja. Ver pode, mandar só comprando! 💋`
+        : 'Esse wink ainda está bloqueado para o seu nível.' };
     }
     if (winkTooSoon(me.id)) {
       return { status: 429, error: 'Calma aí! Espera um pouquinho entre um wink e outro. 😉' };
@@ -3381,7 +3412,7 @@ app.post('/api/register', async (req, res) => {
     points: WELCOME_POINTS + (inviter ? INVITE_POINTS_INVITED : 0),
     welcomeBonus: true, missions: null, chosenBorder: null,
     ownedStateBorders: [], chosenStateBorder: null, chosenInfluencerBorder: null,
-    background: DEFAULT_BACKGROUND, ownedBackgrounds: [], ownedPremiumEmojis: [], ownedStickerKits: [], ownedSignos: [], ownedPhotoEffects: [],
+    background: DEFAULT_BACKGROUND, ownedBackgrounds: [], ownedPremiumEmojis: [], ownedWinks: [], ownedStickerKits: [], ownedSignos: [], ownedPhotoEffects: [],
     coverPhoto: '', coverBackground: '', ownedCovers: [], flamesSpent: 0,
     musicTheme: DEFAULT_MUSIC_THEME, ownedMusicThemes: [],
     cardFrame: DEFAULT_CARD_FRAME, ownedCardFrames: [],
@@ -5704,7 +5735,9 @@ wss.on('connection', (ws, req) => {
       const wink = winkById(clean(msg.wink, 40) || clean(msg.kind, 30));
       if (!wink) return send(ws, { type: 'error', message: 'Wink inválido.' });
       if (!canUseWink(me, wink)) {
-        return send(ws, { type: 'error', message: 'Esse wink ainda está bloqueado para o seu nível.' });
+        return send(ws, { type: 'error', message: wink.paid
+          ? `🔒 ${wink.label} é da pasta paga Beijos Animados (${wink.price} a pasta) e fica na 🛒 Loja. Ver pode, mandar só comprando! 💋`
+          : 'Esse wink ainda está bloqueado para o seu nível.' });
       }
       if (winkTooSoon(me.id)) {
         return send(ws, { type: 'error', message: 'Calma aí! Espera um pouquinho entre um wink e outro. 😉' });

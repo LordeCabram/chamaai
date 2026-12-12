@@ -4359,3 +4359,87 @@ body.conversation-open #tab-conversation #dm-form { flex: none; }
 #tab-conversation.chat-room .dm-head .dm-call-btn:active:not(:disabled) {
   transform: scale(.94);
 }
+
+/* 💋 Beijos Animados — pasta paga de winks (wilton, 2026-12-12).
+   Movimento LEVE: biquinho suave, corações voando devagar, MUAH.
+   Desenho em SVG/emoji no cliente: nada pra salvar/copiar. */
+.wink-kiss-icon { display: inline-block; animation: wink-kiss-icon 1.6s ease-in-out infinite; }
+@keyframes wink-kiss-icon {
+  0%, 100% { transform: scale(1) rotate(-3deg); }
+  50% { transform: scale(1.14) rotate(3deg); }
+}
+.shop-wink-preview { font-size: 34px; line-height: 1; display: inline-block; animation: wink-kiss-icon 1.6s ease-in-out infinite; }
+.wink-kiss-stage { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.wink-lips { width: min(74vw, 380px); height: auto; filter: drop-shadow(0 16px 30px rgba(0,0,0,.38)); }
+.wink-kiss-heart { position: absolute; font-size: clamp(30px, 10vw, 56px); opacity: 0; }
+.wink-kiss-heart.h1 { left: -16%; top: 2%; }
+.wink-kiss-heart.h2 { right: -16%; top: 12%; }
+.wink-kiss-heart.h3 { left: 42%; top: -20%; }
+.wink-kiss-heart.big { right: -22%; bottom: -6%; font-size: clamp(52px, 16vw, 88px); }
+#wink-fullscreen.play .wink-kiss-heart { animation: wink-kiss-fly 2.5s ease-out forwards; }
+#wink-fullscreen.play .wink-kiss-heart.h2 { animation-delay: .22s; }
+#wink-fullscreen.play .wink-kiss-heart.h3 { animation-delay: .44s; }
+#wink-fullscreen.play .wink-kiss-heart.big { animation-delay: .3s; }
+@keyframes wink-kiss-fly {
+  0% { opacity: 0; transform: translateY(30px) scale(.55) rotate(-8deg); }
+  28% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-84px) scale(1.12) rotate(10deg); }
+}
+#wink-fullscreen.play .wink-anim-beijo-biquinho .wink-lips { animation: wink-biquinho 2.6s ease-in-out forwards; }
+@keyframes wink-biquinho {
+  0% { transform: scale(.35) rotate(6deg); opacity: 0; }
+  20% { transform: scale(1.08, .94) rotate(-2deg); opacity: 1; }
+  36% { transform: scale(.94, 1.1); }   /* biquinho */
+  50% { transform: scale(1.06, .96) rotate(2deg); }
+  64% { transform: scale(.96, 1.08); }  /* biquinho de novo, leve */
+  80% { transform: scale(1.02) rotate(0); opacity: 1; }
+  100% { transform: scale(.6) translateY(-34px); opacity: 0; }
+}
+#wink-fullscreen.play .wink-anim-beijo-coracao .wink-lips,
+#wink-fullscreen.play .wink-anim-beijo-muah .wink-lips { animation: wink-beijo-leve 2.6s ease-in-out forwards; }
+@keyframes wink-beijo-leve {
+  0% { transform: scale(.35) rotate(-6deg); opacity: 0; }
+  22% { transform: scale(1.1) rotate(2deg); opacity: 1; }
+  42% { transform: scale(.97, 1.07) rotate(-1deg); }
+  62% { transform: scale(1.05, .98) rotate(1deg); }
+  82% { transform: scale(1) rotate(0); opacity: 1; }
+  100% { transform: scale(.6) translateY(-34px); opacity: 0; }
+}
+.wink-muah {
+  margin-top: 2px; font-size: clamp(38px, 12vw, 72px); font-weight: 900;
+  letter-spacing: 1px; color: #ffeb3b; transform: rotate(-4deg);
+  text-shadow: 0 3px 0 #e91e63, 0 10px 24px rgba(0,0,0,.45);
+}
+#wink-fullscreen.play .wink-muah { animation: wink-muah-pop 2.6s ease forwards; }
+@keyframes wink-muah-pop {
+  0%, 30% { transform: scale(.3) rotate(-14deg); opacity: 0; }
+  48% { transform: scale(1.18) rotate(-3deg); opacity: 1; }
+  62% { transform: scale(1) rotate(-4deg); }
+  84% { opacity: 1; }
+  100% { transform: scale(.7) rotate(-4deg); opacity: 0; }
+}
+.wink-heart-face {
+  width: min(68vw, 340px); height: auto; display: block; margin: 0 auto;
+  filter: drop-shadow(0 16px 30px rgba(0,0,0,.38));
+}
+.wink-heart-eye {
+  position: absolute; top: 34%; width: 9%; height: 4.5%;
+  border-top: 7px solid #4a1025; border-radius: 50%;
+}
+.wink-heart-eye.left { left: 24%; }
+.wink-heart-eye.right { right: 24%; transform: scaleY(.35); } /* piscando */
+.wink-heart-mouth {
+  position: absolute; right: 20%; top: 48%;
+  font-size: clamp(44px, 14vw, 84px); font-weight: 900; color: #4a1025;
+  transform: rotate(90deg);
+}
+#wink-fullscreen.play .wink-anim-coracao-beijando .wink-heart-face { animation: wink-beijo-leve 2.6s ease-in-out forwards; }
+@media (prefers-reduced-motion: reduce) {
+  .wink-kiss-icon, .shop-wink-preview { animation: none; }
+  #wink-fullscreen.play .wink-kiss-heart,
+  #wink-fullscreen.play .wink-anim-beijo-biquinho .wink-lips,
+  #wink-fullscreen.play .wink-anim-beijo-coracao .wink-lips,
+  #wink-fullscreen.play .wink-anim-beijo-muah .wink-lips,
+  #wink-fullscreen.play .wink-anim-coracao-beijando .wink-heart-face,
+  #wink-fullscreen.play .wink-muah { animation-duration: .01s; }
+}

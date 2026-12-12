@@ -518,8 +518,13 @@ const AVATAR_EMOJIS = ['📣','😎','🦁','🐼','🦊','🐸','🚀','🎧','
 // Winks animados estilo MSN (visual nosso, pedido do wilton em
 // 2026-12-10): mandou, rola um efeito GRANDE na tela de quem recebe e
 // depois diminui voltando ao normal. Estrutura pronta para desbloqueio
-// por nível/pago depois (minLevel); nesta versão todos livres e o
-// dono sempre tem tudo liberado (nível Lenda).
+// Beijos animados 💋 (amostra aprovada pelo wilton em 2026-12-12):
+// pasta PAGA (desenho vende em pasta), movimento leve — biquinho,
+// corações voando, MUAH e coração piscando. wilton/Ana/VIPs liberado.
+// Quem recebe vê e toca pra ver de novo; mandar exige a pasta.
+const WINK_KITS = [
+  { id: 'beijos-animados', label: '💋 Beijos Animados', icon: '💋', price: 'R$ 4,99' },
+];
 const WINKS = [
   { id: 'mao', label: 'Mão na tela', icon: '✋', minLevel: 1 },
   { id: 'beijo', label: 'Beijo', icon: '💋', minLevel: 1 },
@@ -528,7 +533,23 @@ const WINKS = [
   { id: 'chama', label: 'Chama', icon: '🔥', minLevel: 1 },
   { id: 'confete', label: 'Confete', icon: '🎉', minLevel: 1 },
   { id: 'cartao-vermelho', label: 'Cartão vermelho', icon: '🟥', minLevel: 1 },
+  { id: 'beijo-biquinho', label: 'Beijo Biquinho', icon: '💋', minLevel: 1, paid: true, kit: 'beijos-animados', price: 'R$ 4,99' },
+  { id: 'beijo-coracao', label: 'Beijo Coração', icon: '💗', minLevel: 1, paid: true, kit: 'beijos-animados', price: 'R$ 4,99' },
+  { id: 'beijo-muah', label: 'Beijo MUAH', icon: '😘', minLevel: 1, paid: true, kit: 'beijos-animados', price: 'R$ 4,99' },
+  { id: 'coracao-beijando', label: 'Coração Beijando', icon: '🥰', minLevel: 1, paid: true, kit: 'beijos-animados', price: 'R$ 4,99' },
 ];
+function canUseWink(wink) {
+  if (!wink || !state.me) return false;
+  if (hasFullAccess() || state.me.winksUnlocked) return true;
+  if (wink.paid) {
+    const owned = Array.isArray(state.me.ownedWinks) ? state.me.ownedWinks : [];
+    return owned.includes(wink.kit) || owned.includes(wink.id);
+  }
+  return levelOf(state.me) >= (wink.minLevel || 1);
+}
+function winkLockedNote(wink) {
+  return `🔒 ${wink.label} é da pasta paga Beijos Animados (${wink.price} a pasta) e fica na 🛒 Loja. Coloque no carrinho da Loja e pague no Pix! 💋`;
+}
 const LEGACY_WINK_KINDS = { '❤️': 'coracao', '😘': 'beijo', '🥳': 'confete', '🔥': 'chama', '⭐': 'confete', '💃': 'confete' };
 
 // Efeitos da VIDEOCHAMADA 🎥✨ (wilton, 2026-12-10): bolinhas na
@@ -4255,6 +4276,8 @@ async function loadMissions() {
     state.me.backgroundsUnlocked = !!data.backgroundsUnlocked;
     state.me.fullAccessUnlocked = !!data.fullAccessUnlocked;
     if (Array.isArray(data.ownedPremiumEmojis)) state.me.ownedPremiumEmojis = data.ownedPremiumEmojis;
+    if (Array.isArray(data.ownedWinks)) state.me.ownedWinks = data.ownedWinks;
+    state.me.winksUnlocked = !!data.winksUnlocked;
     if (Array.isArray(data.ownedStickerKits)) state.me.ownedStickerKits = data.ownedStickerKits;
     if (Array.isArray(data.ownedSignos)) state.me.ownedSignos = data.ownedSignos;
     state.me.premiumStickersUnlocked = !!data.premiumStickersUnlocked;
@@ -5362,6 +5385,25 @@ function renderShop() {
     </article>`;
   }).join('');
 
+  // 💋 Winks pagos: pasta Beijos Animados (paga uma vez, ganha os 4).
+  const winksBox = $('shop-winks');
+  if (winksBox) winksBox.innerHTML = WINK_KITS.map((kit) => {
+    const items = WINKS.filter((w) => w.kit === kit.id);
+    const owned = !!(me && Array.isArray(me.ownedWinks) && me.ownedWinks.includes(kit.id));
+    const liberado = hasFullAccess() || owned;
+    const preview = items.map((w) =>
+      `<span class="shop-wink-preview" aria-hidden="true">${w.icon}</span>`).join('');
+    return `<article class="shop-card">
+      <div class="shop-preview">${preview}</div>
+      <div class="shop-name">${esc(kit.label)}</div>
+      <span class="shop-sub">${items.length} winks animados · pasta · movimento leve 💋</span>
+      ${shopBadge(owned, kit.price, liberado)}
+      ${liberado
+        ? shopOwnedButton(owned && !hasFullAccess() ? '✅ Comprado — já está nos winks' : '✅ Liberado — já está nos winks')
+        : shopBuyButton(`wink:${kit.id}`, `pasta ${kit.label}`, kit.price)}
+    </article>`;
+  }).join('');
+
   // 🖼️ Bordas: nível (missão), influencer 👑✨ (só VIP, divulgação)
   // e estado (brinde único) + pagas futuras.
   const chosenBorder = me && me.chosenBorder >= 1 && me.chosenBorder <= 6 ? me.chosenBorder : null;
@@ -6292,12 +6334,14 @@ function renderDmStickers() {
 }
 renderDmStickers();
 function renderDmWinks() {
+  // Pago bloqueado continua VISÍVEL e tocável pra ver a prévia
+  // animada (ver pode); mandar é que exige a pasta comprada.
   $('dm-winks').innerHTML = WINKS.map((w) => {
-    const locked = !hasFullAccess() && levelOf(state.me) < (w.minLevel || 1);
-    return `<button type="button" data-dm-wink="${w.id}" ${locked ? 'disabled' : ''} ` +
+    const locked = !canUseWink(w);
+    return `<button type="button" data-dm-wink="${w.id}" ${locked && !w.paid ? 'disabled' : ''} ` +
       `aria-label="Wink ${esc(w.label)}${locked ? ' (bloqueado)' : ''}">` +
-      `<span class="wink-icon">${w.icon}</span><span class="wink-label">${esc(w.label)}</span>` +
-      `${locked ? '<span class="sticker-lock">🔒</span>' : ''}</button>`;
+      `<span class="wink-icon${w.paid ? ' wink-kiss-icon' : ''}">${w.icon}</span><span class="wink-label">${esc(w.label)}</span>` +
+      `${locked ? `<span class="sticker-lock">🔒${w.paid ? ' ' + esc(w.price) : ''}</span>` : ''}</button>`;
   }).join('');
 }
 function renderDmPremium() {
@@ -6384,6 +6428,8 @@ $('dm-winks').addEventListener('click', async (e) => {
   const btn = e.target.closest('[data-dm-wink]');
   const conv = chatOpen();
   if (!btn || btn.disabled || !conv) return;
+  const wink = winkById(btn.dataset.dmWink);
+  if (wink && !canUseWink(wink)) { showWink(wink.id); toast(winkLockedNote(wink)); return; }
   btn.disabled = true;
   try {
     const data = await sendChatMessage({ type: 'wink', wink: btn.dataset.dmWink });
@@ -12109,8 +12155,8 @@ $('call-effects').addEventListener('click', (e) => {
 // Seletor de winks da chamada: toca em 😉 Wink, escolhe e manda.
 function renderCallWinks() {
   $('call-winks').innerHTML = WINKS.map((w) => {
-    const locked = !hasFullAccess() && levelOf(state.me) < (w.minLevel || 1);
-    return `<button type="button" class="btn small" data-call-wink="${w.id}" ${locked ? 'disabled' : ''} ` +
+    const locked = !canUseWink(w);
+    return `<button type="button" class="btn small" data-call-wink="${w.id}" ${locked && !w.paid ? 'disabled' : ''} ` +
       `aria-label="Wink ${esc(w.label)}${locked ? ' (bloqueado)' : ''}">${w.icon} ${esc(w.label)}${locked ? ' 🔒' : ''}</button>`;
   }).join('');
 }
@@ -12130,6 +12176,8 @@ $('btn-wink').addEventListener('click', () => {
 $('call-winks').addEventListener('click', (e) => {
   const btn = e.target.closest('[data-call-wink]');
   if (!btn || btn.disabled) return;
+  const wink = winkById(btn.dataset.callWink);
+  if (wink && !canUseWink(wink)) { showWink(wink.id); toast(winkLockedNote(wink)); return; }
   $('call-winks').classList.add('hidden');
   navReplaceSnapshot();
   sendWs({ type: 'wink', wink: btn.dataset.callWink });
@@ -12141,12 +12189,16 @@ const WINK_SOUNDS = {
   mao: 'winkMao', beijo: 'winkBeijo', chamanego: 'winkChamanego',
   coracao: 'winkCoracao', chama: 'winkChama', confete: 'winkConfete',
   'cartao-vermelho': 'winkCartao',
+  'beijo-biquinho': 'winkBeijo', 'beijo-coracao': 'winkBeijo',
+  'beijo-muah': 'winkBeijo', 'coracao-beijando': 'winkBeijo',
 };
 const WINK_VIBRATE = {
   // Mão na tela vibra igual ao chamar atenção: três batidas fortes.
   mao: NUDGE_VIBRATE, beijo: [60], chamanego: [70, 60, 70, 60, 120],
   coracao: [50, 60, 50], chama: [80], confete: [40, 40, 40, 40, 90],
   'cartao-vermelho': [130, 60, 130],
+  'beijo-biquinho': [40, 50, 40], 'beijo-coracao': [40, 50, 40],
+  'beijo-muah': [55], 'coracao-beijando': [40, 50, 40],
 };
 function winkOverlayHtml(wink) {
   if (wink.id === 'chamanego') {
@@ -12160,6 +12212,29 @@ function winkOverlayHtml(wink) {
       `<div class="wink-referee"><span class="wink-hand">✋</span>` +
       `<span class="wink-redcard"></span></div>` +
       `<div class="wink-stop">PARA AÍ! 🟥</div></div>`;
+  }
+  if (wink.paid && wink.kit === 'beijos-animados') {
+    // Boca desenhada em SVG nosso (sem imagem pra copiar/salvar):
+    // biquinho com movimento leve, corações voando e MUAH.
+    const lips = `<svg class="wink-lips" viewBox="0 0 240 150" aria-hidden="true">` +
+      `<path d="M120 38 C100 12 58 10 34 34 C14 54 18 86 44 104 C72 124 98 118 120 108 C142 118 168 124 196 104 C222 86 226 54 206 34 C182 10 140 12 120 38 Z" fill="#e91e63"/>` +
+      `<path d="M34 62 C70 48 96 62 120 62 C144 62 170 48 206 62 C170 84 144 76 120 76 C96 76 70 84 34 62 Z" fill="#ad1457"/>` +
+      `<ellipse cx="82" cy="42" rx="26" ry="10" fill="#f8bbd0" opacity=".75" transform="rotate(-14 82 42)"/>` +
+      `<ellipse cx="160" cy="42" rx="22" ry="9" fill="#f8bbd0" opacity=".65" transform="rotate(14 160 42)"/></svg>`;
+    const heartFace = `<svg class="wink-heart-face" viewBox="0 0 340 320" aria-hidden="true">` +
+      `<defs><linearGradient id="wink-heart-grad" x1="0" y1="0" x2="1" y2="1">` +
+      `<stop offset="0" stop-color="#ff8a65"/><stop offset="1" stop-color="#ff4081"/></linearGradient></defs>` +
+      `<path d="M170 310 C60 230 10 160 10 95 C10 35 55 5 100 5 C135 5 160 25 170 50 C180 25 205 5 240 5 C285 5 330 35 330 95 C330 160 280 230 170 310 Z" fill="url(#wink-heart-grad)"/>` +
+      `<path d="M78 108 Q104 88 130 108" fill="none" stroke="#4a1025" stroke-width="9" stroke-linecap="round"/>` +
+      `<path d="M212 104 Q238 98 264 104" fill="none" stroke="#4a1025" stroke-width="9" stroke-linecap="round"/>` +
+      `<text x="238" y="185" font-size="84" font-weight="900" fill="#4a1025" transform="rotate(90 238 150)">3</text></svg>`;
+    const main = wink.id === 'coracao-beijando' ? heartFace : lips;
+    const burst = wink.id === 'beijo-muah' ? '<div class="wink-muah">MUAH!</div>' : '';
+    const side = wink.id === 'beijo-coracao' || wink.id === 'coracao-beijando'
+      ? '<span class="wink-kiss-heart big">💗</span>' : '';
+    return `<div class="wink-stage wink-anim-${wink.id} wink-kiss-stage">` +
+      `<span class="wink-kiss-heart h1">💗</span><span class="wink-kiss-heart h2">💖</span>` +
+      `<span class="wink-kiss-heart h3">💋</span>${side}${main}${burst}</div>`;
   }
   if (wink.id === 'confete') {
     const cores = ['#ffd500', '#1a9e4b', '#ff5b8f', '#29b6f6', '#ab47bc', '#ff7043'];
