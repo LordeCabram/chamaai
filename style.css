@@ -4896,3 +4896,34 @@ body[data-background="carro-premium"]::after {
   .car-fx-stage.car-fx-premium .car-fx-art { transform: none; }
 }
 body[data-background="carro-premium"] #app { position: relative; z-index: 1; }
+
+/* Borda Premium do carro 🏎️👑 (wilton, 2026-12-12): anel neon
+   rosa/ciano frenético + selinho do carrão. Vem no Pacote Carros
+   Premium (wink + fundo + borda); dono/Ana/VIPs liberada. */
+.avatar.pb-carro-premium {
+  border-width: 4px; border-style: solid; border-color: #ff2fb3;
+  box-shadow: 0 0 0 2px #00e5ff, 0 0 0 4px #ffd500,
+    0 0 18px rgba(255,47,179,.95), 0 0 30px rgba(0,229,255,.65);
+  animation: car-border-glow 1.4s ease-in-out infinite;
+}
+@keyframes car-border-glow {
+  0%, 100% { box-shadow: 0 0 0 2px #00e5ff, 0 0 0 4px #ffd500,
+    0 0 14px rgba(255,47,179,.8), 0 0 24px rgba(0,229,255,.5); }
+  50% { box-shadow: 0 0 0 2px #ffd500, 0 0 0 4px #ff2fb3,
+    0 0 22px rgba(0,229,255,.95), 0 0 36px rgba(255,47,179,.7); }
+}
+.car-badge {
+  position: absolute; bottom: -8px; right: -11px; z-index: 2;
+  font-size: 15px; line-height: 1; pointer-events: none;
+  filter: drop-shadow(0 0 6px rgba(255,47,179,.95)) drop-shadow(0 2px 3px rgba(0,0,0,.5));
+  animation: car-badge-bounce 1.6s ease-in-out infinite;
+}
+@keyframes car-badge-bounce {
+  0%, 100% { transform: translateY(0) rotate(-4deg); }
+  50% { transform: translateY(-2px) rotate(3deg); }
+}
+.avatar.big .car-badge { font-size: 22px; bottom: -10px; right: -14px; }
+.avatar.mini .car-badge { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .avatar.pb-carro-premium, .car-badge { animation: none; }
+}

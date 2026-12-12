@@ -1459,6 +1459,34 @@ function unlockedNameBars(u) {
   return NAME_BARS.filter((f) => f.premium && canUseNameBar(u, f)).map((f) => f.id);
 }
 
+// Bordas Premium 🏎️👑 (wilton, 2026-12-12): borda de foto paga,
+// desenhada em CSS no cliente. A do carro de corrida frenético vem
+// no Pacote Carros Premium (wink + fundo + borda) e também vende
+// avulsa na Loja. Dono/Ana/VIPs: liberada (regra do dono). Uma
+// borda em uso por vez: escolher a Premium desliga estado/influencer
+// e escolher outra desliga a Premium.
+const PREMIUM_BORDERS = [
+  { id: 'carro-premium', label: '🏎️ Carro Premium Neon', icon: '🏎️', price: 'R$ 4,99' },
+];
+function premiumBorderById(id) {
+  return typeof id === 'string' ? (PREMIUM_BORDERS.find((b) => b.id === id) || null) : null;
+}
+function ownedBordersOf(u) {
+  if (!u || !Array.isArray(u.ownedBorders)) return [];
+  return [...new Set(u.ownedBorders.filter((id) => premiumBorderById(id)))];
+}
+function canUsePremiumBorder(u, border) {
+  if (!u || !border) return false;
+  return hasFullAccess(u) || ownedBordersOf(u).includes(border.id);
+}
+function chosenPremiumBorderOf(u) {
+  const b = u ? premiumBorderById(u.chosenPremiumBorder) : null;
+  return (b && canUsePremiumBorder(u, b)) ? b.id : null;
+}
+function premiumBorderOf(u) {
+  return chosenPremiumBorderOf(u);
+}
+
 // ---------- Loja 🛒: carrinho, desejos, pacotes e Pix manual ----------
 // Novo design aprovado pelo wilton (2026-12-10): carrinho e lista de
 // desejos por conta, ofertas/pacotes e compra MANUAL por Pix — a
@@ -1494,11 +1522,12 @@ const SHOP_PACKS = [
     priceCents: 1499,
     items: ['fundo:luxo', 'moldura:ouro', 'barra-nome:ouro'] },
   // Pacote Carros Premium 🏎️👑 (wilton, 2026-12-12): comprou o
-  // pacote da edição do carro, ganhou o plano de fundo junto —
-  // winks grandões em tela cheia + fundo Carro Premium Neon.
+  // pacote da edição do carro, ganhou o plano de fundo junto — e a
+  // borda do carro também (aprovada no mesmo dia): winks grandões
+  // em tela cheia + fundo Carro Premium Neon + borda frenética.
   { id: 'carros-premium', label: '🏎️ Pacote Carros Premium', icon: '🏎️',
     priceCents: 1499,
-    items: ['wink:carros-premium', 'fundo:carro-premium'] },
+    items: ['wink:carros-premium', 'fundo:carro-premium', 'borda:carro-premium'] },
   // Pastas pagas de rosto 👼🎃 (wilton, 2026-12-11): os efeitos NÃO
   // vendem soltos (faceFolder fora do catálogo avulso); a pasta
   // libera todos de uma vez, preço maior que pasta comum.
@@ -1538,6 +1567,7 @@ function shopCatalog() {
   for (const t of MUSIC_THEMES) if (t.premium) add('tema-musica', t.id, `Tema de música ${t.label}`, priceToCents(t.price));
   for (const f of CARD_FRAMES) if (f.premium) add('moldura', f.id, `Moldura ${f.label}`, priceToCents(f.price));
   for (const b of NAME_BARS) if (b.premium) add('barra-nome', b.id, `Barra de nome ${b.label}`, priceToCents(b.price));
+  for (const b of PREMIUM_BORDERS) add('borda', b.id, `Borda ${b.label}`, priceToCents(b.price));
   for (const e of PREMIUM_EMOJIS) add('premium', e.id, `Emoji Premium ${e.label}`, priceToCents(e.price));
   for (const k of WINK_KITS) add('wink', k.id, `Pasta de winks ${k.label}`, priceToCents(k.price));
   // Efeito de pasta de rosto não vende solto: só dentro da pasta.
@@ -1586,6 +1616,7 @@ function shopItemOwned(u, item) {
     case 'tema-musica': return canUseMusicTheme(u, musicThemeById(item.id));
     case 'moldura': return canUseCardFrame(u, cardFrameById(item.id));
     case 'barra-nome': return canUseNameBar(u, nameBarById(item.id));
+    case 'borda': return canUsePremiumBorder(u, premiumBorderById(item.id));
     case 'premium': return canUsePremiumEmoji(u, premiumEmojiById(item.id));
     case 'wink': return ownedWinksOf(u).includes(item.id);
     case 'efeito': return canUsePhotoEffect(u, photoEffectById(item.id));
@@ -1614,6 +1645,7 @@ function grantShopItem(u, item) {
     case 'tema-musica': push('ownedMusicThemes', item.id); break;
     case 'moldura': push('ownedCardFrames', item.id); break;
     case 'barra-nome': push('ownedNameBars', item.id); break;
+    case 'borda': push('ownedBorders', item.id); break;
     case 'premium': push('ownedPremiumEmojis', item.id); break;
     case 'wink': push('ownedWinks', item.id); break;
     case 'efeito': push('ownedPhotoEffects', item.id); break;
@@ -1644,6 +1676,7 @@ const BLESS_KIND_LABELS = {
   fundo: '🎨 Planos de fundo', capa: '🖼️ Capas de desenho',
   efeito: '✨ Efeitos de foto', premium: '💎 Emojis Premium', wink: '💋 Winks pagos',
   moldura: '🖼️ Molduras do cartão', 'barra-nome': '🏷️ Barras do nome',
+  borda: '🏎️ Bordas Premium',
   'tema-musica': '🎵 Temas de música', pacote: '📦 Pacotes',
 };
 function blessCatalog() {
@@ -1686,6 +1719,7 @@ const BLESS_FIELD_BY_KIND = {
   figurinhas: 'ownedStickerKits', signo: 'ownedSignos',
   fundo: 'ownedBackgrounds', 'tema-musica': 'ownedMusicThemes',
   moldura: 'ownedCardFrames', 'barra-nome': 'ownedNameBars',
+  borda: 'ownedBorders',
   premium: 'ownedPremiumEmojis', wink: 'ownedWinks',
   efeito: 'ownedPhotoEffects', capa: 'ownedCovers',
 };
@@ -1792,6 +1826,10 @@ function resetOwnerGifts(u) {
   u.photoEffectsUnlocked = false;
   u.premiumStickersUnlocked = false;
   u.chosenInfluencerBorder = null;
+  // Borda Premium abençoada que saiu não fica em uso; comprada fica.
+  if (u.chosenPremiumBorder && !ownedBordersOf(u).includes(u.chosenPremiumBorder)) {
+    u.chosenPremiumBorder = null;
+  }
   restorePointsBeforeVip(u);
   if (wasVip || hadPartial || removedKeys.length) {
     notifyOwnerGift(u, { ownerReset: true });
@@ -2383,6 +2421,7 @@ function chosenInfluencerBorderOf(u, invitedCount) {
 function influencerBorderOf(u, invitedCount) {
   const unlocked = influencerBorderUnlockedLevel(u, invitedCount);
   if (!unlocked) return 0;
+  if (chosenPremiumBorderOf(u)) return 0; // borda Premium em uso manda
   const chosen = chosenInfluencerBorderOf(u, invitedCount);
   if (chosen !== null) return chosen;
   // Automática não atropela escolha explícita de nível/estado.
@@ -2585,6 +2624,10 @@ function missionsPayload(u) {
     influencerBorder: influencerBorderOf(u),
     chosenInfluencerBorder: chosenInfluencerBorderOf(u),
     influencerBorderUnlocked: influencerBorderUnlockedLevel(u),
+    premiumBorder: premiumBorderOf(u),
+    chosenPremiumBorder: chosenPremiumBorderOf(u),
+    ownedBorders: ownedBordersOf(u),
+    premiumBordersUnlocked: hasFullAccess(u),
     photoEffectsUnlocked: hasAllPhotoEffects(u),
     ownedPhotoEffects: ownedPhotoEffectsOf(u),
     background: backgroundOf(u),
@@ -2952,6 +2995,10 @@ function publicProfile(u, includeNowPlaying = false, viewerId = null, includeCov
     influencerBorder: influencerBorderOf(u, invitedCount),
     influencerBorderName: influencerBorderOf(u, invitedCount)
       ? influencerBorderByLevel(influencerBorderOf(u, invitedCount)).name : '',
+    // Borda Premium em uso 🏎️👑 (pacote Carros Premium): só o id/nome.
+    premiumBorder: premiumBorderOf(u),
+    premiumBorderName: premiumBorderOf(u)
+      ? premiumBorderById(premiumBorderOf(u)).label : '',
     flames: flamesReceivedCount(u.id),
     invitedCount, // selo/contador de convidados 🎁
     // Moldura do cartão + barra do nome em uso: o contato vê o efeito.
@@ -3002,6 +3049,9 @@ function ownProfile(u) {
     chosenStateBorder: chosenStateBorderOf(u),
     chosenInfluencerBorder: chosenInfluencerBorderOf(u),
     influencerBorderUnlocked: influencerBorderUnlockedLevel(u),
+    chosenPremiumBorder: chosenPremiumBorderOf(u),
+    ownedBorders: ownedBordersOf(u),
+    premiumBordersUnlocked: hasFullAccess(u),
     ownedStateBorders: ownedStateBordersOf(u),
     registrationStateBorder: registrationStateBorderOf(u),
     detectedState: (() => { const d = detectStateFromCity(u.city); return d ? d.uf : null; })(),
@@ -3615,6 +3665,7 @@ app.post('/api/register', async (req, res) => {
     points: WELCOME_POINTS + (inviter ? INVITE_POINTS_INVITED : 0),
     welcomeBonus: true, missions: null, chosenBorder: null,
     ownedStateBorders: [], chosenStateBorder: null, chosenInfluencerBorder: null,
+    ownedBorders: [], chosenPremiumBorder: null,
     background: DEFAULT_BACKGROUND, ownedBackgrounds: [], ownedPremiumEmojis: [], ownedWinks: [], ownedStickerKits: [], ownedSignos: [], ownedPhotoEffects: [],
     coverPhoto: '', coverBackground: '', ownedCovers: [], flamesSpent: 0,
     musicTheme: DEFAULT_MUSIC_THEME, ownedMusicThemes: [],
@@ -3998,6 +4049,7 @@ app.patch('/api/me', auth, (req, res) => {
   // escolher nível/estado desliga a influencer (0), pra automática
   // não atropelar a escolha da pessoa.
   let pendingInfluencerBorder;
+  let pendingPremiumBorder;
   if (b.chosenInfluencerBorder !== undefined) {
     if (b.chosenInfluencerBorder === null || b.chosenInfluencerBorder === 0) {
       pendingInfluencerBorder = b.chosenInfluencerBorder;
@@ -4018,11 +4070,36 @@ app.patch('/api/me', auth, (req, res) => {
       }
       pendingInfluencerBorder = b.chosenInfluencerBorder;
       if (pendingStateBorder === undefined) pendingStateBorder = null;
+      pendingPremiumBorder = null; // uma borda em uso por vez
     } else {
       return res.status(400).json({ error: 'Borda influencer inválida.' });
     }
   } else if (pendingBorder !== undefined || pendingStateBorder !== undefined) {
     pendingInfluencerBorder = 0;
+  }
+  // Borda Premium 🏎️👑: id do catálogo pago (pacote Carros Premium
+  // ou avulsa na Loja); dono/Ana/VIPs liberada. null = não usar.
+  // Escolher a Premium desliga estado e influencer; escolher outra
+  // borda (nível/estado/influencer) desliga a Premium.
+  if (b.chosenPremiumBorder !== undefined) {
+    if (b.chosenPremiumBorder === null) {
+      pendingPremiumBorder = null;
+    } else {
+      const pb = premiumBorderById(b.chosenPremiumBorder);
+      if (!pb) return res.status(400).json({ error: 'Borda Premium inválida.' });
+      if (!canUsePremiumBorder(u, pb)) {
+        return res.status(403).json({
+          error: `A borda ${pb.label} é Premium (${pb.price}) e vem no Pacote Carros Premium da 🛒 Loja, junto com os winks e o fundo. 🔒`,
+        });
+      }
+      pendingPremiumBorder = pb.id;
+      if (pendingStateBorder === undefined) pendingStateBorder = null;
+      pendingInfluencerBorder = 0;
+    }
+  } else if (pendingPremiumBorder === undefined
+      && (pendingBorder !== undefined || pendingStateBorder !== undefined
+        || pendingInfluencerBorder !== undefined)) {
+    pendingPremiumBorder = null;
   }
   // Plano de fundo: id do catálogo; premium só com liberação
   // (dono sempre; compra futura grava em ownedBackgrounds).
@@ -4211,6 +4288,7 @@ app.patch('/api/me', auth, (req, res) => {
   if (pendingBorder !== undefined) u.chosenBorder = pendingBorder;
   if (pendingStateBorder !== undefined) u.chosenStateBorder = pendingStateBorder;
   if (pendingInfluencerBorder !== undefined) u.chosenInfluencerBorder = pendingInfluencerBorder;
+  if (pendingPremiumBorder !== undefined) u.chosenPremiumBorder = pendingPremiumBorder;
   if (pendingBackground !== undefined) u.background = pendingBackground;
   if (pendingCover !== undefined) {
     u.coverPhoto = pendingCover.coverPhoto;

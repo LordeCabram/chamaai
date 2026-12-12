@@ -531,7 +531,7 @@ const WINK_KITS = [
   // Carros Premium 🏎️👑 (wilton, 2026-12-12): wink GRANDÃO
   // detalhado em tela cheia, edição premium; no pacote já vem
   // o fundo Carro Premium Neon junto.
-  { id: 'carros-premium', label: '🏎️ Carros Premium', icon: '🏎️', price: 'R$ 9,99', blurb: 'wink grandão + fundo no pacote 👑' },
+  { id: 'carros-premium', label: '🏎️ Carros Premium', icon: '🏎️', price: 'R$ 9,99', blurb: 'wink grandão + fundo + borda no pacote 👑' },
 ];
 const WINKS = [
   { id: 'mao', label: 'Mão na tela', icon: '✋', minLevel: 1 },
@@ -2630,6 +2630,20 @@ function influencerBorderOf(user) {
   const n = user ? user.influencerBorder : 0;
   return (Number.isInteger(n) && n >= 1 && n <= INFLUENCER_BORDERS.length) ? n : 0;
 }
+// Borda Premium 🏎️👑 (wilton, 2026-12-12): a do carro de corrida
+// frenético, do Pacote Carros Premium (wink + fundo + borda).
+// Servidor manda premiumBorder (em uso) no perfil de todo mundo e
+// ownedBorders/chosenPremiumBorder no próprio. Dono/Ana/VIPs: liberada.
+function premiumBorderOf(user) {
+  const id = user && typeof user.premiumBorder === 'string' ? user.premiumBorder : null;
+  return PAID_BORDERS.some((b) => b.id === id) ? id : null;
+}
+function canUsePaidBorder(b) {
+  if (!b) return false;
+  if (hasFullAccess()) return true;
+  const owned = (state.me && state.me.ownedBorders) || [];
+  return owned.includes(b.id);
+}
 function myInfluencerUnlocked() {
   const me = state.me;
   if (!me) return 0;
@@ -2695,8 +2709,9 @@ function registrationStateBorder() {
 function levelClass(user) {
   const uf = stateBorderOf(user);
   const inf = influencerBorderOf(user);
+  const pb = premiumBorderOf(user);
   return 'lvl-' + borderOf(user) + (uf ? ' uf-' + uf.toLowerCase() : '')
-    + (inf ? ' inf-' + inf : '');
+    + (inf ? ' inf-' + inf : '') + (pb ? ' pb-' + pb : '');
 }
 function levelChipHtml(user) {
   const lvl = levelOf(user);
@@ -2855,7 +2870,10 @@ function avatarHtml(user) {
   // sigla e borda Lenda ganha a coroazinha de sempre.
   const inf = influencerBorderOf(user);
   const uf = stateBorderOf(user);
-  const badge = inf
+  const pb = premiumBorderOf(user);
+  const badge = pb
+    ? `<span class="car-badge" title="Borda Premium 🏎️👑 Carro Premium Neon" aria-hidden="true">🏎️</span>`
+    : inf
     ? `<span class="inf-crown inf-crown-${inf}" title="Borda influencer nível ${inf}: ${esc(influencerBorderByLevel(inf).name)} 👑✨" aria-hidden="true">👑</span>`
     : uf
       ? `<span class="uf-badge uf-${uf.toLowerCase()}" title="Borda do ${esc(stateBorderByUf(uf).name)}">${uf}</span>`
@@ -2865,7 +2883,7 @@ function avatarHtml(user) {
 // Aplica a borda do nível num elemento .avatar já existente na tela.
 function paintAvatar(el, user) {
   if (!el) return;
-  el.className = el.className.replace(/\blvl-\d\b/g, '').replace(/\buf-[a-z]{2}\b/g, '').replace(/\binf-\d\b/g, '').trim() + ' ' + levelClass(user);
+  el.className = el.className.replace(/\blvl-\d\b/g, '').replace(/\buf-[a-z]{2}\b/g, '').replace(/\binf-\d\b/g, '').replace(/\bpb-[a-z-]+\b/g, '').trim() + ' ' + levelClass(user);
   el.innerHTML = avatarHtml(user);
 }
 function statusLabel(s) {
@@ -3611,17 +3629,18 @@ function renderBorderPicker() {
   const me = state.me;
   const myLevel = levelOf(me);
   const infInUse = influencerBorderOf(me);
-  const chosen = (stateBorderOf(me) || infInUse) ? -1
+  const premiumInUse = premiumBorderOf(me);
+  const chosen = (stateBorderOf(me) || infInUse || premiumInUse) ? -1
     : ((me.chosenBorder >= 1 && me.chosenBorder <= 6) ? me.chosenBorder : null);
   const preview = (border) => {
-    const fake = { ...me, border, stateBorder: null, influencerBorder: 0 };
+    const fake = { ...me, border, stateBorder: null, influencerBorder: 0, premiumBorder: null };
     return `<span class="avatar border-preview lvl-${border}">${avatarHtml(fake)}</span>`;
   };
   const auto = `
     <button type="button" class="border-option${chosen === null ? ' selected' : ''}" data-border="auto">
       <span class="avatar border-preview ${levelClass(me)}">${avatarHtml(me)}</span>
       <span class="border-name">Automática</span>
-      <span class="border-sub">${infInUse ? 'maior influencer 👑✨' : 'segue seu nível'}</span>
+      <span class="border-sub">${premiumInUse ? 'borda Premium 🏎️👑 em uso' : infInUse ? 'maior influencer 👑✨' : 'segue seu nível'}</span>
     </button>`;
   const options = [1, 2, 3, 4, 5, 6].map((n) => {
     const locked = !hasFullAccess() && n > myLevel;
@@ -3639,9 +3658,9 @@ function renderBorderPicker() {
   const regState = regUf ? stateBorderByUf(regUf) : null;
   const stateOptions = STATE_BORDERS.map((s) => {
     const locked = !ownedUfs.includes(s.uf);
-    const fake = { ...me, stateBorder: s.uf, influencerBorder: 0 };
+    const fake = { ...me, stateBorder: s.uf, influencerBorder: 0, premiumBorder: null };
     return `
-    <button type="button" class="border-option${chosenUf === s.uf && !infInUse ? ' selected' : ''}${locked ? ' locked' : ''}"
+    <button type="button" class="border-option${chosenUf === s.uf && !infInUse && !premiumInUse ? ' selected' : ''}${locked ? ' locked' : ''}"
       data-state-border="${s.uf}" ${locked ? 'disabled' : ''}>
       <span class="avatar border-preview ${levelClass(fake)}">${avatarHtml(fake)}</span>
       <span class="border-name">${locked ? '🔒 ' : ''}${s.symbol} ${esc(s.name)}</span>
@@ -3655,7 +3674,7 @@ function renderBorderPicker() {
   const infCount = myInvitedCount();
   const infOptions = INFLUENCER_BORDERS.map((b) => {
     const locked = b.level > infUnlocked;
-    const fake = { ...me, stateBorder: null, influencerBorder: b.level };
+    const fake = { ...me, stateBorder: null, influencerBorder: b.level, premiumBorder: null };
     return `
     <button type="button" class="border-option${infInUse === b.level ? ' selected' : ''}${locked ? ' locked' : ''}"
       data-influencer-border="${b.level}" ${locked ? 'disabled' : ''}>
@@ -3666,7 +3685,21 @@ function renderBorderPicker() {
         : (infInUse === b.level ? 'em uso 👑✨' : 'desbloqueada 👑✨')}</span>
     </button>`;
   }).join('');
+  // Borda Premium 🏎️👑: pacote Carros Premium ou avulsa na Loja.
+  const premiumOptions = PAID_BORDERS.map((b) => {
+    const locked = !canUsePaidBorder(b);
+    const fake = { ...me, stateBorder: null, influencerBorder: 0, premiumBorder: b.id };
+    return `
+    <button type="button" class="border-option${premiumInUse === b.id ? ' selected' : ''}${locked ? ' locked' : ''}"
+      data-premium-border="${b.id}" ${locked ? 'disabled' : ''}>
+      <span class="avatar border-preview ${levelClass(fake)}">${avatarHtml(fake)}</span>
+      <span class="border-name">${locked ? '🔒 ' : ''}${esc(b.label)}</span>
+      <span class="border-sub">${locked ? `Premium · ${esc(b.price)} · pacote Carros 🏎️` : (premiumInUse === b.id ? 'em uso 🏎️👑' : 'desbloqueada 🏎️👑')}</span>
+    </button>`;
+  }).join('');
   box.innerHTML = auto + options +
+    '<p class="muted border-picker-note">🏎️👑 Borda Premium do carro de corrida frenético: vem no Pacote Carros Premium (wink + fundo + borda) ou avulsa na Loja. Dono, Ana e VIPs já têm liberada!</p>' +
+    premiumOptions +
     '<p class="muted border-picker-note">👑✨ Bordas de influencer: linha única só pros VIPs, coroa em relevo bem brilhosa. Nível por nível divulgando — 10, 25, 50, 100, 250 e 500 convidados pelo seu link. Sem mole: tem que suar! 📣</p>' +
     infOptions +
     '<p class="muted border-picker-note">🇧🇷 Borda do estado é ÚNICA: a primeira cidade/estado do perfil define a da sua região e trava. Mudar a cidade depois não libera outra!</p>' +
@@ -3712,8 +3745,22 @@ async function chooseInfluencerBorder(level) {
     toast(ex.message);
   }
 }
+// Escolher a borda Premium em uso (Missões e Loja 🛒, mesmo caminho).
+async function choosePremiumBorder(id) {
+  try {
+    const data = await api('/api/me', { method: 'PATCH', body: { chosenPremiumBorder: id } });
+    state.me = { ...state.me, ...data.user };
+    renderMe();
+    paintAvatar($('level-avatar'), state.me);
+    toast('Borda 🏎️👑 Carro Premium Neon em uso! Frenética!');
+  } catch (ex) {
+    toast(ex.message);
+  }
+}
 $('border-picker').addEventListener('click', (ev) => {
   if (!state.me) return;
+  const premiumBtn = ev.target.closest('[data-premium-border]');
+  if (premiumBtn && !premiumBtn.disabled) { choosePremiumBorder(premiumBtn.dataset.premiumBorder); return; }
   const infBtn = ev.target.closest('[data-influencer-border]');
   if (infBtn && !infBtn.disabled) { chooseInfluencerBorder(Number(infBtn.dataset.influencerBorder)); return; }
   const stateBtn = ev.target.closest('[data-state-border]');
@@ -4519,6 +4566,9 @@ async function loadMissions() {
     if (data.influencerBorder !== undefined) state.me.influencerBorder = data.influencerBorder;
     if (data.chosenInfluencerBorder !== undefined) state.me.chosenInfluencerBorder = data.chosenInfluencerBorder;
     if (data.influencerBorderUnlocked !== undefined) state.me.influencerBorderUnlocked = data.influencerBorderUnlocked;
+    if (data.premiumBorder !== undefined) state.me.premiumBorder = data.premiumBorder;
+    if (data.chosenPremiumBorder !== undefined) state.me.chosenPremiumBorder = data.chosenPremiumBorder;
+    if (Array.isArray(data.ownedBorders)) state.me.ownedBorders = data.ownedBorders;
     if (Array.isArray(data.ownedStateBorders)) state.me.ownedStateBorders = data.ownedStateBorders;
     state.me.photoEffectsUnlocked = !!data.photoEffectsUnlocked;
     if (Array.isArray(data.ownedPhotoEffects)) state.me.ownedPhotoEffects = data.ownedPhotoEffects;
@@ -5295,7 +5345,9 @@ window.addEventListener('pagehide', () => {
 // na lista do 😀 da conversa. Dono e Ana veem tudo Liberado.
 // Bordas e efeitos pagos futuros entram nestes catálogos e aparecem
 // na Loja sozinhos (hoje são por nível/missão, grátis).
-const PAID_BORDERS = []; // { id, label, icon, price } — futuras
+const PAID_BORDERS = [
+  { id: 'carro-premium', label: '🏎️ Carro Premium Neon', icon: '🏎️', price: 'R$ 4,99' },
+]; // borda paga de verdade: pacote Carros Premium ou avulsa
 const PAID_PHOTO_EFFECTS = []; // premium de verdade vive em PHOTO_EFFECTS (premium: true)
 function shopBadge(owned, price, unlocked = false) {
   if (hasFullAccess()) return '<span class="shop-badge liberado">✅ Liberado</span>';
@@ -5551,6 +5603,10 @@ function shopPreviewMini(key) {
     const t = musicThemeById(id);
     return `<span class="music-swatch shop-preview-mini-swatch theme-${id}" aria-hidden="true">${t ? t.icon : '🎵'}</span>`;
   }
+  if (kind === 'borda') {
+    const fake = { ...(state.me || {}), stateBorder: null, influencerBorder: 0, premiumBorder: id };
+    return `<span class="avatar border-preview shop-preview-mini-border ${levelClass(fake)}">${avatarHtml(fake)}</span>`;
+  }
   if (kind === 'wink') {
     return `<span class="shop-preview-mini-row">${WINKS.filter((w) => w.kit === id)
       .map((w) => `<span aria-hidden="true">${w.icon}</span>`).join('')}</span>`;
@@ -5573,6 +5629,7 @@ function shopPreviewItemMeta(key) {
   if (kind === 'barra-nome') { const b = nameBarById(id); return b && { label: `Barra de nome ${b.label}`, price: b.price }; }
   if (kind === 'premium') { const e = premiumEmojiById(id); return e && { label: `Emoji Premium ${e.label}`, price: e.price }; }
   if (kind === 'wink') { const k = WINK_KITS.find((x) => x.id === id); return k && { label: `Pasta de winks ${k.label}`, price: k.price }; }
+  if (kind === 'borda') { const b = PAID_BORDERS.find((x) => x.id === id); return b && { label: `Borda ${b.label}`, price: b.price }; }
   if (kind === 'efeito') { const e = photoEffectById(id); return e && { label: `Efeito ${e.label}`, price: e.price }; }
   return null;
 }
@@ -5796,19 +5853,20 @@ function shopPreviewHtml(key) {
     const chosenBorder = me.chosenBorder >= 1 && me.chosenBorder <= 6 ? me.chosenBorder : null;
     const chosenUf = stateBorderOf(me);
     const infInUse = influencerBorderOf(me);
+    const premiumInUse = premiumBorderOf(me);
     let title; let sub; let badge; let fake; let note; let actions;
     if (kind === 'borda-nivel') {
       const n = Number(id);
       if (!(n >= 1 && n <= 6)) return null;
       const locked = !hasFullAccess() && n > myLevel;
-      const emUso = !chosenUf && !infInUse
+      const emUso = !chosenUf && !infInUse && !premiumInUse
         && (chosenBorder === n || (chosenBorder === null && borderOf(me) === n));
       title = `${n === 6 ? '👑 ' : ''}Borda ${LEVEL_NAMES[n]}`;
       sub = `Borda de nível ${n} · ${LEVEL_POINTS[n - 1]} pontos nas missões · grátis, não vende`;
       badge = locked
         ? `<span class="shop-badge preco">🔒 Nível ${n}</span>`
         : '<span class="shop-badge liberado">✅ Desbloqueada</span>';
-      fake = { ...me, border: n, stateBorder: null, influencerBorder: 0 };
+      fake = { ...me, border: n, stateBorder: null, influencerBorder: 0, premiumBorder: null };
       note = n >= 5
         ? 'É assim que sua foto fica com esta borda — brilhando e se mexendo. Quem desbloqueou várias pode escolher qual usar. 🖼️'
         : 'É assim que sua foto fica com esta borda, em todo lugar onde seu apelido aparece. Quem desbloqueou várias pode escolher qual usar. 🖼️';
@@ -5825,7 +5883,7 @@ function shopPreviewHtml(key) {
       if (!b) return null;
       const locked = b.level > myInfluencerUnlocked();
       const emUso = infInUse === b.level;
-      fake = { ...me, stateBorder: null, influencerBorder: b.level };
+      fake = { ...me, stateBorder: null, influencerBorder: b.level, premiumBorder: null };
       return shopPreviewHead(`${b.icon} Nv ${b.level} ${b.name}`,
         `Borda influencer 👑✨ · só VIP · destrava com ${b.invites} convidados pelo seu link 🎁` +
         (isVipMe() ? ` (você tem ${myInvitedCount()})` : '') + ' · não vende, tem que suar divulgando',
@@ -5845,8 +5903,8 @@ function shopPreviewHtml(key) {
       if (!s) return null;
       const locked = !ownedStateBorders().includes(s.uf);
       const regUf = registrationStateBorder();
-      const emUso = chosenUf === s.uf && !infInUse;
-      fake = { ...me, stateBorder: s.uf, influencerBorder: 0 };
+      const emUso = chosenUf === s.uf && !infInUse && !premiumInUse;
+      fake = { ...me, stateBorder: s.uf, influencerBorder: 0, premiumBorder: null };
       return shopPreviewHead(`${s.symbol} Borda do ${s.name}`,
         `Borda do estado (${s.uf}) · brinde único da região do cadastro 📍 · não vende`,
         locked
@@ -5862,9 +5920,19 @@ function shopPreviewHtml(key) {
     }
     const b = PAID_BORDERS.find((x) => x.id === id);
     if (!b) return null;
-    return shopPreviewHead(b.label, 'Borda Premium', shopBadge(false, b.price))
-      + `<div class="shop-preview-stage"><div class="shop-preview-big-icon" aria-hidden="true">${b.icon}</div></div>`
-      + (hasFullAccess() ? shopOwnedButton('✅ Liberado')
+    const owned = !!(Array.isArray(me.ownedBorders) && me.ownedBorders.includes(b.id));
+    const liberado = canUsePaidBorder(b);
+    const emUso = premiumInUse === b.id;
+    fake = { ...me, stateBorder: null, influencerBorder: 0, premiumBorder: b.id };
+    return shopPreviewHead(b.label,
+      'Borda Premium 🏎️👑 · vem no Pacote Carros Premium (wink + fundo + borda) ou avulsa',
+      shopBadge(owned, b.price, liberado && !owned))
+      + `<div class="shop-preview-stage"><span class="avatar shop-preview-border ${levelClass(fake)}">${avatarHtml(fake)}</span>
+          <div class="shop-preview-stage-label">${esc(me.nickname || '')} · 🏎️👑 edição premium</div></div>
+        <p class="muted">Anel neon rosa/ciano brilhando e se mexendo, com o selinho do carrão na foto — `
+      + `é assim que todo mundo te vê, em todo lugar onde seu apelido aparece. 🏎️💨</p>`
+      + (liberado
+        ? `<button type="button" class="btn${emUso ? '' : ' primary'} shop-buy" data-shop-premium-border="${b.id}" ${emUso ? 'disabled' : ''}>${emUso ? '✅ Borda em uso' : '🏎️ Usar esta borda'}</button>`
         : shopBuyButton(`borda:${b.id}`, `borda ${b.label}`, b.price));
   }
 
@@ -6222,13 +6290,14 @@ function renderShop() {
   const chosenBorder = me && me.chosenBorder >= 1 && me.chosenBorder <= 6 ? me.chosenBorder : null;
   const chosenUf = stateBorderOf(me);
   const infInUse = influencerBorderOf(me);
+  const premiumInUse = premiumBorderOf(me);
   const borderPreview = (border) => {
-    const fake = { ...(me || {}), border, stateBorder: null, influencerBorder: 0 };
+    const fake = { ...(me || {}), border, stateBorder: null, influencerBorder: 0, premiumBorder: null };
     return `<span class="avatar border-preview shop-border-preview lvl-${border}">${avatarHtml(fake)}</span>`;
   };
   $('shop-borders').innerHTML = [1, 2, 3, 4, 5, 6].map((n) => {
     const locked = !hasFullAccess() && n > myLevel;
-    const emUso = !chosenUf && !infInUse && (chosenBorder === n || (chosenBorder === null && borderOf(me) === n));
+    const emUso = !chosenUf && !infInUse && !premiumInUse && (chosenBorder === n || (chosenBorder === null && borderOf(me) === n));
     return `<article class="shop-card" data-shop-preview="borda-nivel:${n}" tabindex="0" role="button" aria-label="Ver prévia da borda ${LEVEL_NAMES[n]}">
       ${borderPreview(n)}
       <div class="shop-name">${n === 6 ? '👑 ' : ''}${LEVEL_NAMES[n]}</div>
@@ -6243,7 +6312,7 @@ function renderShop() {
   }).join('') + INFLUENCER_BORDERS.map((b) => {
     const locked = b.level > myInfluencerUnlocked();
     const emUso = infInUse === b.level;
-    const fake = { ...(me || {}), stateBorder: null, influencerBorder: b.level };
+    const fake = { ...(me || {}), stateBorder: null, influencerBorder: b.level, premiumBorder: null };
     return `<article class="shop-card" data-shop-preview="borda-influencer:${b.level}" tabindex="0" role="button" aria-label="Ver prévia da borda influencer ${esc(b.name)}">
       <span class="avatar border-preview shop-border-preview ${levelClass(fake)}">${avatarHtml(fake)}</span>
       <div class="shop-name">${b.icon} Nv ${b.level} ${esc(b.name)}</div>
@@ -6258,8 +6327,8 @@ function renderShop() {
   }).join('') + STATE_BORDERS.map((s) => {
     const locked = !ownedStateBorders().includes(s.uf);
     const regUf = registrationStateBorder();
-    const emUso = chosenUf === s.uf && !infInUse;
-    const fake = { ...(me || {}), stateBorder: s.uf, influencerBorder: 0 };
+    const emUso = chosenUf === s.uf && !infInUse && !premiumInUse;
+    const fake = { ...(me || {}), stateBorder: s.uf, influencerBorder: 0, premiumBorder: null };
     return `<article class="shop-card" data-shop-preview="borda-estado:${s.uf}" tabindex="0" role="button" aria-label="Ver prévia da borda do ${esc(s.name)}">
       <span class="avatar border-preview shop-border-preview ${levelClass(fake)}">${avatarHtml(fake)}</span>
       <div class="shop-name">${s.symbol} ${esc(s.name)}</div>
@@ -6271,13 +6340,21 @@ function renderShop() {
         ? `<button type="button" class="btn shop-buy" data-shop-state-locked="${s.uf}">${regUf ? '🔒 Borda única' : '📍 Ganhar de brinde'}</button>`
         : `<button type="button" class="btn${emUso ? '' : ' primary'} shop-buy" data-shop-state-border="${s.uf}" ${emUso ? 'disabled' : ''}>${emUso ? '✅ Borda em uso' : '🖼️ Usar esta borda'}</button>`}
     </article>`;
-  }).join('') + PAID_BORDERS.map((b) => `<article class="shop-card" data-shop-preview="borda:${b.id}" tabindex="0" role="button" aria-label="Ver prévia da borda ${esc(b.label)}">
-      <div class="shop-big-icon" aria-hidden="true">${b.icon}</div>
+  }).join('') + PAID_BORDERS.map((b) => {
+    const owned = !!(me && Array.isArray(me.ownedBorders) && me.ownedBorders.includes(b.id));
+    const liberado = canUsePaidBorder(b);
+    const emUso = premiumInUse === b.id;
+    const fake = { ...(me || {}), stateBorder: null, influencerBorder: 0, premiumBorder: b.id };
+    return `<article class="shop-card" data-shop-preview="borda:${b.id}" tabindex="0" role="button" aria-label="Ver prévia da borda ${esc(b.label)}">
+      <span class="avatar border-preview shop-border-preview ${levelClass(fake)}">${avatarHtml(fake)}</span>
       <div class="shop-name">${esc(b.label)}</div>
-      <span class="shop-sub">Borda Premium</span>
-      ${shopBadge(false, b.price)}
-      ${hasFullAccess() ? shopOwnedButton('✅ Liberado') : shopBuyButton(`borda:${b.id}`, `borda ${b.label}`, b.price)}
-    </article>`).join('');
+      <span class="shop-sub">Borda Premium 🏎️👑 · pacote Carros ou avulsa</span>
+      ${shopBadge(owned, b.price, liberado && !owned)}
+      ${liberado
+        ? `<button type="button" class="btn${emUso ? '' : ' primary'} shop-buy" data-shop-premium-border="${b.id}" ${emUso ? 'disabled' : ''}>${emUso ? '✅ Borda em uso' : '🏎️ Usar esta borda'}</button>`
+        : shopBuyButton(`borda:${b.id}`, `borda ${b.label}`, b.price)}
+    </article>`;
+  }).join('');
 
   // ✨ Efeitos de foto: grátis, por nível/missão e PREMIUM pagos por
   // unidade (wilton, 2026-12-10). Premium: cadeado + preço + comprar
@@ -6478,6 +6555,8 @@ $('tab-shop').addEventListener('click', (ev) => {
       : `👑✨ Bordas de influencer são só pros VIPs do ChamaAí. Divulgue o app e peça sua carta VIP ao dono! 📣`);
     return;
   }
+  const premiumBorderBtn = ev.target.closest('[data-shop-premium-border]');
+  if (premiumBorderBtn && !premiumBorderBtn.disabled) { choosePremiumBorder(premiumBorderBtn.dataset.shopPremiumBorder); return; }
   const stateBorderBtn = ev.target.closest('[data-shop-state-border]');
   if (stateBorderBtn && !stateBorderBtn.disabled) { chooseStateBorder(stateBorderBtn.dataset.shopStateBorder); return; }
   const stateLockedBtn = ev.target.closest('[data-shop-state-locked]');
