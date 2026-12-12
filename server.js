@@ -946,6 +946,9 @@ function normalizeNickname(v) {
 }
 function ensurePhotoEffectsUnlocked(u) {
   if (!u || typeof u.id !== 'string') return false;
+  // Puxão de tapete do dono (wilton, 2026-12-12): tirou VIP/bênçãos,
+  // liberação parcial por apelido também não volta sozinha.
+  if (u.ownerUnlocksRevoked === true) return false;
   if (u.photoEffectsUnlocked === true) return true;
   const key = normalizeNickname(u.nickname);
   if (!PHOTO_EFFECTS_UNLOCKED_NICKNAMES.includes(key)) return false;
@@ -975,6 +978,7 @@ function ensurePhotoEffectsUnlocked(u) {
 const PREMIUM_STICKERS_UNLOCKED_NICKNAMES = ['sussu'];
 function ensurePremiumStickersUnlocked(u) {
   if (!u || typeof u.id !== 'string') return false;
+  if (u.ownerUnlocksRevoked === true) return false; // ver ensurePhotoEffectsUnlocked
   if (u.premiumStickersUnlocked === true) return true;
   const key = normalizeNickname(u.nickname);
   if (!PREMIUM_STICKERS_UNLOCKED_NICKNAMES.includes(key)) return false;
@@ -1604,8 +1608,10 @@ function grantShopItem(u, item) {
 // pessoa pagar — prevenção/moral pra quem ele quiser. Reusa o
 // catálogo da Loja (mesmas chaves tipo:id, pacotes inclusos) e soma
 // as capas de desenho (troca por chamas), que não vendem na Loja.
-// Item abençoado grava no "comprado" da conta: fica dela pra sempre,
-// mesmo se um dia a carta VIP sair.
+// Item abençoado grava no "comprado" da conta E na lista
+// ownerBlessedItems (wilton, 2026-12-12): se o divulgador não
+// divulgar, o dono tira VIP + bênçãos na Base e a conta volta ao
+// normal — item COMPRADO de verdade (pedido aprovado) continua.
 const BLESS_KIND_LABELS = {
   figurinhas: '🎁 Pastas de figurinhas', signo: '✨ Signos (unidade)',
   fundo: '🎨 Planos de fundo', capa: '🖼️ Capas de desenho',
@@ -1641,6 +1647,129 @@ function grantBlessItem(u, item) {
     return;
   }
   grantShopItem(u, shopItemOf(item.key));
+}
+// Tirar VIP/bênçãos 🧹 (wilton, 2026-12-12): "dei a moral, o cara
+// não tá divulgando nada — quero tirar todas as bênçãos e botar ele
+// como perfil normal". Bênção nova fica registrada em
+// ownerBlessedItems; bênção antiga (antes do registro) é o item da
+// Loja que está na conta sem pedido aprovado — comprado de verdade
+// NÃO sai. Capa só sai se foi bênção registrada (capa também se
+// troca por chamas) e o signo do aniversário fica.
+const BLESS_FIELD_BY_KIND = {
+  figurinhas: 'ownedStickerKits', signo: 'ownedSignos',
+  fundo: 'ownedBackgrounds', 'tema-musica': 'ownedMusicThemes',
+  moldura: 'ownedCardFrames', 'barra-nome': 'ownedNameBars',
+  premium: 'ownedPremiumEmojis', wink: 'ownedWinks',
+  efeito: 'ownedPhotoEffects', capa: 'ownedCovers',
+};
+function blessKeyParts(key) {
+  const item = blessItemOf(key);
+  if (item && item.kind === 'pacote') {
+    const shop = shopItemOf(key);
+    return shop && Array.isArray(shop.items) ? shop.items.slice() : [key];
+  }
+  return [key];
+}
+function blessKeyInOwned(u, key) {
+  const idx = typeof key === 'string' ? key.indexOf(':') : -1;
+  if (idx < 1) return false;
+  const field = BLESS_FIELD_BY_KIND[key.slice(0, idx)];
+  if (!field || !Array.isArray(u[field])) return false;
+  if (key.slice(0, idx) === 'signo' && Array.isArray(u.ownedStickerKits)
+    && u.ownedStickerKits.includes('signos')) return true; // legado: pasta signos
+  return u[field].includes(key.slice(idx + 1));
+}
+function recordBlessItems(u, items) {
+  if (!Array.isArray(u.ownerBlessedItems)) u.ownerBlessedItems = [];
+  for (const item of items) {
+    for (const key of blessKeyParts(item.key)) {
+      // Já tinha (comprado/abençoado antes): não registra de novo,
+      // pra remoção nunca apagar compra anterior à bênção.
+      if (!blessKeyInOwned(u, key) && !u.ownerBlessedItems.includes(key)) {
+        u.ownerBlessedItems.push(key);
+      }
+    }
+  }
+}
+function revokeBlessKey(u, key) {
+  for (const part of blessKeyParts(key)) {
+    const idx = part.indexOf(':');
+    const field = BLESS_FIELD_BY_KIND[part.slice(0, idx)];
+    if (field && Array.isArray(u[field])) {
+      u[field] = u[field].filter((id) => id !== part.slice(idx + 1));
+    }
+  }
+}
+function purchasedShopKeysOf(u) {
+  const keys = new Set();
+  for (const order of shopOrdersOf(u.id)) {
+    if (!order || order.status !== 'aprovado') continue;
+    for (const line of Array.isArray(order.items) ? order.items : []) {
+      if (line && typeof line.key === 'string') {
+        for (const part of blessKeyParts(line.key)) keys.add(part);
+      }
+    }
+  }
+  return keys;
+}
+function ownedShopKeysOf(u) {
+  const keys = [];
+  for (const [kind, field] of Object.entries(BLESS_FIELD_BY_KIND)) {
+    if (kind === 'capa' || !Array.isArray(u[field])) continue;
+    for (const id of u[field]) {
+      if (typeof id === 'string' && id) keys.push(`${kind}:${id}`);
+    }
+  }
+  return [...new Set(keys)];
+}
+// Chaves que o "tirar tudo" remove: bênçãos registradas + item da
+// Loja na conta sem compra aprovada (bênção antiga), menos o signo
+// presente do aniversário.
+function removableGiftKeysOf(u) {
+  const recorded = (Array.isArray(u.ownerBlessedItems) ? u.ownerBlessedItems : [])
+    .filter((k) => typeof k === 'string');
+  const purchased = purchasedShopKeysOf(u);
+  const mine = zodiacOf(u);
+  const legacy = ownedShopKeysOf(u).filter((k) => !purchased.has(k)
+    && !(mine && k === `signo:${mine.id}`));
+  return [...new Set([...recorded, ...legacy])];
+}
+function giftKeyLabel(key) {
+  const item = blessItemOf(key);
+  if (item) return item.label;
+  if (key.startsWith('efeito:')) {
+    const e = photoEffectById(key.slice(7));
+    if (e) return `Efeito ${e.label}`;
+  }
+  return key;
+}
+function restorePointsBeforeVip(u) {
+  if (typeof u.pointsBeforeVip === 'number') {
+    u.points = u.pointsBeforeVip;
+    delete u.pointsBeforeVip;
+  }
+}
+// Volta ao perfil normal: sem VIP, sem liberação total/parcial e
+// sem bênçãos. Dono/Ana nunca chegam aqui (rota barra antes).
+function resetOwnerGifts(u) {
+  const wasVip = isVipAccount(u);
+  const hadPartial = u.photoEffectsUnlocked === true
+    || u.premiumStickersUnlocked === true;
+  const removedKeys = removableGiftKeysOf(u);
+  for (const key of removedKeys) revokeBlessKey(u, key);
+  u.ownerBlessedItems = [];
+  u.ownerVip = false;
+  u.ownerVipRevoked = true;
+  u.ownerUnlocksRevoked = true;
+  u.fullAccessUnlocked = false;
+  u.photoEffectsUnlocked = false;
+  u.premiumStickersUnlocked = false;
+  u.chosenInfluencerBorder = null;
+  restorePointsBeforeVip(u);
+  if (wasVip || hadPartial || removedKeys.length) {
+    notifyOwnerGift(u, { ownerReset: true });
+  }
+  return { wasVip, removedKeys };
 }
 // Carrinho/desejos guardados NA CONTA (seguem a pessoa em qualquer
 // aparelho), só chaves válidas do catálogo, sem repetir.
@@ -3572,6 +3701,9 @@ app.get('/api/owner/profiles', auth, (req, res) => {
       // carta e se dá pra tirar (dono/Ana nunca), só pra Base dele.
       vipSource: vipSourceOf(u),
       vipRemovable: vipRemovableOf(u),
+      // Bênçãos que o "tirar tudo" remove (wilton, 2026-12-12).
+      blessedCount: Array.isArray(u.ownerBlessedItems) ? u.ownerBlessedItems.length : 0,
+      giftRemovableCount: removableGiftKeysOf(u).length,
       // Por quem foi encaminhada 🎁 — só apelido/foto, sem dado pessoal.
       invitedBy: inviter ? {
         id: inviter.id,
@@ -3674,8 +3806,12 @@ app.post('/api/owner/vip', auth, (req, res) => {
   }
   if (grant) {
     const already = isVipAccount(target);
+    if (!already && typeof target.pointsBeforeVip !== 'number') {
+      target.pointsBeforeVip = typeof target.points === 'number' ? target.points : 0;
+    }
     target.ownerVip = true;
     target.ownerVipRevoked = false;
+    target.ownerUnlocksRevoked = false;
     target.fullAccessUnlocked = true;
     target.photoEffectsUnlocked = true;
     ensureOwnerLevel(target); // VIP é nível Lenda, igual divulgador
@@ -3690,6 +3826,8 @@ app.post('/api/owner/vip', auth, (req, res) => {
   const was = isVipAccount(target);
   target.ownerVip = false;
   target.ownerVipRevoked = true;
+  target.fullAccessUnlocked = false;
+  restorePointsBeforeVip(target);
   if (was) notifyOwnerGift(target, { vipRemoved: true });
   saveDb();
   return res.json({ ok: true, already: !was, vip: false, vipSource: null, vipRemovable: false });
@@ -3715,6 +3853,7 @@ app.post('/api/owner/bless', auth, (req, res) => {
     return res.status(400).json({ error: 'Item inválido na bênção. Confira a lista e tenta de novo.' });
   }
   try {
+  recordBlessItems(target, items); // registra ANTES, pra poder tirar depois
   for (const item of items) grantBlessItem(target, item);
   // Abençoado sai do carrinho/desejos (já é dela, não compra de novo).
   const blessed = new Set(keys);
@@ -3731,6 +3870,38 @@ app.post('/api/owner/bless', auth, (req, res) => {
     console.error('[ChamaAí] Erro ao abençoar:', err.message);
     if (!res.headersSent) {
       res.status(500).json({ error: 'Deu um erro aqui no servidor ao abençoar. Tenta de novo em instantes. 🙏' });
+    }
+  }
+});
+
+// Tirar VIP e bênçãos 🧹 da Base (wilton, 2026-12-12): puxão de
+// tapete em quem ganhou moral e não divulgou — sai a carta VIP, a
+// liberação total/parcial e todas as bênçãos; volta ao perfil
+// normal. Item comprado (pedido aprovado), capa trocada por chamas
+// e signo do aniversário ficam. Dono e Ana nunca tiram. Só o dono
+// chama: outra conta 403, sem login 401. Idempotente: repetir não
+// tira nada a mais. A pessoa recebe aviso (na hora ou ao entrar).
+app.post('/api/owner/reset', auth, (req, res) => {
+  if (!isOwnerAccount(req.user)) {
+    return res.status(403).json({ error: 'Tirar VIP e bênçãos só o dono do ChamaAí. 👑' });
+  }
+  const target = userById(clean(req.body && req.body.userId, 60));
+  if (!target) return res.status(404).json({ error: 'Pessoa não encontrada na base.' });
+  if (isOwnerAccount(target) || fullAccessKeyOf(target) === 'ana') {
+    return res.status(400).json({ error: 'O VIP e as bênçãos do dono e da Ana não tira. 👑' });
+  }
+  try {
+    const { wasVip, removedKeys } = resetOwnerGifts(target);
+    saveDb();
+    return res.json({
+      ok: true, wasVip, vip: false,
+      removedCount: removedKeys.length,
+      removed: removedKeys.map((key) => ({ key, label: giftKeyLabel(key) })),
+    });
+  } catch (err) {
+    console.error('[ChamaAí] Erro ao tirar VIP/bênçãos:', err.message);
+    if (!res.headersSent) {
+      res.status(500).json({ error: 'Deu um erro aqui no servidor ao tirar. Tenta de novo em instantes. 🧹' });
     }
   }
 });

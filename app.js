@@ -79,7 +79,7 @@ const NAV_TABS = ['home', 'contacts', 'radar', 'video', 'live', 'conversation',
 // Camadas que o voltar fecha antes de trocar de tela (de baixo pra cima).
 const NAV_LAYERS = ['fire-menu', 'dm-picker', 'emoticons', 'call-winks',
   'call-effects', 'photo-editor', 'photo-music-list', 'group-create',
-  'group-info', 'profile-modal', 'zodiac-gift', 'incoming-call',
+  'group-info', 'profile-modal', 'zodiac-gift', 'incoming-call', 'shop-preview',
   'camera-modal', 'video-record-modal'];
 function navNormalizeSnapshot(snap) {
   const s = snap || {};
@@ -180,6 +180,7 @@ function navCaptureSnapshot(override = {}) {
   const layerTab = {
     'dm-picker': 'conversation', emoticons: 'video', 'call-winks': 'video',
     'call-effects': 'video', 'photo-editor': 'photos', 'photo-music-list': 'photos',
+    'shop-preview': 'shop',
   };
   const layers = NAV_LAYERS.filter((id) =>
     navVisible(id) && (!layerTab[id] || layerTab[id] === tab));
@@ -3171,10 +3172,11 @@ function renderOwnerGiftPanel() {
     : '<option value="">Nenhum item liberável</option>';
   const person = ownerGiftPerson();
   if (status) {
+    const gifts = Number(person && person.giftRemovableCount) || 0;
     status.textContent = !person ? 'Quando alguém criar conta, aparece aqui pra você liberar.'
       : person.vip
-        ? `${person.nickname || 'Pessoa'} já tem carta VIP — ${OWNER_VIP_SOURCE_LABEL[person.vipSource] || 'liberação total'}. Abençoar item continua valendo: fica dela pra sempre.`
-        : `${person.nickname || 'Pessoa'} ainda não é VIP. Dar VIP libera tudo pra ela; abençoar libera só o item escolhido.`;
+        ? `${person.nickname || 'Pessoa'} já tem carta VIP — ${OWNER_VIP_SOURCE_LABEL[person.vipSource] || 'liberação total'}. Tirar só o VIP mantém as bênçãos; 🧹 tira tudo e volta ao perfil normal.`
+        : `${person.nickname || 'Pessoa'} ainda não é VIP.${gifts ? ` Tem ${gifts} ${gifts === 1 ? 'bênção' : 'bênçãos'} que dá pra tirar no 🧹.` : ''} Dar VIP libera tudo pra ela; abençoar libera só o item escolhido.`;
   }
   if (vipBtn) {
     const removable = !!(person && person.vip && person.vipRemovable);
@@ -3186,6 +3188,14 @@ function renderOwnerGiftPanel() {
   }
   const blessBtn = $('btn-owner-bless');
   if (blessBtn) blessBtn.disabled = !person || !ownerBlessItemKey;
+  const resetBtn = $('btn-owner-reset');
+  if (resetBtn) {
+    const protectedPerson = !!(person && person.vip && !person.vipRemovable);
+    const gifts = Number(person && person.giftRemovableCount) || 0;
+    resetBtn.textContent = protectedPerson ? '🧹 VIP protegido (não tira)'
+      : `🧹 Tirar VIP e bênçãos${gifts ? ` (${gifts})` : ''}`;
+    resetBtn.disabled = !person || protectedPerson;
+  }
 }
 async function ownerVipAction(btn) {
   // Lê a pessoa direto da tela: se o painel re-renderizou depois da
@@ -3250,6 +3260,29 @@ const btnOwnerVip = $('btn-owner-vip');
 if (btnOwnerVip) btnOwnerVip.addEventListener('click', () => ownerVipAction(btnOwnerVip));
 const btnOwnerBless = $('btn-owner-bless');
 if (btnOwnerBless) btnOwnerBless.addEventListener('click', () => ownerBlessAction(btnOwnerBless));
+// Tirar VIP e bênçãos 🧹 (wilton, 2026-12-12): puxão de tapete em
+// quem não divulgou — volta ao perfil normal, item comprado fica.
+async function ownerResetAction(btn) {
+  const personSel = $('owner-gift-person');
+  if (personSel && personSel.value) ownerGiftUserId = personSel.value;
+  const person = ownerGiftPerson();
+  if (!person) { toast('Escolha a pessoa na lista primeiro. 🧹'); return; }
+  if (!window.confirm(`Tirar o VIP e TODAS as bênçãos de ${person.nickname || 'essa pessoa'}? Ela volta ao perfil normal. Item que ela comprou de verdade continua dela.`)) return;
+  if (btn) btn.disabled = true;
+  try {
+    const data = await api('/api/owner/reset', {
+      method: 'POST', idempotent: true, body: { userId: person.id },
+    });
+    const n = Number(data.removedCount) || 0;
+    toast(`🧹 ${person.nickname} voltou ao perfil normal: VIP tirado${n ? ` e ${n} ${n === 1 ? 'bênção removida' : 'bênçãos removidas'}` : ''}.`);
+    loadOwnerProfiles();
+  } catch (ex) {
+    toast(`Não deu pra tirar agora: ${ex.message}`);
+    if (btn) btn.disabled = false;
+  }
+}
+const btnOwnerReset = $('btn-owner-reset');
+if (btnOwnerReset) btnOwnerReset.addEventListener('click', () => ownerResetAction(btnOwnerReset));
 
 // Caixinhas clicáveis da Base (wilton, 2026-12-11): cada balão
 // (contas, online, encaminhados, direto, VIP, ranking) é um botão
@@ -4392,6 +4425,9 @@ function missionNoticeToasts(notice) {
   if (notice.vipRemoved) {
     queueToast('Sua carta VIP foi encerrada. Item comprado ou abençoado continua seu. 📣');
   }
+  if (notice.ownerReset) {
+    queueToast('Seu VIP e suas bênçãos foram encerrados. Item que você comprou continua seu. 📣');
+  }
   if (notice.ownerBlessing) {
     const items = Array.isArray(notice.ownerBlessing.items) ? notice.ownerBlessing.items : [];
     queueToast(`🙏 Você foi abençoado no ChamaAí! Liberado pra você: ${items.join(', ') || 'item novo'}.`);
@@ -5369,7 +5405,7 @@ function renderShopTop() {
   if (cartCount) cartCount.textContent = `${shopState.cart.length} ${shopState.cart.length === 1 ? 'item' : 'itens'} · ${shopState.cartTotal}`;
   const wishCount = $('shop-wish-count');
   if (wishCount) wishCount.textContent = `${shopState.wishlist.length} ${shopState.wishlist.length === 1 ? 'favorito' : 'favoritos'}`;
-  packsBox.innerHTML = shopState.packs.map((pack) => `<article class="shop-card shop-pack">
+  packsBox.innerHTML = shopState.packs.map((pack) => `<article class="shop-card shop-pack" data-shop-preview="${pack.key}" tabindex="0" role="button" aria-label="Ver prévia de ${esc(pack.label)}">
       <span class="shop-pack-off">-${pack.discountPercent}%</span>
       <div class="shop-big-icon" aria-hidden="true">${esc(pack.icon || '🎁')}</div>
       <div class="shop-name">${esc(pack.label)}</div>
@@ -5382,6 +5418,7 @@ function renderShopTop() {
   $('shop-cart').innerHTML = shopState.cart.length
     ? `<ul class="shop-lines">${shopState.cart.map((i) => `<li>
         <span>${esc(i.label)}</span><strong>${esc(i.price)}</strong>
+        <button type="button" class="btn small" data-shop-preview-open="${i.key}" aria-label="Ver prévia de ${esc(i.label)}">👀</button>
         <button type="button" class="btn small" data-shop-cart-remove="${i.key}" aria-label="Tirar ${esc(i.label)} do carrinho">✕</button>
       </li>`).join('')}</ul>
       <div class="shop-cart-total">Total: <strong>${esc(shopState.cartTotal)}</strong></div>
@@ -5391,6 +5428,7 @@ function renderShopTop() {
   $('shop-wishlist').innerHTML = shopState.wishlist.length
     ? `<ul class="shop-lines">${shopState.wishlist.map((i) => `<li>
         <span>❤️ ${esc(i.label)}</span><strong>${esc(i.price)}</strong>
+        <button type="button" class="btn small" data-shop-preview-open="${i.key}" aria-label="Ver prévia de ${esc(i.label)}">👀</button>
         ${i.owned
           ? '<span class="shop-badge liberado">✅ Liberado</span>'
           : `<button type="button" class="btn small primary" data-shop-wish-to-cart="${i.key}">🛒 Carrinho</button>`}
@@ -5400,6 +5438,7 @@ function renderShopTop() {
   $('shop-orders').innerHTML = shopState.orders.length
     ? shopState.orders.map((o) => shopOrderHtml(o)).join('')
     : '<p class="muted">Nenhum pedido ainda. Finalize uma compra no carrinho. 🛒</p>';
+  shopPreviewEnhanceCards(packsBox);
   renderShopOwner();
 }
 function renderShopOwner() {
@@ -5438,6 +5477,565 @@ function shopReceiptFileToDataUrl(file) {
   });
 }
 
+// ---------- Prévia do item da Loja 👀 (wilton, 2026-12-12) ----------
+// Tocar num item da Loja abre um quadro mostrando o que tem dentro
+// do pacote, o efeito da borda, o fundo, o tema — pra pessoa saber
+// o que está comprando antes de pagar. Ver pode sempre (igual
+// figurinha paga na conversa: vê e revê, mandar/usar exige a
+// compra/liberação de sempre, servidor valida igual). O quadro
+// mora dentro da aba Loja, então os botões de carrinho/desejos/
+// aplicar são os mesmos da Loja, sem caminho paralelo de compra.
+let shopPreviewStack = []; // chaves abertas (pacote -> item -> ...)
+let shopPreviewFxRaf = 0;
+function shopPreviewEnhanceCards(root) {
+  if (!root) return;
+  root.querySelectorAll('.shop-card[data-shop-preview]').forEach((card) => {
+    if (card.querySelector('[data-shop-preview-open-btn]')) return;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'btn small shop-preview-open-btn';
+    btn.dataset.shopPreviewOpenBtn = card.dataset.shopPreview;
+    btn.textContent = '👀 Ver prévia';
+    btn.setAttribute('aria-label', 'Ver prévia: o que vem neste item');
+    const anchor = card.querySelector('.shop-actions, .shop-buy');
+    if (anchor) card.insertBefore(btn, anchor);
+    else card.appendChild(btn);
+  });
+}
+function shopPreviewMini(key) {
+  const [kind, id] = String(key || '').split(/:(.+)/);
+  if (kind === 'figurinhas') {
+    const items = STICKERS.filter((s) => s.kit === id);
+    return `<span class="shop-preview-mini-row">${items.slice(0, 4)
+      .map((s) => stickerArt(s)).join('')}</span>`;
+  }
+  if (kind === 'signo') {
+    const s = signoStickers().find((x) => x.signo === id);
+    return s ? artImg(s.file, s.label, 'shop-preview-mini-img') : '✨';
+  }
+  if (kind === 'fundo') return `<span class="bg-swatch shop-preview-mini-swatch bg-${id}" aria-hidden="true"></span>`;
+  if (kind === 'premium') {
+    const e = premiumEmojiById(id);
+    return e ? artImg(e.file, e.label, `shop-preview-mini-img premium-anim-${e.animation}`) : '👑';
+  }
+  if (kind === 'efeito') {
+    const e = photoEffectById(id);
+    return `<span class="shop-preview-mini-icon" aria-hidden="true">${e ? e.icon : '✨'}</span>`;
+  }
+  if (kind === 'moldura') {
+    const f = cardFrameById(id);
+    return `<span class="frame-swatch shop-preview-mini-frame card-frame frame-${id} lvl-${levelOf(state.me)}" aria-hidden="true">${f ? f.icon : '🖼️'}</span>`;
+  }
+  if (kind === 'barra-nome') {
+    const nick = ((state.me && state.me.nickname) || 'seu apelido').slice(0, 18);
+    return `<span class="nick name-bar name-bar-${id} lvl-${levelOf(state.me)}">${esc(nick)}</span>`;
+  }
+  if (kind === 'tema-musica') {
+    const t = musicThemeById(id);
+    return `<span class="music-swatch shop-preview-mini-swatch theme-${id}" aria-hidden="true">${t ? t.icon : '🎵'}</span>`;
+  }
+  if (kind === 'wink') {
+    return `<span class="shop-preview-mini-row">${WINKS.filter((w) => w.kit === id)
+      .map((w) => `<span aria-hidden="true">${w.icon}</span>`).join('')}</span>`;
+  }
+  return '<span class="shop-preview-mini-icon" aria-hidden="true">🎁</span>';
+}
+function shopPreviewItemMeta(key) {
+  const [kind, id] = String(key || '').split(/:(.+)/);
+  if (kind === 'figurinhas') {
+    const kit = STICKER_KITS.find((k) => k.id === id);
+    return kit ? { label: `Pasta ${kit.label}`, price: kit.price } : null;
+  }
+  if (kind === 'signo') {
+    const s = signoStickers().find((x) => x.signo === id);
+    return s ? { label: `Signo ${s.label}`, price: SIGNO_PRICE } : null;
+  }
+  if (kind === 'fundo') { const b = backgroundById(id); return b && { label: `Fundo ${b.label}`, price: b.price }; }
+  if (kind === 'tema-musica') { const t = musicThemeById(id); return t && { label: `Tema de música ${t.label}`, price: t.price }; }
+  if (kind === 'moldura') { const f = cardFrameById(id); return f && { label: `Moldura ${f.label}`, price: f.price }; }
+  if (kind === 'barra-nome') { const b = nameBarById(id); return b && { label: `Barra de nome ${b.label}`, price: b.price }; }
+  if (kind === 'premium') { const e = premiumEmojiById(id); return e && { label: `Emoji Premium ${e.label}`, price: e.price }; }
+  if (kind === 'wink') { const k = WINK_KITS.find((x) => x.id === id); return k && { label: `Pasta de winks ${k.label}`, price: k.price }; }
+  if (kind === 'efeito') { const e = photoEffectById(id); return e && { label: `Efeito ${e.label}`, price: e.price }; }
+  return null;
+}
+function shopPreviewHead(title, sub, badgeHtml) {
+  return `<div class="shop-preview-stage-title">${esc(title)}</div>
+    <p class="muted shop-preview-sub">${sub}</p>${badgeHtml || ''}`;
+}
+function shopPreviewHtml(key) {
+  const me = state.me;
+  if (!me || !key) return null;
+  const myLevel = levelOf(me);
+  const [kind, id] = String(key).split(/:(.+)/);
+
+  if (kind === 'pacote') {
+    const pack = shopState && shopState.packs.find((p) => p.key === key);
+    if (!pack) return null;
+    const items = (pack.items || []).map((itemKey, i) => {
+      const meta = shopPreviewItemMeta(itemKey);
+      const label = (pack.itemLabels && pack.itemLabels[i]) || (meta && meta.label) || itemKey;
+      return `<button type="button" class="shop-preview-item" data-shop-preview-open="${esc(itemKey)}"
+        aria-label="Ver prévia de ${esc(label)}">
+        <span class="shop-preview-item-art">${shopPreviewMini(itemKey)}</span>
+        <span class="shop-preview-item-info"><strong>${esc(label)}</strong>
+        <small>${meta && meta.price ? `Separado: ${esc(meta.price)} · ` : ''}toque pra ver 👀</small></span>
+        <span aria-hidden="true">›</span></button>`;
+    }).join('');
+    return shopPreviewHead(pack.label,
+      `Pacote com ${(pack.items || []).length} itens · separado sairia <s>${esc(pack.sumPrice || '')}</s>` +
+      (pack.discountPercent ? ` · <strong>-${pack.discountPercent}% no pacote</strong>` : ''),
+      pack.owned
+        ? '<span class="shop-badge liberado">✅ Liberado</span>'
+        : `<span class="shop-badge preco">🔥 ${esc(pack.price)}</span>`)
+      + `<div class="shop-preview-big-icon" aria-hidden="true">${esc(pack.icon || '🎁')}</div>
+        <h3 class="shop-preview-inside">🎁 O que vem dentro</h3>
+        <div class="shop-preview-items">${items}</div>
+        <p class="muted">Comprando o pacote, todos os itens acima liberam na sua conta de uma vez. ✅</p>`
+      + (pack.owned
+        ? shopOwnedButton('✅ Já está na sua conta')
+        : shopBuyButton(pack.key, pack.label, pack.price));
+  }
+
+  if (kind === 'figurinhas') {
+    const kit = STICKER_KITS.find((k) => k.id === id);
+    if (!kit) return null;
+    const items = STICKERS.filter((s) => s.kit === id);
+    const owned = ownsStickerKit(kit);
+    const liberado = canUseStickerKit(kit);
+    const grid = items.map((s) => `<button type="button" class="shop-preview-sticker"
+        data-shop-preview-sticker="${esc(s.id)}" aria-label="Ver ${esc(s.label)} grande">
+        ${stickerArt(s, s.animation ? `sticker-anim sticker-anim-${s.animation}` : '')}
+        <small>${esc(s.label)}${s.sample ? ' 🎁 grátis' : ''}</small></button>`).join('');
+    const fxNote = id === 'herois'
+      ? 'Toque num herói pra ver o poder dele em tela cheia 🔥'
+      : id === 'carros'
+        ? 'Toque num carro pra ver ele atravessar a tela com neon e poeira 🏎️💨'
+        : 'Toque numa figurinha pra ver ela grande 👀';
+    return shopPreviewHead(kit.label,
+      `Pasta com ${items.length} figurinhas${kit.animated ? ' animadas' : ''} · paga uma vez, ganha todas`,
+      shopBadge(owned, kit.price, liberado))
+      + `<div class="shop-preview-stage" id="shop-preview-stage">
+          ${items[0] ? stickerArt(items[0], 'shop-preview-stage-art') : ''}
+          <div class="shop-preview-stage-label">${items[0] ? esc(items[0].label) : ''}</div>
+        </div>
+        <p class="muted">${fxNote}. Ver pode sempre — mandar na conversa só quem tem a pasta.</p>
+        <h3 class="shop-preview-inside">🎁 Todas as ${items.length} da pasta</h3>
+        <div class="shop-preview-grid">${grid}</div>`
+      + (liberado
+        ? shopOwnedButton(owned && !hasFullAccess() ? '✅ Comprado — já está no 😀' : '✅ Liberado — já está no 😀')
+        : shopBuyButton(`figurinhas:${kit.id}`, `pasta ${kit.label}`, kit.price));
+  }
+
+  if (kind === 'signo') {
+    const s = signoStickers().find((x) => x.signo === id);
+    if (!s) return null;
+    const owned = ownsSigno(s);
+    const gift = isGiftSigno(s);
+    const liberado = canUseSignoSticker(s);
+    return shopPreviewHead(s.label,
+      `Figurinha de signo realista · vendida por unidade${gift ? ' · 🎂 presente do seu aniversário' : ''}`,
+      hasPremiumStickers()
+        ? '<span class="shop-badge liberado">✅ Liberado</span>'
+        : owned ? '<span class="shop-badge comprado">✅ Comprado</span>'
+        : gift ? '<span class="shop-badge liberado">🎂 Presente</span>'
+        : `<span class="shop-badge preco">🔒 ${esc(SIGNO_PRICE)}</span>`)
+      + `<div class="shop-preview-stage">${artImg(s.file, s.label, 'shop-preview-stage-art')}</div>
+        <p class="muted">É só este signo: comprou um, o outro é outra compra (mesmo valor pra todos). ` +
+        `O signo da sua data de nascimento é presente como foto de perfil 🎂.</p>`
+      + (liberado
+        ? shopOwnedButton(owned && !hasFullAccess() ? '✅ Comprado — já está no 😀'
+          : gift && !hasFullAccess() ? '🎂 Presente — já está no 😀' : '✅ Liberado — já está no 😀')
+        : shopBuyButton(`signo:${s.signo}`, `signo ${s.label}`, SIGNO_PRICE));
+  }
+
+  if (kind === 'fundo') {
+    const bg = backgroundById(id);
+    if (!bg) return null;
+    const owned = !!(Array.isArray(me.ownedBackgrounds) && me.ownedBackgrounds.includes(bg.id));
+    const liberado = canUseBackground(bg);
+    const emUso = (backgroundById(me.background) ? me.background : 'azul-classico') === bg.id;
+    return shopPreviewHead(`${bg.icon} ${bg.label}`,
+      `${bg.signo ? 'Signo do zodíaco · ' : ''}Plano de fundo Premium do app inteiro`,
+      shopBadge(owned, bg.price))
+      + `<div class="bg-swatch shop-preview-bg bg-${bg.id}" aria-hidden="true">
+          <span class="shop-preview-phone">
+            <span class="shop-preview-phone-top">🔥 Chama Aí</span>
+            <span class="shop-preview-phone-card"></span>
+            <span class="shop-preview-phone-card short"></span>
+            <span class="shop-preview-phone-bar">🏠 👥 📷 🔥 🎯 🎵</span>
+          </span>
+        </div>
+        <p class="muted">É assim que o app fica com este fundo: atrás do perfil, dos contatos, ` +
+        `da conversa e da Loja — o fundo é o que você escolheu, nunca branco. 🎨</p>`
+      + (liberado
+        ? `<button type="button" class="btn${emUso ? '' : ' primary'} shop-buy" data-shop-background="${bg.id}" ${emUso ? 'disabled' : ''}>${emUso ? '✅ Fundo em uso' : '🎨 Aplicar fundo'}</button>`
+        : shopBuyButton(`fundo:${bg.id}`, `fundo ${bg.label}`, bg.price));
+  }
+
+  if (kind === 'tema-musica') {
+    const theme = musicThemeById(id);
+    if (!theme) return null;
+    const owned = !!(Array.isArray(me.ownedMusicThemes) && me.ownedMusicThemes.includes(theme.id));
+    const liberado = canUseMusicTheme(theme);
+    const emUso = currentMusicTheme().id === theme.id;
+    return shopPreviewHead(`${theme.icon} ${theme.label}`,
+      `Tema do player da aba Músicas${theme.premium ? '' : ' · base grátis pra todo mundo'}`,
+      theme.premium ? shopBadge(owned, theme.price) : '<span class="shop-badge liberado">✅ Grátis</span>')
+      + `<div class="shop-preview-music" data-shop-preview-music="${theme.id}" aria-hidden="true"></div>
+        <p class="muted">O player fica assim enquanto sua música toca, com o efeito se mexendo. 🎵</p>`
+      + (liberado
+        ? `<button type="button" class="btn${emUso ? '' : ' primary'} shop-buy" data-shop-music-theme="${theme.id}" ${emUso ? 'disabled' : ''}>${emUso ? '✅ Tema em uso' : '🎵 Usar tema'}</button>`
+        : shopBuyButton(`tema-musica:${theme.id}`, `tema ${theme.label}`, theme.price));
+  }
+
+  if (kind === 'moldura') {
+    const frame = cardFrameById(id);
+    if (!frame) return null;
+    const owned = !!(Array.isArray(me.ownedCardFrames) && me.ownedCardFrames.includes(frame.id));
+    const liberado = canUseCardFrame(frame);
+    const emUso = currentCardFrame().id === frame.id;
+    const nick = (me.nickname || 'seu apelido').slice(0, 24);
+    return shopPreviewHead(`${frame.icon} ${frame.label}`,
+      `Moldura do cartão grande do perfil${frame.premium
+        ? ` · destrava com ${frame.followers} seguidores 👥 (você tem ${me.followersCount || 0}) ou comprando`
+        : ' · padrão grátis'}`,
+      frame.premium ? shopBadge(owned, frame.price, liberado) : '<span class="shop-badge liberado">✅ Grátis</span>')
+      + `<div class="shop-preview-profile card-frame frame-${frame.id} lvl-${myLevel}">
+          <span class="avatar shop-preview-avatar lvl-${myLevel}">${avatarHtml(me)}</span>
+          <span class="shop-preview-profile-info"><strong>${esc(nick)}</strong>
+          <small>Nv ${myLevel} ${esc(levelNameOf(me))} · seu cartão de perfil</small></span>
+        </div>
+        <p class="muted">A moldura brilha em volta do seu cartão, com a cor base do seu nível por baixo do efeito. 🖼️</p>`
+      + (liberado
+        ? `<button type="button" class="btn${emUso ? '' : ' primary'} shop-buy" data-shop-card-frame="${frame.id}" ${emUso ? 'disabled' : ''}>${emUso ? '✅ Moldura em uso' : '🖼️ Usar moldura'}</button>`
+        : shopBuyButton(`moldura:${frame.id}`, `moldura ${frame.label}`, frame.price));
+  }
+
+  if (kind === 'barra-nome') {
+    const bar = nameBarById(id);
+    if (!bar) return null;
+    const owned = !!(Array.isArray(me.ownedNameBars) && me.ownedNameBars.includes(bar.id));
+    const liberado = canUseNameBar(bar);
+    const emUso = currentNameBar().id === bar.id;
+    const nick = (me.nickname || 'seu apelido').slice(0, 24);
+    const barHtml = id === 'padrao'
+      ? `<span class="nick">${esc(nick)}</span>`
+      : `<span class="nick name-bar name-bar-${bar.id} lvl-${myLevel}">${esc(nick)}</span>`;
+    return shopPreviewHead(`${bar.icon} ${bar.label}`,
+      `Barra com efeito atrás do apelido${bar.premium
+        ? ` · destrava com ${bar.invites} convidados 🎁 (você tem ${myInvitedCount()}) ou comprando`
+        : ' · padrão grátis'}`,
+      bar.premium ? shopBadge(owned, bar.price, liberado) : '<span class="shop-badge liberado">✅ Grátis</span>')
+      + `<div class="shop-preview-stage shop-preview-bar-stage">${barHtml}</div>
+        <div class="shop-preview-contexts">
+          <span>👥 Contatos: ${barHtml}</span><span>💬 Conversa: ${barHtml}</span>
+        </div>
+        <p class="muted">Aparece atrás do seu nome no cartão, nos contatos, na conversa e no grupo, brilhando. 🏷️</p>`
+      + (liberado
+        ? `<button type="button" class="btn${emUso ? '' : ' primary'} shop-buy" data-shop-name-bar="${bar.id}" ${emUso ? 'disabled' : ''}>${emUso ? '✅ Barra em uso' : '🏷️ Usar barra'}</button>`
+        : shopBuyButton(`barra-nome:${bar.id}`, `barra ${bar.label}`, bar.price));
+  }
+
+  if (kind === 'premium') {
+    const e = premiumEmojiById(id);
+    if (!e) return null;
+    const owned = !!(Array.isArray(me.ownedPremiumEmojis) && me.ownedPremiumEmojis.includes(e.id));
+    const liberado = canUsePremiumEmoji(e);
+    return shopPreviewHead(e.label, 'Emoji Premium animado · manda grande e se mexendo na conversa',
+      shopBadge(owned, e.price))
+      + `<div class="shop-preview-stage">${artImg(e.file, e.label,
+          `shop-preview-stage-art premium-anim-${e.animation}`)}</div>
+        <p class="muted">Ele se mexe assim na conversa (animação ${esc(e.animation)}). ` +
+        `Emoji comum continua grátis pra todo mundo. 👑</p>`
+      + (liberado
+        ? shopOwnedButton(owned && !hasFullAccess() ? '✅ Comprado' : '✅ Liberado')
+        : shopBuyButton(`premium:${e.id}`, e.label, e.price));
+  }
+
+  if (kind === 'wink') {
+    const kit = WINK_KITS.find((k) => k.id === id);
+    if (!kit) return null;
+    const items = WINKS.filter((w) => w.kit === id);
+    const owned = !!(Array.isArray(me.ownedWinks) && me.ownedWinks.includes(kit.id));
+    const liberado = hasFullAccess() || owned;
+    const grid = items.map((w) => `<button type="button" class="shop-preview-sticker"
+        data-shop-preview-wink="${esc(w.id)}" aria-label="Ver o wink ${esc(w.label)} em tela cheia">
+        <span class="shop-preview-wink-icon" aria-hidden="true">${w.icon}</span>
+        <small>${esc(w.label)}</small></button>`).join('');
+    return shopPreviewHead(kit.label,
+      `Pasta com ${items.length} winks animados · ${esc(kit.blurb || 'tela cheia 🔥')} · paga uma vez, ganha todos`,
+      shopBadge(owned, kit.price, liberado))
+      + `<p class="muted">Toque num wink pra ver ele em tela cheia, do jeitinho que a pessoa recebe. ` +
+        `Ver pode sempre — mandar só quem tem a pasta. 💋</p>
+        <h3 class="shop-preview-inside">🎁 Todos os ${items.length} da pasta</h3>
+        <div class="shop-preview-grid">${grid}</div>`
+      + (liberado
+        ? shopOwnedButton(owned && !hasFullAccess() ? '✅ Comprado — já está nos winks' : '✅ Liberado — já está nos winks')
+        : shopBuyButton(`wink:${kit.id}`, `pasta ${kit.label}`, kit.price));
+  }
+
+  if (kind === 'borda-nivel' || kind === 'borda-influencer' || kind === 'borda-estado' || kind === 'borda') {
+    const chosenBorder = me.chosenBorder >= 1 && me.chosenBorder <= 6 ? me.chosenBorder : null;
+    const chosenUf = stateBorderOf(me);
+    const infInUse = influencerBorderOf(me);
+    let title; let sub; let badge; let fake; let note; let actions;
+    if (kind === 'borda-nivel') {
+      const n = Number(id);
+      if (!(n >= 1 && n <= 6)) return null;
+      const locked = !hasFullAccess() && n > myLevel;
+      const emUso = !chosenUf && !infInUse
+        && (chosenBorder === n || (chosenBorder === null && borderOf(me) === n));
+      title = `${n === 6 ? '👑 ' : ''}Borda ${LEVEL_NAMES[n]}`;
+      sub = `Borda de nível ${n} · ${LEVEL_POINTS[n - 1]} pontos nas missões · grátis, não vende`;
+      badge = locked
+        ? `<span class="shop-badge preco">🔒 Nível ${n}</span>`
+        : '<span class="shop-badge liberado">✅ Desbloqueada</span>';
+      fake = { ...me, border: n, stateBorder: null, influencerBorder: 0 };
+      note = n >= 5
+        ? 'É assim que sua foto fica com esta borda — brilhando e se mexendo. Quem desbloqueou várias pode escolher qual usar. 🖼️'
+        : 'É assim que sua foto fica com esta borda, em todo lugar onde seu apelido aparece. Quem desbloqueou várias pode escolher qual usar. 🖼️';
+      actions = locked
+        ? '<button type="button" class="btn shop-buy" data-shop-missions="1">🎯 Fazer missões</button>'
+        : `<button type="button" class="btn${emUso ? '' : ' primary'} shop-buy" data-shop-border="${n}" ${emUso ? 'disabled' : ''}>${emUso ? '✅ Borda em uso' : '🖼️ Usar esta borda'}</button>`;
+      return shopPreviewHead(title, sub, badge)
+        + `<div class="shop-preview-stage"><span class="avatar shop-preview-border lvl-${n}">${avatarHtml(fake)}</span>
+            <div class="shop-preview-stage-label">${esc(me.nickname || '')} · Nv ${n} ${esc(LEVEL_NAMES[n])}</div></div>
+          <p class="muted">${note}</p>` + actions;
+    }
+    if (kind === 'borda-influencer') {
+      const b = influencerBorderByLevel(Number(id));
+      if (!b) return null;
+      const locked = b.level > myInfluencerUnlocked();
+      const emUso = infInUse === b.level;
+      fake = { ...me, stateBorder: null, influencerBorder: b.level };
+      return shopPreviewHead(`${b.icon} Nv ${b.level} ${b.name}`,
+        `Borda influencer 👑✨ · só VIP · destrava com ${b.invites} convidados pelo seu link 🎁` +
+        (isVipMe() ? ` (você tem ${myInvitedCount()})` : '') + ' · não vende, tem que suar divulgando',
+        locked
+          ? `<span class="shop-badge preco">🔒 ${isVipMe() ? `${Math.min(myInvitedCount(), b.invites)}/${b.invites} convidados` : 'Só VIP 👑'}</span>`
+          : '<span class="shop-badge liberado">✅ Desbloqueada</span>')
+        + `<div class="shop-preview-stage"><span class="avatar shop-preview-border ${levelClass(fake)}">${avatarHtml(fake)}</span>
+            <div class="shop-preview-stage-label">${esc(me.nickname || '')} · 👑 Inf. Nv ${b.level}</div></div>
+          <p class="muted">Coroa em relevo bem brilhosa em cima da foto${b.level >= 5 ? ', com brilho girando' : ''}` +
+          `${b.level === 6 ? ' e a borda animada do último nível 🔥' : ''}. É assim que todo mundo te vê. 👑✨</p>`
+        + (locked
+          ? `<button type="button" class="btn shop-buy" data-shop-influencer-locked="${b.level}">👑 Divulgar pra liberar</button>`
+          : `<button type="button" class="btn${emUso ? '' : ' primary'} shop-buy" data-shop-influencer-border="${b.level}" ${emUso ? 'disabled' : ''}>${emUso ? '✅ Borda em uso' : '👑 Usar esta borda'}</button>`);
+    }
+    if (kind === 'borda-estado') {
+      const s = stateBorderByUf(id);
+      if (!s) return null;
+      const locked = !ownedStateBorders().includes(s.uf);
+      const regUf = registrationStateBorder();
+      const emUso = chosenUf === s.uf && !infInUse;
+      fake = { ...me, stateBorder: s.uf, influencerBorder: 0 };
+      return shopPreviewHead(`${s.symbol} Borda do ${s.name}`,
+        `Borda do estado (${s.uf}) · brinde único da região do cadastro 📍 · não vende`,
+        locked
+          ? `<span class="shop-badge preco">${regUf ? '🔒 Única do cadastro' : '🔒 Coloque sua cidade'}</span>`
+          : '<span class="shop-badge liberado">🎁 A sua</span>')
+        + `<div class="shop-preview-stage"><span class="avatar shop-preview-border ${levelClass(fake)}">${avatarHtml(fake)}</span>
+            <div class="shop-preview-stage-label">${esc(me.nickname || '')} · ${s.uf}</div></div>
+          <p class="muted">Anel nas cores do ${esc(s.name)} com o selo ${s.uf} na foto. ` +
+          `A primeira cidade/estado do perfil define a sua e trava — mudar a cidade depois não libera outra. 🇧🇷</p>`
+        + (locked
+          ? `<button type="button" class="btn shop-buy" data-shop-state-locked="${s.uf}">${regUf ? '🔒 Borda única' : '📍 Ganhar de brinde'}</button>`
+          : `<button type="button" class="btn${emUso ? '' : ' primary'} shop-buy" data-shop-state-border="${s.uf}" ${emUso ? 'disabled' : ''}>${emUso ? '✅ Borda em uso' : '🖼️ Usar esta borda'}</button>`);
+    }
+    const b = PAID_BORDERS.find((x) => x.id === id);
+    if (!b) return null;
+    return shopPreviewHead(b.label, 'Borda Premium', shopBadge(false, b.price))
+      + `<div class="shop-preview-stage"><div class="shop-preview-big-icon" aria-hidden="true">${b.icon}</div></div>`
+      + (hasFullAccess() ? shopOwnedButton('✅ Liberado')
+        : shopBuyButton(`borda:${b.id}`, `borda ${b.label}`, b.price));
+  }
+
+  if (kind === 'efeito') {
+    const e = photoEffectById(id)
+      || PAID_PHOTO_EFFECTS.find((x) => x.id === id);
+    if (!e) return null;
+    const effectsUnlocked = !!(me.photoEffectsUnlocked || me.fullAccessUnlocked);
+    const ownedEffects = me.ownedPhotoEffects || [];
+    let badge; let actions; let sub; let note;
+    const canvas = (effectId) =>
+      `<canvas class="shop-preview-fx" width="640" height="480" data-shop-fx="${esc(effectId)}"
+        aria-label="Prévia do efeito na foto"></canvas>`;
+    if (e.seasonal) {
+      const win = seasonalPhotoEffectWindow(e);
+      const liberado = effectsUnlocked || seasonalPhotoEffectOpen(e);
+      sub = `Efeito sazonal · grátis de ${win.seasonLabel} · na foto e na câmera`;
+      badge = liberado
+        ? '<span class="shop-badge liberado">✅ Liberado na época</span>'
+        : `<span class="shop-badge preco">🔒 Libera ${esc(win.opensLabel)}</span>`;
+      note = 'É assim que o efeito fica por cima da foto. Fora da época ele tranca de novo — cada evento só nos seus dias. 🎄';
+      actions = liberado
+        ? '<button type="button" class="btn primary shop-buy" data-shop-photos="1">📷 Usar em Fotos</button>'
+        : `<button type="button" class="btn shop-buy" disabled>🔒 ${esc(win.shortLabel)}</button>`;
+      return shopPreviewHead(`${e.icon} ${e.label}`, sub, badge)
+        + `<div class="shop-preview-stage">${canvas(e.id)}</div><p class="muted">${note}</p>` + actions;
+    }
+    if (e.premium && e.faceFolder) {
+      const folder = PHOTO_EFFECTS.filter((x) => x.faceFolder === e.faceFolder);
+      const owned = ownedEffects.includes(e.id);
+      const liberado = hasFullAccess() || owned;
+      const grid = folder.map((x) => `<button type="button" class="shop-preview-sticker"
+          data-shop-preview-effect="${esc(x.id)}" aria-label="Ver o efeito ${esc(x.label)}">
+          <span class="shop-preview-wink-icon" aria-hidden="true">${x.icon}</span>
+          <small>${esc(x.label)}</small></button>`).join('');
+      return shopPreviewHead(e.folderLabel,
+        `Pasta com ${folder.length} efeito${folder.length > 1 ? 's' : ''} grudado${folder.length > 1 ? 's' : ''} no rosto · videochamada, câmera e foto · vende só a pasta`,
+        liberado && !owned
+          ? '<span class="shop-badge liberado">✅ Liberado</span>'
+          : owned ? '<span class="shop-badge comprado">✅ Comprado</span>'
+          : `<span class="shop-badge preco">🔒 👑 ${esc(e.folderPrice)}</span>`)
+        + `<div class="shop-preview-stage">${canvas(e.id)}
+            <div class="shop-preview-stage-label" id="shop-preview-fx-label">${esc(e.label)}</div></div>
+          <p class="muted">O efeito agarra no rosto e acompanha quando você vira a cara. ` +
+          `Toque num efeito da pasta pra ver ele na foto de exemplo. 👼</p>
+          <h3 class="shop-preview-inside">🎁 O que vem na pasta</h3>
+          <div class="shop-preview-grid">${grid}</div>`
+        + (liberado
+          ? '<button type="button" class="btn primary shop-buy" data-shop-photos="1">📷 Usar em Fotos</button>'
+          : shopBuyButton(`pacote:${e.faceFolder}`, e.folderLabel, e.folderPrice));
+    }
+    if (e.premium) {
+      const owned = ownedEffects.includes(e.id);
+      const liberado = effectsUnlocked || owned;
+      return shopPreviewHead(`${e.icon} ${e.label}`,
+        'Efeito Premium de câmera · vendido por unidade · foto, câmera e chamada',
+        liberado && !owned
+          ? '<span class="shop-badge liberado">✅ Liberado</span>'
+          : owned ? '<span class="shop-badge comprado">✅ Comprado</span>'
+          : `<span class="shop-badge preco">🔒 👑 ${esc(e.price)}</span>`)
+        + `<div class="shop-preview-stage">${canvas(e.id)}</div>
+          <p class="muted">É assim que o efeito fica por cima da foto, se mexendo de leve. ✨</p>`
+        + (liberado
+          ? '<button type="button" class="btn primary shop-buy" data-shop-photos="1">📷 Usar em Fotos</button>'
+          : shopBuyButton(`efeito:${e.id}`, `efeito ${e.label}`, e.price));
+    }
+    const locked = !effectsUnlocked && myLevel < (e.minLevel || 1);
+    return shopPreviewHead(`${e.icon} ${e.label}`,
+      `Efeito de foto · ${e.minLevel <= 1 ? 'grátis pra todo mundo' : `desbloqueia no nível ${e.minLevel} ${LEVEL_NAMES[e.minLevel]}`} · não vende`,
+      locked
+        ? `<span class="shop-badge preco">🔒 Nível ${e.minLevel} · ${esc(LEVEL_NAMES[e.minLevel])}</span>`
+        : `<span class="shop-badge liberado">✅ ${e.minLevel <= 1 ? 'Grátis' : 'Desbloqueado'}</span>`)
+      + `<div class="shop-preview-stage">${canvas(e.id)}</div>
+        <p class="muted">É assim que o efeito fica por cima da foto, se mexendo de leve. 📷</p>`
+      + (locked
+        ? '<button type="button" class="btn shop-buy" data-shop-missions="1">🎯 Fazer missões</button>'
+        : '<button type="button" class="btn primary shop-buy" data-shop-photos="1">📷 Usar em Fotos</button>');
+  }
+  return null;
+}
+// Foto de exemplo da prévia de efeito: paisagem + rostinho desenhados
+// aqui mesmo (sem foto de ninguém), efeito por cima se mexendo.
+function paintShopPreviewFx() {
+  const canvas = document.querySelector('#shop-preview-body canvas[data-shop-fx]');
+  if (!canvas || !canvas.getContext) return;
+  const ctx = canvas.getContext('2d');
+  const w = canvas.width; const h = canvas.height;
+  const draw = (phase) => {
+    const sky = ctx.createLinearGradient(0, 0, 0, h);
+    sky.addColorStop(0, '#0e7490'); sky.addColorStop(0.55, '#0d4a4f'); sky.addColorStop(1, '#052e2b');
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#ffd54d';
+    ctx.beginPath(); ctx.arc(w * 0.82, h * 0.18, 34, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(0,200,83,.55)';
+    ctx.beginPath(); ctx.ellipse(w * 0.2, h * 1.02, w * 0.55, h * 0.34, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(0,150,60,.65)';
+    ctx.beginPath(); ctx.ellipse(w * 0.85, h * 1.05, w * 0.5, h * 0.3, 0, 0, Math.PI * 2); ctx.fill();
+    // Rostinho de exemplo no centro (efeito de rosto gruda nele).
+    const cx = w / 2; const cy = h * 0.52; const r = Math.min(w, h) * 0.21;
+    ctx.fillStyle = '#f2c49b';
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#4a2c14';
+    ctx.beginPath(); ctx.arc(cx, cy - r * 0.55, r * 0.92, Math.PI, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#263238';
+    for (const dx of [-0.36, 0.36]) {
+      ctx.beginPath(); ctx.arc(cx + r * dx, cy - r * 0.08, r * 0.09, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.strokeStyle = '#b3543f'; ctx.lineWidth = Math.max(3, r * 0.07); ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(cx, cy + r * 0.28, r * 0.42, Math.PI * 0.15, Math.PI * 0.85); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,140,160,.55)';
+    for (const dx of [-0.62, 0.62]) {
+      ctx.beginPath(); ctx.ellipse(cx + r * dx, cy + r * 0.3, r * 0.2, r * 0.12, 0, 0, Math.PI * 2); ctx.fill();
+    }
+    try { drawPhotoEffect(ctx, w, h, canvas.dataset.shopFx, { phase }); } catch { /* prévia é bônus */ }
+  };
+  cancelAnimationFrame(shopPreviewFxRaf);
+  if (reducedMotion()) { draw(0); return; }
+  const started = performance.now();
+  const tick = (now) => {
+    if (!document.body.contains(canvas) || $('shop-preview').classList.contains('hidden')) return;
+    draw(((now - started) / 2600) % 1);
+    shopPreviewFxRaf = requestAnimationFrame(tick);
+  };
+  shopPreviewFxRaf = requestAnimationFrame(tick);
+}
+function fillShopPreviewMusic() {
+  const box = document.querySelector('#shop-preview-body [data-shop-preview-music]');
+  const stage = $('music-stage');
+  if (!box || !stage) return;
+  const clone = stage.cloneNode(true);
+  clone.removeAttribute('id');
+  clone.querySelectorAll('[id]').forEach((el) => el.removeAttribute('id'));
+  clone.className = `music-stage theme-${box.dataset.shopPreviewMusic} shop-preview-music-stage`;
+  box.appendChild(clone);
+}
+function renderShopPreview() {
+  const modal = $('shop-preview');
+  const body = $('shop-preview-body');
+  if (!modal || !body || !shopPreviewStack.length) return;
+  const key = shopPreviewStack[shopPreviewStack.length - 1];
+  const html = shopPreviewHtml(key);
+  if (!html) { closeShopPreviewDom(); return; }
+  const card = modal.querySelector('.shop-preview-card');
+  const scroll = card ? card.scrollTop : 0;
+  body.innerHTML = html;
+  const title = body.querySelector('.shop-preview-stage-title');
+  $('shop-preview-title').textContent = title ? title.textContent : 'Prévia 👀';
+  if (card) card.scrollTop = scroll;
+  fillShopPreviewMusic();
+  paintShopPreviewFx();
+}
+function openShopPreview(key) {
+  if (!key || !shopPreviewHtml(key)) return;
+  shopPreviewStack = [key];
+  $('shop-preview').classList.remove('hidden');
+  renderShopPreview();
+  const card = document.querySelector('#shop-preview .shop-preview-card');
+  if (card) card.scrollTop = 0;
+  navPushSnapshot();
+  const closeBtn = $('shop-preview-close');
+  if (closeBtn) closeBtn.focus();
+}
+function closeShopPreviewDom() {
+  cancelAnimationFrame(shopPreviewFxRaf);
+  shopPreviewStack = [];
+  const modal = $('shop-preview');
+  if (modal) modal.classList.add('hidden');
+}
+function closeShopPreview() {
+  navBackOr(closeShopPreviewDom,
+    (cur, prev) => cur.layers.includes('shop-preview')
+      && !prev.layers.includes('shop-preview'));
+  // navBackOr pelo histórico fecha via restauração; sem entrada,
+  // o fallback já fechou. Garante o DOM limpo nos dois caminhos
+  // quando a restauração não rodou (ex.: já estava fechado).
+  if ($('shop-preview').classList.contains('hidden')) shopPreviewStack = [];
+}
+function shopPreviewBack() {
+  if (shopPreviewStack.length > 1) {
+    shopPreviewStack.pop();
+    renderShopPreview();
+    const card = document.querySelector('#shop-preview .shop-preview-card');
+    if (card) card.scrollTop = 0;
+    return;
+  }
+  closeShopPreview();
+}
+
 function renderShop() {
   renderShopTop();
   const stickersBox = $('shop-stickers');
@@ -5454,7 +6052,7 @@ function renderShop() {
       stickerArt(s, s.animation ? `sticker-anim sticker-anim-${s.animation}` : '')).join('');
     const sample = items.some((s) => s.sample)
       ? '<span class="shop-sub">🎁 1 figurinha grátis de amostra</span>' : '';
-    return `<article class="shop-card">
+    return `<article class="shop-card" data-shop-preview="figurinhas:${kit.id}" tabindex="0" role="button" aria-label="Ver prévia da pasta ${esc(kit.label)}">
       <div class="shop-preview">${preview}</div>
       <div class="shop-name">${esc(kit.label)}</div>
       <span class="shop-sub">${items.length} figurinhas${kit.animated ? ' animadas' : ''} · pasta</span>${sample}
@@ -5472,7 +6070,7 @@ function renderShop() {
     const owned = ownsSigno(s);
     const gift = isGiftSigno(s);
     const liberado = canUseSignoSticker(s);
-    return `<article class="shop-card">
+    return `<article class="shop-card" data-shop-preview="signo:${s.signo}" tabindex="0" role="button" aria-label="Ver prévia do signo ${esc(s.label)}">
       ${artImg(s.file, s.label, 'shop-signo-img')}
       <div class="shop-name">${esc(s.label)}</div>
       <span class="shop-sub">Figurinha de signo · unidade${gift ? ' · 🎂 presente do seu aniversário' : ''}</span>
@@ -5496,7 +6094,7 @@ function renderShop() {
     const owned = !!(me && Array.isArray(me.ownedBackgrounds) && me.ownedBackgrounds.includes(bg.id));
     const liberado = canUseBackground(bg);
     const emUso = currentBg === bg.id;
-    return `<article class="shop-card">
+    return `<article class="shop-card" data-shop-preview="fundo:${bg.id}" tabindex="0" role="button" aria-label="Ver prévia do fundo ${esc(bg.label)}">
       <span class="bg-swatch shop-swatch bg-${bg.id}" aria-hidden="true"></span>
       <div class="shop-name">${bg.icon} ${esc(bg.label)}</div>
       <span class="shop-sub">${bg.signo ? 'Signo do zodíaco · ' : ''}Plano de fundo</span>
@@ -5515,7 +6113,7 @@ function renderShop() {
       const owned = !!(me && Array.isArray(me.ownedMusicThemes) && me.ownedMusicThemes.includes(theme.id));
       const liberado = canUseMusicTheme(theme);
       const emUso = currentTheme === theme.id;
-      return `<article class="shop-card">
+      return `<article class="shop-card" data-shop-preview="tema-musica:${theme.id}" tabindex="0" role="button" aria-label="Ver prévia do tema ${esc(theme.label)}">
         <span class="music-swatch shop-swatch theme-${theme.id}" aria-hidden="true">${theme.icon}</span>
         <div class="shop-name">${theme.icon} ${esc(theme.label)}</div>
         <span class="shop-sub">Tema do player de música${theme.premium ? '' : ' · base grátis'}</span>
@@ -5535,7 +6133,7 @@ function renderShop() {
       const owned = !!(me && Array.isArray(me.ownedCardFrames) && me.ownedCardFrames.includes(frame.id));
       const liberado = canUseCardFrame(frame);
       const emUso = currentFrame === frame.id;
-      return `<article class="shop-card">
+      return `<article class="shop-card" data-shop-preview="moldura:${frame.id}" tabindex="0" role="button" aria-label="Ver prévia da moldura ${esc(frame.label)}">
         <span class="frame-swatch shop-swatch card-frame frame-${frame.id} lvl-${levelOf(me)}" aria-hidden="true">${frame.icon}</span>
         <div class="shop-name">${frame.icon} ${esc(frame.label)}</div>
         <span class="shop-sub">Moldura do cartão de perfil${frame.premium ? ` · ou ${frame.followers} seguidores 👥` : ' · padrão grátis'}</span>
@@ -5556,7 +6154,7 @@ function renderShop() {
       const owned = !!(me && Array.isArray(me.ownedNameBars) && me.ownedNameBars.includes(bar.id));
       const liberado = canUseNameBar(bar);
       const emUso = currentBar === bar.id;
-      return `<article class="shop-card">
+      return `<article class="shop-card" data-shop-preview="barra-nome:${bar.id}" tabindex="0" role="button" aria-label="Ver prévia da barra ${esc(bar.label)}">
         <span class="name-bar-preview shop-name-bar-preview"><span class="nick name-bar name-bar-${bar.id} lvl-${levelOf(me)}">${esc(nick)}</span></span>
         <div class="shop-name">${bar.icon} ${esc(bar.label)}</div>
         <span class="shop-sub">Barra atrás do nome${bar.premium ? ` · ou ${bar.invites} convidados 🎁` : ' · padrão grátis'}</span>
@@ -5572,7 +6170,7 @@ function renderShop() {
   $('shop-premium').innerHTML = PREMIUM_EMOJIS.map((e) => {
     const owned = !!(me && Array.isArray(me.ownedPremiumEmojis) && me.ownedPremiumEmojis.includes(e.id));
     const liberado = canUsePremiumEmoji(e);
-    return `<article class="shop-card shop-card-premium">
+    return `<article class="shop-card shop-card-premium" data-shop-preview="premium:${e.id}" tabindex="0" role="button" aria-label="Ver prévia de ${esc(e.label)}">
       ${artImg(e.file, e.label, `shop-premium-img premium-anim-${e.animation}`)}
       <div class="shop-name">${esc(e.label)}</div>
       <span class="shop-sub">Emoji Premium animado</span>
@@ -5591,7 +6189,7 @@ function renderShop() {
     const liberado = hasFullAccess() || owned;
     const preview = items.map((w) =>
       `<span class="shop-wink-preview" aria-hidden="true">${w.icon}</span>`).join('');
-    return `<article class="shop-card">
+    return `<article class="shop-card" data-shop-preview="wink:${kit.id}" tabindex="0" role="button" aria-label="Ver prévia da pasta ${esc(kit.label)}">
       <div class="shop-preview">${preview}</div>
       <div class="shop-name">${esc(kit.label)}</div>
       <span class="shop-sub">${items.length} winks animados · pasta · ${esc(kit.blurb || 'tela cheia 🔥')}</span>
@@ -5614,7 +6212,7 @@ function renderShop() {
   $('shop-borders').innerHTML = [1, 2, 3, 4, 5, 6].map((n) => {
     const locked = !hasFullAccess() && n > myLevel;
     const emUso = !chosenUf && !infInUse && (chosenBorder === n || (chosenBorder === null && borderOf(me) === n));
-    return `<article class="shop-card">
+    return `<article class="shop-card" data-shop-preview="borda-nivel:${n}" tabindex="0" role="button" aria-label="Ver prévia da borda ${LEVEL_NAMES[n]}">
       ${borderPreview(n)}
       <div class="shop-name">${n === 6 ? '👑 ' : ''}${LEVEL_NAMES[n]}</div>
       <span class="shop-sub">Borda de nível ${n} · ${LEVEL_POINTS[n - 1]} pts</span>
@@ -5629,7 +6227,7 @@ function renderShop() {
     const locked = b.level > myInfluencerUnlocked();
     const emUso = infInUse === b.level;
     const fake = { ...(me || {}), stateBorder: null, influencerBorder: b.level };
-    return `<article class="shop-card">
+    return `<article class="shop-card" data-shop-preview="borda-influencer:${b.level}" tabindex="0" role="button" aria-label="Ver prévia da borda influencer ${esc(b.name)}">
       <span class="avatar border-preview shop-border-preview ${levelClass(fake)}">${avatarHtml(fake)}</span>
       <div class="shop-name">${b.icon} Nv ${b.level} ${esc(b.name)}</div>
       <span class="shop-sub">Borda influencer 👑✨ · só VIP · ${b.invites} convidados 🎁</span>
@@ -5645,7 +6243,7 @@ function renderShop() {
     const regUf = registrationStateBorder();
     const emUso = chosenUf === s.uf && !infInUse;
     const fake = { ...(me || {}), stateBorder: s.uf, influencerBorder: 0 };
-    return `<article class="shop-card">
+    return `<article class="shop-card" data-shop-preview="borda-estado:${s.uf}" tabindex="0" role="button" aria-label="Ver prévia da borda do ${esc(s.name)}">
       <span class="avatar border-preview shop-border-preview ${levelClass(fake)}">${avatarHtml(fake)}</span>
       <div class="shop-name">${s.symbol} ${esc(s.name)}</div>
       <span class="shop-sub">Borda do estado · única, região do cadastro 📍</span>
@@ -5656,7 +6254,7 @@ function renderShop() {
         ? `<button type="button" class="btn shop-buy" data-shop-state-locked="${s.uf}">${regUf ? '🔒 Borda única' : '📍 Ganhar de brinde'}</button>`
         : `<button type="button" class="btn${emUso ? '' : ' primary'} shop-buy" data-shop-state-border="${s.uf}" ${emUso ? 'disabled' : ''}>${emUso ? '✅ Borda em uso' : '🖼️ Usar esta borda'}</button>`}
     </article>`;
-  }).join('') + PAID_BORDERS.map((b) => `<article class="shop-card">
+  }).join('') + PAID_BORDERS.map((b) => `<article class="shop-card" data-shop-preview="borda:${b.id}" tabindex="0" role="button" aria-label="Ver prévia da borda ${esc(b.label)}">
       <div class="shop-big-icon" aria-hidden="true">${b.icon}</div>
       <div class="shop-name">${esc(b.label)}</div>
       <span class="shop-sub">Borda Premium</span>
@@ -5673,7 +6271,7 @@ function renderShop() {
     if (e.seasonal) {
       const win = seasonalPhotoEffectWindow(e);
       const liberado = effectsUnlocked || seasonalPhotoEffectOpen(e);
-      return `<article class="shop-card">
+      return `<article class="shop-card" data-shop-preview="efeito:${e.id}" tabindex="0" role="button" aria-label="Ver prévia do efeito ${esc(e.label)}">
       <div class="shop-big-icon" aria-hidden="true">${e.icon}</div>
       <div class="shop-name">${esc(e.label)}</div>
       <span class="shop-sub">Efeito sazonal · grátis de ${esc(win.seasonLabel)}</span>
@@ -5690,7 +6288,7 @@ function renderShop() {
       // Pasta de rosto: só wilton/Ana/VIPs (fullAccess) ou quem
       // comprou a pasta — liberação antiga de efeitos não cobre.
       const liberado = (e.faceFolder ? hasFullAccess() : effectsUnlocked) || owned;
-      return `<article class="shop-card">
+      return `<article class="shop-card" data-shop-preview="efeito:${e.id}" tabindex="0" role="button" aria-label="Ver prévia do efeito ${esc(e.label)}">
       <div class="shop-big-icon" aria-hidden="true">${e.icon}</div>
       <div class="shop-name">${esc(e.label)}</div>
       <span class="shop-sub">${e.faceFolder
@@ -5709,7 +6307,7 @@ function renderShop() {
     </article>`;
     }
     const locked = !effectsUnlocked && myLevel < (e.minLevel || 1);
-    return `<article class="shop-card">
+    return `<article class="shop-card" data-shop-preview="efeito:${e.id}" tabindex="0" role="button" aria-label="Ver prévia do efeito ${esc(e.label)}">
       <div class="shop-big-icon" aria-hidden="true">${e.icon}</div>
       <div class="shop-name">${esc(e.label)}</div>
       <span class="shop-sub">Efeito de foto</span>
@@ -5720,17 +6318,70 @@ function renderShop() {
         ? `<button type="button" class="btn shop-buy" data-shop-missions="1">🎯 Fazer missões</button>`
         : `<button type="button" class="btn primary shop-buy" data-shop-photos="1">📷 Usar em Fotos</button>`}
     </article>`;
-  }).join('') + PAID_PHOTO_EFFECTS.map((e) => `<article class="shop-card">
+  }).join('') + PAID_PHOTO_EFFECTS.map((e) => `<article class="shop-card" data-shop-preview="efeito:${e.id}" tabindex="0" role="button" aria-label="Ver prévia do efeito ${esc(e.label)}">
       <div class="shop-big-icon" aria-hidden="true">${e.icon}</div>
       <div class="shop-name">${esc(e.label)}</div>
       <span class="shop-sub">Efeito Premium</span>
       ${shopBadge(false, e.price)}
       ${hasFullAccess() ? shopOwnedButton('✅ Liberado') : shopBuyButton(`efeito:${e.id}`, `efeito ${e.label}`, e.price)}
     </article>`).join('');
+  shopPreviewEnhanceCards($('tab-shop'));
+  // Prévia aberta acompanha carrinho/aplicar sem fechar o quadro.
+  if (!$('shop-preview').classList.contains('hidden') && shopPreviewStack.length) {
+    renderShopPreview();
+  }
 }
 // Toques da Loja: comprar (honesto, em breve), aplicar fundo/borda
 // liberados e atalhos pra missões/fotos.
 $('tab-shop').addEventListener('click', (ev) => {
+  // Prévia 👀: fechar/voltar, abrir item do pacote, ver wink/efeito.
+  if (ev.target.closest('#shop-preview-close')) { closeShopPreview(); return; }
+  if (ev.target.closest('#shop-preview-back')) { shopPreviewBack(); return; }
+  if (ev.target.id === 'shop-preview') { closeShopPreview(); return; }
+  const previewOpen = ev.target.closest('[data-shop-preview-open]');
+  if (previewOpen) {
+    const key = previewOpen.dataset.shopPreviewOpen;
+    if (!$('shop-preview').classList.contains('hidden') && shopPreviewStack.length) {
+      if (shopPreviewHtml(key)) {
+        shopPreviewStack.push(key);
+        renderShopPreview();
+        const card = document.querySelector('#shop-preview .shop-preview-card');
+        if (card) card.scrollTop = 0;
+      }
+    } else openShopPreview(key);
+    return;
+  }
+  const previewBtn = ev.target.closest('[data-shop-preview-open-btn]');
+  if (previewBtn) { openShopPreview(previewBtn.dataset.shopPreviewOpenBtn); return; }
+  const previewWink = ev.target.closest('[data-shop-preview-wink]');
+  if (previewWink) { showWink(previewWink.dataset.shopPreviewWink); return; }
+  const previewSticker = ev.target.closest('[data-shop-preview-sticker]');
+  if (previewSticker) {
+    const sticker = stickerById(previewSticker.dataset.shopPreviewSticker);
+    if (sticker) {
+      const stage = $('shop-preview-stage');
+      if (stage) {
+        stage.innerHTML = stickerArt(sticker,
+          'shop-preview-stage-art' + (sticker.animation ? ` sticker-anim sticker-anim-${sticker.animation}` : ''))
+          + `<div class="shop-preview-stage-label">${esc(sticker.label)}</div>`;
+      }
+      if (sticker.kit === 'herois') showHeroEffect(sticker.id);
+      else if (sticker.kit === 'carros') showCarEffect(sticker.id);
+    }
+    return;
+  }
+  const previewEffect = ev.target.closest('[data-shop-preview-effect]');
+  if (previewEffect) {
+    const canvas = document.querySelector('#shop-preview-body canvas[data-shop-fx]');
+    const effect = photoEffectById(previewEffect.dataset.shopPreviewEffect);
+    if (canvas && effect) {
+      canvas.dataset.shopFx = effect.id;
+      const label = $('shop-preview-fx-label');
+      if (label) label.textContent = effect.label;
+      paintShopPreviewFx();
+    }
+    return;
+  }
   const cat = ev.target.closest('[data-shop-cat]');
   if (cat) {
     const sec = $(cat.dataset.shopCat);
@@ -5822,8 +6473,25 @@ $('tab-shop').addEventListener('click', (ev) => {
       : `📍 Brinde único: coloque sua cidade/estado no perfil (ex.: ${s ? s.capital : ''}) que a borda do ${s ? s.name : 'estado'} libera na hora — e fica travada nela! 🎁`);
     return;
   }
-  if (ev.target.closest('[data-shop-missions]')) { switchTab('missions'); return; }
-  if (ev.target.closest('[data-shop-photos]')) switchTab('photos');
+  if (ev.target.closest('[data-shop-missions]')) { closeShopPreviewDom(); switchTab('missions'); return; }
+  if (ev.target.closest('[data-shop-photos]')) { closeShopPreviewDom(); switchTab('photos'); return; }
+  // Tocar no cartão (fora dos botões) abre a prévia do item 👀.
+  const card = ev.target.closest('.shop-card[data-shop-preview]');
+  if (card && !ev.target.closest('button, input, select, textarea, a, label')) {
+    openShopPreview(card.dataset.shopPreview);
+  }
+});
+// Teclado: Enter/Espaço no cartão focado abre a prévia; Esc fecha.
+$('tab-shop').addEventListener('keydown', (ev) => {
+  if (ev.key === 'Escape' && !$('shop-preview').classList.contains('hidden')) {
+    closeShopPreview();
+    return;
+  }
+  const card = ev.target.closest && ev.target.closest('.shop-card[data-shop-preview]');
+  if (card && ev.target === card && (ev.key === 'Enter' || ev.key === ' ')) {
+    ev.preventDefault();
+    openShopPreview(card.dataset.shopPreview);
+  }
 });
 
 $('shop-receipt-file').addEventListener('change', async (ev) => {
