@@ -849,15 +849,17 @@ function coverRequirementText(bg) {
 
 // Temas do player de música (wilton, 2026-12-10): adorou os 5 designs;
 // o primeiro (vinil girando) é a base grátis pra todos, os outros 4 são
-// VENDA premium na Loja. Arte original em CSS/animação nossa, respeita
+// VENDA premium na Loja. Desde 2026-12-13 os 5 são as imagens
+// detalhadas aprovadas pelo wilton, iguais (trava de qualidade),
+// com brilho/zoom hipnotizante só tocando; respeita
 // prefers-reduced-motion. Servidor valida a liberação; dono e Ana têm
 // todos liberados e trocam livre. Escolha salva na conta.
 const MUSIC_THEMES = [
   { id: 'vinil', label: 'Vinil girando detalhado', icon: '💿', premium: false },
-  { id: 'ondas-neon', label: 'Ondas neon', icon: '🌊', premium: true, price: 'R$ 4,99' },
-  { id: 'fita-cassete', label: 'Fita cassete retrô', icon: '📼', premium: true, price: 'R$ 4,99' },
-  { id: 'palco-show', label: 'Palco de show', icon: '🎤', premium: true, price: 'R$ 4,99' },
-  { id: 'equalizador-fogo', label: 'Equalizador de fogo', icon: '🔥', premium: true, price: 'R$ 4,99' },
+  { id: 'ondas-neon', label: 'Ondas neon detalhado', icon: '🌊', premium: true, price: 'R$ 4,99' },
+  { id: 'fita-cassete', label: 'Fita cassete retrô detalhada', icon: '📼', premium: true, price: 'R$ 4,99' },
+  { id: 'palco-show', label: 'Palco de show detalhado', icon: '🎤', premium: true, price: 'R$ 4,99' },
+  { id: 'equalizador-fogo', label: 'Equalizador de fogo detalhado', icon: '🔥', premium: true, price: 'R$ 4,99' },
 ];
 function musicThemeById(id) { return MUSIC_THEMES.find((t) => t.id === id) || null; }
 function canUseMusicTheme(theme) {

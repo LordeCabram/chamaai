@@ -1378,15 +1378,16 @@ function canUseCoverBackground(u, bg) {
 
 // Temas do player de música (wilton, 2026-12-10): adorou os 5 designs;
 // o primeiro (vinil girando) é a BASE grátis pra todos, os outros 4 são
-// VENDA premium. Arte original em CSS no cliente, sem custo. Premium sem
-// compra: 403; estrutura de compra futura é ownedMusicThemes. Dono e
-// Ana: todos liberados, trocam livre.
+// VENDA premium. Desde 2026-12-13 os 5 são as imagens detalhadas
+// aprovadas pelo wilton, iguais (trava de qualidade). Premium sem
+// compra: 403; compra grava em ownedMusicThemes. wilton, Ana e
+// VIPs (liberação total): todos liberados, trocam livre.
 const MUSIC_THEMES = [
   { id: 'vinil', label: 'Vinil girando detalhado', premium: false },
-  { id: 'ondas-neon', label: 'Ondas neon', premium: true, price: 'R$ 4,99' },
-  { id: 'fita-cassete', label: 'Fita cassete retrô', premium: true, price: 'R$ 4,99' },
-  { id: 'palco-show', label: 'Palco de show', premium: true, price: 'R$ 4,99' },
-  { id: 'equalizador-fogo', label: 'Equalizador de fogo', premium: true, price: 'R$ 4,99' },
+  { id: 'ondas-neon', label: 'Ondas neon detalhado', premium: true, price: 'R$ 4,99' },
+  { id: 'fita-cassete', label: 'Fita cassete retrô detalhada', premium: true, price: 'R$ 4,99' },
+  { id: 'palco-show', label: 'Palco de show detalhado', premium: true, price: 'R$ 4,99' },
+  { id: 'equalizador-fogo', label: 'Equalizador de fogo detalhado', premium: true, price: 'R$ 4,99' },
 ];
 const DEFAULT_MUSIC_THEME = 'vinil';
 function musicThemeById(id) {
@@ -1404,7 +1405,7 @@ function ownedMusicThemesOf(u) {
 function canUseMusicTheme(u, theme) {
   if (!u || !theme) return false;
   if (!theme.premium) return true; // vinil: base grátis pra todos
-  if (hasFullAccess(u)) return true; // dono e Ana: tudo liberado
+  if (hasFullAccess(u)) return true; // wilton, Ana e VIPs: tudo liberado
   return ownedMusicThemesOf(u).includes(theme.id);
 }
 // Tema em uso: o guardado, se válido e liberado; senão o vinil de base.
@@ -3708,7 +3709,7 @@ function sendNoCache(res, file) {
 // recarrega uma vez para pegar a versão nova (só precisa de internet).
 function frontendVersion() {
   const hash = crypto.createHash('sha256');
-  for (const file of ['index.html', 'app.js', 'style.css', 'splash.webp', 'fundo-carro-premium.webp', 'carro-neon-arte.webp', 'fundo-halloween.webp', 'borda-halloween.webp', 'barra-halloween.webp', 'fundo-natal.webp', 'borda-natal.webp', 'barra-natal.webp', 'fundo-ano-novo.webp', 'borda-ano-novo.webp', 'barra-ano-novo.webp', 'musica-vinil-detalhado.webp', 'musica-pagina-design.webp', 'sw.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', ...STICKERS.map((s) => s.file), ...PREMIUM_EMOJIS.map((e) => e.file)]) {
+  for (const file of ['index.html', 'app.js', 'style.css', 'splash.webp', 'fundo-carro-premium.webp', 'carro-neon-arte.webp', 'fundo-halloween.webp', 'borda-halloween.webp', 'barra-halloween.webp', 'fundo-natal.webp', 'borda-natal.webp', 'barra-natal.webp', 'fundo-ano-novo.webp', 'borda-ano-novo.webp', 'barra-ano-novo.webp', 'musica-vinil-detalhado.webp', 'musica-pagina-design.webp', 'musica-ondas-neon-detalhado.webp', 'musica-fita-cassete-detalhado.webp', 'musica-palco-show-detalhado.webp', 'musica-equalizador-fogo-detalhado.webp', 'sw.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', ...STICKERS.map((s) => s.file), ...PREMIUM_EMOJIS.map((e) => e.file)]) {
     try { hash.update(fs.readFileSync(path.join(__dirname, file))); } catch { /* arquivo ausente */ }
   }
   return hash.digest('hex').slice(0, 12);
@@ -3741,6 +3742,10 @@ app.get('/borda-ano-novo.webp', (req, res) => sendNoCache(res, 'borda-ano-novo.w
 app.get('/barra-ano-novo.webp', (req, res) => sendNoCache(res, 'barra-ano-novo.webp')); // barra do nome 🎆👑 do Pacote Ano Novo
 app.get('/musica-vinil-detalhado.webp', (req, res) => sendNoCache(res, 'musica-vinil-detalhado.webp')); // vinil detalhado aprovado 🎵 (base grátis)
 app.get('/musica-pagina-design.webp', (req, res) => sendNoCache(res, 'musica-pagina-design.webp')); // fundo da página de música aprovada 🎵
+app.get('/musica-ondas-neon-detalhado.webp', (req, res) => sendNoCache(res, 'musica-ondas-neon-detalhado.webp')); // ondas neon detalhado aprovado 🎵 (Premium)
+app.get('/musica-fita-cassete-detalhado.webp', (req, res) => sendNoCache(res, 'musica-fita-cassete-detalhado.webp')); // fita cassete detalhada aprovada 🎵 (Premium)
+app.get('/musica-palco-show-detalhado.webp', (req, res) => sendNoCache(res, 'musica-palco-show-detalhado.webp')); // palco de show detalhado aprovado 🎵 (Premium)
+app.get('/musica-equalizador-fogo-detalhado.webp', (req, res) => sendNoCache(res, 'musica-equalizador-fogo-detalhado.webp')); // equalizador de fogo detalhado aprovado 🎵 (Premium)
 app.get('/sw.js', (req, res) => sendNoCache(res, 'sw.js')); // service worker (notificações + instalável)
 app.get('/manifest.webmanifest', (req, res) => { // PWA instalável 📲
   res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');

@@ -5523,3 +5523,70 @@ body[data-background="ano-novo"] #app { position: relative; z-index: 1; }
 @media (prefers-reduced-motion: reduce) {
   .music-vinyl-photo, .music-vinyl-shine, .music-waveform i { animation: none !important; }
 }
+
+/* 🎵 Temas de música detalhados (wilton aprovou 2026-12-13): ondas
+   neon, fita cassete, palco de show e equalizador de fogo são as
+   próprias imagens aprovadas, iguais, sem redesenhar (trava de
+   qualidade) — igual ao vinil. Zoom lento + brilho girando +
+   chamas no rodapé, hipnotizante só enquanto toca (pausado para;
+   prefers-reduced-motion desliga). Premium na Loja R$ 4,99 cada;
+   wilton/Ana/VIPs liberados sem recompra. */
+.music-stage.theme-ondas-neon, .music-stage.theme-fita-cassete,
+.music-stage.theme-palco-show, .music-stage.theme-equalizador-fogo {
+  background: #0a0512;
+  box-shadow: inset 0 0 70px rgba(0,0,0,.65), 0 0 28px rgba(255,100,0,.28);
+}
+.music-stage.theme-ondas-neon { border: 1px solid rgba(0,240,255,.55); }
+.music-stage.theme-fita-cassete { border: 1px solid rgba(255,140,60,.6); }
+.music-stage.theme-palco-show { border: 1px solid rgba(200,90,255,.6); }
+.music-stage.theme-equalizador-fogo { border: 1px solid rgba(255,110,20,.65); }
+.music-theme-art { overflow: hidden; border-radius: 20px; }
+.music-theme-photo {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  object-fit: cover;
+  animation: music-theme-hypnotic 8s ease-in-out infinite alternate;
+}
+.theme-ondas-neon .music-theme-photo { object-position: 50% 50%; }
+.theme-fita-cassete .music-theme-photo { object-position: 50% 46%; }
+.theme-palco-show .music-theme-photo { object-position: 50% 42%; }
+.theme-equalizador-fogo .music-theme-photo { object-position: 50% 50%; }
+@keyframes music-theme-hypnotic {
+  from { transform: scale(1.02) rotate(-.4deg); filter: saturate(1.05) brightness(.98); }
+  to { transform: scale(1.12) rotate(.6deg); filter: saturate(1.22) brightness(1.08); }
+}
+.music-theme-shine {
+  position: absolute; inset: -22%; border-radius: 50%; pointer-events: none;
+  background: conic-gradient(from 0deg, transparent 0 16%, rgba(255,200,140,.28) 23%,
+    transparent 32%, transparent 56%, rgba(255,120,220,.20) 64%, transparent 74%);
+  mix-blend-mode: screen;
+  animation: music-spin 9s linear infinite;
+}
+.music-theme-badge, .music-theme-sub {
+  position: absolute; top: 12px; z-index: 2; padding: 6px 10px; border-radius: 999px;
+  font-size: 11px; font-weight: 900; letter-spacing: .08em; color: #fff;
+  background: rgba(10,5,10,.72); border: 1px solid rgba(255,180,110,.7);
+  box-shadow: 0 6px 18px rgba(0,0,0,.5), 0 0 16px rgba(255,110,0,.32);
+}
+.music-theme-badge { left: 12px; }
+.music-theme-sub { right: 12px; color: #ffe0c2; }
+.music-swatch.theme-ondas-neon {
+  background: url('musica-ondas-neon-detalhado.webp') center 50% / cover no-repeat, #0a0512;
+  color: transparent; text-shadow: none;
+}
+.music-swatch.theme-fita-cassete {
+  background: url('musica-fita-cassete-detalhado.webp') center 46% / cover no-repeat, #160b03;
+  color: transparent; text-shadow: none;
+}
+.music-swatch.theme-palco-show {
+  background: url('musica-palco-show-detalhado.webp') center 42% / cover no-repeat, #0a0512;
+  color: transparent; text-shadow: none;
+}
+.music-swatch.theme-equalizador-fogo {
+  background: url('musica-equalizador-fogo-detalhado.webp') center 50% / cover no-repeat, #170402;
+  color: transparent; text-shadow: none;
+}
+.shop-preview-music-stage.theme-ondas-neon, .shop-preview-music-stage.theme-fita-cassete,
+.shop-preview-music-stage.theme-palco-show, .shop-preview-music-stage.theme-equalizador-fogo { height: 300px; }
+@media (prefers-reduced-motion: reduce) {
+  .music-theme-photo, .music-theme-shine { animation: none !important; }
+}
