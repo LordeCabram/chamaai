@@ -1382,7 +1382,7 @@ function canUseCoverBackground(u, bg) {
 // compra: 403; estrutura de compra futura é ownedMusicThemes. Dono e
 // Ana: todos liberados, trocam livre.
 const MUSIC_THEMES = [
-  { id: 'vinil', label: 'Vinil girando', premium: false },
+  { id: 'vinil', label: 'Vinil girando detalhado', premium: false },
   { id: 'ondas-neon', label: 'Ondas neon', premium: true, price: 'R$ 4,99' },
   { id: 'fita-cassete', label: 'Fita cassete retrô', premium: true, price: 'R$ 4,99' },
   { id: 'palco-show', label: 'Palco de show', premium: true, price: 'R$ 4,99' },
@@ -3708,7 +3708,7 @@ function sendNoCache(res, file) {
 // recarrega uma vez para pegar a versão nova (só precisa de internet).
 function frontendVersion() {
   const hash = crypto.createHash('sha256');
-  for (const file of ['index.html', 'app.js', 'style.css', 'splash.webp', 'fundo-carro-premium.webp', 'carro-neon-arte.webp', 'fundo-halloween.webp', 'borda-halloween.webp', 'barra-halloween.webp', 'fundo-natal.webp', 'borda-natal.webp', 'barra-natal.webp', 'fundo-ano-novo.webp', 'borda-ano-novo.webp', 'barra-ano-novo.webp', 'sw.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', ...STICKERS.map((s) => s.file), ...PREMIUM_EMOJIS.map((e) => e.file)]) {
+  for (const file of ['index.html', 'app.js', 'style.css', 'splash.webp', 'fundo-carro-premium.webp', 'carro-neon-arte.webp', 'fundo-halloween.webp', 'borda-halloween.webp', 'barra-halloween.webp', 'fundo-natal.webp', 'borda-natal.webp', 'barra-natal.webp', 'fundo-ano-novo.webp', 'borda-ano-novo.webp', 'barra-ano-novo.webp', 'musica-vinil-detalhado.webp', 'musica-pagina-design.webp', 'sw.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', ...STICKERS.map((s) => s.file), ...PREMIUM_EMOJIS.map((e) => e.file)]) {
     try { hash.update(fs.readFileSync(path.join(__dirname, file))); } catch { /* arquivo ausente */ }
   }
   return hash.digest('hex').slice(0, 12);
@@ -3739,6 +3739,8 @@ app.get('/barra-natal.webp', (req, res) => sendNoCache(res, 'barra-natal.webp'))
 app.get('/fundo-ano-novo.webp', (req, res) => sendNoCache(res, 'fundo-ano-novo.webp')); // fundo 🎆👑 do Pacote Ano Novo
 app.get('/borda-ano-novo.webp', (req, res) => sendNoCache(res, 'borda-ano-novo.webp')); // borda 🎆👑 do Pacote Ano Novo
 app.get('/barra-ano-novo.webp', (req, res) => sendNoCache(res, 'barra-ano-novo.webp')); // barra do nome 🎆👑 do Pacote Ano Novo
+app.get('/musica-vinil-detalhado.webp', (req, res) => sendNoCache(res, 'musica-vinil-detalhado.webp')); // vinil detalhado aprovado 🎵 (base grátis)
+app.get('/musica-pagina-design.webp', (req, res) => sendNoCache(res, 'musica-pagina-design.webp')); // fundo da página de música aprovada 🎵
 app.get('/sw.js', (req, res) => sendNoCache(res, 'sw.js')); // service worker (notificações + instalável)
 app.get('/manifest.webmanifest', (req, res) => { // PWA instalável 📲
   res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');

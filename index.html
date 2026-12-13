@@ -371,9 +371,16 @@
   </div>
 
 
-  <!-- Músicas do aparelho (IndexedDB) -->
+  <!-- Músicas do aparelho (IndexedDB): página redesenhada fiel à
+       amostra aprovada pelo wilton em 2026-12-13 (preto + laranja/
+       vermelho, capa grande, play laranja, fila) e vinil com a
+       imagem aprovada igual, sem redesenhar (trava de qualidade). -->
   <div id="tab-music" class="tab-page hidden">
-    <h3>📱 Músicas do aparelho</h3>
+    <div class="music-page-head">
+      <span class="music-page-brand">🔥 ChamaAí</span>
+      <h3>Músicas</h3>
+      <p>Sua música mais perto · direto do seu aparelho</p>
+    </div>
     <label class="btn primary file-btn music-allow-btn"><span id="music-allow-label">🎵 Permitir mídia</span><input id="input-music" type="file" accept="audio/*" multiple hidden></label>
     <p class="muted music-allow-note">Toque em <strong>Permitir mídia</strong> e escolha suas músicas baixadas — pode selecionar várias de uma vez, e tocar de novo pra adicionar mais. No site, o aparelho pede pra você escolher; no futuro APK, com a sua permissão, ele lê a biblioteca direto. Elas ficam guardadas <strong>só no seu aparelho</strong> — nenhum arquivo sobe para o servidor. Só o nome da música que você está ouvindo aparece para seus contatos (se você deixar essa opção ligada no perfil). 🔒</p>
     <p id="music-msg" class="muted"></p>
@@ -382,8 +389,10 @@
       <div id="music-stage" class="music-stage theme-vinil" aria-hidden="true">
         <div class="music-art">
           <div class="music-vinyl">
-            <div class="music-disc"><span class="music-disc-shine"></span><span class="music-disc-label"><b>🔥📣</b><strong>ChamaAí</strong><small>LADO A · 33 RPM</small></span></div>
-            <div class="music-tonearm"><span class="tonearm-base"></span><span class="tonearm-arm"></span><span class="tonearm-head"></span></div>
+            <img class="music-vinyl-photo" src="musica-vinil-detalhado.webp" alt="">
+            <span class="music-vinyl-shine"></span>
+            <span class="music-vinyl-badge">🔥 VINIL GIRANDO</span>
+            <span class="music-vinyl-rpm">33 RPM · LADO A</span>
             <div class="music-floor-flames"><i></i><i></i><i></i><i></i><i></i></div>
           </div>
           <div class="music-waves">
@@ -425,13 +434,14 @@
           </div>
         </div>
       </div>
-      <div class="music-kicker">TOCANDO AGORA</div>
+      <div class="music-kicker">🔥 TOCANDO AGORA</div>
       <div id="music-now-title">Nenhuma música tocando</div>
       <div class="music-progress-row">
         <span id="music-time-now">0:00</span>
         <input id="music-progress" type="range" min="0" max="1000" value="0" step="1" aria-label="Progresso da música">
         <span id="music-time-total">0:00</span>
       </div>
+      <div class="music-waveform" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
       <div class="row music-controls">
         <button id="music-prev" class="btn" type="button" aria-label="Música anterior">⏮️</button>
         <button id="music-play" class="btn primary music-play-btn" type="button" aria-label="Tocar ou pausar">▶️</button>
@@ -446,10 +456,10 @@
     <div id="ringtone-picker" class="ringtone-picker"></div>
 
     <h3>🎨 Tema do player</h3>
-    <p class="muted">O vinil girando é a base grátis pra todo mundo. Os outros designs são Premium e ficam na 🛒 Loja.</p>
+    <p class="muted">O vinil girando detalhado é a base grátis pra todo mundo. Os outros designs são Premium e ficam na 🛒 Loja.</p>
     <div id="music-theme-picker" class="background-picker"></div>
 
-    <h3>Minha lista do aparelho</h3>
+    <h3>🎵 A seguir na fila</h3>
     <ul id="music-list" class="music-list"></ul>
     <p class="muted">Limite: até 100 músicas, 25 MB cada. Se o navegador limpar os dados do site, pode ser preciso escolher as músicas de novo.</p>
   </div>

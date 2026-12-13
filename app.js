@@ -853,7 +853,7 @@ function coverRequirementText(bg) {
 // prefers-reduced-motion. Servidor valida a liberação; dono e Ana têm
 // todos liberados e trocam livre. Escolha salva na conta.
 const MUSIC_THEMES = [
-  { id: 'vinil', label: 'Vinil girando', icon: '💿', premium: false },
+  { id: 'vinil', label: 'Vinil girando detalhado', icon: '💿', premium: false },
   { id: 'ondas-neon', label: 'Ondas neon', icon: '🌊', premium: true, price: 'R$ 4,99' },
   { id: 'fita-cassete', label: 'Fita cassete retrô', icon: '📼', premium: true, price: 'R$ 4,99' },
   { id: 'palco-show', label: 'Palco de show', icon: '🎤', premium: true, price: 'R$ 4,99' },
@@ -14175,7 +14175,7 @@ function renderMusicList() {
   if (allowLabel) allowLabel.textContent = state.music.tracks.length
     ? '🎵 Adicionar mais músicas' : '🎵 Permitir mídia';
   if (!state.music.tracks.length) {
-    list.innerHTML = '<li class="muted">Nenhuma música ainda. Toque em "Adicionar músicas do aparelho" e escolha as que você tem baixadas no celular. 🎵</li>';
+    list.innerHTML = '<li class="muted">Nenhuma música ainda. Toque em "🎵 Permitir mídia" e escolha as que você tem baixadas no celular. 🎵</li>';
     return;
   }
   list.innerHTML = state.music.tracks.map((t, i) => {
