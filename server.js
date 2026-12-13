@@ -1388,6 +1388,10 @@ const MUSIC_THEMES = [
   { id: 'fita-cassete', label: 'Fita cassete retrô detalhada', premium: true, price: 'R$ 4,99' },
   { id: 'palco-show', label: 'Palco de show detalhado', premium: true, price: 'R$ 4,99' },
   { id: 'equalizador-fogo', label: 'Equalizador de fogo detalhado', premium: true, price: 'R$ 4,99' },
+  { id: 'galaxia-premium', label: 'Galáxia edição premium', premium: true, price: 'R$ 7,99' },
+  { id: 'dragao-missao', label: 'Dragão exclusivo', mission: true, stat: 'calls', goal: 15, missionText: 'Fazer 15 chamadas de vídeo' },
+  { id: 'brasil-missao', label: 'Brasil exclusivo', mission: true, stat: 'friends', goal: 5, missionText: 'Adicionar 5 amigos novos' },
+  { id: 'carro-neon-missao', label: 'Carro Neon exclusivo', mission: true, stat: 'photos', goal: 10, missionText: 'Postar 10 fotos' },
 ];
 const DEFAULT_MUSIC_THEME = 'vinil';
 function musicThemeById(id) {
@@ -1399,14 +1403,29 @@ function ownedMusicThemesOf(u) {
   if (!u || !Array.isArray(u.ownedMusicThemes)) return [];
   return [...new Set(u.ownedMusicThemes.filter((id) => {
     const theme = musicThemeById(id);
-    return !!theme && theme.premium;
+    return !!theme && (theme.premium || theme.mission);
   }))];
+}
+function musicThemeMissionProgress(u, theme) {
+  const s = ensureAnimalStats(u);
+  const raw = Array.isArray(s[theme.stat]) ? s[theme.stat].length : (s[theme.stat] || 0);
+  return Math.min(raw, theme.goal);
+}
+function musicThemeMissionsPayload(u) {
+  const icons = { 'dragao-missao': '🐉', 'brasil-missao': '🇧🇷', 'carro-neon-missao': '🏎️' };
+  return MUSIC_THEMES.filter((t) => t.mission).map((t) => ({
+    id: t.id, label: t.label, icon: icons[t.id] || '🎵', mission: t.missionText, goal: t.goal,
+    progress: hasFullAccess(u) ? t.goal : musicThemeMissionProgress(u, t),
+    unlocked: canUseMusicTheme(u, t),
+  }));
 }
 function canUseMusicTheme(u, theme) {
   if (!u || !theme) return false;
-  if (!theme.premium) return true; // vinil: base grátis pra todos
+  if (!theme.premium && !theme.mission) return true; // vinil: base grátis pra todos
   if (hasFullAccess(u)) return true; // wilton, Ana e VIPs: tudo liberado
-  return ownedMusicThemesOf(u).includes(theme.id);
+  if (ownedMusicThemesOf(u).includes(theme.id)) return true;
+  if (theme.mission) return musicThemeMissionProgress(u, theme) >= theme.goal;
+  return false;
 }
 // Tema em uso: o guardado, se válido e liberado; senão o vinil de base.
 function musicThemeOf(u) {
@@ -2779,6 +2798,7 @@ function missionsPayload(u) {
     musicTheme: musicThemeOf(u),
     ownedMusicThemes: ownedMusicThemesOf(u),
     musicThemesUnlocked: hasFullAccess(u),
+    musicThemeMissions: musicThemeMissionsPayload(u),
     ringtone: ringtoneOf(u),
     ownedRingtones: ownedRingtonesOf(u),
     ringtonesUnlocked: hasFullAccess(u),
@@ -3218,6 +3238,7 @@ function ownProfile(u) {
     musicTheme: musicThemeOf(u),
     ownedMusicThemes: ownedMusicThemesOf(u),
     musicThemesUnlocked: hasFullAccess(u),
+    musicThemeMissions: musicThemeMissionsPayload(u),
     ringtone: ringtoneOf(u),
     ownedRingtones: ownedRingtonesOf(u),
     ringtonesUnlocked: hasFullAccess(u),
@@ -3709,7 +3730,7 @@ function sendNoCache(res, file) {
 // recarrega uma vez para pegar a versão nova (só precisa de internet).
 function frontendVersion() {
   const hash = crypto.createHash('sha256');
-  for (const file of ['index.html', 'app.js', 'style.css', 'splash.webp', 'fundo-carro-premium.webp', 'carro-neon-arte.webp', 'fundo-halloween.webp', 'borda-halloween.webp', 'barra-halloween.webp', 'fundo-natal.webp', 'borda-natal.webp', 'barra-natal.webp', 'fundo-ano-novo.webp', 'borda-ano-novo.webp', 'barra-ano-novo.webp', 'musica-vinil-detalhado.webp', 'musica-pagina-design.webp', 'musica-ondas-neon-detalhado.webp', 'musica-fita-cassete-detalhado.webp', 'musica-palco-show-detalhado.webp', 'musica-equalizador-fogo-detalhado.webp', 'sw.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', ...STICKERS.map((s) => s.file), ...PREMIUM_EMOJIS.map((e) => e.file)]) {
+  for (const file of ['index.html', 'app.js', 'style.css', 'splash.webp', 'fundo-carro-premium.webp', 'carro-neon-arte.webp', 'fundo-halloween.webp', 'borda-halloween.webp', 'barra-halloween.webp', 'fundo-natal.webp', 'borda-natal.webp', 'barra-natal.webp', 'fundo-ano-novo.webp', 'borda-ano-novo.webp', 'barra-ano-novo.webp', 'musica-vinil-detalhado.webp', 'musica-pagina-design.webp', 'musica-ondas-neon-detalhado.webp', 'musica-fita-cassete-detalhado.webp', 'musica-palco-show-detalhado.webp', 'musica-equalizador-fogo-detalhado.webp', 'musica-galaxia-premium.webp', 'musica-dragao-missao.webp', 'musica-brasil-missao.webp', 'musica-carro-neon-missao.webp', 'sw.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', ...STICKERS.map((s) => s.file), ...PREMIUM_EMOJIS.map((e) => e.file)]) {
     try { hash.update(fs.readFileSync(path.join(__dirname, file))); } catch { /* arquivo ausente */ }
   }
   return hash.digest('hex').slice(0, 12);
@@ -3746,6 +3767,10 @@ app.get('/musica-ondas-neon-detalhado.webp', (req, res) => sendNoCache(res, 'mus
 app.get('/musica-fita-cassete-detalhado.webp', (req, res) => sendNoCache(res, 'musica-fita-cassete-detalhado.webp')); // fita cassete detalhada aprovada 🎵 (Premium)
 app.get('/musica-palco-show-detalhado.webp', (req, res) => sendNoCache(res, 'musica-palco-show-detalhado.webp')); // palco de show detalhado aprovado 🎵 (Premium)
 app.get('/musica-equalizador-fogo-detalhado.webp', (req, res) => sendNoCache(res, 'musica-equalizador-fogo-detalhado.webp')); // equalizador de fogo detalhado aprovado 🎵 (Premium)
+app.get('/musica-galaxia-premium.webp', (req, res) => sendNoCache(res, 'musica-galaxia-premium.webp')); // galáxia edição premium aprovada 🌌👑
+app.get('/musica-dragao-missao.webp', (req, res) => sendNoCache(res, 'musica-dragao-missao.webp')); // dragão exclusivo de missão 🐉🎯
+app.get('/musica-brasil-missao.webp', (req, res) => sendNoCache(res, 'musica-brasil-missao.webp')); // brasil exclusivo de missão 🇧🇷🎯
+app.get('/musica-carro-neon-missao.webp', (req, res) => sendNoCache(res, 'musica-carro-neon-missao.webp')); // carro neon exclusivo de missão 🏎️🎯
 app.get('/sw.js', (req, res) => sendNoCache(res, 'sw.js')); // service worker (notificações + instalável)
 app.get('/manifest.webmanifest', (req, res) => { // PWA instalável 📲
   res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
@@ -4295,7 +4320,9 @@ app.patch('/api/me', auth, (req, res) => {
     }
     if (!canUseMusicTheme(u, theme)) {
       return res.status(403).json({
-        error: `O tema ${theme.label} é Premium (${theme.price}) e fica na Loja. A compra pelo app chega em breve! 🔒`,
+        error: theme.mission
+          ? `O tema ${theme.label} é exclusivo de missão: ${theme.missionText} (${musicThemeMissionProgress(u, theme)}/${theme.goal}). 🎯`
+          : `O tema ${theme.label} é Premium (${theme.price}) e fica na Loja. 🔒`,
       });
     }
     pendingMusicTheme = theme.id;

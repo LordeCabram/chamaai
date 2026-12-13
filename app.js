@@ -860,15 +860,25 @@ const MUSIC_THEMES = [
   { id: 'fita-cassete', label: 'Fita cassete retrô detalhada', icon: '📼', premium: true, price: 'R$ 4,99' },
   { id: 'palco-show', label: 'Palco de show detalhado', icon: '🎤', premium: true, price: 'R$ 4,99' },
   { id: 'equalizador-fogo', label: 'Equalizador de fogo detalhado', icon: '🔥', premium: true, price: 'R$ 4,99' },
+  { id: 'galaxia-premium', label: 'Galáxia edição premium', icon: '🌌', premium: true, price: 'R$ 7,99' },
+  { id: 'dragao-missao', label: 'Dragão exclusivo', icon: '🐉', mission: true, missionText: 'Fazer 15 chamadas de vídeo', goal: 15 },
+  { id: 'brasil-missao', label: 'Brasil exclusivo', icon: '🇧🇷', mission: true, missionText: 'Adicionar 5 amigos novos', goal: 5 },
+  { id: 'carro-neon-missao', label: 'Carro Neon exclusivo', icon: '🏎️', mission: true, missionText: 'Postar 10 fotos', goal: 10 },
 ];
 function musicThemeById(id) { return MUSIC_THEMES.find((t) => t.id === id) || null; }
+function musicThemeMissionOf(theme) {
+  const list = state.me && Array.isArray(state.me.musicThemeMissions) ? state.me.musicThemeMissions : [];
+  return list.find((m) => m.id === theme.id) || null;
+}
 function canUseMusicTheme(theme) {
   if (!theme) return false;
-  if (!theme.premium) return true; // vinil: base grátis pra todos
+  if (!theme.premium && !theme.mission) return true; // vinil: base grátis pra todos
   const me = state.me;
   if (!me) return false;
-  return hasFullAccess() || !!me.musicThemesUnlocked
-    || (Array.isArray(me.ownedMusicThemes) && me.ownedMusicThemes.includes(theme.id));
+  if (hasFullAccess() || !!me.musicThemesUnlocked) return true;
+  if (Array.isArray(me.ownedMusicThemes) && me.ownedMusicThemes.includes(theme.id)) return true;
+  if (theme.mission) { const m = musicThemeMissionOf(theme); return !!(m && m.unlocked); }
+  return false;
 }
 function currentMusicTheme() {
   const theme = state.me ? musicThemeById(state.me.musicTheme) : null;
@@ -886,9 +896,10 @@ function renderMusicThemePicker() {
   const current = currentMusicTheme().id;
   box.innerHTML = MUSIC_THEMES.map((theme) => {
     const locked = !canUseMusicTheme(theme);
+    const mission = theme.mission ? musicThemeMissionOf(theme) : null;
     const sub = locked
-      ? `🔒 Premium · ${theme.price}`
-      : (theme.premium ? 'Premium liberado' : 'Grátis · base');
+      ? (theme.mission ? `🔒 Missão · ${theme.missionText}${mission ? ` (${mission.progress}/${mission.goal})` : ''}` : `🔒 Premium · ${theme.price}`)
+      : (theme.mission ? '🎯 Missão completa · liberado' : theme.premium ? 'Premium liberado' : 'Grátis · base');
     return `
     <button type="button" class="background-option music-theme-option${current === theme.id ? ' selected' : ''}${locked ? ' locked' : ''}"
       data-music-theme="${theme.id}" aria-pressed="${current === theme.id}">
@@ -904,7 +915,9 @@ async function chooseMusicTheme(theme) {
   if (!theme || !state.me) return;
   if (!canUseMusicTheme(theme)) {
     // Premium sem liberação: aviso honesto, nada é cobrado nem aplicado.
-    toast(`🔒 Tema ${theme.label} é Premium (${theme.price}) e fica na 🛒 Loja. Coloque no carrinho da Loja e pague no Pix!`);
+    toast(theme.mission
+      ? `🔒 Tema ${theme.label} é exclusivo de missão: ${theme.missionText}. Veja o progresso em 🎯 Missões!`
+      : `🔒 Tema ${theme.label} é Premium (${theme.price}) e fica na 🛒 Loja. Coloque no carrinho da Loja e pague no Pix!`);
     return;
   }
   try {
@@ -4901,6 +4914,7 @@ async function loadMissions() {
     state.me.premiumStickersUnlocked = !!data.premiumStickersUnlocked;
     if (data.musicTheme) state.me.musicTheme = data.musicTheme;
     if (Array.isArray(data.ownedMusicThemes)) state.me.ownedMusicThemes = data.ownedMusicThemes;
+    if (Array.isArray(data.musicThemeMissions)) state.me.musicThemeMissions = data.musicThemeMissions;
     state.me.musicThemesUnlocked = !!data.musicThemesUnlocked;
     if (data.ringtone) state.me.ringtone = data.ringtone;
     if (Array.isArray(data.ownedRingtones)) state.me.ownedRingtones = data.ownedRingtones;
@@ -4963,6 +4977,18 @@ async function loadMissions() {
             <span class="mission-progress">${a.unlocked ? 'Liberado pra sempre! 🎥' : `${a.progress}/${a.goal}`}</span>
           </span>
           <span class="mission-points">${a.unlocked ? '🎥' : '🔒'}</span>
+        </li>`).join('');
+    }
+    const musicMissionList = $('music-theme-missions-list');
+    if (musicMissionList) {
+      musicMissionList.innerHTML = (data.musicThemeMissions || []).map((m) => `
+        <li class="mission${m.unlocked ? ' done' : ''}">
+          <span class="mission-icon">${m.unlocked ? '✅' : m.icon}</span>
+          <span class="mission-info">
+            <span class="mission-title">${m.icon} Tema ${esc(m.label)} — ${esc(m.mission)}</span>
+            <span class="mission-progress">${m.unlocked ? 'Liberado pra sempre! 🎵' : `${m.progress}/${m.goal}`}</span>
+          </span>
+          <span class="mission-points">${m.unlocked ? '🎵' : '🔒'}</span>
         </li>`).join('');
     }
     renderCallEffects(); // cadeados/progresso das bolinhas em dia
@@ -6099,12 +6125,14 @@ function shopPreviewHtml(key) {
     const liberado = canUseMusicTheme(theme);
     const emUso = currentMusicTheme().id === theme.id;
     return shopPreviewHead(`${theme.icon} ${theme.label}`,
-      `Tema do player da aba Músicas${theme.premium ? '' : ' · base grátis pra todo mundo'}`,
-      theme.premium ? shopBadge(owned, theme.price) : '<span class="shop-badge liberado">✅ Grátis</span>')
+      `Tema do player da aba Músicas${theme.mission ? ` · exclusivo de missão: ${esc(theme.missionText)}` : theme.premium ? '' : ' · base grátis pra todo mundo'}`,
+      theme.mission ? (liberado ? '<span class="shop-badge liberado">✅ Missão completa</span>' : '<span class="shop-badge preco">🎯 Missão</span>') : theme.premium ? shopBadge(owned, theme.price) : '<span class="shop-badge liberado">✅ Grátis</span>')
       + `<div class="shop-preview-music" data-shop-preview-music="${theme.id}" aria-hidden="true"></div>
         <p class="muted">O player fica assim enquanto sua música toca, com o efeito se mexendo. 🎵</p>`
       + (liberado
         ? `<button type="button" class="btn${emUso ? '' : ' primary'} shop-buy" data-shop-music-theme="${theme.id}" ${emUso ? 'disabled' : ''}>${emUso ? '✅ Tema em uso' : '🎵 Usar tema'}</button>`
+        : theme.mission
+        ? '<button type="button" class="btn shop-buy" data-shop-missions="1">🎯 Fazer missões</button>'
         : shopBuyButton(`tema-musica:${theme.id}`, `tema ${theme.label}`, theme.price));
   }
 
@@ -6614,10 +6642,12 @@ function renderShop() {
       return `<article class="shop-card" data-shop-preview="tema-musica:${theme.id}" tabindex="0" role="button" aria-label="Ver prévia do tema ${esc(theme.label)}">
         <span class="music-swatch shop-swatch theme-${theme.id}" aria-hidden="true">${theme.icon}</span>
         <div class="shop-name">${theme.icon} ${esc(theme.label)}</div>
-        <span class="shop-sub">Tema do player de música${theme.premium ? '' : ' · base grátis'}</span>
-        ${theme.premium ? shopBadge(owned, theme.price) : '<span class="shop-badge liberado">✅ Grátis</span>'}
+        <span class="shop-sub">Tema do player de música${theme.mission ? ` · exclusivo de missão: ${esc(theme.missionText)}` : theme.premium ? '' : ' · base grátis'}</span>
+        ${theme.mission ? (liberado ? '<span class="shop-badge liberado">✅ Missão completa</span>' : '<span class="shop-badge preco">🎯 Missão</span>') : theme.premium ? shopBadge(owned, theme.price) : '<span class="shop-badge liberado">✅ Grátis</span>'}
         ${liberado
           ? `<button type="button" class="btn${emUso ? '' : ' primary'} shop-buy" data-shop-music-theme="${theme.id}" ${emUso ? 'disabled' : ''}>${emUso ? '✅ Tema em uso' : '🎵 Usar tema'}</button>`
+          : theme.mission
+          ? '<button type="button" class="btn shop-buy" data-shop-missions="1">🎯 Fazer missões</button>'
           : shopBuyButton(`tema-musica:${theme.id}`, `tema ${theme.label}`, theme.price)}
       </article>`;
     }).join('');

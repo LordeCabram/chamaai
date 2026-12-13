@@ -5590,3 +5590,42 @@ body[data-background="ano-novo"] #app { position: relative; z-index: 1; }
 @media (prefers-reduced-motion: reduce) {
   .music-theme-photo, .music-theme-shine { animation: none !important; }
 }
+
+/* 🎵 Temas exclusivos (wilton aprovou 2026-12-13): Galáxia edição
+   premium + Dragão/Brasil/Carro Neon de missão — imagens aprovadas
+   iguais, sem redesenhar (trava de qualidade). */
+.music-stage.theme-galaxia-premium .music-galaxia,
+.music-stage.theme-dragao-missao .music-dragao,
+.music-stage.theme-brasil-missao .music-brasil,
+.music-stage.theme-carro-neon-missao .music-carro-neon { display: block; }
+.music-stage.theme-galaxia-premium, .music-stage.theme-dragao-missao,
+.music-stage.theme-brasil-missao, .music-stage.theme-carro-neon-missao {
+  background: #07030f;
+  box-shadow: inset 0 0 70px rgba(0,0,0,.65), 0 0 28px rgba(150,80,255,.32);
+}
+.music-stage.theme-galaxia-premium { border: 1px solid rgba(170,110,255,.65); }
+.music-stage.theme-dragao-missao { border: 1px solid rgba(255,90,40,.65); }
+.music-stage.theme-brasil-missao { border: 1px solid rgba(40,220,120,.6); }
+.music-stage.theme-carro-neon-missao { border: 1px solid rgba(0,220,255,.6); }
+.theme-galaxia-premium .music-theme-photo { object-position: 50% 50%; }
+.theme-dragao-missao .music-theme-photo { object-position: 50% 50%; }
+.theme-brasil-missao .music-theme-photo { object-position: 50% 46%; }
+.theme-carro-neon-missao .music-theme-photo { object-position: 50% 50%; }
+.music-swatch.theme-galaxia-premium {
+  background: url('musica-galaxia-premium.webp') center 50% / cover no-repeat, #07030f;
+  color: transparent; text-shadow: none;
+}
+.music-swatch.theme-dragao-missao {
+  background: url('musica-dragao-missao.webp') center 50% / cover no-repeat, #140603;
+  color: transparent; text-shadow: none;
+}
+.music-swatch.theme-brasil-missao {
+  background: url('musica-brasil-missao.webp') center 46% / cover no-repeat, #03140a;
+  color: transparent; text-shadow: none;
+}
+.music-swatch.theme-carro-neon-missao {
+  background: url('musica-carro-neon-missao.webp') center 50% / cover no-repeat, #030a14;
+  color: transparent; text-shadow: none;
+}
+.shop-preview-music-stage.theme-galaxia-premium, .shop-preview-music-stage.theme-dragao-missao,
+.shop-preview-music-stage.theme-brasil-missao, .shop-preview-music-stage.theme-carro-neon-missao { height: 300px; }
