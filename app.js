@@ -3,6 +3,11 @@
    Contas, contatos por e-mail, radar aproximado e vídeo WebRTC real.
    Identidade própria: megafone sorrindo + sons originais via WebAudio. */
 
+const CHAMAAI_CANONICAL_URL = 'https://chamaai-production.up.railway.app/';
+// APK/PWA antigo instalado nos servidores anteriores: ao abrir, vai pro Railway.
+if (['chamaai.bonto.page','chamaai.enzonic.dev'].includes(location.hostname)) {
+  location.replace(CHAMAAI_CANONICAL_URL + location.search + location.hash);
+}
 const $ = (id) => document.getElementById(id);
 const state = {
   token: localStorage.getItem('chamaai_token') || '',
@@ -3334,7 +3339,7 @@ function clearPendingInviteCode() {
 }
 function inviteLink() {
   const code = state.me && state.me.invite && state.me.invite.code;
-  return code ? `${location.origin}/?convite=${code}` : '';
+  return code ? `https://chamaai-production.up.railway.app/?convite=${code}` : '';
 }
 // INVITE-SHARE-PURE-START (funções puras, testáveis fora do navegador)
 // Compartilhar o convite nas redes (wilton, 2026-12-10): WhatsApp,
@@ -4604,7 +4609,7 @@ function resizeImage(file, maxSide) {
 // arquivo no aparelho: salva a foto e a pessoa escolhe ela na rede.
 let photoExportBusy = false;
 let photoShareOpen = false; // menu de compartilhar aberto não fecha a câmera
-const CHAMAAI_SHARE_URL = 'https://chamaai.bonto.page/';
+const CHAMAAI_SHARE_URL = 'https://chamaai-production.up.railway.app/';
 function loadExportImage(source) {
   return new Promise((resolve, reject) => {
     const img = new Image();
