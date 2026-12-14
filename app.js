@@ -798,6 +798,7 @@ const COVER_ART = [
   { id: 'capa-real-ouro', label: 'Ouro realista', icon: '👑', category: 'realista', minLevel: 6 },
   { id: 'capa-real-dragao', label: 'Dragão realista', icon: '🐲', category: 'realista', minLevel: 6 },
   { id: 'capa-real-ninja', label: 'Ninja realista', icon: '🥷', category: 'realista', minLevel: 6 },
+  { id: 'capa-galaxia-premium', label: 'Galáxia Premium', icon: '🌌', category: 'premium', premium: true, price: 'R$ 9,99' },
 ];
 const COVER_LEVEL_NAMES = { 1: 'Iniciante', 2: 'Bronze', 3: 'Prata', 4: 'Ouro', 5: 'Diamante', 6: 'Lenda' };
 function coverArtById(id) { return COVER_ART.find((c) => c.id === id) || null; }
@@ -843,6 +844,7 @@ function canUseCoverBackground(bg) {
 }
 // Requisito da capa em texto curto (seletor mostra o caminho).
 function coverRequirementText(bg) {
+  if (bg && bg.premium) return `🛒 Loja · ${bg.price} ou Pacote Galáxia Premium`;
   if (bg && bg.minLevel) return `🎯 Nível ${bg.minLevel} · ${COVER_LEVEL_NAMES[bg.minLevel]}`;
   return `🔁 Trocar por ${coverBackgroundFlames(bg)} 🔥`;
 }
@@ -5956,6 +5958,7 @@ function shopPreviewMini(key) {
     const s = signoStickers().find((x) => x.signo === id);
     return s ? artImg(s.file, s.label, 'shop-preview-mini-img') : '✨';
   }
+  if (kind === 'capa') return `<span class="bg-swatch shop-preview-mini-swatch bg-${id}" aria-hidden="true"></span>`;
   if (kind === 'fundo') return `<span class="bg-swatch shop-preview-mini-swatch bg-${id}" aria-hidden="true"></span>`;
   if (kind === 'premium') {
     const e = premiumEmojiById(id);
@@ -6001,6 +6004,7 @@ function shopPreviewItemMeta(key) {
     const s = signoStickers().find((x) => x.signo === id);
     return s ? { label: `Signo ${s.label}`, price: SIGNO_PRICE } : null;
   }
+  if (kind === 'capa') { const c = coverArtById(id); return c && { label: `Capa ${c.label}`, price: c.price }; }
   if (kind === 'fundo') { const b = backgroundById(id); return b && { label: `Fundo ${b.label}`, price: b.price }; }
   if (kind === 'tema-musica') { const t = musicThemeById(id); return t && { label: `Tema de música ${t.label}`, price: t.price }; }
   if (kind === 'toque') { const t = ringtoneById(id); return t && { label: `Toque de chamada ${t.label}`, price: t.price }; }
@@ -11352,6 +11356,7 @@ function coverOptionsHtml() {
     const sub = selected ? '✅ Capa em uso'
       : !locked ? (bg.minLevel ? `${coverRequirementText(bg)} · liberado` : '✅ Sua · liberado')
       : seasonalInfo(bg) && myOwnedCovers().includes(bg.id) ? `${seasonalInfo(bg).icon} Sua · libera ${seasonalInfo(bg).short}`
+      : bg.premium ? `🔒 ${coverRequirementText(bg)}`
       : bg.minLevel ? `🔒 ${coverRequirementText(bg)}`
       : missing > 0 ? `🔒 Faltam ${missing} 🔥 · troca: ${price}`
       : `🔁 Trocar por ${price} 🔥`;
@@ -11367,6 +11372,7 @@ function coverOptionsHtml() {
   const basicOptions = BACKGROUNDS.map(optionHtml).join('');
   const desenhoOptions = COVER_ART.filter((c) => c.category === 'desenho').map(optionHtml).join('');
   const realistaOptions = COVER_ART.filter((c) => c.category === 'realista').map(optionHtml).join('');
+  const premiumOptions = COVER_ART.filter((c) => c.category === 'premium').map(optionHtml).join('');
   return `<div class="cover-options" role="group" aria-label="Opções da capa do perfil">
     <h3>🖼️ Capa do perfil</h3>
     <p class="muted">Foto própria é livre pra todo mundo 📷. Capa basiquinha e de desenho é <strong>troca por chamas 🔁</strong>: ganhou fogos, troca pelo item e ele fica seu pra sempre. Capa <strong>realista é prêmio por nível 🎯</strong> — chegou no nível, ganhou e escolhe. Seu saldo trocável é <strong>🔁 ${myFlameBalance()} ${myFlameBalance() === 1 ? 'chama' : 'chamas'}</strong> (total recebido: 🔥 ${myFlames()}) e você está no <strong>nível ${myLevel()} · ${COVER_LEVEL_NAMES[myLevel()]}</strong>. Quem visita seu perfil vê a capa. 📣</p>
@@ -11380,6 +11386,8 @@ function coverOptionsHtml() {
     <div class="background-picker cover-bg-picker">${desenhoOptions}</div>
     <p class="cover-section-title">📸 Realistas <span>prêmio por nível 🎯</span></p>
     <div class="background-picker cover-bg-picker">${realistaOptions}</div>
+    <p class="cover-section-title">🌌 Premium <span>Loja ou pacote completo</span></p>
+    <div class="background-picker cover-bg-picker">${premiumOptions}</div>
     <p class="cover-section-title">🌈 Fundinhos basiquinhos <span>troca por chamas 🔁</span></p>
     <div class="background-picker cover-bg-picker">${basicOptions}</div>
   </div>`;
@@ -11426,6 +11434,7 @@ async function chooseCoverBackground(bg) {
     return;
   }
   if (!canUseCoverBackground(bg)) {
+    if (bg.premium) { toast(`🔒 Capa ${bg.label}: ${bg.price} na Loja ou no Pacote Galáxia Premium 🌌`); return; }
     if (bg.minLevel) {
       toast(`🔒 A capa ${bg.label} é prêmio do nível ${bg.minLevel} (${COVER_LEVEL_NAMES[bg.minLevel]}) 🎯 (você está no nível ${myLevel()}). Faça missões pra subir e liberar — não precisa comprar!`);
       return;

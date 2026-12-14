@@ -6184,3 +6184,5 @@ body.galaxia-premium-app .fire-text small { color: var(--muted); }
 .name-bar-galaxia{--b1:#2563eb;--b2:#7c3aed;--b3:#e879f9;--bglow:rgba(124,58,237,.8)}
 .nick.name-bar-galaxia{background:linear-gradient(rgba(10,4,36,.45),rgba(10,4,36,.55)) padding-box,url('barra-galaxia.webp') center 50%/cover no-repeat padding-box,linear-gradient(120deg,#2563eb,#7c3aed,#e879f9,#7c3aed,#2563eb) border-box;background-size:auto,cover,300% 300%;text-shadow:0 1px 3px #000,0 0 9px rgba(0,0,0,.9)}
 .palette-dot.name-bar-galaxia{background:url('barra-galaxia.webp') center 50%/cover no-repeat padding-box,linear-gradient(130deg,#2563eb,#7c3aed,#e879f9) border-box}
+
+.bg-swatch.bg-capa-galaxia-premium{background-image:url('capa-galaxia.webp');background-size:cover;background-position:center}

@@ -1320,6 +1320,7 @@ const COVER_ART = [
   { id: 'capa-real-ouro', label: 'Ouro realista', category: 'realista', minLevel: 6 },
   { id: 'capa-real-dragao', label: 'Dragão realista', category: 'realista', minLevel: 6 },
   { id: 'capa-real-ninja', label: 'Ninja realista', category: 'realista', minLevel: 6 },
+  { id: 'capa-galaxia-premium', label: '🌌 Galáxia Premium', category: 'premium', premium: true, price: 'R$ 9,99' },
 ];
 function coverArtById(id) {
   return typeof id === 'string' ? (COVER_ART.find((c) => c.id === id) || null) : null;
@@ -1675,8 +1676,8 @@ const SHOP_PACKS = [
     priceCents: 1499,
     items: ['borda:ano-novo', 'fundo:ano-novo', 'barra-nome:ano-novo'] },
   { id: 'galaxia-premium', label: '🌌 Pacote Galáxia Premium', icon: '🌌',
-    priceCents: 1499,
-    items: ['tema-musica:galaxia-premium', 'borda:galaxia', 'barra-nome:galaxia'] },
+    priceCents: 1999,
+    items: ['tema-musica:galaxia-premium', 'borda:galaxia', 'barra-nome:galaxia', 'capa:capa-galaxia-premium'] },
 ];
 function priceToCents(price) {
   const m = String(price || '').replace(/\./g, '').match(/(\d+),(\d{2})/);
@@ -1709,6 +1710,7 @@ function shopCatalog() {
   for (const f of CARD_FRAMES) if (f.premium) add('moldura', f.id, `Moldura ${f.label}`, priceToCents(f.price));
   for (const b of NAME_BARS) if (b.premium) add('barra-nome', b.id, `Barra de nome ${b.label}`, priceToCents(b.price));
   for (const b of PREMIUM_BORDERS) add('borda', b.id, `Borda ${b.label}`, priceToCents(b.price));
+  for (const c of COVER_ART) if (c.premium) add('capa', c.id, `Capa ${c.label}`, priceToCents(c.price));
   for (const e of PREMIUM_EMOJIS) add('premium', e.id, `Emoji Premium ${e.label}`, priceToCents(e.price));
   for (const k of WINK_KITS) add('wink', k.id, `Pasta de winks ${k.label}`, priceToCents(k.price));
   // Efeito de pasta de rosto não vende solto: só dentro da pasta.
@@ -1769,6 +1771,7 @@ function shopItemOwned(u, item) {
         ? ownedNameBarsOf(u).includes(item.id)
         : canUseNameBar(u, bar);
     }
+    case 'capa': return canUseCoverBackground(u, coverArtById(item.id));
     case 'borda': {
       const border = premiumBorderById(item.id);
       return border && border.seasonal
@@ -1805,6 +1808,7 @@ function grantShopItem(u, item) {
     case 'moldura': push('ownedCardFrames', item.id); break;
     case 'barra-nome': push('ownedNameBars', item.id); break;
     case 'borda': push('ownedBorders', item.id); break;
+    case 'capa': push('ownedCovers', item.id); break;
     case 'premium': push('ownedPremiumEmojis', item.id); break;
     case 'wink': push('ownedWinks', item.id); break;
     case 'efeito': push('ownedPhotoEffects', item.id); break;
@@ -3833,7 +3837,7 @@ function sendNoCache(res, file) {
 // recarrega uma vez para pegar a versão nova (só precisa de internet).
 function frontendVersion() {
   const hash = crypto.createHash('sha256');
-  for (const file of ['index.html', 'app.js', 'style.css', 'splash.webp', 'fundo-carro-premium.webp', 'carro-neon-arte.webp', 'fundo-halloween.webp', 'borda-halloween.webp', 'barra-halloween.webp', 'fundo-natal.webp', 'borda-natal.webp', 'barra-natal.webp', 'fundo-ano-novo.webp', 'borda-ano-novo.webp', 'barra-ano-novo.webp', 'borda-galaxia.webp', 'barra-galaxia.webp', 'musica-vinil-detalhado.webp', 'musica-pagina-design.webp', 'musica-ondas-neon-detalhado.webp', 'musica-fita-cassete-detalhado.webp', 'musica-palco-show-detalhado.webp', 'musica-equalizador-fogo-detalhado.webp', 'musica-galaxia-premium.webp', 'musica-dragao-missao.webp', 'musica-brasil-missao.webp', 'musica-carro-neon-missao.webp', 'sw.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', ...STICKERS.map((s) => s.file), ...PREMIUM_EMOJIS.map((e) => e.file)]) {
+  for (const file of ['index.html', 'app.js', 'style.css', 'splash.webp', 'fundo-carro-premium.webp', 'carro-neon-arte.webp', 'fundo-halloween.webp', 'borda-halloween.webp', 'barra-halloween.webp', 'fundo-natal.webp', 'borda-natal.webp', 'barra-natal.webp', 'fundo-ano-novo.webp', 'borda-ano-novo.webp', 'barra-ano-novo.webp', 'borda-galaxia.webp', 'barra-galaxia.webp', 'capa-galaxia.webp', 'musica-vinil-detalhado.webp', 'musica-pagina-design.webp', 'musica-ondas-neon-detalhado.webp', 'musica-fita-cassete-detalhado.webp', 'musica-palco-show-detalhado.webp', 'musica-equalizador-fogo-detalhado.webp', 'musica-galaxia-premium.webp', 'musica-dragao-missao.webp', 'musica-brasil-missao.webp', 'musica-carro-neon-missao.webp', 'sw.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', ...STICKERS.map((s) => s.file), ...PREMIUM_EMOJIS.map((e) => e.file)]) {
     try { hash.update(fs.readFileSync(path.join(__dirname, file))); } catch { /* arquivo ausente */ }
   }
   return hash.digest('hex').slice(0, 12);
@@ -5781,6 +5785,7 @@ app.post('/api/covers/exchange', auth, (req, res) => {
   const me = req.user;
   const bg = coverById(clean(req.body && req.body.coverId, 60));
   if (!bg) return res.status(400).json({ error: 'Capa inválida. 🖼️' });
+  if (bg.premium) return res.status(403).json({ error: 'Capa premium é da Loja 🌌' });
   if (bg.minLevel) {
     return res.status(400).json({
       error: `A capa ${bg.label} é realista: libera por nível 🎯 (nível ${bg.minLevel} · ${LEVELS[bg.minLevel - 1].name}), não é troca de chamas.`,
