@@ -116,7 +116,7 @@ function saveDb() {
   saveTimer = setTimeout(() => {
     saveTimer = null;
     try {
-      fs.mkdirSync(DATA_DIR, { recursive: true });
+      try{fs.mkdirSync(DATA_DIR, { recursive: true });}catch(e){}
       const tmp = DB_FILE + '.tmp';
       fs.writeFileSync(tmp, JSON.stringify(db, null, 2));
       fs.renameSync(tmp, DB_FILE);
@@ -3793,7 +3793,7 @@ app.post('/api/owner/migration/import',
         }
       }
       if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
-      fs.mkdirSync(DATA_DIR, { recursive: true });
+      try{fs.mkdirSync(DATA_DIR, { recursive: true });}catch(e){}
       const tmp = DB_FILE + '.import.tmp';
       try { fs.writeFileSync(tmp, JSON.stringify(incoming)); fs.renameSync(tmp, DB_FILE); loadDb(); } catch(e) { db = incoming; }
       res.json({ ok: true, users: db.users.length, videosWritten });
