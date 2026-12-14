@@ -4642,7 +4642,8 @@ function drawCameraEffectOverlay(now) {
   if (!canvas || !stage) return;
   const w = stage.clientWidth, h = stage.clientHeight;
   if (!w || !h) return;
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const dpr = Math.min(cameraState.effect === 'coroa-flores' ? 1.25 : 2,
+    window.devicePixelRatio || 1);
   const cw = Math.round(w * dpr), ch = Math.round(h * dpr);
   if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; }
   const ctx = canvas.getContext('2d');
@@ -4651,6 +4652,22 @@ function drawCameraEffectOverlay(now) {
       || cameraState.mode === 'shot' || cameraState.mode === 'error') return;
   const phase = (((now || performance.now()) - cameraState.effectStarted) / 2400) % 1;
   const video = $('camera-video');
+  if (cameraState.effect === 'coroa-flores') {
+    // Fundo todo de flores 🌸 (wilton, 2026-12-14): SÓ fundo +
+    // pétalas, SEM arco. A pessoa é recortada no aparelho e fica
+    // na frente; enquanto o recorte carrega, só as pétalas caem
+    // sobre o vídeo (nunca cobre a pessoa com o fundo).
+    loadFlowerEffect();
+    maybeSegmentPerson(video);
+    const mask = (livePersonMask && performance.now() - livePersonMask.at < 1800)
+      ? livePersonMask.canvas : null;
+    if (mask && video.videoWidth && drawFlowerBackgroundComposite(
+      ctx, cw, ch, video, video.videoWidth, video.videoHeight, mask,
+      { phase, mirrored: cameraState.facing === 'user', cover: true,
+        filter: photoBaseFilter('normal', 'coroa-flores') })) return;
+    drawPhotoEffect(ctx, cw, ch, 'coroa-flores', { phase });
+    return;
+  }
   let face = null;
   if (isFaceEffect(cameraState.effect)) {
     maybeDetectFace(video); // rosto no aparelho, ~9x/s
@@ -4690,14 +4707,25 @@ async function setCameraEffect(effectId) {
     return;
   }
   cameraState.effect = photoEffectById(effectId) ? effectId : 'none';
-  $('camera-hint').textContent = isFaceEffect(cameraState.effect)
-    ? '✨ Efeito grudado no rosto: ele acompanha você, é só enquadrar e apertar no fogo 🔥.'
-    : 'Escolha um efeito ✨, enquadre e aperte no fogo 🔥 pra tirar a foto.';
+  $('camera-hint').textContent = cameraState.effect === 'coroa-flores'
+    ? '🌸 Fundo todo de flores atrás de você, com pétalas caindo. Enquadre e aperte no fogo 🔥.'
+    : isFaceEffect(cameraState.effect)
+      ? '✨ Efeito grudado no rosto: ele acompanha você, é só enquadrar e apertar no fogo 🔥.'
+      : 'Escolha um efeito ✨, enquadre e aperte no fogo 🔥 pra tirar a foto.';
   renderCameraEffects();
   const video = $('camera-video');
   if (video) video.style.filter = cameraState.effect === 'none'
     ? '' : photoBaseFilter('normal', cameraState.effect);
   if (cameraState.effect === 'megafone') await loadMegaphoneSticker();
+  if (cameraState.effect === 'coroa-flores') {
+    loadFlowerEffect();
+    loadPersonSegmenter().then((seg) => {
+      if (!seg && cameraState.effect === 'coroa-flores') {
+        toast('🌸 Não consegui carregar o recorte da pessoa neste aparelho agora. As pétalas caem, mas o fundo de flores pode não trocar.');
+      }
+      drawCameraEffectOverlay();
+    });
+  }
   startCameraEffectLoop();
   drawCameraEffectOverlay();
 }
@@ -4756,6 +4784,8 @@ function setCameraUi(mode, errorText) {
 async function startCamera() {
   const seq = ++cameraState.seq;
   resetFaceTracker($('camera-video'));
+  livePersonMask = null; // recorte é da câmera anterior, não reaproveita
+  liveMaskAlpha = null;
   stopCameraStream();
   cameraState.shotBlob = null;
   if (cameraState.shotUrl) { URL.revokeObjectURL(cameraState.shotUrl); cameraState.shotUrl = ''; }
@@ -4839,43 +4869,71 @@ function playCameraSnapFx() {
   sounds.cameraSnap();
   vibratePattern([45, 40, 70]);
 }
-function snapCameraPhoto() {
+async function snapCameraPhoto() {
   const video = $('camera-video');
+  if (cameraState.snapping) return;
   if (!cameraState.stream || !video.videoWidth || !video.videoHeight) {
     toast('A câmera ainda está abrindo. Espera um pouquinho e tenta de novo. 📷');
     return;
   }
+  cameraState.snapping = true;
+  const snapSeq = cameraState.seq;
   playCameraSnapFx();
-  const canvas = document.createElement('canvas');
-  canvas.width = video.videoWidth;
-  canvas.height = video.videoHeight;
-  const ctx = canvas.getContext('2d');
-  // Efeito da câmera do álbum já gravado na foto: base (filtro) +
-  // camada desenhada, igual à prévia ao vivo e à publicação.
   const effect = cameraState.target === 'post' ? cameraState.effect : 'none';
-  if (effect !== 'none') {
-    try { ctx.filter = photoBaseFilter('normal', effect); } catch { /* sem filtro, segue */ }
+  const phase = ((performance.now() - cameraState.effectStarted) / 2400) % 1;
+  const mirrored = cameraState.facing === 'user';
+  // Quadro cru do instante do clique (sem espelho): é dele que o
+  // recorte da pessoa sai, mesmo se o modelo demorar um pouquinho.
+  const raw = document.createElement('canvas');
+  raw.width = video.videoWidth;
+  raw.height = video.videoHeight;
+  raw.getContext('2d').drawImage(video, 0, 0, raw.width, raw.height);
+  const canvas = document.createElement('canvas');
+  canvas.width = raw.width;
+  canvas.height = raw.height;
+  const ctx = canvas.getContext('2d');
+  let composited = false;
+  if (effect === 'coroa-flores') {
+    // Fundo todo de flores + pessoa na frente + pétalas, sem arco.
+    const [, mask] = await Promise.all([
+      loadFlowerEffect(), segmentPersonSource(raw, false)]);
+    composited = !!mask && drawFlowerBackgroundComposite(
+      ctx, canvas.width, canvas.height, raw, raw.width, raw.height, mask,
+      { phase, mirrored, cover: false,
+        filter: photoBaseFilter('normal', 'coroa-flores') });
   }
-  if (cameraState.facing === 'user') {
-    // Prévia frontal é espelhada (igual espelho); a foto sai igual à prévia.
-    ctx.translate(canvas.width, 0);
-    ctx.scale(-1, 1);
+  if (!composited) {
+    // Efeito da câmera do álbum já gravado na foto: base (filtro) +
+    // camada desenhada, igual à prévia ao vivo e à publicação.
+    if (effect !== 'none') {
+      try { ctx.filter = photoBaseFilter('normal', effect); } catch { /* sem filtro, segue */ }
+    }
+    if (mirrored) {
+      // Prévia frontal é espelhada (igual espelho); a foto sai igual à prévia.
+      ctx.translate(canvas.width, 0);
+      ctx.scale(-1, 1);
+    }
+    ctx.drawImage(raw, 0, 0, canvas.width, canvas.height);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    try { ctx.filter = 'none'; } catch { /* ok */ }
+    if (effect === 'anime') {
+      try { posterizeCanvas(ctx, canvas.width, canvas.height); } catch { /* segue sem */ }
+    }
+    if (effect !== 'none') {
+      const face = isFaceEffect(effect)
+        ? currentFaceGeometry(video, canvas.width, canvas.height, mirrored)
+        : null;
+      drawPhotoEffect(ctx, canvas.width, canvas.height, effect,
+        { phase, megaphoneImg: megaphoneStickerImg, face });
+    }
   }
-  ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  try { ctx.filter = 'none'; } catch { /* ok */ }
-  if (effect === 'anime') {
-    try { posterizeCanvas(ctx, canvas.width, canvas.height); } catch { /* segue sem */ }
-  }
-  if (effect !== 'none') {
-    const phase = ((performance.now() - cameraState.effectStarted) / 2400) % 1;
-    const face = isFaceEffect(effect)
-      ? currentFaceGeometry(video, canvas.width, canvas.height, cameraState.facing === 'user')
-      : null;
-    drawPhotoEffect(ctx, canvas.width, canvas.height, effect,
-      { phase, megaphoneImg: megaphoneStickerImg, face });
+  if (snapSeq !== cameraState.seq
+      || $('camera-modal').classList.contains('hidden')) {
+    cameraState.snapping = false;
+    return;
   }
   canvas.toBlob((blob) => {
+    cameraState.snapping = false;
     if (!blob) { toast('Não consegui tirar a foto. Tenta de novo. 📷'); return; }
     cameraState.shotBlob = blob;
     if (cameraState.shotUrl) URL.revokeObjectURL(cameraState.shotUrl);
@@ -6674,7 +6732,9 @@ function shopPreviewHtml(key) {
         ? `<span class="shop-badge preco">🔒 Nível ${e.minLevel} · ${esc(LEVEL_NAMES[e.minLevel])}</span>`
         : `<span class="shop-badge liberado">✅ ${e.minLevel <= 1 ? 'Grátis' : 'Desbloqueado'}</span>`)
       + `<div class="shop-preview-stage">${canvas(e.id)}</div>
-        <p class="muted">É assim que o efeito fica por cima da foto, se mexendo de leve. 📷</p>`
+        <p class="muted">${e.id === 'coroa-flores'
+          ? 'Fundo todo de flores atrás de você, com pétalas caindo — sem arco. 🌸'
+          : 'É assim que o efeito fica por cima da foto, se mexendo de leve. 📷'}</p>`
       + (locked
         ? '<button type="button" class="btn shop-buy" data-shop-missions="1">🎯 Fazer missões</button>'
         : '<button type="button" class="btn primary shop-buy" data-shop-photos="1">📷 Usar em Fotos</button>');
@@ -6689,6 +6749,30 @@ function paintShopPreviewFx() {
   const ctx = canvas.getContext('2d');
   const w = canvas.width; const h = canvas.height;
   const draw = (phase) => {
+    if (canvas.dataset.shopFx === 'coroa-flores') {
+      // Prévia honesta do fundo: flores atrás, pessoa na frente,
+      // pétalas caindo e nada de arco.
+      if (flowerBackgroundImg) {
+        drawCoverImage(ctx, flowerBackgroundImg,
+          flowerBackgroundImg.naturalWidth, flowerBackgroundImg.naturalHeight, w, h);
+      } else {
+        loadFlowerEffect();
+        ctx.fillStyle = '#f7c8d8'; ctx.fillRect(0, 0, w, h);
+      }
+      const cx = w / 2; const cy = h * 0.52; const r = Math.min(w, h) * 0.21;
+      ctx.fillStyle = '#f2c49b';
+      ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#4a2c14';
+      ctx.beginPath(); ctx.arc(cx, cy - r * 0.55, r * 0.92, Math.PI, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#263238';
+      for (const dx of [-0.36, 0.36]) {
+        ctx.beginPath(); ctx.arc(cx + r * dx, cy - r * 0.08, r * 0.09, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.strokeStyle = '#b3543f'; ctx.lineWidth = Math.max(3, r * 0.07); ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.arc(cx, cy + r * 0.28, r * 0.42, Math.PI * 0.15, Math.PI * 0.85); ctx.stroke();
+      try { drawPhotoEffect(ctx, w, h, 'coroa-flores', { phase }); } catch { /* prévia é bônus */ }
+      return;
+    }
     const sky = ctx.createLinearGradient(0, 0, 0, h);
     sky.addColorStop(0, '#0e7490'); sky.addColorStop(0.55, '#0d4a4f'); sky.addColorStop(1, '#052e2b');
     ctx.fillStyle = sky; ctx.fillRect(0, 0, w, h);
@@ -8682,7 +8766,7 @@ const PHOTO_EFFECTS = [
   { id: 'anime', label: 'Anime', short: 'Anime', icon: '🎌', minLevel: 5 },
   { id: 'galaxia', label: 'Galáxia', short: 'Galáxia', icon: '🌌', minLevel: 5 },
   { id: 'asas', label: 'Asas', short: 'Asas', icon: '🪽', minLevel: 5 },
-  { id: 'coroa-flores', label: 'Arco de flores', short: 'Arco flores', icon: '🌸', minLevel: 5 },
+  { id: 'coroa-flores', label: 'Fundo de flores', short: 'Fundo flores', icon: '🌸', minLevel: 5 },
   { id: 'diamante', label: 'Diamante Lenda', short: 'Diamante', icon: '💎', minLevel: 6 },
   // 9 efeitos PREMIUM de camera (wilton, 2026-12-10; ninja
   // removido em 2026-12-11): pagos na Loja,
@@ -9008,7 +9092,7 @@ function roundRectPath(ctx, x, y, w, h, r) {
 // Sem rosto achado (ou sem suporte), vale o desenho central de
 // sempre, proporcional à tela — nunca quebra e nunca some.
 const FACE_EFFECT_IDS = new Set([
-  'natal-gorro', 'coroa-flores', 'asas', 'arco-iris', 'ouro', 'diamante',
+  'natal-gorro', 'asas', 'arco-iris', 'ouro', 'diamante',
   'premium-coroa-ouro', 'premium-brasil-luxo',
   'premium-diamante-azul', 'premium-dragao',
   // Pastas pagas de rosto (wilton, 2026-12-11): anjo + Halloween.
@@ -9367,24 +9451,241 @@ function loadDragonEffect() {
   });
   return dragonEffectLoading;
 }
-// Arte do Arco de flores 🌸 (wilton, 2026-12-14): arco realista
-// de rosas/peônias/mosquitinho igual à amostra aprovada, centro
-// vazio pro rosto; ancorado no rosto detectado, pétalas caindo.
-let flowerEffectImg = null;
-let flowerEffectLoading = null;
+// Fundo de flores 🌸 (wilton, 2026-12-14): SÓ o fundo todo de
+// flores com pétalas caindo, SEM arco. Arte gerada a partir da
+// amostra aprovada (rosas/peônias/mosquitinho/eucalipto), parede
+// de flores de ponta a ponta. A pessoa fica NA FRENTE: o recorte
+// roda NO APARELHO (MediaPipe selfie segmentation, modelo leve
+// carregado sob demanda só quando o efeito é escolhido; nenhuma
+// imagem sai do celular). Sem recorte (offline/aparelho fraco),
+// vale a foto/vídeo original com as pétalas — nunca cobre a
+// pessoa com o fundo.
+let flowerBackgroundImg = null;
+let flowerBackgroundLoading = null;
+let flowerBackgroundFailed = false;
 function loadFlowerEffect() {
-  if (flowerEffectImg) return Promise.resolve(flowerEffectImg);
-  if (flowerEffectLoading) return flowerEffectLoading;
-  flowerEffectLoading = new Promise((resolve) => {
+  if (flowerBackgroundImg) return Promise.resolve(flowerBackgroundImg);
+  if (flowerBackgroundFailed) return Promise.resolve(null);
+  if (flowerBackgroundLoading) return flowerBackgroundLoading;
+  flowerBackgroundLoading = new Promise((resolve) => {
     const img = new Image();
     img.onload = () => {
-      flowerEffectImg = img; resolve(img);
+      flowerBackgroundImg = img; resolve(img);
       try { if (state.photoEffect === 'coroa-flores') renderPhotoPreview(); } catch { /* ok */ }
+      try {
+        const c = document.querySelector('#shop-preview-body canvas[data-shop-fx="coroa-flores"]');
+        if (c) paintShopPreviewFx();
+      } catch { /* ok */ }
     };
-    img.onerror = () => { flowerEffectLoading = null; resolve(null); };
-    img.src = assetUrl('efeito-flores-arco.webp');
+    img.onerror = () => { flowerBackgroundLoading = null; flowerBackgroundFailed = true; resolve(null); };
+    img.src = assetUrl('efeito-flores-fundo.webp');
   });
-  return flowerEffectLoading;
+  return flowerBackgroundLoading;
+}
+let personSegmenter = null;
+let personSegmenterLoading = null;
+let personSegmenterFailed = false;
+let personSegmenterLastTs = 0;
+function loadPersonSegmenter() {
+  if (personSegmenter) return Promise.resolve(personSegmenter);
+  if (personSegmenterFailed) return Promise.resolve(null);
+  if (personSegmenterLoading) return personSegmenterLoading;
+  personSegmenterLoading = (async () => {
+    try {
+      const vision = await import(
+        'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14');
+      const api = vision.ImageSegmenter ? vision : (vision.default || {});
+      const { FilesetResolver, ImageSegmenter } = api;
+      if (!FilesetResolver || !ImageSegmenter) throw new Error('sem segmentador');
+      const fileset = await FilesetResolver.forVisionTasks(
+        'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
+      const options = (delegate) => ({
+        baseOptions: {
+          modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite',
+          delegate,
+        },
+        runningMode: 'VIDEO',
+        outputCategoryMask: false,
+        outputConfidenceMasks: true,
+      });
+      try {
+        personSegmenter = await ImageSegmenter.createFromOptions(fileset, options('GPU'));
+      } catch {
+        personSegmenter = await ImageSegmenter.createFromOptions(fileset, options('CPU'));
+      }
+      return personSegmenter;
+    } catch {
+      personSegmenterFailed = true;
+      return null;
+    } finally {
+      personSegmenterLoading = null;
+    }
+  })();
+  return personSegmenterLoading;
+}
+function nextSegmenterTimestamp() {
+  personSegmenterLastTs = Math.max(personSegmenterLastTs + 1, performance.now());
+  return personSegmenterLastTs;
+}
+// Máscara da pessoa (alfa suave nas bordas) a partir do resultado.
+// temporal: suaviza entre quadros da câmera pra não piscar.
+let liveMaskAlpha = null;
+let liveMaskCanvas = null;
+function personMaskCanvasFromResult(result, temporal) {
+  const masks = result && result.confidenceMasks;
+  if (!masks || !masks[0]) return null;
+  try {
+    const mask = masks[0];
+    const data = mask.getAsFloat32Array();
+    const mw = mask.width, mh = mask.height;
+    if (!data || !mw || !mh || data.length < mw * mh) return null;
+    let alpha = new Float32Array(mw * mh);
+    for (let i = 0; i < mw * mh; i++) {
+      // confidenceMasks[0] = probabilidade de ser a PESSOA.
+      const v = (data[i] - 0.36) / 0.32; // faixa de transição da borda
+      alpha[i] = v <= 0 ? 0 : v >= 1 ? 1 : v * v * (3 - 2 * v);
+    }
+    if (temporal && liveMaskAlpha && liveMaskAlpha.length === alpha.length) {
+      for (let i = 0; i < alpha.length; i++) {
+        alpha[i] = liveMaskAlpha[i] * 0.45 + alpha[i] * 0.55;
+      }
+    }
+    if (temporal) liveMaskAlpha = alpha;
+    const canvas = temporal
+      ? (liveMaskCanvas || (liveMaskCanvas = document.createElement('canvas')))
+      : document.createElement('canvas');
+    if (canvas.width !== mw || canvas.height !== mh) {
+      canvas.width = mw; canvas.height = mh;
+    }
+    const ctx = canvas.getContext('2d');
+    const img = ctx.createImageData(mw, mh);
+    for (let i = 0, j = 0; i < alpha.length; i++, j += 4) {
+      img.data[j] = 255; img.data[j + 1] = 255; img.data[j + 2] = 255;
+      img.data[j + 3] = Math.round(alpha[i] * 255);
+    }
+    ctx.putImageData(img, 0, 0);
+    return canvas;
+  } catch {
+    return null;
+  } finally {
+    try { masks.forEach((m) => { if (m && m.close) m.close(); }); } catch { /* ok */ }
+    try {
+      if (result.categoryMask && result.categoryMask.close) result.categoryMask.close();
+    } catch { /* ok */ }
+  }
+}
+async function segmentPersonSource(source, temporal) {
+  const segmenter = await loadPersonSegmenter();
+  if (!segmenter || !source) return null;
+  return new Promise((resolve) => {
+    try {
+      segmenter.segmentForVideo(source, nextSegmenterTimestamp(), (result) => {
+        resolve(personMaskCanvasFromResult(result, temporal));
+      });
+    } catch {
+      resolve(null);
+    }
+  });
+}
+// Câmera ao vivo: recorta ~13x/s (o desenho segue no RAF com a
+// última máscara), sem travar o celular.
+let livePersonMask = null;
+let liveSegmentBusy = false;
+let liveSegmentLastTry = 0;
+function maybeSegmentPerson(video) {
+  if (!video || !video.videoWidth || video.readyState < 2) return;
+  const now = performance.now();
+  if (liveSegmentBusy || now - liveSegmentLastTry < 75) return;
+  liveSegmentLastTry = now;
+  liveSegmentBusy = true;
+  segmentPersonSource(video, true).then((mask) => {
+    if (mask) {
+      livePersonMask = { canvas: mask, at: performance.now() };
+    }
+  }).catch(() => { /* fallback: pétalas sobre o vídeo */ })
+    .finally(() => { liveSegmentBusy = false; });
+}
+// Foto parada (editor/publicação): recorta uma vez por imagem.
+const imagePersonMasks = new WeakMap();
+const imagePersonMaskPreparing = new WeakMap();
+function prepareFlowerPersonMask(img) {
+  if (!img) return Promise.resolve(null);
+  if (imagePersonMasks.has(img)) return Promise.resolve(imagePersonMasks.get(img));
+  if (imagePersonMaskPreparing.has(img)) return imagePersonMaskPreparing.get(img);
+  const promise = (async () => {
+    let mask = null;
+    try {
+      const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+      if (iw && ih) {
+        const scale = Math.min(1, 720 / Math.max(iw, ih));
+        const src = document.createElement('canvas');
+        src.width = Math.max(1, Math.round(iw * scale));
+        src.height = Math.max(1, Math.round(ih * scale));
+        src.getContext('2d').drawImage(img, 0, 0, src.width, src.height);
+        mask = await segmentPersonSource(src, false);
+      }
+    } catch { mask = null; }
+    imagePersonMasks.set(img, mask);
+    imagePersonMaskPreparing.delete(img);
+    return mask;
+  })();
+  imagePersonMaskPreparing.set(img, promise);
+  return promise;
+}
+// Desenha cobrindo o quadro (object-fit: cover), com espelho opcional.
+function drawCoverImage(ctx, img, iw, ih, w, h, mirrored = false) {
+  if (!img || !iw || !ih) return;
+  const scale = Math.max(w / iw, h / ih);
+  const dw = iw * scale, dh = ih * scale;
+  const ox = (w - dw) / 2, oy = (h - dh) / 2;
+  ctx.save();
+  if (mirrored) { ctx.translate(w, 0); ctx.scale(-1, 1); }
+  ctx.drawImage(img, ox, oy, dw, dh);
+  ctx.restore();
+}
+let flowerPersonCanvas = null;
+// Composição do efeito: fundo de flores de ponta a ponta, pessoa
+// recortada na frente e pétalas caindo por cima. Sem arco.
+// cover=true: fonte cobre o quadro (câmera ao vivo); senão a fonte
+// é o quadro inteiro (foto tirada/publicada). A máscara acompanha
+// exatamente a mesma geometria da fonte.
+function drawFlowerBackgroundComposite(ctx, w, h, source, sw, sh, mask, opts = {}) {
+  if (!flowerBackgroundImg || !source || !sw || !sh || !mask) return false;
+  drawCoverImage(ctx, flowerBackgroundImg,
+    flowerBackgroundImg.naturalWidth, flowerBackgroundImg.naturalHeight, w, h);
+  if (!flowerPersonCanvas) flowerPersonCanvas = document.createElement('canvas');
+  const person = flowerPersonCanvas;
+  if (person.width !== w || person.height !== h) {
+    person.width = w; person.height = h;
+  }
+  const pctx = person.getContext('2d');
+  pctx.clearRect(0, 0, w, h);
+  pctx.imageSmoothingEnabled = true;
+  try { pctx.filter = opts.filter || 'none'; } catch { /* sem filtro, segue */ }
+  if (opts.cover) drawCoverImage(pctx, source, sw, sh, w, h, !!opts.mirrored);
+  else {
+    pctx.save();
+    if (opts.mirrored) { pctx.translate(w, 0); pctx.scale(-1, 1); }
+    pctx.drawImage(source, 0, 0, w, h);
+    pctx.restore();
+  }
+  try { pctx.filter = 'none'; } catch { /* ok */ }
+  pctx.globalCompositeOperation = 'destination-in';
+  if (opts.cover) drawCoverImage(pctx, mask, sw, sh, w, h, !!opts.mirrored);
+  else {
+    pctx.save();
+    if (opts.mirrored) { pctx.translate(w, 0); pctx.scale(-1, 1); }
+    pctx.drawImage(mask, 0, 0, w, h);
+    pctx.restore();
+  }
+  pctx.globalCompositeOperation = 'source-over';
+  ctx.save();
+  ctx.shadowColor = 'rgba(255,143,171,.55)';
+  ctx.shadowBlur = Math.min(w, h) * 0.02;
+  ctx.drawImage(person, 0, 0);
+  ctx.restore();
+  drawPhotoEffect(ctx, w, h, 'coroa-flores', { phase: opts.phase || 0 });
+  return true;
 }
 // Desenha a camada do efeito por cima da foto já desenhada.
 // opts: { now: Date, megaphoneImg: Image|null, phase, face }
@@ -9835,33 +10136,18 @@ function drawPhotoEffect(ctx, w, h, effectId, opts = {}) {
           '#fff8e1', 0.85);
       }
     } else if (effectId === 'coroa-flores') {
-      // Arco de flores realista (amostra aprovada 2026-12-14):
-      // arte detalhada ancorada no rosto — arco sobre a cabeça,
-      // cascatas nas laterais, centro livre e pétalas caindo.
-      const glow = ctx.createRadialGradient(face.cx, face.cy - face.h * 0.4, face.w * 0.3, face.cx, face.cy, Math.max(w, h) * 0.75);
-      glow.addColorStop(0, 'rgba(255,183,213,.20)'); glow.addColorStop(1, 'rgba(255,183,213,0)');
+      // SÓ pétalas caindo no quadro todo (wilton, 2026-12-14):
+      // o fundo de flores e a pessoa na frente são compostos antes
+      // (drawFlowerBackgroundComposite); aqui nada de arco.
+      const glow = ctx.createRadialGradient(w / 2, h * 0.42, u * 0.2, w / 2, h / 2, Math.max(w, h) * 0.78);
+      glow.addColorStop(0, 'rgba(255,183,213,.14)'); glow.addColorStop(1, 'rgba(255,183,213,0)');
       ctx.fillStyle = glow; ctx.fillRect(0, 0, w, h);
-      const img = flowerEffectImg || (loadFlowerEffect(), null);
-      if (img && img.naturalWidth) {
-        // Centro do oval vazio da arte: (0.50, 0.78) do arquivo.
-        const ow = face.w * 2.0;
-        const oh = ow * (img.naturalHeight / img.naturalWidth);
-        ctx.save();
-        ctx.translate(face.cx, face.cy);
-        ctx.rotate(face.angle || 0);
-        ctx.shadowColor = 'rgba(255,143,171,.45)';
-        ctx.shadowBlur = u * 0.025;
-        ctx.drawImage(img, -ow * 0.50, -oh * 0.78, ow, oh);
-        ctx.restore();
-      }
-      // Pétalas soltando do arco e caindo com balanço, como na amostra.
       const petalColors = ['#ffc2d4', '#ff8fab', '#fff0f3', '#ffb7d5', '#ffffff'];
-      for (let i = 0; i < 30; i++) {
-        const fall = (rnd() + phase * (0.16 + rnd() * 0.24)) % 1;
-        const px = face.cx + (rnd() - 0.5) * face.w * 2.1
-          + Math.sin(t * 1.7 + i * 2.3) * u * 0.035;
-        const py = face.cy - face.h * 0.85 + fall * (face.h * 1.9);
-        const ps = u * (0.016 + rnd() * 0.026);
+      for (let i = 0; i < 42; i++) {
+        const fall = (rnd() + phase * (0.14 + rnd() * 0.26)) % 1;
+        const px = rnd() * w + Math.sin(t * 1.7 + i * 2.3) * u * 0.035;
+        const py = -u * 0.05 + fall * (h + u * 0.1);
+        const ps = u * (0.016 + rnd() * 0.03);
         ctx.save();
         ctx.translate(px, py);
         ctx.rotate(rnd() * Math.PI + t * (0.5 + rnd() * 0.7));
@@ -9876,8 +10162,8 @@ function drawPhotoEffect(ctx, w, h, effectId, opts = {}) {
         ctx.restore();
       }
       ctx.globalAlpha = 1; ctx.shadowBlur = 0;
-      for (let i = 0; i < 10; i++) {
-        drawSparkle(ctx, rnd() * w, rnd() * h * 0.7,
+      for (let i = 0; i < 12; i++) {
+        drawSparkle(ctx, rnd() * w, rnd() * h,
           u * (0.01 + rnd() * 0.02) * (1 + Math.sin(t * 2 + i * 2.4) * 0.3),
           '#fff0f3', 0.8);
       }
@@ -10939,6 +11225,25 @@ function renderPhotoToCanvas(canvas, img, filter, effectId, opts = {}) {
   canvas.width = img.naturalWidth || img.width;
   canvas.height = img.naturalHeight || img.height;
   const ctx = canvas.getContext('2d');
+  if (effectId === 'coroa-flores') {
+    // Fundo todo de flores, pessoa recortada na frente, pétalas
+    // caindo, sem arco. Enquanto fundo/recorte carregam, a prévia
+    // mostra a foto com as pétalas e redesenha quando ficar pronto
+    // (a publicação aguarda o recorte antes de gravar).
+    const mask = imagePersonMasks.has(img) ? imagePersonMasks.get(img) : null;
+    if (mask && drawFlowerBackgroundComposite(
+      ctx, canvas.width, canvas.height, img, canvas.width, canvas.height, mask,
+      { phase: opts.phase || 0, cover: false,
+        filter: photoBaseFilter(filter, effectId) })) {
+      return canvas;
+    }
+    loadFlowerEffect();
+    if (!imagePersonMasks.has(img)) {
+      prepareFlowerPersonMask(img).then(() => {
+        try { if (state.photoEffect === 'coroa-flores') renderPhotoPreview(); } catch { /* ok */ }
+      });
+    }
+  }
   try { ctx.filter = photoBaseFilter(filter, effectId); } catch { /* sem filtro, segue */ }
   ctx.drawImage(img, 0, 0);
   try { ctx.filter = 'none'; } catch { /* ok */ }
@@ -11095,6 +11400,17 @@ $('photo-effects').addEventListener('click', async (e) => {
   state.photoEffect = btn.dataset.effect;
   renderPhotoEffects();
   if (state.photoEffect === 'megafone') await loadMegaphoneSticker();
+  if (state.photoEffect === 'coroa-flores') {
+    loadFlowerEffect();
+    if (state.pendingPhotoImg) {
+      prepareFlowerPersonMask(state.pendingPhotoImg).then((mask) => {
+        if (!mask && state.photoEffect === 'coroa-flores') {
+          toast('🌸 Não consegui carregar o recorte da pessoa neste aparelho agora. As pétalas caem, mas o fundo de flores pode não trocar.');
+        }
+        renderPhotoPreview();
+      });
+    }
+  }
   renderPhotoPreview();
 });
 function cancelPhotoEditor() {
@@ -11164,7 +11480,10 @@ $('btn-photo-publish').addEventListener('click', async () => {
     // Grava filtro + efeito na imagem publicada (mesmo desenho da prévia).
     if (state.photoEffect === 'megafone') await loadMegaphoneSticker();
     if (state.photoEffect === 'premium-dragao') await loadDragonEffect();
-    if (state.photoEffect === 'coroa-flores') await loadFlowerEffect();
+    if (state.photoEffect === 'coroa-flores') {
+      await loadFlowerEffect();
+      if (state.pendingPhotoImg) await prepareFlowerPersonMask(state.pendingPhotoImg);
+    }
     let image = state.pendingPhoto;
     if (state.pendingPhotoImg &&
         (state.photoFilter !== 'normal' || state.photoEffect !== 'none')) {
