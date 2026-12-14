@@ -4564,6 +4564,118 @@ function resizeImage(file, maxSide) {
   });
 }
 
+// ---------- Salvar/compartilhar foto 📲 (divulgação, 2026-12-14) ----------
+// A pessoa usa um efeito do ChamaAí, tira a foto e pode salvar no
+// aparelho ou mandar pra outra rede social pelo menu de compartilhar
+// do celular (Instagram, TikTok, WhatsApp…). A cópia que sai leva a
+// marca discreta "📣 ChamaAí" no canto inferior direito — a foto
+// publicada dentro do app NÃO muda. Sem menu de compartilhar de
+// arquivo no aparelho: salva a foto e a pessoa escolhe ela na rede.
+let photoExportBusy = false;
+let photoShareOpen = false; // menu de compartilhar aberto não fecha a câmera
+const CHAMAAI_SHARE_URL = 'https://chamaai.bonto.page/';
+function loadExportImage(source) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const url = typeof source === 'string' ? source : URL.createObjectURL(source);
+    img.onload = () => resolve({ img, url });
+    img.onerror = () => { if (typeof source !== 'string') URL.revokeObjectURL(url); reject(new Error('imagem')); };
+    img.src = url;
+  });
+}
+async function watermarkedPhotoBlob(source) {
+  const { img, url } = await loadExportImage(source);
+  try {
+    const scale = Math.min(1, 2048 / Math.max(img.width, img.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(img.width * scale));
+    canvas.height = Math.max(1, Math.round(img.height * scale));
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    // Marca discreta no canto inferior direito da cópia exportada.
+    const fontSize = Math.max(18, Math.min(42, Math.round(canvas.width * 0.03)));
+    ctx.font = `800 ${fontSize}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+    const label = '📣 ChamaAí';
+    const padX = Math.round(fontSize * 0.55);
+    const boxW = Math.ceil(ctx.measureText(label).width) + padX * 2;
+    const boxH = Math.round(fontSize * 1.55);
+    const margin = Math.max(12, Math.round(fontSize * 0.55));
+    const x = canvas.width - boxW - margin;
+    const y = canvas.height - boxH - margin;
+    ctx.save();
+    ctx.globalAlpha = 0.82;
+    ctx.fillStyle = 'rgba(3, 25, 32, 0.48)';
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(x, y, boxW, boxH, boxH / 2);
+    else ctx.rect(x, y, boxW, boxH);
+    ctx.fill();
+    ctx.globalAlpha = 0.94;
+    ctx.fillStyle = '#ffffff';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, x + padX, y + boxH / 2 + 1);
+    ctx.restore();
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.92));
+    if (!blob) throw new Error('imagem');
+    return blob;
+  } finally {
+    if (typeof source !== 'string') URL.revokeObjectURL(url);
+  }
+}
+function photoExportFilename() {
+  const d = new Date();
+  const pad = (n) => String(n).padStart(2, '0');
+  return `chamaai-foto-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-` +
+    `${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}.jpg`;
+}
+function downloadPhotoBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+async function exportPhoto(source, mode, caption = '') {
+  if (photoExportBusy) return;
+  if (!source) { toast('Nenhuma foto pra salvar agora. 📷'); return; }
+  photoExportBusy = true;
+  try {
+    const blob = await watermarkedPhotoBlob(source);
+    const filename = photoExportFilename();
+    if (mode === 'share') {
+      let file = null;
+      try { file = new File([blob], filename, { type: 'image/jpeg' }); } catch { /* sem File, salva */ }
+      let canShareFile = false;
+      try {
+        canShareFile = !!(file && navigator.share &&
+          (!navigator.canShare || navigator.canShare({ files: [file] })));
+      } catch { canShareFile = false; }
+      if (canShareFile) {
+        const text = `${caption ? caption.trim().slice(0, 200) + '\n' : ''}` +
+          `Foto feita no ChamaAí 📣 ${CHAMAAI_SHARE_URL}`;
+        photoShareOpen = true;
+        try {
+          await navigator.share({ files: [file], title: 'ChamaAí 📣', text });
+        } finally { photoShareOpen = false; }
+        toast('Foto pronta pra postar onde você quiser! 📲📣');
+        return;
+      }
+      downloadPhotoBlob(blob, filename);
+      toast('Salvei a foto no aparelho 💾 Abra o Instagram, TikTok ou outra rede e escolha ela pra postar. 📲');
+      return;
+    }
+    downloadPhotoBlob(blob, filename);
+    toast('Foto salva no aparelho 💾 (Downloads/galeria, com a marquinha discreta do ChamaAí 📣)');
+  } catch (ex) {
+    if (ex && ex.name === 'AbortError') return; // pessoa fechou o menu, sem bronca
+    toast('Não consegui preparar essa foto pra salvar/compartilhar. Tenta de novo. 📷');
+  } finally {
+    photoExportBusy = false;
+  }
+}
+
 // ---------- Câmera pra tirar foto 📷 (pedido do wilton, 2026-12-10) ----------
 // Onde a pessoa escolhe foto (perfil, capa, fotos/status e grupo) tem
 // dois botões: 📷 Tirar foto (câmera do aparelho, prévia ao vivo via
@@ -4769,10 +4881,19 @@ function setCameraUi(mode, errorText) {
   $('btn-camera-flip').disabled = mode !== 'live';
   $('btn-camera-use').classList.toggle('hidden', mode !== 'shot');
   $('btn-camera-retake').classList.toggle('hidden', mode !== 'shot');
+  // Foto do álbum tirada: salvar no aparelho/compartilhar na hora,
+  // com a marca discreta (divulgação). Perfil/capa/grupo não exportam.
+  const canExportShot = mode === 'shot' && cameraState.target === 'post';
+  $('btn-camera-save').classList.toggle('hidden', !canExportShot);
+  $('btn-camera-share').classList.toggle('hidden', !canExportShot);
+  $('btn-camera-gallery').classList.toggle('hidden', canExportShot);
+  $('camera-modal').classList.toggle('camera-shot-mode', mode === 'shot');
   err.textContent = errorText || '';
   err.classList.toggle('hidden', mode !== 'error');
   $('camera-hint').textContent = mode === 'shot'
-    ? 'Ficou boa? Toque em ✅ Usar foto, ou ↩️ Refazer pra tirar outra.'
+    ? (cameraState.target === 'post'
+      ? 'Ficou boa? ✅ Usar foto, 💾 salvar no aparelho, 📲 compartilhar em outra rede, ou ↩️ Refazer.'
+      : 'Ficou boa? Toque em ✅ Usar foto, ou ↩️ Refazer pra tirar outra.')
     : mode === 'error'
       ? 'Sem câmera por aqui — a galeria resolve. 🖼️'
       : cameraState.target === 'post'
@@ -4849,6 +4970,7 @@ function closeCamera() {
   if (cameraState.shotUrl) { URL.revokeObjectURL(cameraState.shotUrl); cameraState.shotUrl = ''; }
   $('camera-modal').classList.add('hidden');
   $('camera-modal').classList.remove('camera-fullscreen');
+  $('camera-modal').classList.remove('camera-shot-mode');
   if (wasOpen) navReplaceSnapshot();
 }
 // Apertei no fogo 🔥: flash na tela + tric + vibração, tudo junto
@@ -4975,6 +5097,13 @@ $('camera-effects').addEventListener('click', (ev) => {
 });
 $('btn-camera-snap').addEventListener('click', snapCameraPhoto);
 $('btn-camera-use').addEventListener('click', useCameraPhoto);
+$('btn-camera-save').addEventListener('click', () =>
+  exportPhoto(cameraState.shotBlob, 'save'));
+$('btn-camera-share').addEventListener('click', () => {
+  const blob = cameraState.shotBlob;
+  stopCameraStream(); // menu de compartilhar aberto não segura a câmera
+  exportPhoto(blob, 'share');
+});
 $('btn-camera-retake').addEventListener('click', () => {
   cameraState.shotBlob = null;
   if (cameraState.shotUrl) { URL.revokeObjectURL(cameraState.shotUrl); cameraState.shotUrl = ''; }
@@ -5008,7 +5137,8 @@ document.addEventListener('keydown', (ev) => {
 });
 // Trocar de app/minimizar solta a câmera na hora.
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden && !$('camera-modal').classList.contains('hidden')) closeCamera();
+  if (document.hidden && !photoShareOpen
+      && !$('camera-modal').classList.contains('hidden')) closeCamera();
 });
 window.addEventListener('pagehide', () => {
   if (!$('camera-modal').classList.contains('hidden')) closeCamera();
@@ -7601,6 +7731,8 @@ document.addEventListener('click', async (e) => {
   const message = e.target.closest('[data-message]');
   const profile = e.target.closest('[data-profile]');
   const delPhoto = e.target.closest('[data-delete-photo]');
+  const savePhoto = e.target.closest('[data-save-photo]');
+  const sharePhoto = e.target.closest('[data-share-photo]');
   const flame = e.target.closest('[data-flame]');
   const followBtn = e.target.closest('[data-follow]');
   const searchAdd = e.target.closest('[data-search-add]');
@@ -7623,8 +7755,15 @@ document.addEventListener('click', async (e) => {
     if (call) inviteCall(call.dataset.call, call.dataset.callMode || 'direct');
     if (message) openConversation(message.dataset.message);
     if (profile) openContactProfile(profile.dataset.profile);
+    if (savePhoto || sharePhoto) {
+      const btn = savePhoto || sharePhoto;
+      const p = myPhotosById.get(String(savePhoto ? btn.dataset.savePhoto : btn.dataset.sharePhoto));
+      if (p) await exportPhoto(p.image, savePhoto ? 'save' : 'share', p.caption || '');
+      return;
+    }
     if (delPhoto) {
       await api(`/api/photos/${delPhoto.dataset.deletePhoto}`, { method: 'DELETE' });
+      myPhotosById.delete(String(delPhoto.dataset.deletePhoto));
       toast('Foto apagada.');
       loadMyPhotos();
       loadContacts();
@@ -11502,9 +11641,11 @@ function photoBadges(p) {
   if (p.inGallery) parts.push('🖼️ Galeria');
   return parts.join(' · ');
 }
+let myPhotosById = new Map(); // foto própria -> salvar/compartilhar
 async function loadMyPhotos(opts = {}) {
   try {
     const data = await api('/api/photos/me');
+    myPhotosById = new Map(data.photos.map((p) => [String(p.id), p]));
     $('my-photos').innerHTML = data.photos.length ? data.photos.map((p) => `
       <figure class="photo-card">
         <img src="${esc(p.image)}" alt="Minha foto">
@@ -11513,7 +11654,11 @@ async function loadMyPhotos(opts = {}) {
           <span class="photo-badges">${esc(photoBadges(p))}</span>
           ${p.caption ? `<span class="photo-caption">${esc(p.caption)}</span>` : ''}
           <span class="muted">${esc(dmTime(p.createdAt))}</span>
-          <button class="btn small danger" data-delete-photo="${p.id}" type="button">Apagar</button>
+          <span class="row wrap photo-export-actions">
+            <button class="btn small" data-save-photo="${p.id}" type="button">💾 Salvar</button>
+            <button class="btn small" data-share-photo="${p.id}" type="button">📲 Compartilhar</button>
+            <button class="btn small danger" data-delete-photo="${p.id}" type="button">Apagar</button>
+          </span>
         </figcaption>
       </figure>`).join('')
       : '<p class="muted">Nenhuma foto ainda. Toque em 📷 Postar foto aqui em cima. 👆</p>';
@@ -11534,6 +11679,64 @@ function renderPhotoPreview() {
   if (!state.pendingPhotoImg) return;
   renderPhotoToCanvas($('photo-preview'), state.pendingPhotoImg,
     state.photoFilter, state.photoEffect, { megaphoneImg: megaphoneStickerImg });
+}
+function photoEffectLockedMessage(e) {
+  if (!e) return '';
+  return e.seasonal
+    ? seasonalPhotoEffectLockedNote(e)
+    : (e.faceFolder
+      ? `O efeito ${e.label} é da ${e.folderLabel} (${e.folderPrice} na Loja, pasta completa). Na Loja: carrinho, Pix e recibo pro dono aprovar. 🛒`
+      : (e.premium
+        ? `O efeito ${e.label} é Premium (${e.price} na Loja, por unidade). Na Loja: carrinho, Pix e recibo pro dono aprovar. 🛒`
+        : `O efeito ${e.label} desbloqueia no nível ${e.minLevel} (${LEVEL_NAMES[e.minLevel]}). Faça missões pra subir! 🎯`));
+}
+async function loadPhotoEffectAssets(effectId) {
+  if (effectId === 'megafone') await loadMegaphoneSticker();
+  if (effectId === 'premium-dragao') await loadDragonEffect();
+  if (effectId === 'flores') await loadFlowerPetals();
+  if (effectId === 'coroa-flores') {
+    await loadFlowerEffect();
+    if (state.pendingPhotoImg) await prepareFlowerPersonMask(state.pendingPhotoImg);
+  }
+}
+// Imagem final do editor (filtro + efeito gravados), igual à prévia.
+// Serve pra publicar e pra salvar/compartilhar — efeito bloqueado
+// não sai nem pela exportação.
+async function buildEditorPhotoImage() {
+  const effectiveEffect = state.photoEffect !== 'none'
+    ? state.photoEffect : (state.pendingPhotoEffect || 'none');
+  if (!canUsePhotoEffect(levelOf(state.me), effectiveEffect,
+    !!(state.me && (state.me.photoEffectsUnlocked || state.me.fullAccessUnlocked)),
+    (state.me && state.me.ownedPhotoEffects) || [], hasFullAccess())) {
+    throw new Error(photoEffectLockedMessage(photoEffectById(effectiveEffect)));
+  }
+  await loadPhotoEffectAssets(state.photoEffect);
+  if (state.pendingPhotoImg &&
+      (state.photoFilter !== 'normal' || state.photoEffect !== 'none')) {
+    const canvas = renderPhotoToCanvas(document.createElement('canvas'),
+      state.pendingPhotoImg, state.photoFilter, state.photoEffect,
+      { megaphoneImg: megaphoneStickerImg });
+    return canvas.toDataURL('image/jpeg', 0.85);
+  }
+  return state.pendingPhoto;
+}
+async function exportEditorPhoto(mode) {
+  if (!state.pendingPhoto) return;
+  const saveBtn = $('btn-photo-save');
+  const shareBtn = $('btn-photo-share');
+  saveBtn.disabled = true;
+  shareBtn.disabled = true;
+  $('btn-photo-publish').disabled = true;
+  try {
+    const image = await buildEditorPhotoImage();
+    await exportPhoto(image, mode, $('photo-caption').value.trim());
+  } catch (ex) {
+    toast(ex.message || 'Não consegui preparar essa foto. Tenta de novo. 📷');
+  } finally {
+    saveBtn.disabled = false;
+    shareBtn.disabled = false;
+    $('btn-photo-publish').disabled = false;
+  }
 }
 function renderPhotoEffects() {
   $('photo-effects').innerHTML = photoEffectsHtml(levelOf(state.me), state.photoEffect,
@@ -11648,6 +11851,8 @@ async function fitPhotoForPost(image) {
   }
   return image;
 }
+$('btn-photo-save').addEventListener('click', () => exportEditorPhoto('save'));
+$('btn-photo-share').addEventListener('click', () => exportEditorPhoto('share'));
 $('btn-photo-publish').addEventListener('click', async () => {
   const err = $('photo-error');
   err.classList.add('hidden');
@@ -11664,35 +11869,16 @@ $('btn-photo-publish').addEventListener('click', async () => {
   if (!canUsePhotoEffect(levelOf(state.me), effectiveEffect,
     !!(state.me && (state.me.photoEffectsUnlocked || state.me.fullAccessUnlocked)),
     (state.me && state.me.ownedPhotoEffects) || [], hasFullAccess())) {
-    const e = photoEffectById(effectiveEffect);
-    err.textContent = e.seasonal
-      ? seasonalPhotoEffectLockedNote(e)
-      : (e.faceFolder
-        ? `O efeito ${e.label} é da ${e.folderLabel} (${e.folderPrice} na Loja, pasta completa). Na Loja: carrinho, Pix e recibo pro dono aprovar. 🛒`
-        : (e.premium
-          ? `O efeito ${e.label} é Premium (${e.price} na Loja, por unidade). Na Loja: carrinho, Pix e recibo pro dono aprovar. 🛒`
-          : `O efeito ${e.label} desbloqueia no nível ${e.minLevel} (${LEVEL_NAMES[e.minLevel]}). Faça missões pra subir! 🎯`));
+    err.textContent = photoEffectLockedMessage(photoEffectById(effectiveEffect));
     err.classList.remove('hidden');
     return;
   }
   $('btn-photo-publish').disabled = true;
+  $('btn-photo-save').disabled = true;
+  $('btn-photo-share').disabled = true;
   try {
     // Grava filtro + efeito na imagem publicada (mesmo desenho da prévia).
-    if (state.photoEffect === 'megafone') await loadMegaphoneSticker();
-    if (state.photoEffect === 'premium-dragao') await loadDragonEffect();
-    if (state.photoEffect === 'flores') await loadFlowerPetals();
-    if (state.photoEffect === 'coroa-flores') {
-      await loadFlowerEffect();
-      if (state.pendingPhotoImg) await prepareFlowerPersonMask(state.pendingPhotoImg);
-    }
-    let image = state.pendingPhoto;
-    if (state.pendingPhotoImg &&
-        (state.photoFilter !== 'normal' || state.photoEffect !== 'none')) {
-      const canvas = renderPhotoToCanvas(document.createElement('canvas'),
-        state.pendingPhotoImg, state.photoFilter, state.photoEffect,
-        { megaphoneImg: megaphoneStickerImg });
-      image = canvas.toDataURL('image/jpeg', 0.85);
-    }
+    let image = await buildEditorPhotoImage();
     // Música na foto: comprime o trecho escolhido (até 15s) e manda
     // junto; quem vê a foto ouve. Se não der pra preparar, avisa e
     // não publica sem a pessoa saber — ela pode tirar a música.
@@ -11732,6 +11918,8 @@ $('btn-photo-publish').addEventListener('click', async () => {
     err.classList.remove('hidden');
   } finally {
     $('btn-photo-publish').disabled = false;
+    $('btn-photo-save').disabled = false;
+    $('btn-photo-share').disabled = false;
   }
 });
 // ---------- Música na foto 🎵 (ideia do wilton, 2026-12-10) ----------

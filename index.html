@@ -325,8 +325,11 @@
       <label class="check"><input type="checkbox" id="photo-to-gallery" checked> Galeria do perfil</label>
       <label class="check"><input type="checkbox" id="photo-to-status" checked> Status de 24 horas (só contatos)</label>
       <p id="photo-error" class="error hidden"></p>
-      <div class="row">
+      <p class="muted photo-export-note">💾 Salvar no aparelho ou 📲 compartilhar em outra rede: a cópia sai com a marquinha discreta do ChamaAí no canto. 📣</p>
+      <div class="row wrap">
         <button id="btn-photo-publish" class="btn primary" type="button">Publicar 📣</button>
+        <button id="btn-photo-save" class="btn" type="button">💾 Salvar no aparelho</button>
+        <button id="btn-photo-share" class="btn" type="button">📲 Compartilhar</button>
         <button id="btn-photo-cancel" class="btn" type="button">Cancelar</button>
       </div>
     </div>
@@ -1084,6 +1087,8 @@
       <button id="btn-camera-flip" class="btn" type="button" aria-label="Virar câmera">🔄<span class="btn-label"> Virar câmera</span></button>
       <button id="btn-camera-snap" class="btn primary" type="button" aria-label="Tirar foto apertando no fogo"><span class="camera-flame" aria-hidden="true"><svg viewBox="0 0 48 48" focusable="false"><path class="flame-outer" d="M24 3c2 8-7 11-7 19a7 7 0 0 0 14 0c0-3-1.6-5-3-7 6 3 9 8 9 13a13 13 0 1 1-26 0C11 16 21 12 24 3z"/><path class="flame-inner" d="M24 24c1.2 3.4-3.4 4.8-3.4 8a4.6 4.6 0 0 0 9.2 0c0-4.6-4-5.6-5.8-8z"/></svg></span><span class="btn-label"> Tirar foto</span></button>
       <button id="btn-camera-use" class="btn primary hidden" type="button">✅ Usar foto</button>
+      <button id="btn-camera-save" class="btn hidden" type="button">💾 Salvar</button>
+      <button id="btn-camera-share" class="btn hidden" type="button">📲 Compartilhar</button>
       <button id="btn-camera-retake" class="btn hidden" type="button">↩️ Refazer</button>
       <button id="btn-camera-gallery" class="btn" type="button" aria-label="Galeria">🖼️<span class="btn-label"> Galeria</span></button>
       <button id="btn-camera-cancel" class="btn" type="button" aria-label="Fechar câmera">✖️<span class="btn-label"> Cancelar</span></button>
