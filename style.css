@@ -6201,3 +6201,6 @@ body.galaxia-premium-app .fire-text small { color: var(--muted); }
    e sem véu escuro apagando os detalhes. */
 .bg-swatch.bg-capa-galaxia-premium{background-image:url('capa-galaxia.webp')!important;background-size:100% 100%!important;background-position:center!important;background-repeat:no-repeat!important}
 .profile-cover:has(.bg-capa-galaxia-premium)::after{background:linear-gradient(180deg,transparent,rgba(4,1,20,.28))!important;height:34px!important}
+/* Miniatura da borda Galáxia na prévia do pacote: avatar menor pra
+   arte detalhada (174%) caber inteira na caixinha, sem corte. */
+.avatar.shop-preview-mini-border.pb-galaxia{width:46px!important;height:46px!important;margin:17px 20px!important}
