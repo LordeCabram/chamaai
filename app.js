@@ -94,7 +94,11 @@ function reportBug(kind, message, where, status) {
     if (!state.token) return;
     const payload = { kind, message: cleanBugMessage(message),
       where: where || bugScreen(), status: status || null };
-    const key = [payload.kind, payload.where, payload.status || '', payload.message].join('|');
+    // Imagem agrupa por tela (1 aviso/min): servidor dormindo derruba
+    // dezenas de figurinhas de uma vez e não pode inundar a Base.
+    const key = payload.kind === 'imagem'
+      ? [payload.kind, payload.where].join('|')
+      : [payload.kind, payload.where, payload.status || '', payload.message].join('|');
     const t = Date.now();
     if (t - (bugReportSeen.get(key) || 0) < 60000) return;
     bugReportSeen.set(key, t);
@@ -106,8 +110,20 @@ function reportBug(kind, message, where, status) {
 window.addEventListener('error', (ev) => {
   const target = ev && ev.target;
   if (target && target.tagName === 'IMG') {
-    const file = String(target.getAttribute('src') || '').split('?')[0].split('/').pop();
-    if (file && !file.startsWith('data:')) reportBug('imagem', 'Imagem não carregou: ' + file.slice(0, 80));
+    const src = String(target.getAttribute('src') || '');
+    const file = src.split('?')[0].split('/').pop();
+    if (!file || file.startsWith('data:') || src.startsWith('blob:')) return;
+    if (navigator.onLine === false) return; // sem internet não é bug do app
+    // Tenta de novo uma vez antes de avisar: falha passageira
+    // (servidor acordando) não vira alerta na Base do dono.
+    if (!target.dataset.bugRetry && !/^https?:\/\//i.test(src)) {
+      target.dataset.bugRetry = '1';
+      setTimeout(() => {
+        try { target.src = src.split('?')[0] + '?r=' + Date.now(); } catch { /* segue */ }
+      }, 900);
+      return;
+    }
+    reportBug('imagem', 'Imagem não carregou: ' + file.slice(0, 80));
     return;
   }
   if (ev && ev.message) reportBug('tela', ev.message);

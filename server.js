@@ -3750,6 +3750,32 @@ function bugAlertsList() {
   if (!Array.isArray(db.bugAlerts)) db.bugAlerts = [];
   return db.bugAlerts;
 }
+
+// Compacta a lista guardada: alertas antigos de imagem (um por
+// arquivo, de antes do agrupamento) viram um só por tela, somando a
+// contagem; resolvidos com mais de 7 dias saem da lista.
+function compactBugAlerts() {
+  const list = bugAlertsList();
+  const byKey = new Map();
+  const weekAgo = Date.now() - 7 * 24 * 3600 * 1000;
+  for (const a of list) {
+    if (!a || typeof a !== 'object') continue;
+    if (a.resolved && Date.parse(a.lastAt || '') < weekAgo) continue;
+    const key = a.kind === 'imagem'
+      ? [a.source || 'cliente', a.kind, a.where || 'app'].join('|')
+      : (a.fingerprint || a.id);
+    const prev = byKey.get(key);
+    if (!prev) { a.fingerprint = key; byKey.set(key, a); continue; }
+    prev.count = (prev.count || 1) + (a.count || 1);
+    if (String(a.lastAt || '') > String(prev.lastAt || '')) prev.lastAt = a.lastAt;
+    if (String(a.firstAt || '') < String(prev.firstAt || '')) prev.firstAt = a.firstAt;
+    prev.resolved = !!(prev.resolved && a.resolved);
+  }
+  db.bugAlerts = [...byKey.values()]
+    .sort((a, b) => String(b.lastAt || '').localeCompare(String(a.lastAt || '')))
+    .slice(0, 50);
+  return db.bugAlerts;
+}
 function recordBugAlert(input) {
   try {
     const kind = BUG_KINDS.includes(input && input.kind) ? input.kind : 'tela';
@@ -3761,8 +3787,14 @@ function recordBugAlert(input) {
         ? input.status : null,
       message: cleanBugText(input && input.message),
     };
-    const list = bugAlertsList();
-    const fp = [alert.source, alert.kind, alert.where, alert.status || '', alert.message].join('|');
+    const list = compactBugAlerts();
+    // Imagem: cada arquivo que falha NÃO vira um alerta novo (servidor
+    // dormindo/caindo derruba dezenas de figurinhas de uma vez e a
+    // Base virava uma lista imensa — wilton, 2026-12-14). Agrupa por
+    // tela: um alerta só, com contagem e o 1º arquivo como exemplo.
+    const fp = alert.kind === 'imagem'
+      ? [alert.source, alert.kind, alert.where].join('|')
+      : [alert.source, alert.kind, alert.where, alert.status || '', alert.message].join('|');
     let found = list.find((a) => a && a.fingerprint === fp);
     if (found) {
       found.count = (found.count || 1) + 1;
@@ -4534,7 +4566,7 @@ app.get('/api/owner/bug-alerts', auth, (req, res) => {
   if (!isOwnerAccount(req.user)) {
     return res.status(403).json({ error: 'Alertas de bugs só do dono do ChamaAí. 👑' });
   }
-  const alerts = bugAlertsList().slice(0, 50).map(publicBugAlert);
+  const alerts = compactBugAlerts().slice(0, 50).map(publicBugAlert);
   res.json({ alerts, openCount: alerts.filter((a) => !a.resolved).length });
 });
 app.post('/api/owner/bug-alerts/resolve', auth, (req, res) => {
@@ -4546,7 +4578,7 @@ app.post('/api/owner/bug-alerts/resolve', auth, (req, res) => {
     if (!targetId || a.id === targetId) a.resolved = true;
   }
   saveDb();
-  const alerts = bugAlertsList().slice(0, 50).map(publicBugAlert);
+  const alerts = compactBugAlerts().slice(0, 50).map(publicBugAlert);
   res.json({ ok: true, alerts, openCount: alerts.filter((a) => !a.resolved).length });
 });
 
