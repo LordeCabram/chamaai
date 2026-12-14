@@ -5792,3 +5792,47 @@ body[data-background="ano-novo"] #app { position: relative; z-index: 1; }
     repeating-linear-gradient(125deg, rgba(255,255,255,.045) 0 14px, transparent 14px 34px),
     linear-gradient(165deg, #0b0e2a, #1b2150 55%, #101736);
 }
+
+/* Auditoria de TODAS as bordas no perfil e nos contatos
+   (wilton, 2026-12-13: nenhuma saindo fora/cortada, foto no meio).
+   Conferidas: nível 1-6, estados (uf-*), influencer 1-6, carro
+   premium, Halloween, Natal e Ano Novo.
+   Causa dos cortes: os quadros premium passavam de 150% do avatar
+   (Halloween 152% de largura = 270% de altura, Ano Novo 170%,
+   carro inset -27%) e o avatar fica colado na esquerda (perfil:
+   padding 16px; contatos: 8px), então a folha/lista cortava.
+   Correção só no perfil/contatos (Loja/prévia seguem com a arte
+   aprovada inteira): quadro premium cabe numa caixa de 150% do
+   avatar, centrado na foto (translate -50%,-50%), e o avatar
+   ganha margem de respiro maior que a sobra do quadro (25%):
+   perfil 16+12=28px > 26,5px (avatar 106px; 23px no de 92px),
+   contatos 8+8=16px > 13px (avatar 52px), cartão próprio
+   14+12=26px > 23px (avatar 92px). Nível/estado/influencer são
+   anel no próprio avatar (sombra até 6px, dentro do padding);
+   coroa/selo puxados pra dentro do respiro nos contatos. */
+.contact-profile-head .avatar.big.contact-profile-avatar[class*="pb-"],
+#me-avatar[class*="pb-"] { margin: 6px 0 14px 12px; }
+.person .avatar[class*="pb-"] { margin: 0 6px 0 8px; }
+.contact-profile-head .avatar.big.contact-profile-avatar.pb-halloween img.halloween-frame,
+.contact-profile-head .avatar.big.contact-profile-avatar.pb-ano-novo img.ano-novo-frame,
+.person .avatar.pb-halloween img.halloween-frame,
+.person .avatar.pb-ano-novo img.ano-novo-frame,
+#me-avatar.pb-halloween img.halloween-frame,
+#me-avatar.pb-ano-novo img.ano-novo-frame {
+  width: auto; height: 150%; max-width: none;
+  transform: translate(-50%, -50%);
+  object-fit: contain;
+}
+.contact-profile-head .avatar.big.contact-profile-avatar.pb-natal img.natal-frame,
+.person .avatar.pb-natal img.natal-frame,
+#me-avatar.pb-natal img.natal-frame {
+  width: 150%; height: 150%;
+  transform: translate(-50%, -50%);
+  object-fit: cover; border-radius: 50%;
+}
+.contact-profile-head .avatar.big.contact-profile-avatar.pb-carro-premium .car-frame,
+.person .avatar.pb-carro-premium .car-frame,
+#me-avatar.pb-carro-premium .car-frame { inset: -20%; }
+.person .avatar .inf-crown { right: -6px; }
+.person .avatar .uf-badge { right: -6px; }
+.person .avatar .crown { right: -5px; }
