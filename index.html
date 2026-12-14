@@ -89,7 +89,7 @@
        topo, cartão do perfil grande e opções na barra inferior. -->
   <div class="app-brand" aria-label="ChamaAí"><span id="brand-flame" class="brand-flame" aria-hidden="true">🔥</span>Chama<span class="brand-ai">Aí</span>
     <button id="flame-alert" class="flame-alert hidden" type="button" aria-label="Aviso novo: tocar para abrir"></button>
-    <button id="btn-base" class="hidden" type="button" aria-label="Base do dono: perfis criados, encaminhamentos e ranking de divulgação">👑<span class="base-btn-label">Base</span></button>
+    <button id="btn-base" class="hidden" type="button" aria-label="Base do dono: perfis criados, encaminhamentos e ranking de divulgação">👑<span class="base-btn-label">Base</span><span id="base-bug-badge" class="bell-badge hidden"></span></button>
     <button id="btn-shop" type="button" aria-label="Loja do ChamaAí: figurinhas, fundos, emojis premium, bordas e efeitos">🛒<span class="shop-btn-label">Loja</span></button>
     <button id="btn-bell" type="button" aria-label="Notificações: mensagens não lidas e pedidos de contato">🔔<span id="bell-badge" class="bell-badge hidden"></span></button>
   </div>
@@ -638,6 +638,15 @@
     <p class="muted">Só você vê esta aba, dono. Quem já entrou, por quem foi encaminhado e quem está divulgando mais — sem e-mail nem dado pessoal de ninguém. 🔒</p>
     <!-- Dar VIP / abençoar (wilton, 2026-12-11): prevenção — o dono
          libera quem quiser direto daqui, sem depender de apelido. -->
+    <section class="owner-bugs" aria-label="Alertas de bugs">
+      <h3>🐞 Alertas de bugs</h3>
+      <p class="muted">Quando algo quebra no app ou no servidor, o aviso cai aqui na hora — sem dado pessoal de ninguém, só o tipo do erro e onde foi. 🔒</p>
+      <div id="owner-bug-alerts"><p class="muted">Carregando alertas… 🐞</p></div>
+      <div class="owner-gift-row">
+        <button id="btn-bugs-refresh" class="btn" type="button">🔄 Atualizar alertas</button>
+        <button id="btn-bugs-resolve" class="btn" type="button">✅ Marcar todos vistos</button>
+      </div>
+    </section>
     <section class="owner-gift" aria-label="Dar VIP e abençoar">
       <h3>👑 Dar VIP · 🙏 Abençoar · 🧹 Tirar tudo</h3>
       <p class="muted">Escolha a pessoa: dar a carta VIP libera tudo pra ela (figurinhas, efeitos, fundos e o que for lançado); abençoar libera um item de graça, sem pagar. Não divulgou? 🧹 tira o VIP e as bênçãos e volta ao perfil normal (item comprado continua dela). A pessoa recebe o aviso. Só você vê e usa isto. 🔒</p>

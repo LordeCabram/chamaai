@@ -65,6 +65,53 @@ const state = {
     nowPlayingTitle: '',  // título que NÓS colocamos no "ouvindo agora"
   },
 };
+
+// ---------- Alerta de bugs pro dono 🐞 (wilton, 2026-12-14) ----------
+// Erro na tela, promessa rejeitada, API 5xx/sem conexão e imagem
+// que não carrega avisam o servidor, que guarda só tipo/tela/
+// mensagem limpa na Base do dono (sem quem foi, sem texto digitado,
+// sem e-mail/link/token). Trava de repetição pra não inundar.
+const bugReportSeen = new Map();
+function cleanBugMessage(v) {
+  return String(v == null ? '' : v).split('\n')[0].slice(0, 180)
+    .replace(/[^\s@]+@[^\s@]+\.[^\s@]+/g, '[e-mail]')
+    .replace(/https?:\/\/\S+/gi, '[link]')
+    .replace(/\b(Bearer\s+)?[A-Za-z0-9_-]{24,}(\.[A-Za-z0-9_-]{10,}){0,2}\b/g, '[código]')
+    .replace(/\s+/g, ' ').trim() || 'Erro sem mensagem.';
+}
+function bugScreen() {
+  const open = document.querySelector('.tab-page:not(.hidden)');
+  const tab = open && open.id ? open.id.replace(/^tab-/, '') : '';
+  return ['home','contacts','radar','video','live','conversation','photos','missions','music','shop','base'].includes(tab) ? tab : 'app';
+}
+function reportBug(kind, message, where, status) {
+  try {
+    if (!state.token) return;
+    const payload = { kind, message: cleanBugMessage(message),
+      where: where || bugScreen(), status: status || null };
+    const key = [payload.kind, payload.where, payload.status || '', payload.message].join('|');
+    const t = Date.now();
+    if (t - (bugReportSeen.get(key) || 0) < 60000) return;
+    bugReportSeen.set(key, t);
+    fetch('/api/bug-alerts', { method: 'POST', keepalive: true,
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + state.token },
+      body: JSON.stringify(payload) }).catch(() => {});
+  } catch { /* avisar bug nunca pode criar outro bug */ }
+}
+window.addEventListener('error', (ev) => {
+  const target = ev && ev.target;
+  if (target && target.tagName === 'IMG') {
+    const file = String(target.getAttribute('src') || '').split('?')[0].split('/').pop();
+    if (file && !file.startsWith('data:')) reportBug('imagem', 'Imagem não carregou: ' + file.slice(0, 80));
+    return;
+  }
+  if (ev && ev.message) reportBug('tela', ev.message);
+}, true);
+window.addEventListener('unhandledrejection', (ev) => {
+  const reason = ev && ev.reason;
+  reportBug('tela', reason && reason.message ? reason.message : 'Erro inesperado na tela.');
+});
+
 // ---------- Botão voltar do aparelho ↩️ (wilton, 2026-12-10) ----------
 // Histórico interno do ChamaAí: cada aba/tela/camada aberta vira uma
 // entrada no History API, então o voltar do celular (PWA instalado ou
@@ -2529,6 +2576,7 @@ function handleNotifyClick(data) {
     const el = $('incoming-title');
     if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth' });
   } else if (data.kind === 'mission' || data.kind === 'flame') switchTab('missions');
+  else if (data.kind === 'bug' && state.me.isOwner) switchTab('base');
   // kind 'call': a tela de chamada recebida já está aberta, só focar.
 }
 if ('serviceWorker' in navigator && navigator.serviceWorker.addEventListener) {
@@ -2818,6 +2866,10 @@ async function api(path, opts = {}) {
     const transient404 = method === 'GET' && res.status === 404
       && /^\/api\/(contacts|me|groups|feed|missions|health|version|radar|shop|lives|flames\/me|followers\/me)(\?|$)/.test(path);
     if (res.status < 500 && !transient404) break;
+  }
+  if (path !== '/api/bug-alerts' && lastError
+      && (!lastError.status || lastError.status >= 500)) {
+    reportBug('api', lastError.message, path.split('?')[0], lastError.status || null);
   }
   throw lastError;
 }
@@ -3780,11 +3832,68 @@ async function loadOwnerProfiles() {
     if (stats) stats.innerHTML = msg;
   }
 }
+
+// Alertas de bugs 🐞 na Base: lista só do dono, selo no botão
+// 👑 Base e aviso na hora (WebSocket) quando algo quebra.
+let ownerBugAlerts = [];
+function renderBugBadge(openCount) {
+  const badge = $('base-bug-badge');
+  if (!badge) return;
+  const n = Number.isInteger(openCount) ? openCount
+    : ownerBugAlerts.filter((a) => !a.resolved).length;
+  badge.textContent = n > 99 ? '99+' : String(n);
+  badge.classList.toggle('hidden', !(state.me && state.me.isOwner) || n === 0);
+}
+function renderOwnerBugAlerts() {
+  const box = $('owner-bug-alerts');
+  renderBugBadge();
+  if (!box) return;
+  if (!ownerBugAlerts.length) {
+    box.innerHTML = '<p class="muted">Nenhum bug avisado. Tá tudo quieto por aqui. ✅</p>';
+    return;
+  }
+  const kindLabel = { servidor: '🖥️ Servidor', api: '🔌 Conexão/API', tela: '📱 Tela', imagem: '🖼️ Imagem' };
+  box.innerHTML = '<ul class="owner-bug-list">' + ownerBugAlerts.map((a) => `
+    <li class="owner-bug${a.resolved ? ' resolved' : ''}">
+      <strong>${a.resolved ? '✅' : '🐞'} ${esc(kindLabel[a.kind] || 'Bug')}${a.status ? ' · ' + esc(String(a.status)) : ''}</strong>
+      <span>${esc(a.message || '')}</span>
+      <small>${esc(a.where || '')} · ${a.count > 1 ? a.count + ' vezes · ' : ''}${esc(new Date(a.lastAt).toLocaleString('pt-BR'))}</small>
+      ${a.resolved ? '' : `<button class="btn small" type="button" data-bug-resolve="${esc(a.id)}">Marcar visto</button>`}
+    </li>`).join('') + '</ul>';
+}
+async function loadOwnerBugAlerts() {
+  if (!(state.me && state.me.isOwner)) return;
+  try {
+    const data = await api('/api/owner/bug-alerts');
+    ownerBugAlerts = Array.isArray(data.alerts) ? data.alerts : [];
+    renderOwnerBugAlerts();
+  } catch { /* Base continua; selo fica como estava */ }
+}
+async function resolveOwnerBugAlerts(id) {
+  try {
+    const data = await api('/api/owner/bug-alerts/resolve',
+      { method: 'POST', body: id ? { id } : {} });
+    ownerBugAlerts = Array.isArray(data.alerts) ? data.alerts : [];
+    renderOwnerBugAlerts();
+  } catch (e) { toast(e.message); }
+}
+const ownerBugBox = $('owner-bug-alerts');
+if (ownerBugBox) ownerBugBox.addEventListener('click', (ev) => {
+  const btn = ev.target.closest('[data-bug-resolve]');
+  if (btn) resolveOwnerBugAlerts(btn.getAttribute('data-bug-resolve'));
+});
+const btnBugsRefresh = $('btn-bugs-refresh');
+if (btnBugsRefresh) btnBugsRefresh.addEventListener('click', loadOwnerBugAlerts);
+const btnBugsResolve = $('btn-bugs-resolve');
+if (btnBugsResolve) btnBugsResolve.addEventListener('click', () => resolveOwnerBugAlerts(null));
+
 // Botão 👑 Base no canto: só aparece pra conta do dono.
 function renderOwnerBase() {
   const btn = $('btn-base');
   if (!btn) return;
   btn.classList.toggle('hidden', !(state.me && state.me.isOwner));
+  if (state.me && state.me.isOwner) loadOwnerBugAlerts();
+  else { ownerBugAlerts = []; renderBugBadge(0); }
 }
 const btnOwnerRefresh = $('btn-owner-refresh');
 if (btnOwnerRefresh) btnOwnerRefresh.addEventListener('click', loadOwnerProfiles);
@@ -5152,7 +5261,7 @@ function switchTab(name, opts = {}) {
   if (name === 'missions' && state.me) { loadMissions(); loadFlames(); }
   if (name === 'music' && state.me) loadMusicLibrary();
   if (name === 'shop') { renderShop(); loadShop(); }
-  if (name === 'base') loadOwnerProfiles();
+  if (name === 'base') { loadOwnerProfiles(); loadOwnerBugAlerts(); }
   if (name === 'home' && state.me) loadFeed();
   if (name === 'live' && state.me) loadLives();
   // Cada aba vira uma entrada do histórico interno: o voltar do
@@ -12223,6 +12332,14 @@ function sendWs(obj) {
 }
 function handleWs(msg) {
   switch (msg.type) {
+    case 'owner:bug-alert': {
+      if (state.me && state.me.isOwner) {
+        renderBugBadge(msg.openCount);
+        showFlameAlert('🐞 Bug avisado na Base 👑', { kind: 'bug' });
+        loadOwnerBugAlerts();
+      }
+      break;
+    }
     case 'presence:update':
       if (state.contactProfile && msg.user && msg.user.id === state.contactProfile.user.id) {
         state.contactProfile.user = { ...state.contactProfile.user, ...msg.user };

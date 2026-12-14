@@ -53,7 +53,7 @@ const STATUSES = ['online', 'ausente', 'ocupado'];
 const NAME_COLORS = ['', 'verde', 'amarelo', 'azul', 'vermelho', 'roxo', 'rosa', 'laranja'];
 
 // ---------- Banco em arquivo JSON (escrita atômica) ----------
-let db = { users: [], friendships: [], blocks: [], reports: [], messages: [], groups: [], groupMessages: [], photos: [], flames: [], follows: [], followRewards: [], scoredFriendPairs: [], photoEffectGrants: {}, fullAccessGrants: {}, posts: [], feedLikes: [], feedComments: [], pollVotes: [], statusPhrases: [], videos: [], shopOrders: [], shopConfig: {} };
+let db = { users: [], friendships: [], blocks: [], reports: [], messages: [], groups: [], groupMessages: [], photos: [], flames: [], follows: [], followRewards: [], scoredFriendPairs: [], photoEffectGrants: {}, fullAccessGrants: {}, posts: [], feedLikes: [], feedComments: [], pollVotes: [], statusPhrases: [], videos: [], shopOrders: [], shopConfig: {}, bugAlerts: [] };
 function loadDb() {
   try {
     fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -81,6 +81,7 @@ function loadDb() {
         statusPhrases: listOf(parsed.statusPhrases),
         videos: listOf(parsed.videos),
         shopOrders: listOf(parsed.shopOrders),
+        bugAlerts: listOf(parsed.bugAlerts),
         shopConfig: (parsed.shopConfig && typeof parsed.shopConfig === 'object'
           && !Array.isArray(parsed.shopConfig)) ? parsed.shopConfig : {},
         flames: listOf(parsed.flames),
@@ -3361,6 +3362,76 @@ function send(ws, obj) {
 function sendTo(userId, obj) {
   send(online.get(userId), obj);
 }
+
+// ---------- Alerta de bugs só do dono 🐞 (wilton, 2026-12-14) ----------
+// Aviso automático quando algo quebra (erro do servidor, erro na
+// tela ou imagem que não carrega): fica na Base 👑 e, se o dono
+// estiver online, chega na hora pelo WebSocket. SEM dado pessoal:
+// nunca grava quem foi, e-mail, apelido, IP, aparelho, corpo do
+// pedido nem texto digitado — só tipo, rota/tela genérica, status
+// e mensagem limpa (e-mail/link/token removidos). Repetição do
+// mesmo bug vira contagem, não pilha de avisos.
+const BUG_KINDS = ['servidor', 'api', 'tela', 'imagem'];
+function cleanBugText(v) {
+  return clean(typeof v === 'string' ? v.split('\n')[0] : '', 180)
+    .replace(/[^\s@]+@[^\s@]+\.[^\s@]+/g, '[e-mail]')
+    .replace(/https?:\/\/\S+/gi, '[link]')
+    .replace(/\b(Bearer\s+)?[A-Za-z0-9_-]{24,}(\.[A-Za-z0-9_-]{10,}){0,2}\b/g, '[código]')
+    .replace(/\s+/g, ' ').trim() || 'Erro sem mensagem.';
+}
+function cleanBugWhere(v) {
+  const raw = clean(typeof v === 'string' ? v.split('?')[0] : '', 120);
+  if (/^\/api\/[A-Za-z0-9/_:-]+$/.test(raw)) {
+    return raw.split('/').map((seg) => (/^[0-9a-f]{8}-[0-9a-f-]{20,}$/i.test(seg)
+      || /^\d+$/.test(seg) || seg.length > 32 ? ':id' : seg)).join('/');
+  }
+  const screen = raw.replace(/[^a-z-]/gi, '').slice(0, 30).toLowerCase();
+  return ['home','contacts','radar','video','live','conversation','photos','missions','music','shop','base','auth','app'].includes(screen) ? screen : 'app';
+}
+function publicBugAlert(a) {
+  return { id: a.id, source: a.source, kind: a.kind, where: a.where,
+    status: a.status || null, message: a.message, count: a.count || 1,
+    firstAt: a.firstAt, lastAt: a.lastAt, resolved: !!a.resolved };
+}
+function bugAlertsList() {
+  if (!Array.isArray(db.bugAlerts)) db.bugAlerts = [];
+  return db.bugAlerts;
+}
+function recordBugAlert(input) {
+  try {
+    const kind = BUG_KINDS.includes(input && input.kind) ? input.kind : 'tela';
+    const alert = {
+      source: input && input.source === 'cliente' ? 'cliente' : 'servidor',
+      kind,
+      where: cleanBugWhere(input && input.where),
+      status: Number.isInteger(input && input.status) && input.status >= 400 && input.status <= 599
+        ? input.status : null,
+      message: cleanBugText(input && input.message),
+    };
+    const list = bugAlertsList();
+    const fp = [alert.source, alert.kind, alert.where, alert.status || '', alert.message].join('|');
+    let found = list.find((a) => a && a.fingerprint === fp);
+    if (found) {
+      found.count = (found.count || 1) + 1;
+      found.lastAt = now();
+      found.resolved = false; // voltou a acontecer: reabre o aviso
+    } else {
+      found = { id: id(), fingerprint: fp, ...alert, count: 1,
+        firstAt: now(), lastAt: now(), resolved: false };
+      list.push(found);
+    }
+    list.sort((a, b) => String(b.lastAt || '').localeCompare(String(a.lastAt || '')));
+    if (list.length > 100) db.bugAlerts = list.slice(0, 100);
+    saveDb();
+    const owner = db.users.find((u) => isOwnerAccount(u));
+    if (owner) {
+      sendTo(owner.id, { type: 'owner:bug-alert', alert: publicBugAlert(found),
+        openCount: bugAlertsList().filter((a) => a && !a.resolved).length });
+    }
+    return found;
+  } catch { return null; } // alerta nunca pode quebrar a rota original
+}
+
 function contactIdsOf(uid) {
   const ids = new Set();
   for (const f of db.friendships) {
@@ -3848,6 +3919,23 @@ app.post('/api/owner/migration/import',
   });
 
 app.use(express.json({ limit: '3mb' })); // foto postada + trecho de música da foto
+
+// Captura erro 5xx de qualquer rota /api pro alerta do dono 🐞
+// (sem corpo, sem quem foi). A rota do próprio alerta fica fora
+// pra nunca virar loop.
+app.use('/api', (req, res, next) => {
+  const originalJson = res.json.bind(res);
+  res.json = (body) => {
+    if (res.statusCode >= 500 && req.path !== '/bug-alerts' && !req._bugAlertRecorded) {
+      req._bugAlertRecorded = true;
+      recordBugAlert({ source: 'servidor', kind: 'servidor',
+        where: '/api' + req.path, status: res.statusCode,
+        message: body && typeof body.error === 'string' ? body.error : 'Erro no servidor.' });
+    }
+    return originalJson(body);
+  };
+  next();
+});
 app.use('/api', (req, res, next) => {
   res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
   next();
@@ -4053,6 +4141,42 @@ app.get('/api/me', auth, (req, res) => {
 // o apelido de quem encaminhou. Outra conta = 403, sem login = 401.
 // Perfis em ordem de criação (mais antigo primeiro); ranking por
 // convidados (mais primeiro).
+
+// Alerta de bugs 🐞: aparelho logado avisa erro de tela/imagem/API
+// (só tipo/tela/mensagem limpa — servidor descarta qualquer outro
+// campo e NÃO grava quem avisou). Limite por conta em memória só
+// pra não inundar; o dono lê/resolve na Base 👑.
+const bugReportLog = new Map(); // userId -> [ms] (memória, não grava)
+app.post('/api/bug-alerts', auth, (req, res) => {
+  const t = Date.now();
+  const log = (bugReportLog.get(req.user.id) || []).filter((x) => t - x < 60000);
+  if (log.length >= 10) return res.json({ ok: true, throttled: true });
+  log.push(t); bugReportLog.set(req.user.id, log);
+  const b = req.body || {};
+  recordBugAlert({ source: 'cliente', kind: b.kind, where: b.where,
+    status: b.status, message: b.message });
+  res.json({ ok: true });
+});
+app.get('/api/owner/bug-alerts', auth, (req, res) => {
+  if (!isOwnerAccount(req.user)) {
+    return res.status(403).json({ error: 'Alertas de bugs só do dono do ChamaAí. 👑' });
+  }
+  const alerts = bugAlertsList().slice(0, 50).map(publicBugAlert);
+  res.json({ alerts, openCount: alerts.filter((a) => !a.resolved).length });
+});
+app.post('/api/owner/bug-alerts/resolve', auth, (req, res) => {
+  if (!isOwnerAccount(req.user)) {
+    return res.status(403).json({ error: 'Alertas de bugs só do dono do ChamaAí. 👑' });
+  }
+  const targetId = clean(req.body && req.body.id, 60);
+  for (const a of bugAlertsList()) {
+    if (!targetId || a.id === targetId) a.resolved = true;
+  }
+  saveDb();
+  const alerts = bugAlertsList().slice(0, 50).map(publicBugAlert);
+  res.json({ ok: true, alerts, openCount: alerts.filter((a) => !a.resolved).length });
+});
+
 app.get('/api/owner/profiles', auth, (req, res) => {
   if (!isOwnerAccount(req.user)) {
     return res.status(403).json({ error: 'Base só do dono do ChamaAí. 👑' });
