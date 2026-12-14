@@ -798,7 +798,7 @@ const COVER_ART = [
   { id: 'capa-real-ouro', label: 'Ouro realista', icon: '👑', category: 'realista', minLevel: 6 },
   { id: 'capa-real-dragao', label: 'Dragão realista', icon: '🐲', category: 'realista', minLevel: 6 },
   { id: 'capa-real-ninja', label: 'Ninja realista', icon: '🥷', category: 'realista', minLevel: 6 },
-  { id: 'capa-galaxia-premium', label: 'Galáxia Premium', icon: '🌌', category: 'premium', premium: true, price: 'R$ 9,99' },
+  { id: 'capa-galaxia-premium', label: 'Galáxia Premium', icon: '🌌', category: 'premium', premium: true, price: 'R$ 9,99', packOnly: true },
 ];
 const COVER_LEVEL_NAMES = { 1: 'Iniciante', 2: 'Bronze', 3: 'Prata', 4: 'Ouro', 5: 'Diamante', 6: 'Lenda' };
 function coverArtById(id) { return COVER_ART.find((c) => c.id === id) || null; }
@@ -844,7 +844,8 @@ function canUseCoverBackground(bg) {
 }
 // Requisito da capa em texto curto (seletor mostra o caminho).
 function coverRequirementText(bg) {
-  if (bg && bg.premium) return `🛒 Loja · ${bg.price} ou Pacote Galáxia Premium`;
+  if (bg && bg.packOnly) return '🌌 Só no Pacote Galáxia Premium completo';
+  if (bg && bg.premium) return `🛒 Loja · ${bg.price}`;
   if (bg && bg.minLevel) return `🎯 Nível ${bg.minLevel} · ${COVER_LEVEL_NAMES[bg.minLevel]}`;
   return `🔁 Trocar por ${coverBackgroundFlames(bg)} 🔥`;
 }
@@ -862,7 +863,7 @@ const MUSIC_THEMES = [
   { id: 'fita-cassete', label: 'Fita cassete retrô detalhada', icon: '📼', premium: true, price: 'R$ 4,99' },
   { id: 'palco-show', label: 'Palco de show detalhado', icon: '🎤', premium: true, price: 'R$ 4,99' },
   { id: 'equalizador-fogo', label: 'Equalizador de fogo detalhado', icon: '🔥', premium: true, price: 'R$ 4,99' },
-  { id: 'galaxia-premium', label: 'Galáxia edição premium', icon: '🌌', premium: true, price: 'R$ 7,99' },
+  { id: 'galaxia-premium', label: 'Galáxia edição premium', icon: '🌌', premium: true, price: 'R$ 7,99', packOnly: true },
   { id: 'dragao-missao', label: 'Dragão exclusivo', icon: '🐉', mission: true, missionText: 'Fazer 15 chamadas de vídeo', goal: 15 },
   { id: 'brasil-missao', label: 'Brasil exclusivo', icon: '🇧🇷', mission: true, missionText: 'Adicionar 5 amigos novos', goal: 5 },
   { id: 'carro-neon-missao', label: 'Carro Neon exclusivo', icon: '🏎️', mission: true, missionText: 'Postar 10 fotos', goal: 10 },
@@ -909,7 +910,7 @@ function renderMusicThemePicker() {
     const locked = !canUseMusicTheme(theme);
     const mission = theme.mission ? musicThemeMissionOf(theme) : null;
     const sub = locked
-      ? (theme.mission ? `🔒 Missão · ${theme.missionText}${mission ? ` (${mission.progress}/${mission.goal})` : ''}` : `🔒 Premium · ${theme.price}`)
+      ? (theme.mission ? `🔒 Missão · ${theme.missionText}${mission ? ` (${mission.progress}/${mission.goal})` : ''}` : theme.packOnly ? '🔒 Só no Pacote Galáxia Premium completo 🌌' : `🔒 Premium · ${theme.price}`)
       : (theme.mission ? '🎯 Missão completa · liberado'
         : theme.id === 'galaxia-premium' ? 'Premium liberado · aplicativo todo 🌌'
         : theme.premium ? 'Premium liberado' : 'Grátis · base');
@@ -930,6 +931,8 @@ async function chooseMusicTheme(theme) {
     // Premium sem liberação: aviso honesto, nada é cobrado nem aplicado.
     toast(theme.mission
       ? `🔒 Tema ${theme.label} é exclusivo de missão: ${theme.missionText}. Veja o progresso em 🎯 Missões!`
+      : theme.packOnly
+      ? `🔒 Tema ${theme.label} só vem no 🌌 Pacote Galáxia Premium completo (tema + borda + barra + capa), na 🛒 Loja. Não vende separado!`
       : `🔒 Tema ${theme.label} é Premium (${theme.price}) e fica na 🛒 Loja. Coloque no carrinho da Loja e pague no Pix!`);
     return;
   }
@@ -1047,7 +1050,7 @@ const NAME_BARS = [
   // Ano Novo 🎆 (wilton, 2026-12-12): imagem aprovada igual, varejo ou
   // Pacote Ano Novo, sem convites; uso sazonal 31 dez-2 jan, dono/Ana/VIPs sempre.
   { id: 'ano-novo', label: 'Ano Novo', icon: '🎆', premium: true, price: 'R$ 4,99', invites: 0, shopOnly: true, seasonal: 'ano-novo' },
-  { id: 'galaxia', label: 'Galáxia Premium', icon: '🌌', premium: true, price: 'R$ 4,99', invites: 0, shopOnly: true },
+  { id: 'galaxia', label: 'Galáxia Premium', icon: '🌌', premium: true, price: 'R$ 4,99', invites: 0, shopOnly: true, packOnly: true },
 ];
 function cardFrameById(id) { return CARD_FRAMES.find((f) => f.id === id) || null; }
 function nameBarById(id) { return NAME_BARS.find((f) => f.id === id) || null; }
@@ -1110,6 +1113,7 @@ function barSub(bar, unlocked) {
       && state.me.ownedNameBars.includes(bar.id));
     return owned ? `${season.icon} Sua · libera ${season.short}` : `🔒 Loja ${bar.price} ou ${season.pack} · ${season.short}`;
   }
+  if (bar.packOnly) return '🔒 Só no Pacote Galáxia Premium completo 🌌';
   return bar.shopOnly ? `🔒 Loja ${bar.price} ou 🎃 Pasta Halloween` : `🔒 ${bar.invites} convidados ou ${bar.price}`;
 }
 function renderCardFramePicker() {
@@ -1176,6 +1180,8 @@ async function chooseNameBar(bar) {
       ? `${season.icon} A barra ${bar.label} já é sua! É de época: libera de ${season.long}. wilton, Ana e VIPs usam sempre!`
       : season
       ? `🔒 Barra ${bar.label}: é da 🛒 Loja por ${bar.price} ou vem no ${season.pack}, e o uso é sazonal, de ${season.long}. Coloque no carrinho da Loja e pague no Pix!`
+      : bar.packOnly
+      ? `🔒 Barra ${bar.label} só vem no 🌌 Pacote Galáxia Premium completo (tema + borda + barra + capa), na 🛒 Loja. Não vende separada!`
       : bar.shopOnly
       ? `🔒 Barra ${bar.label}: é da 🛒 Loja por ${bar.price} ou vem na 🎃 Pasta Halloween. Coloque no carrinho da Loja e pague no Pix!`
       : `🔒 Barra ${bar.label}: destrava com ${bar.invites} convidados pelo seu link 🎁 (você tem ${myInvitedCount()}) ou na 🛒 Loja por ${bar.price}. Coloque no carrinho da Loja e pague no Pix!`);
@@ -1221,7 +1227,7 @@ function ownProfilePaletteHtml() {
     `${frame.followers} seguidores 👥 ou ${frame.price} na Loja`)).join('');
   const barDots = NAME_BARS.map((bar) => paletteDot('bar', bar,
     currentNameBar().id, !canUseNameBar(bar),
-    seasonalInfo(bar) ? `Loja ${bar.price} ou ${seasonalInfo(bar).pack} · ${seasonalInfo(bar).short}` : bar.shopOnly ? `Loja ${bar.price} ou 🎃 Pasta Halloween` : `${bar.invites} convidados 🎁 ou ${bar.price} na Loja`)).join('');
+    bar.packOnly ? 'só no Pacote Galáxia Premium completo 🌌' : seasonalInfo(bar) ? `Loja ${bar.price} ou ${seasonalInfo(bar).pack} · ${seasonalInfo(bar).short}` : bar.shopOnly ? `Loja ${bar.price} ou 🎃 Pasta Halloween` : `${bar.invites} convidados 🎁 ou ${bar.price} na Loja`)).join('');
   return `<div class="profile-palette${open ? '' : ' closed'}">
     <button type="button" class="palette-toggle" data-palette-toggle
       aria-expanded="${open}" title="Listinha de molduras e barras"
@@ -4036,12 +4042,13 @@ function renderBorderPicker() {
       <span class="border-sub">${locked
         ? (seasonalInfo(b) && Array.isArray(me.ownedBorders) && me.ownedBorders.includes(b.id)
           ? `${seasonalInfo(b).icon} Sua · libera ${seasonalInfo(b).short}`
+          : b.packOnly ? 'só no Pacote Galáxia Premium completo 🌌'
           : `Premium · ${esc(b.price)} · ${seasonalInfo(b) ? `${seasonalInfo(b).pack} · ${seasonalInfo(b).short}` : b.id === 'halloween' ? 'Pasta Halloween 🎃' : 'pacote Carros 🏎️'}`)
         : (premiumInUse === b.id ? `em uso ${b.icon}👑` : `desbloqueada ${b.icon}👑`)}</span>
     </button>`;
   }).join('');
   box.innerHTML = auto + options +
-    '<p class="muted border-picker-note">👑 Bordas Premium: a do carro de corrida frenético 🏎️ (Pacote Carros: wink + fundo + borda), a Halloween 🎃 (Pasta Halloween: borda + fundo + barra do nome + caveira), a Natal 🎄 (Pacote Natal: borda + fundo + barra do nome, uso de 24 a 28 de dezembro) e a Ano Novo 🎆 (Pacote Ano Novo: borda + fundo + barra do nome, uso de 31 de dezembro a 2 de janeiro) — ou avulsas na Loja. Dono, Ana e VIPs já têm liberadas sempre!</p>' +
+    '<p class="muted border-picker-note">👑 Bordas Premium: a do carro de corrida frenético 🏎️ (Pacote Carros: wink + fundo + borda), a Halloween 🎃 (Pasta Halloween: borda + fundo + barra do nome + caveira), a Natal 🎄 (Pacote Natal: borda + fundo + barra do nome, uso de 24 a 28 de dezembro) e a Ano Novo 🎆 (Pacote Ano Novo: borda + fundo + barra do nome, uso de 31 de dezembro a 2 de janeiro) — ou avulsas na Loja. A Galáxia Premium 🌌 é só no pacote completo (tema + borda + barra + capa), não vende separada. Dono, Ana e VIPs já têm liberadas sempre!</p>' +
     premiumOptions +
     '<p class="muted border-picker-note">👑✨ Bordas de influencer: linha única só pros VIPs, coroa em relevo bem brilhosa. Nível por nível divulgando — 10, 25, 50, 100, 250 e 500 convidados pelo seu link. Sem mole: tem que suar! 📣</p>' +
     infOptions +
@@ -5722,14 +5729,24 @@ const PAID_BORDERS = [
   { id: 'halloween', label: '🎃 Halloween', icon: '🎃', price: 'R$ 4,99' },
   { id: 'natal', label: '🎄 Natal', icon: '🎄', price: 'R$ 4,99', seasonal: 'natal' },
   { id: 'ano-novo', label: '🎆 Ano Novo', icon: '🎆', price: 'R$ 4,99', seasonal: 'ano-novo' },
-  { id: 'galaxia', label: '🌌 Galáxia Premium', icon: '🌌', price: 'R$ 4,99' },
-]; // bordas pagas de verdade: pacote/pasta ou avulsas na Loja
+  { id: 'galaxia', label: '🌌 Galáxia Premium', icon: '🌌', price: 'R$ 4,99', packOnly: true },
+]; // bordas pagas: pacote/pasta ou avulsas — Galáxia só no pacote completo
 const PAID_PHOTO_EFFECTS = []; // premium de verdade vive em PHOTO_EFFECTS (premium: true)
 function shopBadge(owned, price, unlocked = false) {
   if (hasFullAccess()) return '<span class="shop-badge liberado">✅ Liberado</span>';
   if (owned) return '<span class="shop-badge comprado">✅ Comprado</span>';
   if (unlocked) return '<span class="shop-badge liberado">✅ Desbloqueada</span>';
   return `<span class="shop-badge preco">🔒 ${esc(price)}</span>`;
+}
+// Galáxia Premium (wilton, 2026-12-13): SÓ pacote completo —
+// tema, borda, barra e capa não vendem no varejo.
+const GALAXIA_PACK_KEY = 'pacote:galaxia-premium';
+const GALAXIA_PACK_PRICE = 'R$ 19,99';
+function shopPackOnlyBadge() {
+  return '<span class="shop-badge preco">🌌 Só no pacote completo</span>';
+}
+function shopPackOnlyBuyButton() {
+  return shopBuyButton(GALAXIA_PACK_KEY, 'Pacote Galáxia Premium completo', GALAXIA_PACK_PRICE);
 }
 function shopBuyButton(kind, label, price) {
   const inCart = shopInCart(kind);
@@ -5851,11 +5868,11 @@ function renderShopTop() {
   const wishCount = $('shop-wish-count');
   if (wishCount) wishCount.textContent = `${shopState.wishlist.length} ${shopState.wishlist.length === 1 ? 'favorito' : 'favoritos'}`;
   packsBox.innerHTML = shopState.packs.map((pack) => `<article class="shop-card shop-pack" data-shop-preview="${pack.key}" tabindex="0" role="button" aria-label="Ver prévia de ${esc(pack.label)}">
-      <span class="shop-pack-off">-${pack.discountPercent}%</span>
+      ${pack.discountPercent ? `<span class="shop-pack-off">-${pack.discountPercent}%</span>` : ''}
       <div class="shop-big-icon" aria-hidden="true">${esc(pack.icon || '🎁')}</div>
       <div class="shop-name">${esc(pack.label)}</div>
       <span class="shop-sub">${(pack.itemLabels || []).map(esc).join(' + ')}</span>
-      <span class="shop-sub">Separado: <s>${esc(pack.sumPrice)}</s></span>
+      ${pack.discountPercent ? `<span class="shop-sub">Separado: <s>${esc(pack.sumPrice)}</s></span>` : '<span class="shop-sub">🌌 Pacote completo · os itens não vendem separados</span>'}
       ${pack.owned
         ? '<span class="shop-badge liberado">✅ Liberado</span>' + shopOwnedButton('✅ Já está na sua conta')
         : `<span class="shop-badge preco">🔥 ${esc(pack.price)}</span>` + shopBuyButton(pack.key, pack.label, pack.price)}
@@ -6013,15 +6030,15 @@ function shopPreviewItemMeta(key) {
     const s = signoStickers().find((x) => x.signo === id);
     return s ? { label: `Signo ${s.label}`, price: SIGNO_PRICE } : null;
   }
-  if (kind === 'capa') { const c = coverArtById(id); return c && { label: `Capa ${c.label}`, price: c.price }; }
+  if (kind === 'capa') { const c = coverArtById(id); return c && { label: `Capa ${c.label}`, price: c.packOnly ? null : c.price }; }
   if (kind === 'fundo') { const b = backgroundById(id); return b && { label: `Fundo ${b.label}`, price: b.price }; }
-  if (kind === 'tema-musica') { const t = musicThemeById(id); return t && { label: `Tema de música ${t.label}`, price: t.price }; }
+  if (kind === 'tema-musica') { const t = musicThemeById(id); return t && { label: `Tema de música ${t.label}`, price: t.packOnly ? null : t.price }; }
   if (kind === 'toque') { const t = ringtoneById(id); return t && { label: `Toque de chamada ${t.label}`, price: t.price }; }
   if (kind === 'moldura') { const f = cardFrameById(id); return f && { label: `Moldura ${f.label}`, price: f.price }; }
-  if (kind === 'barra-nome') { const b = nameBarById(id); return b && { label: `Barra de nome ${b.label}`, price: b.price }; }
+  if (kind === 'barra-nome') { const b = nameBarById(id); return b && { label: `Barra de nome ${b.label}`, price: b.packOnly ? null : b.price }; }
   if (kind === 'premium') { const e = premiumEmojiById(id); return e && { label: `Emoji Premium ${e.label}`, price: e.price }; }
   if (kind === 'wink') { const k = WINK_KITS.find((x) => x.id === id); return k && { label: `Pasta de winks ${k.label}`, price: k.price }; }
-  if (kind === 'borda') { const b = PAID_BORDERS.find((x) => x.id === id); return b && { label: `Borda ${b.label}`, price: b.price }; }
+  if (kind === 'borda') { const b = PAID_BORDERS.find((x) => x.id === id); return b && { label: `Borda ${b.label}`, price: b.packOnly ? null : b.price }; }
   if (kind === 'efeito') { const e = photoEffectById(id); return e && { label: `Efeito ${e.label}`, price: e.price }; }
   return null;
 }
@@ -6045,12 +6062,13 @@ function shopPreviewHtml(key) {
         aria-label="Ver prévia de ${esc(label)}">
         <span class="shop-preview-item-art">${shopPreviewMini(itemKey)}</span>
         <span class="shop-preview-item-info"><strong>${esc(label)}</strong>
-        <small>${meta && meta.price ? `Separado: ${esc(meta.price)} · ` : ''}toque pra ver 👀</small></span>
+        <small>${meta && meta.price ? `Separado: ${esc(meta.price)} · ` : 'só no pacote completo · '}toque pra ver 👀</small></span>
         <span aria-hidden="true">›</span></button>`;
     }).join('');
     return shopPreviewHead(pack.label,
-      `Pacote com ${(pack.items || []).length} itens · separado sairia <s>${esc(pack.sumPrice || '')}</s>` +
-      (pack.discountPercent ? ` · <strong>-${pack.discountPercent}% no pacote</strong>` : ''),
+      pack.discountPercent
+        ? `Pacote com ${(pack.items || []).length} itens · separado sairia <s>${esc(pack.sumPrice || '')}</s> · <strong>-${pack.discountPercent}% no pacote</strong>`
+        : `Pacote completo com ${(pack.items || []).length} itens · os itens não vendem separados 🌌`,
       pack.owned
         ? '<span class="shop-badge liberado">✅ Liberado</span>'
         : `<span class="shop-badge preco">🔥 ${esc(pack.price)}</span>`)
@@ -6115,6 +6133,26 @@ function shopPreviewHtml(key) {
         : shopBuyButton(`signo:${s.signo}`, `signo ${s.label}`, SIGNO_PRICE));
   }
 
+  if (kind === 'capa') {
+    const c = coverArtById(id);
+    if (!c) return null;
+    const owned = myOwnedCovers().includes(c.id);
+    const liberado = canUseCoverBackground(c);
+    const emUso = me.coverBackground === c.id;
+    return shopPreviewHead(`${c.icon} Capa ${c.label}`,
+      c.packOnly
+        ? 'Capa do perfil · só vem no 🌌 Pacote Galáxia Premium completo (tema + borda + barra + capa)'
+        : 'Capa do perfil Premium',
+      liberado ? '<span class="shop-badge liberado">✅ Liberada</span>'
+        : c.packOnly ? shopPackOnlyBadge() : shopBadge(owned, c.price))
+      + `<div class="bg-swatch shop-preview-bg bg-${c.id}" aria-hidden="true"></div>
+        <p class="muted">É assim que a capa do seu perfil fica: a arte Galáxia aprovada, igualzinha, atrás da sua foto. 🌌</p>`
+      + (liberado
+        ? `<button type="button" class="btn${emUso ? '' : ' primary'} shop-buy" data-shop-cover="${c.id}" ${emUso ? 'disabled' : ''}>${emUso ? '✅ Capa em uso' : '🖼️ Usar capa'}</button>`
+        : c.packOnly ? shopPackOnlyBuyButton()
+        : shopBuyButton(`capa:${c.id}`, `capa ${c.label}`, c.price));
+  }
+
   if (kind === 'fundo') {
     const bg = backgroundById(id);
     if (!bg) return null;
@@ -6162,14 +6200,17 @@ function shopPreviewHtml(key) {
     const liberado = canUseMusicTheme(theme);
     const emUso = currentMusicTheme().id === theme.id;
     return shopPreviewHead(`${theme.icon} ${theme.label}`,
-      `Tema do player da aba Músicas${theme.mission ? ` · exclusivo de missão: ${esc(theme.missionText)}` : theme.premium ? '' : ' · base grátis pra todo mundo'}`,
-      theme.mission ? (liberado ? '<span class="shop-badge liberado">✅ Missão completa</span>' : '<span class="shop-badge preco">🎯 Missão</span>') : theme.premium ? shopBadge(owned, theme.price) : '<span class="shop-badge liberado">✅ Grátis</span>')
+      theme.packOnly
+        ? 'Tema do aplicativo todo 🌌 · só vem no Pacote Galáxia Premium completo (tema + borda + barra + capa)'
+        : `Tema do player da aba Músicas${theme.mission ? ` · exclusivo de missão: ${esc(theme.missionText)}` : theme.premium ? '' : ' · base grátis pra todo mundo'}`,
+      theme.mission ? (liberado ? '<span class="shop-badge liberado">✅ Missão completa</span>' : '<span class="shop-badge preco">🎯 Missão</span>') : theme.packOnly && !liberado ? shopPackOnlyBadge() : theme.premium ? shopBadge(owned, theme.price) : '<span class="shop-badge liberado">✅ Grátis</span>')
       + `<div class="shop-preview-music" data-shop-preview-music="${theme.id}" aria-hidden="true"></div>
         <p class="muted">O player fica assim enquanto sua música toca, com o efeito se mexendo. 🎵</p>`
       + (liberado
         ? `<button type="button" class="btn${emUso ? '' : ' primary'} shop-buy" data-shop-music-theme="${theme.id}" ${emUso ? 'disabled' : ''}>${emUso ? '✅ Tema em uso' : '🎵 Usar tema'}</button>`
         : theme.mission
         ? '<button type="button" class="btn shop-buy" data-shop-missions="1">🎯 Fazer missões</button>'
+        : theme.packOnly ? shopPackOnlyBuyButton()
         : shopBuyButton(`tema-musica:${theme.id}`, `tema ${theme.label}`, theme.price));
   }
 
@@ -6226,12 +6267,14 @@ function shopPreviewHtml(key) {
     return shopPreviewHead(`${bar.icon} ${bar.label}`,
       `Barra com efeito atrás do apelido${seasonalInfo(bar)
         ? ` · varejo na Loja ou dentro do ${seasonalInfo(bar).pack} · uso ${seasonalInfo(bar).short}`
+        : bar.packOnly
+        ? ' · só vem no 🌌 Pacote Galáxia Premium completo (tema + borda + barra + capa)'
         : bar.shopOnly
         ? ' · varejo na Loja ou dentro da 🎃 Pasta Halloween'
         : bar.premium
         ? ` · destrava com ${bar.invites} convidados 🎁 (você tem ${myInvitedCount()}) ou comprando`
         : ' · padrão grátis'}`,
-      bar.premium ? shopBadge(owned, bar.price, liberado) : '<span class="shop-badge liberado">✅ Grátis</span>')
+      bar.packOnly && !liberado ? shopPackOnlyBadge() : bar.premium ? shopBadge(owned, bar.price, liberado) : '<span class="shop-badge liberado">✅ Grátis</span>')
       + (bar.id === 'halloween'
         ? `<div class="shop-preview-stage">${artImg('barra-halloween.webp', 'Barra Halloween aprovada', 'shop-preview-stage-art')}</div>`
         : bar.id === 'natal'
@@ -6261,6 +6304,7 @@ function shopPreviewHtml(key) {
         ? `<button type="button" class="btn${emUso ? '' : ' primary'} shop-buy" data-shop-name-bar="${bar.id}" ${emUso ? 'disabled' : ''}>${emUso ? '✅ Barra em uso' : '🏷️ Usar barra'}</button>`
         : owned
         ? shopOwnedButton(`✅ Comprado · libera ${seasonalInfo(bar) ? seasonalInfo(bar).short : '24–28 dez'} ${seasonalInfo(bar) ? seasonalInfo(bar).icon : '🎄'}`)
+        : bar.packOnly ? shopPackOnlyBuyButton()
         : shopBuyButton(`barra-nome:${bar.id}`, `barra ${bar.label}`, bar.price));
   }
 
@@ -6386,8 +6430,10 @@ function shopPreviewHtml(key) {
         ? `Borda Premium ${season.icon}👑 · vem no ${season.pack} (borda + fundo + barra do nome) ou avulsa · uso ${season.short}`
         : halloween
         ? 'Borda Premium 🎃👑 · vem na Pasta Halloween (borda + fundo + barra do nome + caveira) ou avulsa'
+        : b.packOnly
+        ? 'Borda Premium 🌌👑 · só vem no Pacote Galáxia Premium completo (tema + borda + barra + capa)'
         : 'Borda Premium 🏎️👑 · vem no Pacote Carros Premium (wink + fundo + borda) ou avulsa',
-      shopBadge(owned, b.price, liberado && !owned))
+      b.packOnly && !liberado ? shopPackOnlyBadge() : shopBadge(owned, b.price, liberado && !owned))
       + `<div class="shop-preview-stage"><span class="avatar shop-preview-border ${levelClass(fake)}">${avatarHtml(fake)}</span>
           <div class="shop-preview-stage-label">${esc(me.nickname || '')} · ${b.icon}👑 edição premium</div></div>
         <p class="muted">${natal
@@ -6396,12 +6442,15 @@ function shopPreviewHtml(key) {
           ? 'A imagem aprovada, igualzinha: fogos, balões dourados e azuis, taças, relógio da meia-noite e Feliz Ano Novo 2027 ChamaAí em volta da sua foto, uso sazonal de 31 de dezembro a 2 de janeiro, wilton/Ana/VIPs sempre — '
           : halloween
           ? 'A imagem aprovada, igualzinha: ChamaAí em chamas, HALLOWEEN pingando, lua, teias, caveiras e abóboras acesas em volta da sua foto — '
+          : b.packOnly
+          ? 'A imagem aprovada, igualzinha: anel de nebulosa roxa, azul e rosa com estrelas e planeta em volta da sua foto — '
           : 'Igual à amostra: anel de carbono preto com fogo laranja, xadrez de corrida, velocímetro, chamas, fumaça e o carrão soltando poeira embaixo com o ChamaAí — '}`
-      + `é assim que todo mundo te vê, em todo lugar onde seu apelido aparece. ${season ? season.icon : halloween ? '🎃' : '🏎️💨'}</p>`
+      + `é assim que todo mundo te vê, em todo lugar onde seu apelido aparece. ${season ? season.icon : halloween ? '🎃' : b.packOnly ? '🌌' : '🏎️💨'}</p>`
       + (liberado
         ? `<button type="button" class="btn${emUso ? '' : ' primary'} shop-buy" data-shop-premium-border="${b.id}" ${emUso ? 'disabled' : ''}>${emUso ? '✅ Borda em uso' : `${b.icon} Usar esta borda`}</button>`
         : owned
         ? shopOwnedButton(`✅ Comprado · libera ${season ? season.short : '24–28 dez'} ${season ? season.icon : '🎄'}`)
+        : b.packOnly ? shopPackOnlyBuyButton()
         : shopBuyButton(`borda:${b.id}`, `borda ${b.label}`, b.price));
   }
 
@@ -6674,7 +6723,7 @@ function renderShop() {
   const musicThemesBox = $('shop-music-themes');
   if (musicThemesBox) {
     const currentTheme = currentMusicTheme().id;
-    musicThemesBox.innerHTML = MUSIC_THEMES.map((theme) => {
+    musicThemesBox.innerHTML = MUSIC_THEMES.filter((theme) => !theme.packOnly).map((theme) => {
       const owned = !!(me && Array.isArray(me.ownedMusicThemes) && me.ownedMusicThemes.includes(theme.id));
       const liberado = canUseMusicTheme(theme);
       const emUso = currentTheme === theme.id;
@@ -6738,7 +6787,7 @@ function renderShop() {
   if (barsBox) {
     const currentBar = currentNameBar().id;
     const nick = ((me && me.nickname) || 'seu apelido').slice(0, 24);
-    barsBox.innerHTML = NAME_BARS.map((bar) => {
+    barsBox.innerHTML = NAME_BARS.filter((bar) => !bar.packOnly).map((bar) => {
       const owned = !!(me && Array.isArray(me.ownedNameBars) && me.ownedNameBars.includes(bar.id));
       const liberado = canUseNameBar(bar);
       const emUso = currentBar === bar.id;
@@ -6845,7 +6894,7 @@ function renderShop() {
         ? `<button type="button" class="btn shop-buy" data-shop-state-locked="${s.uf}">${regUf ? '🔒 Borda única' : '📍 Ganhar de brinde'}</button>`
         : `<button type="button" class="btn${emUso ? '' : ' primary'} shop-buy" data-shop-state-border="${s.uf}" ${emUso ? 'disabled' : ''}>${emUso ? '✅ Borda em uso' : '🖼️ Usar esta borda'}</button>`}
     </article>`;
-  }).join('') + PAID_BORDERS.map((b) => {
+  }).join('') + PAID_BORDERS.filter((b) => !b.packOnly).map((b) => {
     const owned = !!(me && Array.isArray(me.ownedBorders) && me.ownedBorders.includes(b.id));
     const liberado = canUsePaidBorder(b);
     const emUso = premiumInUse === b.id;
@@ -7059,6 +7108,8 @@ $('tab-shop').addEventListener('click', (ev) => {
   }
   const bgBtn = ev.target.closest('[data-shop-background]');
   if (bgBtn && !bgBtn.disabled) { applyBackgroundChoice(backgroundById(bgBtn.dataset.shopBackground)); return; }
+  const coverBtn = ev.target.closest('[data-shop-cover]');
+  if (coverBtn && !coverBtn.disabled) { chooseCoverBackground(coverArtById(coverBtn.dataset.shopCover)); return; }
   const themeBtn = ev.target.closest('[data-shop-music-theme]');
   if (themeBtn && !themeBtn.disabled) { chooseMusicTheme(musicThemeById(themeBtn.dataset.shopMusicTheme)); return; }
   const toneBtn = ev.target.closest('[data-shop-ringtone]');
@@ -11410,7 +11461,7 @@ function coverOptionsHtml() {
     <div class="background-picker cover-bg-picker">${desenhoOptions}</div>
     <p class="cover-section-title">📸 Realistas <span>prêmio por nível 🎯</span></p>
     <div class="background-picker cover-bg-picker">${realistaOptions}</div>
-    <p class="cover-section-title">🌌 Premium <span>Loja ou pacote completo</span></p>
+    <p class="cover-section-title">🌌 Premium <span>só no pacote completo</span></p>
     <div class="background-picker cover-bg-picker">${premiumOptions}</div>
     <p class="cover-section-title">🌈 Fundinhos basiquinhos <span>troca por chamas 🔁</span></p>
     <div class="background-picker cover-bg-picker">${basicOptions}</div>
@@ -11458,7 +11509,7 @@ async function chooseCoverBackground(bg) {
     return;
   }
   if (!canUseCoverBackground(bg)) {
-    if (bg.premium) { toast(`🔒 Capa ${bg.label}: ${bg.price} na Loja ou no Pacote Galáxia Premium 🌌`); return; }
+    if (bg.premium) { toast(bg.packOnly ? `🔒 Capa ${bg.label} só vem no 🌌 Pacote Galáxia Premium completo (tema + borda + barra + capa), na 🛒 Loja. Não vende separada!` : `🔒 Capa ${bg.label}: ${bg.price} na Loja 🌌`); return; }
     if (bg.minLevel) {
       toast(`🔒 A capa ${bg.label} é prêmio do nível ${bg.minLevel} (${COVER_LEVEL_NAMES[bg.minLevel]}) 🎯 (você está no nível ${myLevel()}). Faça missões pra subir e liberar — não precisa comprar!`);
       return;

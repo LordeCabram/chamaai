@@ -1336,7 +1336,7 @@ const COVER_ART = [
   { id: 'capa-real-ouro', label: 'Ouro realista', category: 'realista', minLevel: 6 },
   { id: 'capa-real-dragao', label: 'Dragão realista', category: 'realista', minLevel: 6 },
   { id: 'capa-real-ninja', label: 'Ninja realista', category: 'realista', minLevel: 6 },
-  { id: 'capa-galaxia-premium', label: '🌌 Galáxia Premium', category: 'premium', premium: true, price: 'R$ 9,99' },
+  { id: 'capa-galaxia-premium', label: '🌌 Galáxia Premium', category: 'premium', premium: true, price: 'R$ 9,99', packOnly: true },
 ];
 function coverArtById(id) {
   return typeof id === 'string' ? (COVER_ART.find((c) => c.id === id) || null) : null;
@@ -1405,7 +1405,7 @@ const MUSIC_THEMES = [
   { id: 'fita-cassete', label: 'Fita cassete retrô detalhada', premium: true, price: 'R$ 4,99' },
   { id: 'palco-show', label: 'Palco de show detalhado', premium: true, price: 'R$ 4,99' },
   { id: 'equalizador-fogo', label: 'Equalizador de fogo detalhado', premium: true, price: 'R$ 4,99' },
-  { id: 'galaxia-premium', label: 'Galáxia edição premium', premium: true, price: 'R$ 7,99' },
+  { id: 'galaxia-premium', label: 'Galáxia edição premium', premium: true, price: 'R$ 7,99', packOnly: true },
   { id: 'dragao-missao', label: 'Dragão exclusivo', mission: true, stat: 'calls', goal: 15, missionText: 'Fazer 15 chamadas de vídeo' },
   { id: 'brasil-missao', label: 'Brasil exclusivo', mission: true, stat: 'friends', goal: 5, missionText: 'Adicionar 5 amigos novos' },
   { id: 'carro-neon-missao', label: 'Carro Neon exclusivo', mission: true, stat: 'photos', goal: 10, missionText: 'Postar 10 fotos' },
@@ -1528,7 +1528,7 @@ const NAME_BARS = [
   // varejo ou Pacote Ano Novo, sem convites; uso sazonal 31 dez-2 jan,
   // wilton/Ana/VIPs sempre.
   { id: 'ano-novo', label: '🎆 Ano Novo', premium: true, price: 'R$ 4,99', invites: 0, shopOnly: true, seasonal: 'ano-novo' },
-  { id: 'galaxia', label: '🌌 Galáxia Premium', premium: true, price: 'R$ 4,99', invites: 0, shopOnly: true },
+  { id: 'galaxia', label: '🌌 Galáxia Premium', premium: true, price: 'R$ 4,99', invites: 0, shopOnly: true, packOnly: true },
 ];
 const DEFAULT_CARD_FRAME = 'padrao';
 const DEFAULT_NAME_BAR = 'padrao';
@@ -1600,7 +1600,7 @@ const PREMIUM_BORDERS = [
   // Ano Novo 🎆 (wilton, 2026-12-12): imagem aprovada igual, varejo ou
   // Pacote Ano Novo; uso sazonal 31 dez-2 jan, wilton/Ana/VIPs sempre.
   { id: 'ano-novo', label: '🎆 Ano Novo', icon: '🎆', price: 'R$ 4,99', seasonal: 'ano-novo' },
-  { id: 'galaxia', label: '🌌 Galáxia Premium', icon: '🌌', price: 'R$ 4,99' },
+  { id: 'galaxia', label: '🌌 Galáxia Premium', icon: '🌌', price: 'R$ 4,99', packOnly: true },
 ];
 function premiumBorderById(id) {
   return typeof id === 'string' ? (PREMIUM_BORDERS.find((b) => b.id === id) || null) : null;
@@ -1691,8 +1691,10 @@ const SHOP_PACKS = [
   { id: 'ano-novo', label: '🎆 Pacote Ano Novo', icon: '🎆',
     priceCents: 1499,
     items: ['borda:ano-novo', 'fundo:ano-novo', 'barra-nome:ano-novo'] },
+  // Galáxia Premium (wilton, 2026-12-13): SÓ pacote completo —
+  // tema + borda + barra + capa NÃO vendem no varejo (packOnly).
   { id: 'galaxia-premium', label: '🌌 Pacote Galáxia Premium', icon: '🌌',
-    priceCents: 1999,
+    priceCents: 1999, packOnly: true,
     items: ['tema-musica:galaxia-premium', 'borda:galaxia', 'barra-nome:galaxia', 'capa:capa-galaxia-premium'] },
 ];
 function priceToCents(price) {
@@ -1702,6 +1704,31 @@ function priceToCents(price) {
 function formatBRL(cents) {
   const v = Math.max(0, Math.round(Number(cents) || 0));
   return `R$ ${Math.floor(v / 100)},${String(v % 100).padStart(2, '0')}`;
+}
+// Item que só vem dentro de pacote (packOnly, ex.: Galáxia Premium):
+// fora do catálogo avulso, mas o pacote precisa montar rótulo,
+// conferir posse e liberar o item na aprovação/ bênção.
+function shopPackPartOf(key) {
+  const [kind, id] = String(key || '').split(/:(.+)/);
+  const defs = {
+    'tema-musica': MUSIC_THEMES, 'barra-nome': NAME_BARS,
+    borda: PREMIUM_BORDERS, capa: COVER_ART,
+  };
+  const prefixes = {
+    'tema-musica': 'Tema de música', 'barra-nome': 'Barra de nome',
+    borda: 'Borda', capa: 'Capa',
+  };
+  const def = (defs[kind] || []).find((x) => x.id === id);
+  if (def && def.packOnly) {
+    return { key, kind, id, label: `${prefixes[kind]} ${def.label}`, priceCents: 0, packOnly: true };
+  }
+  if (kind === 'efeito') {
+    const e = photoEffectById(id);
+    if (e && e.faceFolder) {
+      return { key, kind, id, label: `Efeito ${e.label}`, priceCents: priceToCents(e.price), packOnly: true };
+    }
+  }
+  return null;
 }
 // Catálogo vendável único: chave "tipo:id" igual à que o cliente já
 // usava no botão Comprar. Preço/label sempre do servidor — o cliente
@@ -1721,12 +1748,12 @@ function shopCatalog() {
     add('signo', signoId, `Signo ${s ? s.label : signoId}`, priceToCents(SIGNO_PRICE));
   }
   for (const bg of BACKGROUNDS) if (bg.premium) add('fundo', bg.id, `Fundo ${bg.label}`, priceToCents(bg.price));
-  for (const t of MUSIC_THEMES) if (t.premium) add('tema-musica', t.id, `Tema de música ${t.label}`, priceToCents(t.price));
+  for (const t of MUSIC_THEMES) if (t.premium && !t.packOnly) add('tema-musica', t.id, `Tema de música ${t.label}`, priceToCents(t.price));
   for (const t of RINGTONES) if (t.premium) add('toque', t.id, `Toque de chamada ${t.label}`, priceToCents(t.price));
   for (const f of CARD_FRAMES) if (f.premium) add('moldura', f.id, `Moldura ${f.label}`, priceToCents(f.price));
-  for (const b of NAME_BARS) if (b.premium) add('barra-nome', b.id, `Barra de nome ${b.label}`, priceToCents(b.price));
-  for (const b of PREMIUM_BORDERS) add('borda', b.id, `Borda ${b.label}`, priceToCents(b.price));
-  for (const c of COVER_ART) if (c.premium) add('capa', c.id, `Capa ${c.label}`, priceToCents(c.price));
+  for (const b of NAME_BARS) if (b.premium && !b.packOnly) add('barra-nome', b.id, `Barra de nome ${b.label}`, priceToCents(b.price));
+  for (const b of PREMIUM_BORDERS) if (!b.packOnly) add('borda', b.id, `Borda ${b.label}`, priceToCents(b.price));
+  for (const c of COVER_ART) if (c.premium && !c.packOnly) add('capa', c.id, `Capa ${c.label}`, priceToCents(c.price));
   for (const e of PREMIUM_EMOJIS) add('premium', e.id, `Emoji Premium ${e.label}`, priceToCents(e.price));
   for (const k of WINK_KITS) add('wink', k.id, `Pasta de winks ${k.label}`, priceToCents(k.price));
   // Efeito de pasta de rosto não vende solto: só dentro da pasta.
@@ -1734,18 +1761,13 @@ function shopCatalog() {
   for (const pack of SHOP_PACKS) {
     // Item de pasta de rosto não está no catálogo avulso: monta a
     // parte pela referência do efeito pra soma/desconto da pasta.
-    const parts = pack.items.map((k) => {
-      if (map.has(k)) return map.get(k);
-      if (k.startsWith('efeito:')) {
-        const e = photoEffectById(k.slice(7));
-        if (e && e.faceFolder) {
-          return { key: k, kind: 'efeito', id: e.id, label: `Efeito ${e.label}`, priceCents: priceToCents(e.price) };
-        }
-      }
-      return null;
-    }).filter(Boolean);
+    const parts = pack.items.map((k) => map.get(k) || shopPackPartOf(k)).filter(Boolean);
     if (parts.length !== pack.items.length) continue;
-    const sumCents = parts.reduce((s, p) => s + p.priceCents, 0);
+    // Pacote exclusivo (packOnly): sem preço separado nem desconto
+    // fake — os itens não vendem avulsos, vale o preço do pacote.
+    const sumCents = pack.packOnly
+      ? pack.priceCents
+      : parts.reduce((s, p) => s + p.priceCents, 0);
     add('pacote', pack.id, pack.label, pack.priceCents, {
       icon: pack.icon, items: pack.items.slice(),
       itemLabels: parts.map((p) => p.label),
@@ -1798,13 +1820,8 @@ function shopItemOwned(u, item) {
     case 'wink': return ownedWinksOf(u).includes(item.id);
     case 'efeito': return canUsePhotoEffect(u, photoEffectById(item.id));
     case 'pacote': return (item.items || []).every((k) => {
-      const part = shopItemOf(k);
-      if (part) return shopItemOwned(u, part);
-      // Efeito de pasta de rosto: fora do catálogo avulso.
-      if (k.startsWith('efeito:')) {
-        return canUsePhotoEffect(u, photoEffectById(k.slice(7)));
-      }
-      return false;
+      const part = shopItemOf(k) || shopPackPartOf(k);
+      return part ? shopItemOwned(u, part) : false;
     });
     default: return false;
   }
@@ -1830,12 +1847,8 @@ function grantShopItem(u, item) {
     case 'efeito': push('ownedPhotoEffects', item.id); break;
     case 'pacote':
       for (const k of item.items || []) {
-        const part = shopItemOf(k);
+        const part = shopItemOf(k) || shopPackPartOf(k);
         if (part) grantShopItem(u, part);
-        // Efeito de pasta de rosto: grava direto no comprado.
-        else if (k.startsWith('efeito:') && photoEffectById(k.slice(7))) {
-          push('ownedPhotoEffects', k.slice(7));
-        }
       }
       break;
     default: break;
@@ -1863,7 +1876,7 @@ function blessCatalog() {
     key: item.key, kind: item.kind, label: item.label,
   }));
   for (const c of COVER_ART) {
-    if (c.minLevel) continue; // realista é prêmio de nível, não bênção
+    if (c.minLevel || c.packOnly) continue; // nível/pacote completo, não bênção avulsa
     items.push({ key: `capa:${c.id}`, kind: 'capa', label: `Capa ${c.label}` });
   }
   return items;
@@ -1872,7 +1885,7 @@ function blessItemOf(key) {
   if (typeof key !== 'string') return null;
   if (key.startsWith('capa:')) {
     const c = coverArtById(key.slice(5));
-    if (c && !c.minLevel) return { key, kind: 'capa', id: c.id, label: `Capa ${c.label}` };
+    if (c && !c.minLevel && !c.packOnly) return { key, kind: 'capa', id: c.id, label: `Capa ${c.label}` };
     return null;
   }
   const item = shopItemOf(key);
