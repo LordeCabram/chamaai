@@ -5629,3 +5629,25 @@ body[data-background="ano-novo"] #app { position: relative; z-index: 1; }
 }
 .shop-preview-music-stage.theme-galaxia-premium, .shop-preview-music-stage.theme-dragao-missao,
 .shop-preview-music-stage.theme-brasil-missao, .shop-preview-music-stage.theme-carro-neon-missao { height: 300px; }
+
+/* Contatos: badges VIP/Nv/Inf nunca sobrepõem os botões.
+   A linha do nome quebra os selos para baixo dentro da coluna
+   de informações; o apelido fica numa linha só (reticências
+   se for muito longo), sem invadir Chamar/Mensagem/Remover. */
+.person .info { overflow: hidden; }
+.person .name { flex-wrap: wrap; row-gap: 4px; min-width: 0; }
+.person .name .dot { flex: none; }
+.person .name .nick {
+  min-width: 0; max-width: 100%;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.person .name .vip-badge,
+.person .name .level-chip { flex: none; }
+.person .actions { flex: none; }
+@media (max-width: 420px) {
+  .person { gap: 8px; padding: 9px 8px; }
+  .person .actions.compact .btn { padding: 5px 7px; font-size: 11.5px; }
+  .person .name { gap: 5px; }
+  .person .name .vip-badge,
+  .person .name .level-chip { padding: 1px 6px; font-size: 10.5px; }
+}
