@@ -6182,10 +6182,10 @@ body.galaxia-premium-app .fire-text small { color: var(--muted); }
 .avatar.pb-galaxia img.galaxia-frame{position:absolute;left:50%!important;top:50%!important;width:150%!important;height:150%!important;max-width:none;transform:translate(-50%,-50%)!important;object-fit:cover!important;border-radius:50%!important;z-index:0;pointer-events:none;filter:drop-shadow(0 3px 7px rgba(0,0,0,.55)) drop-shadow(0 0 9px rgba(124,58,237,.5))}
 .avatar.pb-galaxia .galaxia-photo{position:relative;z-index:1;width:100%;height:100%;display:flex;align-items:center;justify-content:center}
 .name-bar-galaxia{--b1:#2563eb;--b2:#7c3aed;--b3:#e879f9;--bglow:rgba(124,58,237,.8)}
-.nick.name-bar-galaxia{background:linear-gradient(rgba(10,4,36,.45),rgba(10,4,36,.55)) padding-box,url('barra-galaxia.webp') center 50%/cover no-repeat padding-box,linear-gradient(120deg,#2563eb,#7c3aed,#e879f9,#7c3aed,#2563eb) border-box;background-size:auto,cover,300% 300%;text-shadow:0 1px 3px #000,0 0 9px rgba(0,0,0,.9)}
-.palette-dot.name-bar-galaxia{background:url('barra-galaxia.webp') center 50%/cover no-repeat padding-box,linear-gradient(130deg,#2563eb,#7c3aed,#e879f9) border-box}
+.nick.name-bar-galaxia{background:linear-gradient(rgba(10,4,36,.45),rgba(10,4,36,.55)) padding-box,url('barra-galaxia.webp?v=2') center 50%/cover no-repeat padding-box,linear-gradient(120deg,#2563eb,#7c3aed,#e879f9,#7c3aed,#2563eb) border-box;background-size:auto,cover,300% 300%;text-shadow:0 1px 3px #000,0 0 9px rgba(0,0,0,.9)}
+.palette-dot.name-bar-galaxia{background:url('barra-galaxia.webp?v=2') center 50%/cover no-repeat padding-box,linear-gradient(130deg,#2563eb,#7c3aed,#e879f9) border-box}
 
-.bg-swatch.bg-capa-galaxia-premium{background-image:url('capa-galaxia.webp');background-size:cover;background-position:center}
+.bg-swatch.bg-capa-galaxia-premium{background-image:url('capa-galaxia.webp?v=2');background-size:cover;background-position:center}
 
 /* Galáxia Premium detalhada: arte aprovada inteira, sem lista roxa.
    Fundo branco da amostra vira transparência; planeta, nebulosa,
@@ -6199,8 +6199,14 @@ body.galaxia-premium-app .fire-text small { color: var(--muted); }
 #me-avatar.pb-galaxia{margin-left:18px!important}
 /* Capa Galáxia igual à amostra: imagem inteira, sem cortar planeta/chama
    e sem véu escuro apagando os detalhes. */
-.bg-swatch.bg-capa-galaxia-premium{background-image:url('capa-galaxia.webp')!important;background-size:100% 100%!important;background-position:center!important;background-repeat:no-repeat!important}
+.bg-swatch.bg-capa-galaxia-premium{background-image:url('capa-galaxia.webp?v=2')!important;background-size:100% 100%!important;background-position:center!important;background-repeat:no-repeat!important}
 .profile-cover:has(.bg-capa-galaxia-premium)::after{background:linear-gradient(180deg,transparent,rgba(4,1,20,.28))!important;height:34px!important}
 /* Miniatura da borda Galáxia na prévia do pacote: avatar menor pra
    arte detalhada (174%) caber inteira na caixinha, sem corte. */
 .avatar.shop-preview-mini-border.pb-galaxia{width:46px!important;height:46px!important;margin:17px 20px!important}
+
+/* Capa Galáxia na prévia do pacote: imagem de verdade (versionada,
+   sem cache do 404 antigo), arte inteira igual à amostra. */
+.shop-preview-mini-cover{width:78px;height:50px;object-fit:cover;border-radius:10px;display:block;border:1px solid rgba(168,85,247,.55)}
+.shop-preview-cover-stage{padding:0}
+.shop-preview-cover-art{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}

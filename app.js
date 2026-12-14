@@ -5984,6 +5984,7 @@ function shopPreviewMini(key) {
     const s = signoStickers().find((x) => x.signo === id);
     return s ? artImg(s.file, s.label, 'shop-preview-mini-img') : '✨';
   }
+  if (kind === 'capa' && id === 'capa-galaxia-premium') return artImg('capa-galaxia.webp', 'Capa Galáxia Premium', 'shop-preview-mini-cover');
   if (kind === 'capa') return `<span class="bg-swatch shop-preview-mini-swatch bg-${id}" aria-hidden="true"></span>`;
   if (kind === 'fundo') return `<span class="bg-swatch shop-preview-mini-swatch bg-${id}" aria-hidden="true"></span>`;
   if (kind === 'premium') {
@@ -6145,8 +6146,10 @@ function shopPreviewHtml(key) {
         : 'Capa do perfil Premium',
       liberado ? '<span class="shop-badge liberado">✅ Liberada</span>'
         : c.packOnly ? shopPackOnlyBadge() : shopBadge(owned, c.price))
-      + `<div class="bg-swatch shop-preview-bg bg-${c.id}" aria-hidden="true"></div>
-        <p class="muted">É assim que a capa do seu perfil fica: a arte Galáxia aprovada, igualzinha, atrás da sua foto. 🌌</p>`
+      + (c.id === 'capa-galaxia-premium'
+        ? `<div class="shop-preview-bg shop-preview-cover-stage">${artImg('capa-galaxia.webp', 'Capa Galáxia Premium aprovada', 'shop-preview-cover-art')}</div>`
+        : `<div class="bg-swatch shop-preview-bg bg-${c.id}" aria-hidden="true"></div>`)
+      + `<p class="muted">É assim que a capa do seu perfil fica: a arte Galáxia aprovada, igualzinha, atrás da sua foto. 🌌</p>`
       + (liberado
         ? `<button type="button" class="btn${emUso ? '' : ' primary'} shop-buy" data-shop-cover="${c.id}" ${emUso ? 'disabled' : ''}>${emUso ? '✅ Capa em uso' : '🖼️ Usar capa'}</button>`
         : c.packOnly ? shopPackOnlyBuyButton()
