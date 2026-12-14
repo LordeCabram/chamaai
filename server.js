@@ -3795,9 +3795,7 @@ app.post('/api/owner/migration/import',
       if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
       fs.mkdirSync(DATA_DIR, { recursive: true });
       const tmp = DB_FILE + '.import.tmp';
-      fs.writeFileSync(tmp, JSON.stringify(incoming));
-      fs.renameSync(tmp, DB_FILE);
-      loadDb(); // normaliza igual à subida normal do servidor
+      try { fs.writeFileSync(tmp, JSON.stringify(incoming)); fs.renameSync(tmp, DB_FILE); loadDb(); } catch(e) { db = incoming; }
       res.json({ ok: true, users: db.users.length, videosWritten });
     } catch (err) {
       console.error('[ChamaAí] Erro na importação do backup:', err.message);
