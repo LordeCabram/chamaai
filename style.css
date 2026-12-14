@@ -5651,3 +5651,78 @@ body[data-background="ano-novo"] #app { position: relative; z-index: 1; }
   .person .name .vip-badge,
   .person .name .level-chip { padding: 1px 6px; font-size: 10.5px; }
 }
+
+/* 🌌 Galáxia Premium viva (wilton, 2026-12-13): efeitos POR CIMA da
+   imagem aprovada, sem redesenhar nem trocar a arte — nebulosa
+   pulsando, estrelas cintilando em duas camadas e partículas
+   subindo. Anima tocando (regra do palco) e na prévia da Loja;
+   pausado para; prefers-reduced-motion desliga. */
+.music-galaxia .galaxia-nebulosa,
+.music-galaxia .galaxia-estrelas,
+.music-galaxia .galaxia-particulas {
+  position: absolute; inset: 0; pointer-events: none; z-index: 1;
+}
+.music-galaxia .galaxia-nebulosa {
+  background:
+    radial-gradient(55% 38% at 28% 34%, rgba(168,85,247,.42), transparent 70%),
+    radial-gradient(48% 34% at 74% 62%, rgba(59,130,246,.36), transparent 72%),
+    radial-gradient(36% 26% at 58% 22%, rgba(236,72,153,.30), transparent 70%);
+  mix-blend-mode: screen; filter: blur(6px);
+  animation: galaxia-nebulosa-pulsa 5.2s ease-in-out infinite alternate;
+}
+@keyframes galaxia-nebulosa-pulsa {
+  from { opacity: .45; transform: scale(1) rotate(-1deg); filter: blur(6px) saturate(1); }
+  to { opacity: .95; transform: scale(1.14) rotate(1.4deg); filter: blur(3px) saturate(1.45); }
+}
+.music-galaxia .galaxia-estrelas {
+  background-image:
+    radial-gradient(circle, #fff 0 1.4px, transparent 2.2px),
+    radial-gradient(circle, #c4b5fd 0 1.1px, transparent 1.9px),
+    radial-gradient(circle, #93c5fd 0 1px, transparent 1.7px);
+  background-size: 92px 92px, 137px 137px, 67px 67px;
+  background-position: 8px 14px, 41px 63px, 23px 38px;
+  mix-blend-mode: screen;
+  animation: galaxia-cintila 1.9s ease-in-out infinite alternate;
+}
+.music-galaxia .galaxia-estrelas-2 {
+  background-size: 151px 151px, 83px 83px, 119px 119px;
+  background-position: 67px 29px, 15px 77px, 91px 11px;
+  animation-duration: 2.7s; animation-delay: .65s;
+}
+@keyframes galaxia-cintila {
+  from { opacity: .25; filter: brightness(.8); }
+  55% { opacity: 1; filter: brightness(1.7) drop-shadow(0 0 5px rgba(255,255,255,.9)); }
+  to { opacity: .5; filter: brightness(1.05); }
+}
+.music-galaxia .galaxia-particulas i {
+  position: absolute; bottom: -4%; width: 5px; height: 5px; border-radius: 50%;
+  background: radial-gradient(circle, #fff, rgba(196,181,253,.75) 45%, transparent 72%);
+  box-shadow: 0 0 10px 2px rgba(168,85,247,.75), 0 0 18px 4px rgba(59,130,246,.45);
+  opacity: 0; animation: galaxia-particula-sobe 6.5s linear infinite;
+}
+.music-galaxia .galaxia-particulas i:nth-child(1){left:7%;animation-delay:0s}
+.music-galaxia .galaxia-particulas i:nth-child(2){left:16%;animation-delay:1.4s;width:4px;height:4px}
+.music-galaxia .galaxia-particulas i:nth-child(3){left:25%;animation-delay:2.8s}
+.music-galaxia .galaxia-particulas i:nth-child(4){left:34%;animation-delay:.7s;width:7px;height:7px}
+.music-galaxia .galaxia-particulas i:nth-child(5){left:43%;animation-delay:3.9s}
+.music-galaxia .galaxia-particulas i:nth-child(6){left:52%;animation-delay:2.1s;width:4px;height:4px}
+.music-galaxia .galaxia-particulas i:nth-child(7){left:61%;animation-delay:5s}
+.music-galaxia .galaxia-particulas i:nth-child(8){left:70%;animation-delay:1s;width:7px;height:7px}
+.music-galaxia .galaxia-particulas i:nth-child(9){left:79%;animation-delay:4.4s}
+.music-galaxia .galaxia-particulas i:nth-child(10){left:86%;animation-delay:2.5s;width:4px;height:4px}
+.music-galaxia .galaxia-particulas i:nth-child(11){left:92%;animation-delay:5.7s}
+.music-galaxia .galaxia-particulas i:nth-child(12){left:48%;animation-delay:5.9s;width:4px;height:4px}
+@keyframes galaxia-particula-sobe {
+  0% { transform: translate3d(0,0,0) scale(.55); opacity: 0; }
+  14% { opacity: 1; }
+  55% { transform: translate3d(16px,-46vh,0) scale(1.15); opacity: .95; }
+  100% { transform: translate3d(-12px,-92vh,0) scale(.7); opacity: 0; }
+}
+.shop-preview-music-stage .music-galaxia *,
+.shop-preview-music-stage .music-galaxia *::before,
+.shop-preview-music-stage .music-galaxia *::after { animation-play-state: running !important; }
+@media (prefers-reduced-motion: reduce) {
+  .music-galaxia .galaxia-nebulosa, .music-galaxia .galaxia-estrelas,
+  .music-galaxia .galaxia-particulas i { animation: none !important; }
+  .music-galaxia .galaxia-particulas i { opacity: .55; bottom: 18%; }
+}
