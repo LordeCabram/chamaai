@@ -2451,7 +2451,7 @@ function registerServiceWorker() {
   if (!('serviceWorker' in navigator)) return Promise.resolve(null);
   if (swRegistration) return Promise.resolve(swRegistration);
   if (!swRegisterPromise) {
-    swRegisterPromise = navigator.serviceWorker.register('/sw.js')
+    swRegisterPromise = navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' })
       .then((reg) => { swRegistration = reg; return reg; })
       .catch(() => null); // sem SW o app segue normal
   }
@@ -2524,6 +2524,10 @@ function handleNotifyClick(data) {
 }
 if ('serviceWorker' in navigator && navigator.serviceWorker.addEventListener) {
   navigator.serviceWorker.addEventListener('message', (ev) => {
+    if (ev.data && ev.data.type === 'chamaai:sw-updated') {
+      // SW novo assumiu e limpou caches: confere versão já.
+      if (typeof checkForUpdate === 'function') checkForUpdate();
+    }
     if (ev.data && ev.data.type === 'chamaai:notification-click') {
       try { window.focus(); } catch { /* ok */ }
       handleNotifyClick(ev.data.data);
@@ -14481,21 +14485,34 @@ async function checkForUpdate() {
     if (!res.ok) return;
     const data = await res.json();
     if (!data.version || data.version === EMBEDDED_VERSION) return;
-    // Proteção contra loop: só recarrega uma vez para cada versão.
+    // Proteção contra loop: no máximo 3 tentativas por versão.
+    // (Antes era 1 só: se o reload viesse do cache velho, o app
+    // ficava preso na versão antiga a sessão inteira.)
     try {
-      if (sessionStorage.getItem('chamaai_updated_to') === data.version) return;
-      sessionStorage.setItem('chamaai_updated_to', data.version);
+      const key = 'chamaai_updated_to_' + data.version;
+      const tries = Number(sessionStorage.getItem(key) || 0);
+      if (tries >= 3) return;
+      sessionStorage.setItem(key, String(tries + 1));
     } catch { /* sem sessionStorage, segue e recarrega */ }
     updateReloading = true;
     toast('Atualizando o ChamaAí… 📣');
-    setTimeout(() => window.location.reload(), 900);
+    setTimeout(() => {
+      // URL com a versão nova fura cache de navegação/PWA;
+      // login e dados (localStorage/IndexedDB) não são tocados.
+      const u = new URL(window.location.href);
+      u.searchParams.set('atualizado', data.version);
+      window.location.replace(u.toString());
+    }, 900);
   } catch { /* sem internet agora: tenta de novo depois */ }
 }
 setTimeout(checkForUpdate, 4000);
+window.addEventListener('pageshow', () => checkForUpdate());
+window.addEventListener('focus', () => checkForUpdate());
 setInterval(checkForUpdate, 2 * 60 * 1000);
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) {
     checkForUpdate();
+    if (swRegistration && swRegistration.update) swRegistration.update().catch(() => {});
     if (state.token && state.me && !state.contacts.length) loadContacts();
   }
 });

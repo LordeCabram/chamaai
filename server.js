@@ -3815,6 +3815,10 @@ app.use('/api', (req, res, next) => {
 // (evita ficar preso numa versão antiga do app.js/index.html).
 function sendNoCache(res, file) {
   res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+  res.setHeader('Pragma', 'no-cache');
+  res.setHeader('Expires', '0');
+  res.setHeader('Surrogate-Control', 'no-store');
+  res.setHeader('CDN-Cache-Control', 'no-store');
   res.sendFile(path.join(__dirname, file));
 }
 // Atualização automática: a versão do frontend é o hash dos 4 arquivos
@@ -3829,6 +3833,13 @@ function frontendVersion() {
   }
   return hash.digest('hex').slice(0, 12);
 }
+function noCacheHeaders(res) {
+  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+  res.setHeader('Pragma', 'no-cache');
+  res.setHeader('Expires', '0');
+  res.setHeader('Surrogate-Control', 'no-store');
+  res.setHeader('CDN-Cache-Control', 'no-store');
+}
 function sendIndex(req, res) {
   const version = frontendVersion();
   let html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
@@ -3836,7 +3847,7 @@ function sendIndex(req, res) {
   html = html.replace(/(app\.js|style\.css|splash\.webp)\?v=[^"']+/g, '$1?v=' + version);
   html = html.replace('<script src="app.js',
     '<script>window.CHAMAAI_VERSION = "' + version + '";</script>\n<script src="app.js');
-  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+  noCacheHeaders(res);
   res.type('html').send(html);
 }
 app.get('/', sendIndex);
@@ -3880,7 +3891,7 @@ for (const emoji of PREMIUM_EMOJIS) {
   app.get('/' + emoji.file, (req, res) => sendNoCache(res, emoji.file));
 }
 app.get('/api/version', (req, res) => {
-  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+  noCacheHeaders(res);
   res.json({ ok: true, app: 'ChamaAí', version: frontendVersion() });
 });
 
