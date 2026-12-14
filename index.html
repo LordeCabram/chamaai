@@ -872,17 +872,17 @@
 <!-- Modal: perfil -->
 <div id="profile-modal" class="modal hidden">
   <div class="card">
-    <h2>Meu perfil</h2>
+    <h2 id="profile-editor-title" data-profile-always>Meu perfil</h2>
     <div id="profile-avatar-preview" class="avatar big"></div>
     <div class="row wrap" id="avatar-choices"></div>
     <div class="row wrap photo-source-row" role="group" aria-label="Foto de exibição: câmera ou galeria">
       <button class="btn primary" type="button" data-camera-for="avatar">📷 Tirar foto</button>
       <label class="btn file-btn">🖼️ Galeria<input id="input-avatar" type="file" accept="image/*" hidden></label>
     </div>
-    <label>Apelido<input id="profile-nickname" type="text" maxlength="40"></label>
-    <div class="muted">Enfeitar o apelido (toca pra colocar no nome):</div>
-    <div class="row wrap" id="name-decor"></div>
-    <label>Cor do apelido
+    <label data-profile-focus="name">Apelido<input id="profile-nickname" type="text" maxlength="40"></label>
+    <div class="muted" data-profile-focus="name">Enfeitar o apelido (toca pra colocar no nome):</div>
+    <div class="row wrap" id="name-decor" data-profile-focus="name"></div>
+    <label data-profile-focus="name">Cor do apelido
       <select id="profile-namecolor">
         <option value="">Padrão</option>
         <option value="verde">🟢 Verde</option>
@@ -894,7 +894,7 @@
         <option value="laranja">🟠 Laranja</option>
       </select>
     </label>
-    <div class="muted">Prévia: <strong id="name-preview"></strong></div>
+    <div class="muted" data-profile-focus="name">Prévia: <strong id="name-preview"></strong></div>
     <label>Frase de status<input id="profile-phrase" type="text" maxlength="120" placeholder="Ex.: chamando geral 📣"></label>
     <label>📍 Cidade (opcional)<input id="profile-city" type="text" maxlength="60" placeholder="Ex.: Rio de Janeiro, Vitória - ES (1ª cidade define sua borda única 🎁)"></label>
     <label class="check"><input type="checkbox" id="profile-show-city"> Mostrar minha cidade no perfil 📍</label>
@@ -950,11 +950,14 @@
     <h3>🎨 Plano de fundo</h3>
     <p class="muted">Escolha o fundo do seu ChamaAí. Os grátis são pra todo mundo; os Premium ficam na 🛒 Loja, com a compra pelo app em breve. 🔒</p>
     <div id="background-picker" class="background-picker"></div>
-    <h3>🖼️ Capa do perfil</h3>
-    <p class="muted">A capa que aparece no topo do seu perfil: foto própria (livre pra todos), capa básica de troca por chamas 🔁, realista por nível 🎯 ou o pôr-do-sol padrão. Quem visita seu perfil vê a capa.</p>
-    <div id="cover-picker"></div>
-    <p id="profile-error" class="error hidden"></p>
-    <div class="row">
+    <h3 data-profile-focus="border">⭕ Minha borda</h3>
+    <p class="muted" data-profile-focus="border">Escolha qual borda usar na sua foto. Na automática, ela segue o seu nível sozinha. Toque numa borda liberada e ela entra na hora. 📣</p>
+    <div id="profile-border-picker" class="border-picker" data-profile-focus="border"></div>
+    <h3 data-profile-focus="cover">🖼️ Capa do perfil</h3>
+    <p class="muted" data-profile-focus="cover">A capa que aparece no topo do seu perfil: foto própria (livre pra todos), capa básica de troca por chamas 🔁, realista por nível 🎯 ou o pôr-do-sol padrão. Quem visita seu perfil vê a capa.</p>
+    <div id="cover-picker" data-profile-focus="cover"></div>
+    <p id="profile-error" class="error hidden" data-profile-always></p>
+    <div class="row" id="profile-editor-actions" data-profile-always>
       <button id="btn-profile-save" class="btn primary">Salvar</button>
       <button id="btn-profile-close" class="btn">Fechar</button>
     </div>

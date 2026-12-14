@@ -3969,8 +3969,8 @@ function renderMe() {
 
 // ---------- Minha borda (escolher entre as desbloqueadas) ----------
 function renderBorderPicker() {
-  const box = $('border-picker');
-  if (!box || !state.me) return;
+  const boxes = [$('border-picker'), $('profile-border-picker')].filter(Boolean);
+  if (!boxes.length || !state.me) return;
   const me = state.me;
   const myLevel = levelOf(me);
   const infInUse = influencerBorderOf(me);
@@ -4047,13 +4047,14 @@ function renderBorderPicker() {
         : (premiumInUse === b.id ? `em uso ${b.icon}👑` : `desbloqueada ${b.icon}👑`)}</span>
     </button>`;
   }).join('');
-  box.innerHTML = auto + options +
+  const pickerHtml = auto + options +
     '<p class="muted border-picker-note">👑 Bordas Premium: a do carro de corrida frenético 🏎️ (Pacote Carros: wink + fundo + borda), a Halloween 🎃 (Pasta Halloween: borda + fundo + barra do nome + caveira), a Natal 🎄 (Pacote Natal: borda + fundo + barra do nome, uso de 24 a 28 de dezembro) e a Ano Novo 🎆 (Pacote Ano Novo: borda + fundo + barra do nome, uso de 31 de dezembro a 2 de janeiro) — ou avulsas na Loja. A Galáxia Premium 🌌 é só no pacote completo (tema + borda + barra + capa), não vende separada. Dono, Ana e VIPs já têm liberadas sempre!</p>' +
     premiumOptions +
     '<p class="muted border-picker-note">👑✨ Bordas de influencer: linha única só pros VIPs, coroa em relevo bem brilhosa. Nível por nível divulgando — 10, 25, 50, 100, 250 e 500 convidados pelo seu link. Sem mole: tem que suar! 📣</p>' +
     infOptions +
     '<p class="muted border-picker-note">🇧🇷 Borda do estado é ÚNICA: a primeira cidade/estado do perfil define a da sua região e trava. Mudar a cidade depois não libera outra!</p>' +
     stateOptions;
+  boxes.forEach((box) => { box.innerHTML = pickerHtml; });
 }
 // Escolher a borda do estado em uso (só a única do cadastro; dono/Ana todas).
 async function chooseStateBorder(uf) {
@@ -4108,7 +4109,7 @@ async function choosePremiumBorder(id) {
     toast(ex.message);
   }
 }
-$('border-picker').addEventListener('click', (ev) => {
+function handleBorderPickerClick(ev) {
   if (!state.me) return;
   const premiumBtn = ev.target.closest('[data-premium-border]');
   if (premiumBtn && !premiumBtn.disabled) { choosePremiumBorder(premiumBtn.dataset.premiumBorder); return; }
@@ -4119,7 +4120,11 @@ $('border-picker').addEventListener('click', (ev) => {
   const btn = ev.target.closest('[data-border]');
   if (!btn || btn.disabled) return;
   chooseBorderValue(btn.dataset.border === 'auto' ? null : Number(btn.dataset.border));
-});
+}
+$('border-picker').addEventListener('click', handleBorderPickerClick);
+if ($('profile-border-picker')) {
+  $('profile-border-picker').addEventListener('click', handleBorderPickerClick);
+}
 // ---------- Plano de fundo (grátis + Premium em breve) ----------
 function renderBackgroundPicker() {
   const box = $('background-picker');
@@ -4203,11 +4208,31 @@ $('name-bar-picker').addEventListener('click', (ev) => {
   if (!btn || !state.me) return;
   chooseNameBar(nameBarById(btn.dataset.nameBar));
 });
-// Editor completo do perfil (formulário). Abre a partir do perfil
-// próprio no design aprovado, já rolando até a seção tocada
-// (foto, frase, moldura, barra, fundo…). Ao fechar/salvar, volta
-// pro perfil próprio se veio de lá.
-function openProfileEditor(targetId) {
+// Editor do perfil (formulário). Sem foco, abre completo a partir
+// do perfil próprio, já rolando até a seção tocada (foto, frase,
+// moldura, barra, fundo…). Com foco (wilton, 2026-12-14), o lápis
+// de cada opção abre SÓ a aba daquela opção: nome só nome, borda
+// só bordas, capa só capas — nada da edição toda junto. Ao
+// fechar/salvar, volta pro perfil próprio se veio de lá.
+const PROFILE_EDITOR_FOCUS_TITLES = {
+  name: '✏️ Editar nome', border: '⭕ Minha borda', cover: '🖼️ Capa do perfil',
+};
+function applyProfileEditorFocus(focus) {
+  const card = document.querySelector('#profile-modal .card');
+  if (!card) return;
+  const title = $('profile-editor-title');
+  if (title) title.textContent = PROFILE_EDITOR_FOCUS_TITLES[focus] || 'Meu perfil';
+  [...card.children].forEach((el) => {
+    const show = !focus || el.hasAttribute('data-profile-always')
+      || el.dataset.profileFocus === focus;
+    el.classList.toggle('profile-focus-hidden', !show);
+  });
+  // Borda e capa aplicam no toque; Salvar só faz sentido no nome
+  // (e no editor completo).
+  const saveBtn = $('btn-profile-save');
+  if (saveBtn) saveBtn.classList.toggle('hidden', focus === 'border' || focus === 'cover');
+}
+function openProfileEditor(targetId, focus = null) {
   const me = state.me;
   if (!me) return;
   state.pendingAvatar = me.avatar || '';
@@ -4225,8 +4250,10 @@ function openProfileEditor(targetId) {
   renderZodiacBox();
   renderInviteBox();
   renderCoverPicker();
+  renderBorderPicker();
   renderCardFramePicker();
   renderNameBarPicker();
+  applyProfileEditorFocus(focus);
   $('profile-error').classList.add('hidden');
   renderNotifySetting();
   renderInstallSetting();
@@ -4234,7 +4261,9 @@ function openProfileEditor(targetId) {
   navPushSnapshot();
   const card = document.querySelector('#profile-modal .card');
   if (card) card.scrollTop = 0;
-  if (targetId) {
+  if (focus === 'name') {
+    setTimeout(() => $('profile-nickname').focus({ preventScroll: true }), 60);
+  } else if (targetId) {
     const el = $(targetId);
     if (el) setTimeout(() => {
       el.scrollIntoView({ block: 'center', behavior: 'smooth' });
@@ -11720,16 +11749,16 @@ function renderContactProfile() {
   <div class="profile-sheet ${cardFrameClass(p)}">
     <div class="contact-profile-head ${cardFrameClass(p)}">
       ${profileCoverHtml(p)}
-      ${isSelf ? `<button type="button" class="profile-cover-edit" data-cover-toggle
-        aria-expanded="${!!state.coverOptionsOpen}" title="Editar capa do perfil"
+      ${isSelf ? `<button type="button" class="profile-cover-edit" data-self-edit="cover"
+        title="Editar capa do perfil"
         aria-label="Editar capa do perfil">✏️ Capa</button>` : ''}
-      ${isSelf && state.coverOptionsOpen ? coverOptionsHtml() : ''}
       ${isSelf ? ownProfilePaletteHtml() : ''}
       <div class="profile-head-row">
         <div class="profile-avatar-wrap">
           <div class="avatar big contact-profile-avatar ${levelClass(p)}${hasStatus ? ' has-status' : ''}">${avatarHtml(p)}</div>
           <span class="profile-flame-badge" aria-hidden="true">🔥</span>
           ${isSelf ? selfEditBtn('photo', '✏️', 'Trocar foto de exibição', 'avatar-corner') : ''}
+          ${isSelf ? selfEditBtn('border', '✏️', 'Editar borda da foto', 'avatar-border-corner') : ''}
         </div>
         <div class="profile-head-info">
           <div class="contact-profile-name">${nameHtml(p)}${isSelf ? selfEditBtn('name', '✏️', 'Editar apelido') : ''}</div>
@@ -11749,6 +11778,7 @@ function renderContactProfile() {
       </div>
       ${accessBanner}
       ${isSelf ? `<div class="row contact-profile-actions self-profile-actions">
+        <button type="button" class="btn small" data-self-edit="border">⭕ Borda</button>
         <button type="button" class="btn small" data-self-edit="cover">🖼️ Capa</button>
         <button type="button" class="btn small" data-self-edit="frame">🖼️ Moldura</button>
         <button type="button" class="btn small" data-self-edit="bar">🏷️ Barra do nome</button>
@@ -11801,12 +11831,15 @@ $('contact-profile-back').addEventListener('click', () =>
 // ✏️/➕ do perfil próprio levam às telas existentes de edição.
 function handleSelfEdit(action) {
   const editorTargets = {
-    photo: 'profile-avatar-preview', name: 'profile-nickname',
+    photo: 'profile-avatar-preview',
     phrase: 'profile-phrase', presence: 'profile-status', city: 'profile-city',
     signo: 'profile-birth', frame: 'card-frame-picker',
     bar: 'name-bar-picker', background: 'background-picker',
     profile: null,
   };
+  // Lápis de nome/borda/capa: só a aba daquela opção (wilton,
+  // 2026-12-14), sem abrir a edição toda.
+  const focusedTabs = { name: 'name', border: 'border', cover: 'cover' };
   if (action === 'photos' || action === 'status-photo') {
     closeContactProfile();
     switchTab('photos');
@@ -11815,24 +11848,17 @@ function handleSelfEdit(action) {
       : 'Toque em Postar foto pra adicionar na galeria. 📷');
     return;
   }
-  if (action === 'cover') {
-    state.coverOptionsOpen = true;
-    renderContactProfile();
-    const el = document.querySelector('#contact-profile-body .cover-options');
-    if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
-    return;
-  }
   if (action === 'music') {
     closeContactProfile();
     switchTab('music');
     toast('Toque em Permitir mídia pra adicionar suas músicas. 🎵');
     return;
   }
-  if (action in editorTargets) {
+  if (action in focusedTabs || action in editorTargets) {
     state.returnToOwnProfile = true;
     const ownId = state.contactProfile && state.contactProfile.user.id;
     closeContactProfile({ keepNav: true });
-    openProfileEditor(editorTargets[action]);
+    openProfileEditor(editorTargets[action] || null, focusedTabs[action] || null);
     // O perfil próprio fica embaixo do editor no histórico:
     // voltar/fechar o editor retorna pra ele.
     if (ownId) navReplaceSnapshot({ profileId: ownId });
@@ -11854,12 +11880,6 @@ $('contact-profile').addEventListener('click', (e) => {
   if (paletteFrame) { chooseCardFrame(cardFrameById(paletteFrame.dataset.paletteFrame)); return; }
   const paletteBar = e.target.closest('[data-palette-bar]');
   if (paletteBar) { chooseNameBar(nameBarById(paletteBar.dataset.paletteBar)); return; }
-  const coverToggle = e.target.closest('[data-cover-toggle]');
-  if (coverToggle) {
-    state.coverOptionsOpen = !state.coverOptionsOpen;
-    renderContactProfile();
-    return;
-  }
   const selfEdit = e.target.closest('[data-self-edit]');
   if (selfEdit) { handleSelfEdit(selfEdit.dataset.selfEdit); return; }
   const thumb = e.target.closest('[data-profile-photo]');
