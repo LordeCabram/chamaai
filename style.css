@@ -6173,3 +6173,14 @@ body.galaxia-premium-app .fire-option {
 body.galaxia-premium-app .fire-text strong { color: #fff; }
 body.galaxia-premium-app .fire-text small { color: var(--muted); }
 .avatar.pb-natal img.natal-frame{left:50%!important;top:50%!important;width:150%!important;height:150%!important;transform:translate(-50%,-50%)!important;object-fit:cover!important;border-radius:50%!important}
+.contact-profile-head .avatar.big.contact-profile-avatar{margin-left:28px!important}
+
+/* 🌌 Galáxia Premium (wilton, 2026-12-13): borda + barra das imagens
+   aprovadas iguais (trava de qualidade), no Pacote Galáxia Premium
+   ou avulsas na Loja. Foto no centro do anel, sem corte. */
+.avatar.pb-galaxia{border:3px solid #7c3aed;box-shadow:0 0 0 2px #1e1b4b,0 0 16px rgba(124,58,237,.9),0 0 30px rgba(217,70,239,.55)}
+.avatar.pb-galaxia img.galaxia-frame{position:absolute;left:50%!important;top:50%!important;width:150%!important;height:150%!important;max-width:none;transform:translate(-50%,-50%)!important;object-fit:cover!important;border-radius:50%!important;z-index:0;pointer-events:none;filter:drop-shadow(0 3px 7px rgba(0,0,0,.55)) drop-shadow(0 0 9px rgba(124,58,237,.5))}
+.avatar.pb-galaxia .galaxia-photo{position:relative;z-index:1;width:100%;height:100%;display:flex;align-items:center;justify-content:center}
+.name-bar-galaxia{--b1:#2563eb;--b2:#7c3aed;--b3:#e879f9;--bglow:rgba(124,58,237,.8)}
+.nick.name-bar-galaxia{background:linear-gradient(rgba(10,4,36,.45),rgba(10,4,36,.55)) padding-box,url('barra-galaxia.webp') center 50%/cover no-repeat padding-box,linear-gradient(120deg,#2563eb,#7c3aed,#e879f9,#7c3aed,#2563eb) border-box;background-size:auto,cover,300% 300%;text-shadow:0 1px 3px #000,0 0 9px rgba(0,0,0,.9)}
+.palette-dot.name-bar-galaxia{background:url('barra-galaxia.webp') center 50%/cover no-repeat padding-box,linear-gradient(130deg,#2563eb,#7c3aed,#e879f9) border-box}

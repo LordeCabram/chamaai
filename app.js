@@ -1045,6 +1045,7 @@ const NAME_BARS = [
   // Ano Novo 🎆 (wilton, 2026-12-12): imagem aprovada igual, varejo ou
   // Pacote Ano Novo, sem convites; uso sazonal 31 dez-2 jan, dono/Ana/VIPs sempre.
   { id: 'ano-novo', label: 'Ano Novo', icon: '🎆', premium: true, price: 'R$ 4,99', invites: 0, shopOnly: true, seasonal: 'ano-novo' },
+  { id: 'galaxia', label: 'Galáxia Premium', icon: '🌌', premium: true, price: 'R$ 4,99', invites: 0, shopOnly: true },
 ];
 function cardFrameById(id) { return CARD_FRAMES.find((f) => f.id === id) || null; }
 function nameBarById(id) { return NAME_BARS.find((f) => f.id === id) || null; }
@@ -3200,6 +3201,10 @@ function avatarHtml(user) {
   if (pb === 'ano-novo') {
     return `<img class="ano-novo-frame" src="${assetUrl('borda-ano-novo.webp')}" alt="" aria-hidden="true" onerror="avatarImgRetry(this)">`
       + `<span class="ano-novo-photo">${inner}</span>`;
+  }
+  if (pb === 'galaxia') {
+    return `<img class="galaxia-frame" src="${assetUrl('borda-galaxia.webp')}" alt="" aria-hidden="true" onerror="avatarImgRetry(this)">`
+      + `<span class="galaxia-photo">${inner}</span>`;
   }
   const badge = pb
     ? carPremiumBorderSvg()
@@ -5715,6 +5720,7 @@ const PAID_BORDERS = [
   { id: 'halloween', label: '🎃 Halloween', icon: '🎃', price: 'R$ 4,99' },
   { id: 'natal', label: '🎄 Natal', icon: '🎄', price: 'R$ 4,99', seasonal: 'natal' },
   { id: 'ano-novo', label: '🎆 Ano Novo', icon: '🎆', price: 'R$ 4,99', seasonal: 'ano-novo' },
+  { id: 'galaxia', label: '🌌 Galáxia Premium', icon: '🌌', price: 'R$ 4,99' },
 ]; // bordas pagas de verdade: pacote/pasta ou avulsas na Loja
 const PAID_PHOTO_EFFECTS = []; // premium de verdade vive em PHOTO_EFFECTS (premium: true)
 function shopBadge(owned, price, unlocked = false) {
@@ -6219,6 +6225,8 @@ function shopPreviewHtml(key) {
         ? `<div class="shop-preview-stage">${artImg('barra-natal.webp', 'Barra Natal aprovada', 'shop-preview-stage-art')}</div>`
         : bar.id === 'ano-novo'
         ? `<div class="shop-preview-stage">${artImg('barra-ano-novo.webp', 'Barra Ano Novo aprovada', 'shop-preview-stage-art')}</div>`
+        : bar.id === 'galaxia'
+        ? `<div class="shop-preview-stage">${artImg('barra-galaxia.webp', 'Barra Galáxia Premium aprovada', 'shop-preview-stage-art')}</div>`
         : '')
       + `<div class="shop-preview-stage shop-preview-bar-stage">${barHtml}</div>
         <div class="shop-preview-contexts">

@@ -1511,6 +1511,7 @@ const NAME_BARS = [
   // varejo ou Pacote Ano Novo, sem convites; uso sazonal 31 dez-2 jan,
   // wilton/Ana/VIPs sempre.
   { id: 'ano-novo', label: '🎆 Ano Novo', premium: true, price: 'R$ 4,99', invites: 0, shopOnly: true, seasonal: 'ano-novo' },
+  { id: 'galaxia', label: '🌌 Galáxia Premium', premium: true, price: 'R$ 4,99', invites: 0, shopOnly: true },
 ];
 const DEFAULT_CARD_FRAME = 'padrao';
 const DEFAULT_NAME_BAR = 'padrao';
@@ -1582,6 +1583,7 @@ const PREMIUM_BORDERS = [
   // Ano Novo 🎆 (wilton, 2026-12-12): imagem aprovada igual, varejo ou
   // Pacote Ano Novo; uso sazonal 31 dez-2 jan, wilton/Ana/VIPs sempre.
   { id: 'ano-novo', label: '🎆 Ano Novo', icon: '🎆', price: 'R$ 4,99', seasonal: 'ano-novo' },
+  { id: 'galaxia', label: '🌌 Galáxia Premium', icon: '🌌', price: 'R$ 4,99' },
 ];
 function premiumBorderById(id) {
   return typeof id === 'string' ? (PREMIUM_BORDERS.find((b) => b.id === id) || null) : null;
@@ -1672,6 +1674,9 @@ const SHOP_PACKS = [
   { id: 'ano-novo', label: '🎆 Pacote Ano Novo', icon: '🎆',
     priceCents: 1499,
     items: ['borda:ano-novo', 'fundo:ano-novo', 'barra-nome:ano-novo'] },
+  { id: 'galaxia-premium', label: '🌌 Pacote Galáxia Premium', icon: '🌌',
+    priceCents: 1499,
+    items: ['tema-musica:galaxia-premium', 'borda:galaxia', 'barra-nome:galaxia'] },
 ];
 function priceToCents(price) {
   const m = String(price || '').replace(/\./g, '').match(/(\d+),(\d{2})/);
@@ -3828,7 +3833,7 @@ function sendNoCache(res, file) {
 // recarrega uma vez para pegar a versão nova (só precisa de internet).
 function frontendVersion() {
   const hash = crypto.createHash('sha256');
-  for (const file of ['index.html', 'app.js', 'style.css', 'splash.webp', 'fundo-carro-premium.webp', 'carro-neon-arte.webp', 'fundo-halloween.webp', 'borda-halloween.webp', 'barra-halloween.webp', 'fundo-natal.webp', 'borda-natal.webp', 'barra-natal.webp', 'fundo-ano-novo.webp', 'borda-ano-novo.webp', 'barra-ano-novo.webp', 'musica-vinil-detalhado.webp', 'musica-pagina-design.webp', 'musica-ondas-neon-detalhado.webp', 'musica-fita-cassete-detalhado.webp', 'musica-palco-show-detalhado.webp', 'musica-equalizador-fogo-detalhado.webp', 'musica-galaxia-premium.webp', 'musica-dragao-missao.webp', 'musica-brasil-missao.webp', 'musica-carro-neon-missao.webp', 'sw.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', ...STICKERS.map((s) => s.file), ...PREMIUM_EMOJIS.map((e) => e.file)]) {
+  for (const file of ['index.html', 'app.js', 'style.css', 'splash.webp', 'fundo-carro-premium.webp', 'carro-neon-arte.webp', 'fundo-halloween.webp', 'borda-halloween.webp', 'barra-halloween.webp', 'fundo-natal.webp', 'borda-natal.webp', 'barra-natal.webp', 'fundo-ano-novo.webp', 'borda-ano-novo.webp', 'barra-ano-novo.webp', 'borda-galaxia.webp', 'barra-galaxia.webp', 'musica-vinil-detalhado.webp', 'musica-pagina-design.webp', 'musica-ondas-neon-detalhado.webp', 'musica-fita-cassete-detalhado.webp', 'musica-palco-show-detalhado.webp', 'musica-equalizador-fogo-detalhado.webp', 'musica-galaxia-premium.webp', 'musica-dragao-missao.webp', 'musica-brasil-missao.webp', 'musica-carro-neon-missao.webp', 'sw.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', ...STICKERS.map((s) => s.file), ...PREMIUM_EMOJIS.map((e) => e.file)]) {
     try { hash.update(fs.readFileSync(path.join(__dirname, file))); } catch { /* arquivo ausente */ }
   }
   return hash.digest('hex').slice(0, 12);
