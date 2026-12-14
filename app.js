@@ -4901,6 +4901,9 @@ async function snapCameraPhoto() {
       ctx, canvas.width, canvas.height, raw, raw.width, raw.height, mask,
       { phase, mirrored, cover: false,
         filter: photoBaseFilter('normal', 'coroa-flores') });
+    if (!composited) {
+      toast('🌸 Não consegui recortar você nesta foto, então ela saiu com as pétalas e sem trocar o fundo — pra você não sumir. 📷');
+    }
   }
   if (!composited) {
     // Efeito da câmera do álbum já gravado na foto: base (filtro) +
@@ -9533,18 +9536,35 @@ let liveMaskAlpha = null;
 let liveMaskCanvas = null;
 function personMaskCanvasFromResult(result, temporal) {
   const masks = result && result.confidenceMasks;
-  if (!masks || !masks[0]) return null;
+  if (!masks || !masks.length) return null;
   try {
-    const mask = masks[0];
+    // Categorias do selfie_segmenter: 0 = FUNDO, 1 = PESSOA
+    // (doc oficial do MediaPipe). Pegar a [0] recortava o fundo e
+    // a pessoa sumia atrás das flores (bug visto em 2026-12-14).
+    const mask = masks.length > 1 ? masks[1] : masks[0];
+    if (!mask) return null;
     const data = mask.getAsFloat32Array();
     const mw = mask.width, mh = mask.height;
     if (!data || !mw || !mh || data.length < mw * mh) return null;
     let alpha = new Float32Array(mw * mh);
+    let personPx = 0, alphaSum = 0, finitePx = 0;
     for (let i = 0; i < mw * mh; i++) {
-      // confidenceMasks[0] = probabilidade de ser a PESSOA.
+      if (!Number.isFinite(data[i])) { alpha[i] = 0; continue; }
+      finitePx += 1;
       const v = (data[i] - 0.36) / 0.32; // faixa de transição da borda
       alpha[i] = v <= 0 ? 0 : v >= 1 ? 1 : v * v * (3 - 2 * v);
+      alphaSum += alpha[i];
+      if (alpha[i] > 0.5) personPx += 1;
     }
+    // Fallback seguro: máscara vazia, cheia demais ou quebrada NÃO
+    // vira recorte. Sem máscara válida, quem chama mostra a pessoa
+    // original com as pétalas — nunca só o fundo de flores.
+    const totalPx = mw * mh;
+    const personFrac = personPx / totalPx;
+    const meanAlpha = alphaSum / totalPx;
+    if (finitePx < totalPx * 0.9
+        || personFrac < 0.004 || personFrac > 0.96
+        || meanAlpha < 0.003 || meanAlpha > 0.97) return null;
     if (temporal && liveMaskAlpha && liveMaskAlpha.length === alpha.length) {
       for (let i = 0; i < alpha.length; i++) {
         alpha[i] = liveMaskAlpha[i] * 0.45 + alpha[i] * 0.55;
@@ -9564,6 +9584,7 @@ function personMaskCanvasFromResult(result, temporal) {
       img.data[j + 3] = Math.round(alpha[i] * 255);
     }
     ctx.putImageData(img, 0, 0);
+    canvas.__personCoverage = personFrac;
     return canvas;
   } catch {
     return null;
@@ -9575,16 +9596,36 @@ function personMaskCanvasFromResult(result, temporal) {
   }
 }
 async function segmentPersonSource(source, temporal) {
-  const segmenter = await loadPersonSegmenter();
-  if (!segmenter || !source) return null;
+  if (!source) return null;
+  const timeoutMs = temporal ? 2500 : 6000;
   return new Promise((resolve) => {
-    try {
-      segmenter.segmentForVideo(source, nextSegmenterTimestamp(), (result) => {
-        resolve(personMaskCanvasFromResult(result, temporal));
-      });
-    } catch {
-      resolve(null);
-    }
+    let settled = false;
+    const finish = (mask) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(mask || null);
+    };
+    const timer = setTimeout(() => finish(null), timeoutMs);
+    loadPersonSegmenter().then((segmenter) => {
+      if (settled) return;
+      if (!segmenter) { finish(null); return; }
+      try {
+        segmenter.segmentForVideo(source, nextSegmenterTimestamp(), (result) => {
+          if (settled) {
+            // Resposta atrasada: só fecha as máscaras, não usa.
+            try {
+              (result.confidenceMasks || []).forEach((m) => { if (m && m.close) m.close(); });
+              if (result.categoryMask && result.categoryMask.close) result.categoryMask.close();
+            } catch { /* ok */ }
+            return;
+          }
+          finish(personMaskCanvasFromResult(result, temporal));
+        });
+      } catch {
+        finish(null);
+      }
+    }).catch(() => finish(null));
   });
 }
 // Câmera ao vivo: recorta ~13x/s (o desenho segue no RAF com a
@@ -9592,6 +9633,7 @@ async function segmentPersonSource(source, temporal) {
 let livePersonMask = null;
 let liveSegmentBusy = false;
 let liveSegmentLastTry = 0;
+let flowerFallbackNotifiedAt = 0;
 function maybeSegmentPerson(video) {
   if (!video || !video.videoWidth || video.readyState < 2) return;
   const now = performance.now();
@@ -9601,8 +9643,19 @@ function maybeSegmentPerson(video) {
   segmentPersonSource(video, true).then((mask) => {
     if (mask) {
       livePersonMask = { canvas: mask, at: performance.now() };
+    } else {
+      // Recorte inválido/falhou: apaga a máscara velha e cai no
+      // fallback seguro (vídeo original + pétalas) na hora, pra
+      // pessoa nunca sumir atrás do fundo de flores.
+      livePersonMask = null;
+      liveMaskAlpha = null;
+      if (cameraState.effect === 'coroa-flores' && personSegmenter
+          && performance.now() - flowerFallbackNotifiedAt > 20000) {
+        flowerFallbackNotifiedAt = performance.now();
+        toast('🌸 Não achei você no recorte agora, então mostrei você com as pétalas pra não sumir. Enquadre rosto e ombros. 📷');
+      }
     }
-  }).catch(() => { /* fallback: pétalas sobre o vídeo */ })
+  }).catch(() => { livePersonMask = null; })
     .finally(() => { liveSegmentBusy = false; });
 }
 // Foto parada (editor/publicação): recorta uma vez por imagem.
@@ -9649,10 +9702,11 @@ let flowerPersonCanvas = null;
 // cover=true: fonte cobre o quadro (câmera ao vivo); senão a fonte
 // é o quadro inteiro (foto tirada/publicada). A máscara acompanha
 // exatamente a mesma geometria da fonte.
+let flowerPersonCheckCanvas = null;
 function drawFlowerBackgroundComposite(ctx, w, h, source, sw, sh, mask, opts = {}) {
   if (!flowerBackgroundImg || !source || !sw || !sh || !mask) return false;
-  drawCoverImage(ctx, flowerBackgroundImg,
-    flowerBackgroundImg.naturalWidth, flowerBackgroundImg.naturalHeight, w, h);
+  if (typeof mask.__personCoverage === 'number'
+      && (mask.__personCoverage < 0.004 || mask.__personCoverage > 0.96)) return false;
   if (!flowerPersonCanvas) flowerPersonCanvas = document.createElement('canvas');
   const person = flowerPersonCanvas;
   if (person.width !== w || person.height !== h) {
@@ -9679,6 +9733,27 @@ function drawFlowerBackgroundComposite(ctx, w, h, source, sw, sh, mask, opts = {
     pctx.restore();
   }
   pctx.globalCompositeOperation = 'source-over';
+  // Conferência final antes de cobrir o quadro com flores: a
+  // pessoa recortada tem que estar visível de verdade. Se não
+  // estiver, devolve false e quem chama mostra o original com
+  // as pétalas (fallback seguro, pessoa nunca some).
+  try {
+    if (!flowerPersonCheckCanvas) flowerPersonCheckCanvas = document.createElement('canvas');
+    const check = flowerPersonCheckCanvas;
+    check.width = 48; check.height = 64;
+    const cctx = check.getContext('2d', { willReadFrequently: true });
+    cctx.clearRect(0, 0, check.width, check.height);
+    cctx.drawImage(person, 0, 0, check.width, check.height);
+    const px = cctx.getImageData(0, 0, check.width, check.height).data;
+    let visible = 0;
+    for (let i = 3; i < px.length; i += 4) if (px[i] > 128) visible += 1;
+    const visibleFrac = visible / (check.width * check.height);
+    if (visibleFrac < 0.004 || visibleFrac > 0.97) return false;
+  } catch {
+    return false;
+  }
+  drawCoverImage(ctx, flowerBackgroundImg,
+    flowerBackgroundImg.naturalWidth, flowerBackgroundImg.naturalHeight, w, h);
   ctx.save();
   ctx.shadowColor = 'rgba(255,143,171,.55)';
   ctx.shadowBlur = Math.min(w, h) * 0.02;
