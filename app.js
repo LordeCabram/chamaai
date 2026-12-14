@@ -4831,6 +4831,7 @@ async function setCameraEffect(effectId) {
     ? '' : photoBaseFilter('normal', cameraState.effect);
   if (cameraState.effect === 'megafone') await loadMegaphoneSticker();
   if (cameraState.effect === 'flores') loadFlowerPetals();
+  if (cameraState.effect === 'borboleta') loadButterflies();
   if (cameraState.effect === 'coroa-flores') {
     loadFlowerEffect();
     loadPersonSegmenter().then((seg) => {
@@ -5018,6 +5019,7 @@ async function snapCameraPhoto() {
   const ctx = canvas.getContext('2d');
   let composited = false;
   if (effect === 'flores') await loadFlowerPetals();
+  if (effect === 'borboleta') await loadButterflies();
   if (effect === 'coroa-flores') {
     // Fundo todo de flores + pessoa na frente + pétalas, sem arco.
     const [, mask] = await Promise.all([
@@ -9295,7 +9297,7 @@ function roundRectPath(ctx, x, y, w, h, r) {
 const FACE_EFFECT_IDS = new Set([
   'natal-gorro', 'asas', 'arco-iris', 'ouro', 'diamante',
   'premium-coroa-ouro', 'premium-brasil-luxo',
-  'premium-diamante-azul', 'premium-dragao',
+  'premium-diamante-azul', 'premium-dragao', 'borboleta',
   // Pastas pagas de rosto (wilton, 2026-12-11): anjo + Halloween.
   'rosto-anjo', 'rosto-anjo-dourado', 'rosto-anjo-celeste',
   'rosto-caveira',
@@ -9770,6 +9772,86 @@ function drawRealPetals(ctx, w, h, u, rnd, phase, t, count, big, rare) {
   return true;
 }
 
+// Borboletas REAIS 🦋 (wilton, 2026-12-14: "bem real as
+// borboletas"): recortadas da própria amostra aprovada 56f5e14b
+// (monarca laranja no topo da cabeça, roxa no cabelo, azuis na
+// bochecha/ombro — textura, veias e bordas de verdade), folha
+// 2x2 com 4 sprites, fundo transparente. Voam ao redor do rosto
+// (posição/tamanho/inclinação do rosto detectado), batendo as
+// asas; sem rosto, vale a geometria central de sempre.
+let butterfliesImg = null;
+let butterfliesLoading = null;
+let butterfliesFailed = false;
+function loadButterflies() {
+  if (butterfliesImg) return Promise.resolve(butterfliesImg);
+  if (butterfliesFailed) return Promise.resolve(null);
+  if (butterfliesLoading) return butterfliesLoading;
+  butterfliesLoading = new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      butterfliesImg = img; resolve(img);
+      try { if (state.photoEffect === 'borboleta') renderPhotoPreview(); } catch { /* ok */ }
+      try {
+        const c = document.querySelector('#shop-preview-body canvas[data-shop-fx="borboleta"]');
+        if (c) paintShopPreviewFx();
+      } catch { /* ok */ }
+    };
+    img.onerror = () => {
+      butterfliesLoading = null; butterfliesFailed = true;
+      reportBug('imagem', 'Borboletas reais não carregaram', 'camera/borboleta');
+      resolve(null);
+    };
+    img.src = assetUrl('efeito-borboletas-reais.webp');
+  });
+  return butterfliesLoading;
+}
+// Desenha as borboletas reais ao redor do rosto, igual à amostra:
+// monarca pousada no topo, roxa no cabelo, azul na bochecha e
+// azul no ombro, mais três menores voando nas bordas. Asas
+// batendo (achata/espelha), balanço leve. Retorna false se a
+// arte ainda não chegou (quem chama usa o desenho de reserva).
+function drawRealButterflies(ctx, w, h, face, phase, t) {
+  const img = butterfliesImg || (loadButterflies(), null);
+  if (!img || !img.naturalWidth) return false;
+  const cell = img.naturalWidth / 2;
+  // [sprite, dx, dy, tamanho, rotação, alpha] — dx/dy/tamanho em
+  // frações da largura/altura do rosto.
+  const spots = [
+    [0, 0.30, -0.78, 0.98, 0.12, 1],
+    [1, 0.46, -0.50, 0.62, 0.35, 1],
+    [2, -0.52, -0.04, 0.68, -0.50, 1],
+    [3, 0.66, 0.58, 0.74, 0.40, 1],
+    [1, -0.82, -0.80, 0.40, -0.30, 0.9],
+    [2, 0.92, -0.18, 0.44, 0.55, 0.9],
+    [0, -0.88, 0.66, 0.52, -0.35, 0.85],
+  ];
+  ctx.save();
+  ctx.translate(face.cx, face.cy);
+  ctx.rotate(face.angle || 0);
+  spots.forEach(([sprite, dx, dy, sizeF, rot, alpha], i) => {
+    const size = face.w * sizeF;
+    const bob = Math.sin(t * 1.7 + i * 2.3) * face.h * 0.018;
+    const sway = Math.cos(t * 1.3 + i * 1.9) * face.w * 0.02;
+    // Batida de asas: achata na horizontal e volta, como voo real.
+    const flap = 0.45 + Math.abs(Math.sin(t * 4.2 + i * 1.7)) * 0.55;
+    ctx.save();
+    ctx.translate(dx * face.w + sway, dy * face.h + bob);
+    ctx.rotate(rot + Math.sin(t * 1.1 + i * 2.1) * 0.08);
+    ctx.scale(flap, 1);
+    ctx.globalAlpha = alpha;
+    ctx.shadowColor = 'rgba(40,25,10,.35)';
+    ctx.shadowBlur = size * 0.06;
+    ctx.shadowOffsetY = size * 0.04;
+    ctx.drawImage(img,
+      (sprite % 2) * cell, Math.floor(sprite / 2) * cell, cell, cell,
+      -size / 2, -size / 2, size, size);
+    ctx.restore();
+  });
+  ctx.restore();
+  ctx.globalAlpha = 1; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+  return true;
+}
+
 let flowerBackgroundImg = null;
 let flowerBackgroundLoading = null;
 let flowerBackgroundFailed = false;
@@ -10175,11 +10257,15 @@ function drawPhotoEffect(ctx, w, h, effectId, opts = {}) {
       }
       drawHeart(ctx, w * 0.88, h * 0.06, u * 0.07, '#ff5c8a', 0.9);
     } else if (effectId === 'borboleta') {
-      const colors = ['#ff8fab', '#7ec8ff', '#c39bff', '#ffd166', '#8affc1', '#ff9f68'];
-      for (let i = 0; i < 8; i++) {
-        drawButterfly(ctx, w * (0.08 + rnd() * 0.84) + Math.sin(t + i * 2.4) * u * 0.02,
-          h * (0.06 + rnd() * 0.55) + Math.cos(t * 1.6 + i) * u * 0.02,
-          u * (0.05 + rnd() * 0.05), colors[i % colors.length], (rnd() - 0.5) * 0.9);
+      // Borboletas reais da amostra aprovada, ao redor do rosto;
+      // desenho antigo só de reserva enquanto a arte não chega.
+      if (!drawRealButterflies(ctx, w, h, face, phase, t)) {
+        const colors = ['#ff8fab', '#7ec8ff', '#c39bff', '#ffd166', '#8affc1', '#ff9f68'];
+        for (let i = 0; i < 8; i++) {
+          drawButterfly(ctx, w * (0.08 + rnd() * 0.84) + Math.sin(t + i * 2.4) * u * 0.02,
+            h * (0.06 + rnd() * 0.55) + Math.cos(t * 1.6 + i) * u * 0.02,
+            u * (0.05 + rnd() * 0.05), colors[i % colors.length], (rnd() - 0.5) * 0.9);
+        }
       }
     } else if (effectId === 'neon') {
       const vig = ctx.createRadialGradient(w / 2, h / 2, u * 0.3, w / 2, h / 2, Math.max(w, h) * 0.72);
@@ -11751,6 +11837,7 @@ async function loadPhotoEffectAssets(effectId) {
   if (effectId === 'megafone') await loadMegaphoneSticker();
   if (effectId === 'premium-dragao') await loadDragonEffect();
   if (effectId === 'flores') await loadFlowerPetals();
+  if (effectId === 'borboleta') await loadButterflies();
   if (effectId === 'coroa-flores') {
     await loadFlowerEffect();
     if (state.pendingPhotoImg) await prepareFlowerPersonMask(state.pendingPhotoImg);
@@ -11860,6 +11947,7 @@ $('photo-effects').addEventListener('click', async (e) => {
   renderPhotoEffects();
   if (state.photoEffect === 'megafone') await loadMegaphoneSticker();
   if (state.photoEffect === 'flores') loadFlowerPetals();
+  if (state.photoEffect === 'borboleta') loadButterflies();
   if (state.photoEffect === 'coroa-flores') {
     loadFlowerEffect();
     if (state.pendingPhotoImg) {
