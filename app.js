@@ -5894,8 +5894,17 @@ function renderShopOwner() {
   if (!isOwner || !shopOwnerState) return;
   const status = $('shop-pix-status');
   if (status) status.textContent = shopOwnerState.pixConfigured
-    ? `✅ Chave cadastrada${shopOwnerState.pixName ? ` (${shopOwnerState.pixName})` : ''} — só quem compra vê, no pedido.`
+    ? `✅ Chave Pix salva${shopOwnerState.pixMasked ? ` (${shopOwnerState.pixMasked})` : ''}${shopOwnerState.pixName ? ` · ${shopOwnerState.pixName}` : ''} — fica gravada; o campo volta vazio por segurança, só quem compra vê a chave inteira, no pedido. Pra trocar, digite a nova e salve.`
     : '⚠️ Sem chave cadastrada: quem finalizar não tem pra onde pagar ainda.';
+  // Nome salvo volta preenchido (a chave inteira nunca volta).
+  const nameInput = $('shop-pix-name');
+  if (nameInput && document.activeElement !== nameInput && shopOwnerState.pixName) {
+    nameInput.value = shopOwnerState.pixName;
+  }
+  const keyInput = $('shop-pix-key');
+  if (keyInput && shopOwnerState.pixConfigured) {
+    keyInput.placeholder = `Chave salva ${shopOwnerState.pixMasked || ''} — digite outra só pra trocar`;
+  }
   $('shop-owner-orders').innerHTML = shopOwnerState.orders.length
     ? shopOwnerState.orders.map((o) => shopOrderHtml(o, true)).join('')
     : '<p class="muted">Nenhum pedido ainda, dono. 👑</p>';
@@ -7024,8 +7033,23 @@ $('tab-shop').addEventListener('click', (ev) => {
   if (ev.target.closest('[data-shop-pix-save]')) {
     const pixKey = ($('shop-pix-key') || {}).value || '';
     const pixName = ($('shop-pix-name') || {}).value || '';
-    shopPost('/api/owner/shop/pix', { pixKey, pixName }, '💾 Chave Pix salva! Só quem compra vê, no pedido.')
-      .then((data) => { if (data) loadShopOwnerOrders(); });
+    shopPost('/api/owner/shop/pix', { pixKey, pixName }, '💾 Chave Pix salva e gravada! Só quem compra vê, no pedido.')
+      .then((data) => {
+        if (!data) return;
+        // Confirma na tela na hora com a máscara que o servidor
+        // devolveu, mesmo se a recarga da lista falhar depois.
+        shopOwnerState = {
+          ...(shopOwnerState || { orders: [], pendingCount: 0 }),
+          pixConfigured: true,
+          pixName: data.pixName || pixName,
+          pixMasked: data.pixMasked || '',
+          pixUpdatedAt: data.pixUpdatedAt || null,
+        };
+        const keyInput = $('shop-pix-key');
+        if (keyInput) keyInput.value = '';
+        renderShopOwner();
+        loadShopOwnerOrders();
+      });
     return;
   }
   const buy = ev.target.closest('[data-shop-buy]');

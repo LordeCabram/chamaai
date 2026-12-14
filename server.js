@@ -110,20 +110,36 @@ function loadDb() {
   }
 }
 let saveTimer = null;
+// Escrita imediata e síncrona (tmp + fsync + rename): usada no que
+// NÃO pode se perder se o servidor gratuito dormir/restartar logo
+// depois da resposta (ex.: chave Pix da Loja, wilton 2026-12-13 —
+// com o debounce de 150ms o processo podia cair antes de gravar e
+// a chave "sumia"). Retorna true só se gravou de verdade.
+function saveDbNow() {
+  if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
+  try {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+    const tmp = DB_FILE + '.tmp';
+    const fd = fs.openSync(tmp, 'w');
+    try {
+      fs.writeSync(fd, JSON.stringify(db, null, 2));
+      fs.fsyncSync(fd);
+    } finally { fs.closeSync(fd); }
+    fs.renameSync(tmp, DB_FILE);
+    try {
+      const dfd = fs.openSync(DATA_DIR, 'r');
+      try { fs.fsyncSync(dfd); } finally { fs.closeSync(dfd); }
+    } catch { /* alguns hosts não deixam fsync de pasta: ok */ }
+    return true;
+  } catch (err) {
+    console.error('[ChamaAí] Erro ao salvar o banco:', err.message);
+    return false;
+  }
+}
 function saveDb() {
   // Debounce + escrita atômica (tmp + rename) para não corromper o arquivo.
   if (saveTimer) return;
-  saveTimer = setTimeout(() => {
-    saveTimer = null;
-    try {
-      try{fs.mkdirSync(DATA_DIR, { recursive: true });}catch(e){}
-      const tmp = DB_FILE + '.tmp';
-      fs.writeFileSync(tmp, JSON.stringify(db, null, 2));
-      fs.renameSync(tmp, DB_FILE);
-    } catch (err) {
-      console.error('[ChamaAí] Erro ao salvar o banco:', err.message);
-    }
-  }, 150);
+  saveTimer = setTimeout(() => { saveTimer = null; saveDbNow(); }, 150);
 }
 loadDb();
 
@@ -2023,7 +2039,13 @@ function shopPixConfig() {
     ? db.shopConfig : {};
   const pixKey = typeof cfg.pixKey === 'string' ? cfg.pixKey.trim().slice(0, 140) : '';
   const pixName = typeof cfg.pixName === 'string' ? cfg.pixName.trim().slice(0, 80) : '';
-  return { pixKey, pixName, configured: !!pixKey };
+  return {
+    pixKey, pixName, configured: !!pixKey,
+    // Máscara pra tela do dono confirmar que está salva sem a chave
+    // inteira voltar pro aparelho (só os 3 últimos caracteres).
+    pixMasked: pixKey ? '•••' + pixKey.slice(-3) : '',
+    updatedAt: typeof cfg.updatedAt === 'string' ? cfg.updatedAt : null,
+  };
 }
 const SHOP_ORDER_STATUSES = ['aguardando-pagamento', 'recibo-enviado', 'aprovado', 'recusado', 'cancelado'];
 function shopOrdersOf(userId) {
@@ -5993,18 +6015,31 @@ app.get('/api/owner/shop/orders', auth, (req, res) => {
     pendingCount: orders.filter((o) => o.status === 'recibo-enviado').length,
     pixConfigured: pix.configured,
     pixName: pix.pixName,
+    pixMasked: pix.pixMasked,
+    pixUpdatedAt: pix.updatedAt,
   });
 });
 app.post('/api/owner/shop/pix', auth, (req, res) => {
   if (!isOwnerAccount(req.user)) {
     return res.status(403).json({ error: 'Chave Pix só o dono cadastra. 👑' });
   }
-  const pixKey = clean(req.body && req.body.pixKey, 140);
+  const current = shopPixConfig();
+  // Campo da chave vazio com chave já salva = manter a que está lá
+  // (o formulário volta vazio de propósito; só troca digitando outra).
+  const pixKey = clean(req.body && req.body.pixKey, 140) || current.pixKey;
   const pixName = clean(req.body && req.body.pixName, 80);
   if (!pixKey) return res.status(400).json({ error: 'Informe a chave Pix.' });
   db.shopConfig = { pixKey, pixName, updatedAt: now() };
-  saveDb();
-  res.json({ ok: true, pixConfigured: true, pixName });
+  // Grava NA HORA e só confirma se gravou: nada de "salvo" fantasma
+  // que some no restart do servidor gratuito.
+  if (!saveDbNow()) {
+    return res.status(500).json({ error: 'Não consegui gravar a chave Pix agora. Tente salvar de novo.' });
+  }
+  const saved = shopPixConfig();
+  res.json({
+    ok: true, pixConfigured: true, pixName: saved.pixName,
+    pixMasked: saved.pixMasked, pixUpdatedAt: saved.updatedAt,
+  });
 });
 app.post('/api/owner/shop/orders/:orderId/decide', auth, (req, res) => {
   if (!isOwnerAccount(req.user)) {
