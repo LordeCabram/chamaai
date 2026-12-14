@@ -5726,3 +5726,47 @@ body[data-background="ano-novo"] #app { position: relative; z-index: 1; }
   .music-galaxia .galaxia-particulas i { animation: none !important; }
   .music-galaxia .galaxia-particulas i { opacity: .55; bottom: 18%; }
 }
+
+/* 🌌 Galáxia Premium na página TODA (wilton, 2026-12-13): tema
+   selecionado muda a mídia inteira igual à amostra aprovada —
+   fundo com a própria arte, player, lista, toques, seletor e
+   botões em roxo/rosa/azul cósmico. Só com .theme-galaxia-premium
+   no #tab-music; outros temas ficam como estavam. */
+#tab-music.theme-galaxia-premium{
+ color:#f5f0ff;border-color:rgba(192,132,252,.75);
+ background:linear-gradient(180deg,rgba(5,2,24,.72),rgba(18,4,48,.88) 42%,rgba(4,1,20,.96)),url('musica-galaxia-premium.webp') center top/cover no-repeat,#05021c;
+ box-shadow:0 22px 52px rgba(0,0,0,.68),inset 0 1px 0 rgba(216,180,254,.35),0 0 42px rgba(147,51,234,.45)}
+#tab-music.theme-galaxia-premium h3{color:#fff;text-shadow:0 0 18px rgba(192,132,252,.75)}
+#tab-music.theme-galaxia-premium .muted{color:#ddd6fe}
+#tab-music.theme-galaxia-premium .music-page-brand{text-shadow:0 0 18px rgba(236,72,153,.95),0 0 30px rgba(147,51,234,.8)}
+#tab-music.theme-galaxia-premium .music-page-head p{color:#f0abfc}
+#tab-music.theme-galaxia-premium .music-allow-btn,
+#tab-music.theme-galaxia-premium .btn.primary{
+ background:linear-gradient(135deg,#2563eb,#9333ea 52%,#ec4899)!important;color:#fff!important;
+ border:1px solid rgba(240,171,252,.85)!important;box-shadow:0 0 24px rgba(147,51,234,.65)}
+#tab-music.theme-galaxia-premium #music-player{
+ background:radial-gradient(110% 70% at 50% 0%,rgba(147,51,234,.34),transparent 58%),linear-gradient(180deg,rgba(30,10,72,.94),rgba(7,3,32,.98));
+ border-color:rgba(192,132,252,.72);box-shadow:0 20px 48px rgba(0,0,0,.66),inset 0 1px 0 rgba(216,180,254,.3),0 0 38px rgba(147,51,234,.42)}
+#tab-music.theme-galaxia-premium .music-kicker{color:#f0abfc}
+#tab-music.theme-galaxia-premium .music-progress-row span{color:#e9d5ff}
+#tab-music.theme-galaxia-premium #music-progress{accent-color:#d946ef}
+#tab-music.theme-galaxia-premium .music-waveform i{background:linear-gradient(180deg,#67e8f9,#818cf8 48%,#e879f9);box-shadow:0 0 10px rgba(168,85,247,.75)}
+#tab-music.theme-galaxia-premium .music-controls .btn{background:rgba(76,29,149,.38);color:#faf5ff;border-color:rgba(216,180,254,.5);box-shadow:0 0 16px rgba(147,51,234,.28)}
+#tab-music.theme-galaxia-premium .music-play-btn{
+ background:radial-gradient(circle at 50% 32%,#f0abfc,#a855f7 48%,#4f46e5 78%,#1e1b4b)!important;
+ border-color:rgba(245,208,254,.95)!important;box-shadow:0 0 0 6px rgba(168,85,247,.2),0 0 42px rgba(217,70,239,.85)}
+#tab-music.theme-galaxia-premium #music-shuffle[aria-pressed="true"],
+#tab-music.theme-galaxia-premium #music-repeat[aria-pressed="true"]{background:linear-gradient(135deg,#7c3aed,#db2777);border-color:#f0abfc;color:#fff}
+#tab-music.theme-galaxia-premium .music-item,
+#tab-music.theme-galaxia-premium .background-option,
+#tab-music.theme-galaxia-premium .ringtone-option{
+ background:linear-gradient(135deg,rgba(46,16,101,.92),rgba(12,6,44,.95));border-color:rgba(192,132,252,.42);color:#faf5ff;
+ box-shadow:0 10px 26px rgba(0,0,0,.48),inset 0 1px 0 rgba(216,180,254,.16)}
+#tab-music.theme-galaxia-premium .music-item.playing{background:linear-gradient(90deg,rgba(124,58,237,.58),rgba(219,39,119,.38) 58%,rgba(12,6,44,.95));border-color:#e879f9;box-shadow:0 0 28px rgba(217,70,239,.55)}
+#tab-music.theme-galaxia-premium .music-item .music-sub{color:#ddd6fe}
+#tab-music.theme-galaxia-premium .music-item [data-music-play]{background:radial-gradient(circle at 50% 32%,#f0abfc,#9333ea 62%,#312e81);border-color:rgba(245,208,254,.9);box-shadow:0 0 22px rgba(217,70,239,.7)}
+#tab-music.theme-galaxia-premium .music-item [data-music-remove]{color:#f0abfc;border-color:rgba(216,180,254,.5)}
+#tab-music.theme-galaxia-premium .background-option.selected,
+#tab-music.theme-galaxia-premium .ringtone-option.selected{border-color:#e879f9;box-shadow:0 0 0 1px #e879f9 inset,0 0 26px rgba(217,70,239,.55)}
+#tab-music.theme-galaxia-premium .background-sub,
+#tab-music.theme-galaxia-premium .ringtone-info small{color:#ddd6fe}

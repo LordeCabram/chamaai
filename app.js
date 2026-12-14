@@ -887,8 +887,12 @@ function currentMusicTheme() {
 // Aplica o tema no palco do player (a arte de cada tema já está no HTML;
 // o CSS mostra só a do tema em uso e anima só tocando).
 function applyMusicThemeVisual() {
+  const themeId = currentMusicTheme().id;
   const stage = $('music-stage');
-  if (stage) stage.className = 'music-stage theme-' + currentMusicTheme().id;
+  if (stage) stage.className = 'music-stage theme-' + themeId;
+  // Galáxia Premium muda a página Músicas TODA (wilton, 2026-12-13).
+  const tab = $('tab-music');
+  if (tab) tab.classList.toggle('theme-galaxia-premium', themeId === 'galaxia-premium');
 }
 function renderMusicThemePicker() {
   const box = $('music-theme-picker');
