@@ -4708,7 +4708,7 @@ async function setCameraEffect(effectId) {
   }
   cameraState.effect = photoEffectById(effectId) ? effectId : 'none';
   $('camera-hint').textContent = cameraState.effect === 'coroa-flores'
-    ? '🌸 Fundo todo de flores atrás de você, com pétalas caindo. Enquadre e aperte no fogo 🔥.'
+    ? '🌸 Fundo todo de flores atrás de você, com chuva de pétalas raras na frente. Enquadre e aperte no fogo 🔥.'
     : isFaceEffect(cameraState.effect)
       ? '✨ Efeito grudado no rosto: ele acompanha você, é só enquadrar e apertar no fogo 🔥.'
       : 'Escolha um efeito ✨, enquadre e aperte no fogo 🔥 pra tirar a foto.';
@@ -6738,7 +6738,7 @@ function shopPreviewHtml(key) {
         : `<span class="shop-badge liberado">✅ ${e.minLevel <= 1 ? 'Grátis' : 'Desbloqueado'}</span>`)
       + `<div class="shop-preview-stage">${canvas(e.id)}</div>
         <p class="muted">${e.id === 'coroa-flores'
-          ? 'Fundo todo de flores atrás de você, com pétalas caindo — sem arco. 🌸'
+          ? 'Fundo todo de flores atrás de você, com chuva de pétalas raras na frente — sem arco. 🌸'
           : 'É assim que o efeito fica por cima da foto, se mexendo de leve. 📷'}</p>`
       + (locked
         ? '<button type="button" class="btn shop-buy" data-shop-missions="1">🎯 Fazer missões</button>'
@@ -9469,7 +9469,8 @@ function loadDragonEffect() {
 // Pétalas REAIS 🌸 (wilton, 2026-12-14: "pétalas de vdd"):
 // recortadas da própria amostra aprovada (rosas rosas caindo),
 // folha 3x2 com 5 pétalas de verdade (textura, dobra e brilho),
-// fundo transparente. Valem pros efeitos Flores e Fundo de flores;
+// fundo transparente. São as pétalas ROSAS do efeito Flores
+// (wilton, 2026-12-14: "o efeito flores, deixa as pétalas rosas");
 // caem balançando, girando e virando (flip) como pétala de verdade.
 let flowerPetalsImg = null;
 let flowerPetalsLoading = null;
@@ -9483,11 +9484,11 @@ function loadFlowerPetals() {
     img.onload = () => {
       flowerPetalsImg = img; resolve(img);
       try {
-        if (state.photoEffect === 'coroa-flores' || state.photoEffect === 'flores') renderPhotoPreview();
+        if (state.photoEffect === 'flores') renderPhotoPreview();
       } catch { /* ok */ }
       try {
         const c = document.querySelector('#shop-preview-body canvas[data-shop-fx]');
-        if (c && (c.dataset.shopFx === 'coroa-flores' || c.dataset.shopFx === 'flores')) paintShopPreviewFx();
+        if (c && c.dataset.shopFx === 'flores') paintShopPreviewFx();
       } catch { /* ok */ }
     };
     img.onerror = () => {
@@ -9499,12 +9500,48 @@ function loadFlowerPetals() {
   });
   return flowerPetalsLoading;
 }
+// Chuva de pétalas RARAS 🌺 (wilton, 2026-12-14): pro efeito
+// Fundo de flores, NA FRENTE da pessoa. Recortadas da própria
+// amostra aprovada 8c5db59e (orquídea roxa, pétala azul, laranja,
+// branca/rosa, flor rosa, flor vermelha, pétala azul/roxa e
+// orquídea branca — rosas e pétalas bem reais, com gotinhas),
+// folha 4x2 com 8 sprites, fundo transparente.
+let rarePetalsImg = null;
+let rarePetalsLoading = null;
+let rarePetalsFailed = false;
+function loadRarePetals() {
+  if (rarePetalsImg) return Promise.resolve(rarePetalsImg);
+  if (rarePetalsFailed) return Promise.resolve(null);
+  if (rarePetalsLoading) return rarePetalsLoading;
+  rarePetalsLoading = new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      rarePetalsImg = img; resolve(img);
+      try { if (state.photoEffect === 'coroa-flores') renderPhotoPreview(); } catch { /* ok */ }
+      try {
+        const c = document.querySelector('#shop-preview-body canvas[data-shop-fx="coroa-flores"]');
+        if (c) paintShopPreviewFx();
+      } catch { /* ok */ }
+    };
+    img.onerror = () => {
+      rarePetalsLoading = null; rarePetalsFailed = true;
+      reportBug('imagem', 'Pétalas raras não carregaram', 'camera/flores');
+      resolve(null);
+    };
+    img.src = assetUrl('efeito-flores-raras.webp');
+  });
+  return rarePetalsLoading;
+}
 // Desenha as pétalas reais caindo. Retorna false se a arte ainda
 // não chegou (quem chama usa o desenho antigo de reserva).
-function drawRealPetals(ctx, w, h, u, rnd, phase, t, count, big) {
-  const img = flowerPetalsImg || (loadFlowerPetals(), null);
+function drawRealPetals(ctx, w, h, u, rnd, phase, t, count, big, rare) {
+  const img = rare
+    ? (rarePetalsImg || (loadRarePetals(), null))
+    : (flowerPetalsImg || (loadFlowerPetals(), null));
   if (!img || !img.naturalWidth) return false;
-  const cell = img.naturalWidth / 3;
+  const cols = rare ? 4 : 3;
+  const sprites = rare ? 8 : 5;
+  const cell = img.naturalWidth / cols;
   for (let i = 0; i < count; i++) {
     const depth = rnd(); // 0 longe (pequena/translúcida) .. 1 perto
     const seedX = rnd(); const seedY = rnd();
@@ -9519,7 +9556,7 @@ function drawRealPetals(ctx, w, h, u, rnd, phase, t, count, big) {
     const flip = Math.cos(t * (1.1 + rnd() * 0.9) + i * 2.41);
     const sx = Math.sign(flip || 1) * Math.max(0.22, Math.abs(flip));
     const sy = 0.82 + Math.abs(Math.sin(t * 0.9 + i * 1.31)) * 0.28;
-    const sprite = i % 5;
+    const sprite = i % sprites;
     ctx.save();
     ctx.translate(px, py);
     ctx.rotate(rot);
@@ -9529,7 +9566,7 @@ function drawRealPetals(ctx, w, h, u, rnd, phase, t, count, big) {
     ctx.shadowBlur = size * 0.10;
     ctx.shadowOffsetY = size * 0.06;
     ctx.drawImage(img,
-      (sprite % 3) * cell, Math.floor(sprite / 3) * cell, cell, cell,
+      (sprite % cols) * cell, Math.floor(sprite / cols) * cell, cell, cell,
       -size / 2, -size / 2, size, size);
     ctx.restore();
   }
@@ -9541,8 +9578,8 @@ let flowerBackgroundImg = null;
 let flowerBackgroundLoading = null;
 let flowerBackgroundFailed = false;
 function loadFlowerEffect() {
-  if (flowerBackgroundImg) return loadFlowerPetals().then(() => flowerBackgroundImg);
-  if (flowerBackgroundFailed) return loadFlowerPetals().then(() => null);
+  if (flowerBackgroundImg) return loadRarePetals().then(() => flowerBackgroundImg);
+  if (flowerBackgroundFailed) return loadRarePetals().then(() => null);
   if (flowerBackgroundLoading) return flowerBackgroundLoading;
   flowerBackgroundLoading = new Promise((resolve) => {
     const img = new Image();
@@ -9557,7 +9594,7 @@ function loadFlowerEffect() {
     img.onerror = () => { flowerBackgroundLoading = null; flowerBackgroundFailed = true; reportBug('imagem', 'Fundo de flores não carregou', 'camera/flores'); resolve(null); };
     img.src = assetUrl('efeito-flores-fundo.webp');
   });
-  return Promise.all([flowerBackgroundLoading, loadFlowerPetals()]).then(([img]) => img);
+  return Promise.all([flowerBackgroundLoading, loadRarePetals()]).then(([img]) => img);
 }
 let personSegmenter = null;
 let personSegmenterLoading = null;
@@ -10156,7 +10193,7 @@ function drawPhotoEffect(ctx, w, h, effectId, opts = {}) {
       glowF.addColorStop(0, 'rgba(255,183,213,.13)'); glowF.addColorStop(1, 'rgba(255,183,213,0)');
       ctx.fillStyle = glowF; ctx.fillRect(0, 0, w, h);
       if (!drawRealPetals(ctx, w, h, u, rnd, phase, t, 26, false)) {
-      const petals = ['#ff8fab', '#ffb7d5', '#c39bff', '#ffd166', '#ffffff', '#ff9f68'];
+      const petals = ['#ff8fab', '#ffb7d5', '#ffc2d4', '#ff7096', '#fff0f3', '#ff9ebb'];
       for (let i = 0; i < 20; i++) {
         const edge = rnd();
         const x = edge < 0.55 ? rnd() * w : (rnd() < 0.5 ? rnd() * w * 0.18 : w - rnd() * w * 0.18);
@@ -10299,10 +10336,11 @@ function drawPhotoEffect(ctx, w, h, effectId, opts = {}) {
       const glow = ctx.createRadialGradient(w / 2, h * 0.42, u * 0.2, w / 2, h / 2, Math.max(w, h) * 0.78);
       glow.addColorStop(0, 'rgba(255,183,213,.14)'); glow.addColorStop(1, 'rgba(255,183,213,0)');
       ctx.fillStyle = glow; ctx.fillRect(0, 0, w, h);
-      // Pétalas de verdade da amostra aprovada, caindo e virando;
-      // as desenhadas ficam só de reserva se a arte não carregar.
-      if (!drawRealPetals(ctx, w, h, u, rnd, phase, t, 34, true)) {
-      const petalColors = ['#ffc2d4', '#ff8fab', '#fff0f3', '#ffb7d5', '#ffffff'];
+      // Chuva de pétalas RARAS de verdade (amostra 8c5db59e) NA
+      // FRENTE, caindo e virando; as desenhadas ficam só de
+      // reserva se a arte não carregar.
+      if (!drawRealPetals(ctx, w, h, u, rnd, phase, t, 40, true, true)) {
+      const petalColors = ['#c218c9', '#3d7bff', '#ff8c1a', '#ffffff', '#ff5d8f', '#e63946', '#8b7bff'];
       for (let i = 0; i < 42; i++) {
         const fall = (rnd() + phase * (0.14 + rnd() * 0.26)) % 1;
         const px = rnd() * w + Math.sin(t * 1.7 + i * 2.3) * u * 0.035;

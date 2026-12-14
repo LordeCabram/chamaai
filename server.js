@@ -3960,7 +3960,7 @@ function sendNoCache(res, file) {
 // recarrega uma vez para pegar a versão nova (só precisa de internet).
 function frontendVersion() {
   const hash = crypto.createHash('sha256');
-  for (const file of ['index.html', 'app.js', 'style.css', 'splash.webp', 'fundo-carro-premium.webp', 'carro-neon-arte.webp', 'fundo-halloween.webp', 'borda-halloween.webp', 'barra-halloween.webp', 'fundo-natal.webp', 'borda-natal.webp', 'barra-natal.webp', 'fundo-ano-novo.webp', 'borda-ano-novo.webp', 'barra-ano-novo.webp', 'borda-galaxia.webp', 'barra-galaxia.webp', 'capa-galaxia.webp', 'efeito-dragao-premium.webp', 'efeito-flores-fundo.webp', 'efeito-flores-petalas.webp', 'musica-vinil-detalhado.webp', 'musica-pagina-design.webp', 'musica-ondas-neon-detalhado.webp', 'musica-fita-cassete-detalhado.webp', 'musica-palco-show-detalhado.webp', 'musica-equalizador-fogo-detalhado.webp', 'musica-galaxia-premium.webp', 'musica-dragao-missao.webp', 'musica-brasil-missao.webp', 'musica-carro-neon-missao.webp', 'sw.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', ...STICKERS.map((s) => s.file), ...PREMIUM_EMOJIS.map((e) => e.file)]) {
+  for (const file of ['index.html', 'app.js', 'style.css', 'splash.webp', 'fundo-carro-premium.webp', 'carro-neon-arte.webp', 'fundo-halloween.webp', 'borda-halloween.webp', 'barra-halloween.webp', 'fundo-natal.webp', 'borda-natal.webp', 'barra-natal.webp', 'fundo-ano-novo.webp', 'borda-ano-novo.webp', 'barra-ano-novo.webp', 'borda-galaxia.webp', 'barra-galaxia.webp', 'capa-galaxia.webp', 'efeito-dragao-premium.webp', 'efeito-flores-fundo.webp', 'efeito-flores-petalas.webp', 'efeito-flores-raras.webp', 'musica-vinil-detalhado.webp', 'musica-pagina-design.webp', 'musica-ondas-neon-detalhado.webp', 'musica-fita-cassete-detalhado.webp', 'musica-palco-show-detalhado.webp', 'musica-equalizador-fogo-detalhado.webp', 'musica-galaxia-premium.webp', 'musica-dragao-missao.webp', 'musica-brasil-missao.webp', 'musica-carro-neon-missao.webp', 'sw.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', ...STICKERS.map((s) => s.file), ...PREMIUM_EMOJIS.map((e) => e.file)]) {
     try { hash.update(fs.readFileSync(path.join(__dirname, file))); } catch { /* arquivo ausente */ }
   }
   return hash.digest('hex').slice(0, 12);
@@ -4003,7 +4003,8 @@ app.get('/barra-galaxia.webp', (req, res) => sendNoCache(res, 'barra-galaxia.web
 app.get('/capa-galaxia.webp', (req, res) => sendNoCache(res, 'capa-galaxia.webp')); // capa 🌌👑 do Pacote Galáxia Premium
 app.get('/efeito-dragao-premium.webp', (req, res) => sendNoCache(res, 'efeito-dragao-premium.webp')); // arte 🐉🔥 do efeito Dragão Premium
 app.get('/efeito-flores-fundo.webp', (req, res) => sendNoCache(res, 'efeito-flores-fundo.webp')); // fundo 🌸 do efeito Fundo de flores (sem arco)
-app.get('/efeito-flores-petalas.webp', (req, res) => sendNoCache(res, 'efeito-flores-petalas.webp')); // pétalas reais 🌸 (Flores + Fundo de flores)
+app.get('/efeito-flores-petalas.webp', (req, res) => sendNoCache(res, 'efeito-flores-petalas.webp')); // pétalas rosas reais 🌸 (efeito Flores)
+app.get('/efeito-flores-raras.webp', (req, res) => sendNoCache(res, 'efeito-flores-raras.webp')); // chuva de pétalas raras 🌺 (Fundo de flores, na frente)
 app.get('/musica-vinil-detalhado.webp', (req, res) => sendNoCache(res, 'musica-vinil-detalhado.webp')); // vinil detalhado aprovado 🎵 (base grátis)
 app.get('/musica-pagina-design.webp', (req, res) => sendNoCache(res, 'musica-pagina-design.webp')); // fundo da página de música aprovada 🎵
 app.get('/musica-ondas-neon-detalhado.webp', (req, res) => sendNoCache(res, 'musica-ondas-neon-detalhado.webp')); // ondas neon detalhado aprovado 🎵 (Premium)
