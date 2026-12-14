@@ -4421,6 +4421,27 @@ app.get('/manifest.webmanifest', (req, res) => { // PWA instalável 📲
   res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
   res.type('application/manifest+json').sendFile(path.join(__dirname, 'manifest.webmanifest'));
 });
+// APK Android (TWA) — link DIRETO de download, sem precisar entrar no site:
+// https://chamaai-production.up.railway.app/chamaai.apk
+// Regra do wilton: trocou de servidor, troca o APK na hora (o APK aponta
+// para o domínio do servidor atual; servidor novo = APK novo + assetlinks).
+app.get('/chamaai.apk', (req, res) => {
+  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+  res.download(path.join(__dirname, 'chamaai.apk'), 'chamaai.apk');
+});
+app.get('/baixar', (req, res) => res.redirect(302, '/chamaai.apk'));
+// Verificação do APK (TWA): sem isso o Android mostra a barra do navegador.
+app.get('/.well-known/assetlinks.json', (req, res) => {
+  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+  res.json([{
+    relation: ['delegate_permission/common.handle_all_urls'],
+    target: {
+      namespace: 'android_app',
+      package_name: 'br.com.chamaai.app',
+      sha256_cert_fingerprints: ['75:05:3F:2D:76:60:B0:52:62:98:2C:0D:C6:99:EF:75:7E:2A:0F:B5:44:D2:1A:DC:49:A4:DE:68:4A:4C:3A:47'],
+    },
+  }]);
+});
 for (const icon of ['icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png']) {
   app.get('/' + icon, (req, res) => sendNoCache(res, icon));
 }
