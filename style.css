@@ -6310,3 +6310,11 @@ body.galaxia-premium-app .fire-text small { color: var(--muted); }
 .owner-bug.resolved { opacity: .55; }
 .owner-bug small { opacity: .75; }
 .owner-bug .btn { justify-self: start; margin-top: 4px; }
+
+/* Sino da pessoa 🔔 (wilton, 2026-12-14): ligado acende igual ao
+   botão de notificações; desligado fica discreto do lado do Seguir. */
+.bell-btn.is-on {
+  background: linear-gradient(180deg, rgba(251,191,36,.38), rgba(245,158,11,.24));
+  border-color: rgba(251,191,36,.75); color: #fff7d6;
+  box-shadow: 0 6px 18px rgba(245,158,11,.35);
+}

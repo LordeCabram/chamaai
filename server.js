@@ -179,6 +179,18 @@ function followsList() { return Array.isArray(db.follows) ? db.follows : []; }
 function isFollowing(followerId, followingId) {
   return followsList().some((x) => x && x.followerId === followerId && x.followingId === followingId);
 }
+// Sino da pessoa 🔔 (wilton, 2026-12-14): quem segue pode ligar o
+// sino pra ser avisado de TUDO que a pessoa postar. Fica guardado no
+// próprio registro de seguir (notifyPosts) — deixar de seguir apaga
+// o registro e o sino junto. Só quem ligou o sino recebe aviso;
+// seguir sozinho não avisa de postagem.
+function followRecord(followerId, followingId) {
+  return followsList().find((x) => x && x.followerId === followerId && x.followingId === followingId) || null;
+}
+function bellOn(followerId, followingId) {
+  const rec = followRecord(followerId, followingId);
+  return !!(rec && rec.notifyPosts);
+}
 function followersCountOf(userId) {
   return followsList().filter((x) => x && x.followingId === userId).length;
 }
@@ -2411,6 +2423,32 @@ function notifyPostActivity(owner, actor, kind, where, text = '') {
     if (owner.pendingToasts.length > 50) owner.pendingToasts = owner.pendingToasts.slice(-50);
   }
 }
+// Aviso do sino 🔔: a pessoa postou, quem ligou o sino dela fica
+// sabendo — na hora se online, guardado (pendingToasts) se não.
+// PRIVACIDADE: postagem pública (foto da galeria, vídeo do feed,
+// texto/enquete, live) avisa todo seguidor de sino; status de 24h
+// (foto/vídeo/frase só de status) avisa SÓ quem também é contato
+// mútuo aceito — seguidor sem contato nem fica sabendo que houve
+// status. O aviso nunca leva o conteúdo (legenda/texto) junto: só
+// quem postou e o tipo, pra não vazar na tela bloqueada.
+function notifyBellFollowers(author, kind, isStatusOnly) {
+  if (!author) return;
+  for (const x of followsList()) {
+    if (!x || x.followingId !== author.id || !x.notifyPosts) continue;
+    const target = userById(x.followerId);
+    if (!target || target.id === author.id) continue;
+    if (isBlocked(author.id, target.id)) continue;
+    if (isStatusOnly && !areContacts(author.id, target.id)) continue;
+    const notice = { bellPost: { kind, userId: author.id, nickname: author.nickname } };
+    if (online.has(target.id)) {
+      sendTo(target.id, { type: 'bell:post', ...notice });
+    } else {
+      if (!Array.isArray(target.pendingToasts)) target.pendingToasts = [];
+      target.pendingToasts.push(notice);
+      if (target.pendingToasts.length > 50) target.pendingToasts = target.pendingToasts.slice(-50);
+    }
+  }
+}
 // Curtir com estado desejado (wilton, 2026-12-11): o cliente manda
 // { liked: true/false } e repetir o mesmo pedido não desfaz a
 // curtida — assim dá pra tentar de novo sozinho quando o servidor
@@ -3211,6 +3249,8 @@ function publicProfile(u, includeNowPlaying = false, viewerId = null, includeCov
     followersCount: followersCountOf(u.id),
     followingCount: followingCountOf(u.id),
     isFollowing: viewerId ? isFollowing(viewerId, u.id) : false,
+    // Sino 🔔: só o estado do sino de QUEM VÊ (nunca o dos outros).
+    bellOn: viewerId ? bellOn(viewerId, u.id) : false,
     isContact: viewerId ? areContacts(viewerId, u.id) : false,
     // Relação de contato com quem está vendo (botão Adicionar na
     // chamada/perfil): accepted | pending-out | pending-in | null.
@@ -3817,6 +3857,7 @@ app.post('/api/videos',
     saveDb();
     notifyPhotosChanged(me.id);
     broadcastFeedChanged();
+    notifyBellFollowers(me, 'video', !inFeed);
     return res.status(201).json({ ok: true, video: publicVideo(me.id, video) });
   }, (err, req, res, next) => {
     if (err && (err.type === 'entity.too.large' || err.status === 413)) {
@@ -5441,6 +5482,7 @@ app.post('/api/photos', auth, (req, res) => {
   }
   notifyPhotosChanged(me.id);
   broadcastFeedChanged();
+  notifyBellFollowers(me, 'photo', !inGallery);
   res.status(201).json({ photo: publicPhoto(photo) });
 });
 
@@ -5555,6 +5597,7 @@ app.get('/api/profile/:userId', auth, (req, res) => {
     locked: { status: !contact, music: !contact, zodiac: !contact },
     isContact: contact && owner.id !== me.id,
     isFollowing: follower,
+    bellOn: bellOn(me.id, owner.id),
     photos,
     gallery: photos.filter((p) => p.inGallery),
     status,
@@ -5579,13 +5622,18 @@ app.post('/api/follow/:userId', auth, (req, res) => {
   if (!other) return res.status(404).json({ error: 'Usuário não encontrado.' });
   if (other.id === me.id) return res.status(400).json({ error: 'Você não pode seguir você mesmo. 📣' });
   if (isBlocked(me.id, other.id)) return res.status(403).json({ error: 'Não dá para seguir essa pessoa.' });
+  const wantBell = !!(req.body && req.body.notifyPosts);
   if (isFollowing(me.id, other.id)) {
+    const rec = followRecord(me.id, other.id);
+    if (wantBell && rec && !rec.notifyPosts) { rec.notifyPosts = true; saveDb(); }
     return res.json({ ok: true, already: true, following: true,
+      bellOn: bellOn(me.id, other.id),
       followersCount: followersCountOf(other.id), followingCount: followingCountOf(me.id) });
   }
   if (!Array.isArray(db.follows)) db.follows = [];
   if (!Array.isArray(db.followRewards)) db.followRewards = [];
-  db.follows.push({ followerId: me.id, followingId: other.id, createdAt: now() });
+  db.follows.push({ followerId: me.id, followingId: other.id, createdAt: now(),
+    notifyPosts: wantBell });
   const pairKey = `${me.id}->${other.id}`;
   let pointsAwarded = 0;
   let frameMilestone = null;
@@ -5618,6 +5666,7 @@ app.post('/api/follow/:userId', auth, (req, res) => {
     followersCount: followersCountOf(other.id), pointsAwarded, frameMilestone });
   broadcastPresence(other.id);
   res.status(201).json({ ok: true, already: false, following: true,
+    bellOn: bellOn(me.id, other.id),
     followersCount: followersCountOf(other.id), followingCount: followingCountOf(me.id) });
 });
 app.delete('/api/follow/:userId', auth, (req, res) => {
@@ -5628,7 +5677,44 @@ app.delete('/api/follow/:userId', auth, (req, res) => {
     (x) => !(x && x.followerId === me.id && x.followingId === other.id));
   saveDb();
   broadcastPresence(other.id);
-  res.json({ ok: true, following: false,
+  res.json({ ok: true, following: false, bellOn: false,
+    followersCount: followersCountOf(other.id), followingCount: followingCountOf(me.id) });
+});
+// Sino da pessoa 🔔 (wilton, 2026-12-14): ligar/desligar o aviso de
+// postagens de quem eu sigo. Apertar o sino sem seguir já segue e
+// liga o sino de uma vez (igual rede social); desligar o sino não
+// deixa de seguir. Estado desejado no corpo { on: true/false } —
+// repetir o mesmo pedido não alterna sem querer.
+app.post('/api/follow/:userId/bell', auth, (req, res) => {
+  const me = req.user;
+  const other = userById(clean(req.params.userId, 60));
+  if (!other) return res.status(404).json({ error: 'Usuário não encontrado.' });
+  if (other.id === me.id) return res.status(400).json({ error: 'Você não precisa de sino pra você mesmo. 📣' });
+  if (isBlocked(me.id, other.id)) return res.status(403).json({ error: 'Não dá para ligar o sino dessa pessoa.' });
+  const on = !!(req.body && req.body.on);
+  let rec = followRecord(me.id, other.id);
+  if (on && !rec) {
+    // Sino sem seguir: segue primeiro (mesma regra/pontos do Seguir).
+    if (!Array.isArray(db.follows)) db.follows = [];
+    if (!Array.isArray(db.followRewards)) db.followRewards = [];
+    rec = { followerId: me.id, followingId: other.id, createdAt: now(), notifyPosts: true };
+    db.follows.push(rec);
+    const pairKey = `${me.id}->${other.id}`;
+    if (!db.followRewards.includes(pairKey)) {
+      db.followRewards.push(pairKey);
+      if (typeof other.points !== 'number' || !(other.points >= 0)) other.points = 0;
+      other.points += FOLLOWER_POINTS_EACH;
+    }
+    sendTo(other.id, { type: 'follow:new', from: publicProfile(me, false, other.id),
+      followersCount: followersCountOf(other.id),
+      pointsAwarded: FOLLOWER_POINTS_EACH, frameMilestone: null });
+    broadcastPresence(other.id);
+  } else if (rec) {
+    rec.notifyPosts = on;
+  }
+  saveDb();
+  res.json({ ok: true, following: isFollowing(me.id, other.id),
+    bellOn: bellOn(me.id, other.id),
     followersCount: followersCountOf(other.id), followingCount: followingCountOf(me.id) });
 });
 // Meus seguidores e quem eu sigo (nome/foto/moldura, sem pontos).
@@ -5711,6 +5797,7 @@ app.post('/api/status/phrase', auth, (req, res) => {
   saveDb();
   notifyPhotosChanged(me.id);
   broadcastFeedChanged();
+  notifyBellFollowers(me, 'phrase', true);
   res.status(201).json({ ok: true, phrase: publicStatusPhrase(me.id, phrase) });
 });
 app.delete('/api/status/phrase/:phraseId', auth, (req, res) => {
@@ -5814,6 +5901,7 @@ app.post('/api/feed/posts', auth, (req, res) => {
   db.posts.push(post);
   saveDb();
   broadcastFeedChanged();
+  notifyBellFollowers(me, type === 'poll' ? 'poll' : 'text', false);
   const item = feedItemByKey(me.id, 'post:' + post.id);
   res.status(201).json({ ok: true, item: publicFeedItem(me.id, item) });
 });
@@ -6288,8 +6376,10 @@ app.post('/api/lives/:liveId/ready', auth, (req, res) => {
   const live = lives.get(clean(req.params.liveId, 60));
   if (!live) return res.status(404).json({ error: 'Essa live já terminou. 🔴' });
   if (live.hostId !== req.user.id) return res.status(403).json({ error: 'Só quem fez a live pode abrir a câmera dela. 🔴' });
+  const firstReady = !live.ready;
   live.ready = true;
   broadcastLiveList();
+  if (firstReady) notifyBellFollowers(req.user, 'live', false);
   res.json({ live: publicLive(live, req.user.id) });
 });
 app.delete('/api/lives/:liveId', auth, (req, res) => {

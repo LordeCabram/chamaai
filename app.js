@@ -2577,6 +2577,7 @@ function handleNotifyClick(data) {
     if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth' });
   } else if (data.kind === 'mission' || data.kind === 'flame') switchTab('missions');
   else if (data.kind === 'bug' && state.me.isOwner) switchTab('base');
+  else if (data.kind === 'bell-post') { switchTab('home'); loadFeed(); }
   // kind 'call': a tela de chamada recebida já está aberta, só focar.
 }
 if ('serviceWorker' in navigator && navigator.serviceWorker.addEventListener) {
@@ -5202,6 +5203,22 @@ function missionNoticeToasts(notice) {
     sounds.wink();
     notifyIfBackground('ChamaAí 📣', msg, { tag: 'chamaai-post', data: { kind: 'mission' } });
   }
+  if (notice.bellPost) {
+    const b = notice.bellPost;
+    const quem = b.nickname || 'Alguém';
+    const msg = b.kind === 'photo' ? `🔔 ${quem} postou uma foto! 📷`
+      : b.kind === 'video' ? `🔔 ${quem} postou um vídeo! 🎬`
+      : b.kind === 'poll' ? `🔔 ${quem} postou uma enquete! 📊`
+      : b.kind === 'phrase' ? `🔔 ${quem} postou um status! ⏳`
+      : b.kind === 'live' ? `🔔 ${quem} entrou ao vivo! 🔴`
+      : `🔔 ${quem} fez uma postagem! 📣`;
+    queueToast(msg);
+    sounds.wink();
+    if (navigator.vibrate) navigator.vibrate(80);
+    notifyIfBackground('ChamaAí 📣', msg,
+      { tag: 'chamaai-sino-' + (b.userId || ''), data: { kind: 'bell-post', userId: b.userId } });
+    showFlameAlert(msg, { kind: 'bell-post', userId: b.userId });
+  }
   if (notice.shopRejected) {
     queueToast(`🧾 Pedido ${notice.shopRejected.code} recusado. Confira o recibo e envie de novo na Loja.`);
   }
@@ -7735,12 +7752,14 @@ document.addEventListener('click', async (e) => {
   const sharePhoto = e.target.closest('[data-share-photo]');
   const flame = e.target.closest('[data-flame]');
   const followBtn = e.target.closest('[data-follow]');
+  const bellBtn = e.target.closest('[data-bell]');
   const searchAdd = e.target.closest('[data-search-add]');
   const searchAccept = e.target.closest('[data-search-accept]');
   const baseFilter = e.target.closest('[data-base-filter]');
   const ownerAdd = e.target.closest('[data-owner-add]');
   const ownerAccept = e.target.closest('[data-owner-accept]');
   try {
+    if (bellBtn) { await toggleBell(bellBtn.dataset.bell, bellBtn); return; }
     if (followBtn) { await toggleFollow(followBtn.dataset.follow, followBtn); return; }
     if (searchAdd) { await addContactFromSearch(searchAdd.dataset.searchAdd, searchAdd); return; }
     if (searchAccept) { await acceptContactFromSearch(searchAccept.dataset.searchAccept, searchAccept); return; }
@@ -7800,7 +7819,7 @@ function searchAddButtonHtml(p) {
 function renderPeopleSearch(data) {
   const people = Array.isArray(data.people) ? data.people : [];
   const html = people.map((p) => personHtmlSafe(p,
-    searchAddButtonHtml(p) + followButtonHtml(p, true),
+    searchAddButtonHtml(p) + followButtonHtml(p, true) + bellButtonHtml(p, true),
     `${p.city ? ` · 📍 ${esc(p.city)}` : ''} · 👥 ${p.followersCount || 0} ${p.followersCount === 1 ? 'seguidor' : 'seguidores'}`,
     false, true, true)).join('');
   for (const els of peopleSearchEls()) {
@@ -7922,6 +7941,44 @@ function followButtonHtml(p, small = false) {
   if (!p || (state.me && p.id === state.me.id)) return '';
   const following = !!p.isFollowing;
   return `<button type="button" class="btn${small ? ' small' : ''}${following ? '' : ' primary'}" data-follow="${p.id}" data-following="${following ? '1' : '0'}" title="${FOLLOW_TITLE}" aria-label="${following ? 'Seguindo' : 'Seguir'}">${following ? '🔥 Seguindo' : '🔥 Seguir'}</button>`;
+}
+// Sino da pessoa 🔔 (wilton, 2026-12-14): apertar o sino = ser
+// avisado de tudo que a pessoa postar (foto, vídeo, texto, enquete,
+// live; status de 24h só se também for contato aceito). Sem seguir
+// ainda, o sino já segue e liga de uma vez. Desligar o sino não
+// deixa de seguir; deixar de seguir desliga o sino junto.
+const BELL_TITLE = '🔔 Sino: você é avisado de tudo que essa pessoa postar. Status de 24h só avisa se vocês também forem contatos aceitos (➕).';
+function bellButtonHtml(p, small = false) {
+  if (!p || (state.me && p.id === state.me.id)) return '';
+  const on = !!p.bellOn;
+  return `<button type="button" class="btn bell-btn${small ? ' small' : ''}${on ? ' is-on' : ''}" data-bell="${p.id}" data-bell-on="${on ? '1' : '0'}" aria-pressed="${on ? 'true' : 'false'}" title="${BELL_TITLE}" aria-label="${on ? 'Sino ligado: avisos de postagem ativados' : 'Ligar sino de avisos de postagem'}">${on ? '🔔 Sino ligado' : '🔕 Sino'}</button>`;
+}
+async function toggleBell(userId, btn) {
+  if (!userId || (state.me && userId === state.me.id)) return;
+  const on = !(btn && btn.dataset.bellOn === '1');
+  if (btn) btn.disabled = true;
+  try {
+    const data = await api(`/api/follow/${userId}/bell`, { method: 'POST', body: { on } });
+    if (state.me && typeof data.followingCount === 'number') state.me.followingCount = data.followingCount;
+    if (state.partner && state.partner.id === userId) {
+      state.partner.isFollowing = !!data.following;
+      state.partner.bellOn = !!data.bellOn;
+      if (typeof data.followersCount === 'number') state.partner.followersCount = data.followersCount;
+      renderCallPartnerCard();
+    }
+    toast(data.bellOn
+      ? '🔔 Sino ligado! Você vai ser avisado de tudo que essa pessoa postar.'
+      : '🔕 Sino desligado. Você continua seguindo, sem aviso de postagem.');
+    if (state.contactProfile && state.contactProfile.user.id === userId) {
+      await openContactProfile(userId);
+    }
+    if (state.me && state.me.radarOptIn) refreshRadar();
+    refreshPeopleSearchIfActive();
+    loadContacts();
+  } catch (ex) {
+    toast(ex.message);
+    if (btn) btn.disabled = false;
+  }
 }
 
 // ---------- Mensagem normal (texto, mesmo offline) ----------
@@ -12211,7 +12268,9 @@ async function openContactProfile(userId) {
       statusVideos: data.statusVideos || [],
       access: data.access || (data.isContact ? 'contact' : data.isFollowing ? 'follower' : 'public'),
       locked: data.locked || null, isContact: !!data.isContact,
-      isFollowing: !!data.isFollowing, isSelf: !!data.isSelf };
+      isFollowing: !!data.isFollowing, bellOn: !!data.bellOn,
+      isSelf: !!data.isSelf };
+    if (state.contactProfile.user) state.contactProfile.user.bellOn = !!data.bellOn;
     renderContactProfile();
     $('contact-profile').classList.remove('hidden');
     if (!navRestoring) navReplaceSnapshot({ profileId: userId });
@@ -12634,6 +12693,7 @@ function renderContactProfile() {
       </div>` : isContact ? `<div class="row contact-profile-actions">
         <button type="button" class="btn primary" data-profile-message="${p.id}">💬 Mensagem</button>
         ${followButtonHtml(p)}
+        ${bellButtonHtml(p)}
       </div>
       <div class="row contact-profile-actions">
         <button type="button" class="btn" data-profile-call="${p.id}" ${p.online ? '' : 'disabled'}>🎥 Chamar</button>
@@ -12642,6 +12702,7 @@ function renderContactProfile() {
       ${p.online ? '' : '<p class="muted">Offline agora — a mensagem chega quando entrar. 💬</p>'}` : `<div class="row contact-profile-actions">
         ${profileAddButtonHtml(p)}
         ${followButtonHtml(p)}
+        ${bellButtonHtml(p)}
       </div>`}
     </div>
     <div class="profile-sections">
@@ -13042,7 +13103,7 @@ async function refreshRadar() {
     if (data.needsLocation) { $('radar-msg').textContent = 'Preciso da sua localização aproximada para montar o radar.'; return; }
     $('radar-msg').textContent = data.people.length ? `${data.people.length} pessoa(s) por perto agora:` : 'Ninguém por perto no radar agora. Chame a galera! 📣';
     $('radar-list').innerHTML = data.people.map((p) => personHtml(p,
-      followButtonHtml(p, true) + `<button class="btn small primary" data-call="${p.id}" data-call-mode="radar">🎥 Chamar</button>`,
+      followButtonHtml(p, true) + bellButtonHtml(p, true) + `<button class="btn small primary" data-call="${p.id}" data-call-mode="radar">🎥 Chamar</button>`,
       ` · 📍 ${esc(p.distanceBand)} · 👥 ${p.followersCount || 0}`, false, true, true)).join('');
   } catch (ex) { toast(ex.message); }
 }
@@ -13122,6 +13183,10 @@ function handleWs(msg) {
       missionNoticeToasts(msg);
       loadMissions();
       loadContacts(); // minha borda/nível em dia
+      break;
+    case 'bell:post':
+      missionNoticeToasts(msg);
+      if (state.me && !$('tab-home').classList.contains('hidden')) loadFeed();
       break;
     case 'post:activity':
       missionNoticeToasts(msg);
@@ -14186,6 +14251,7 @@ function renderCallPartnerCard() {
     <div class="call-partner-actions">
       ${callPartnerContactButton(p)}
       ${followButtonHtml(p, true)}
+      ${bellButtonHtml(p, true)}
     </div>
     <p class="call-partner-rule">➕ contato aceito: status, música, signo, mensagem e chamada · 🔥 seguir: só fotos públicas</p>`;
 }
