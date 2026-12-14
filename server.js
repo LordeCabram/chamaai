@@ -1404,7 +1404,7 @@ function flamesSpentOf(u) {
 }
 function flameBalanceOf(u) {
   if (!u) return 0;
-  return Math.max(0, flamesReceivedCount(u.id) - flamesSpentOf(u));
+  return Math.max(0, flamesReceivedCount(u.id) + missionRewardFlamesOf(u) - flamesSpentOf(u));
 }
 // Capas básicas que a conta já trocou (ficam dela pra sempre).
 // Banco antigo sem o campo, ou com lixo, vira lista vazia.
@@ -2586,21 +2586,18 @@ function publicFeedItem(meId, item) {
 }
 
 // ---------- Níveis, bordas e missões diárias ----------
-// Missões geradas pelo app conforme o NÍVEL de cada usuário, renovam
-// todo dia (fuso America/Sao_Paulo) em rodízio, sem repetir a lista
-// de ontem. Repetir a ação não repontua (anti-farm).
-// Missões diárias ROTATIVAS (wilton, 2026-12-14): nada de repetir a
-// mesma lista todo dia. As 48 missões são classificadas por nível:
-// 8 missões por nível (Nv1 a Nv6). O sistema reconhece o nível do
-// usuário e entrega 1 missão diária de cada nível já alcançado:
-// Nv1 = 1 missão/5 pts, Nv2 = 2/10, Nv3 = 3/20, Nv4 = 4/30,
-// Nv5 = 5/45 e Nv6 Lenda = 6 missões/60 pontos por dia. A escolha é
-// determinística pela data (America/Sao_Paulo). Cada faixa tem 8
-// missões e o ciclo dura 8 dias: dentro do ciclo nenhuma missão se
-// repete; na virada do ciclo, o primeiro dia também não repete o
-// último dia anterior. Amanhã é outra lista inteira, igual pra todo
-// mundo do mesmo nível, sem depender de sorteio guardado no banco.
-// Subir de nível no meio do dia libera a missão nova no mesmo dia.
+// Missões diárias (wilton, 2026-12-14): TODO MUNDO recebe 6 missões
+// por dia, uma de cada classificação de nível (Nv1 a Nv6), sorteadas
+// em rodízio determinístico pela data (America/Sao_Paulo): ciclo de
+// 8 dias sem repetir missão dentro do ciclo nem a lista de ontem,
+// nem na virada do ciclo. Pontos do dia: 5+5+10+10+15+15 = 60 pra
+// todos, com limite diário (repetir a ação não repontua, anti-farm).
+// A classificação é a dificuldade/valor da missão, não uma trava:
+// iniciante também recebe as 6 e junta pontos pra subir de nível.
+// Cada uma das 48 missões tem recompensa VISÍVEL e ÚNICA (medalha
+// própria + chamas, conforme o nível dela), entregue uma vez só na
+// primeira conclusão; repetir a missão em outro dia dá os pontos
+// do dia + metade do bônus em chamas, nunca o prêmio de novo.
 const LEVELS = [
   { level: 1, name: 'Iniciante', points: 0 },
   { level: 2, name: 'Bronze', points: 50 },
@@ -2610,70 +2607,71 @@ const LEVELS = [
   { level: 6, name: 'Lenda', points: 2500 },
 ];
 const MISSION_SLOTS = [
-  { minLevel: 1, points: 5, missions: [
-    { id: 'login', action: 'login', icon: '📅', title: 'Entrar no ChamaAí hoje', goal: 1 },
-    { id: 'like-1', action: 'like', icon: '❤️', title: 'Curtir 1 postagem', goal: 1 },
-    { id: 'vote-1', action: 'vote', icon: '📊', title: 'Votar em 1 enquete', goal: 1 },
-    { id: 'follow-1', action: 'follow', icon: '🔥', title: 'Seguir 1 pessoa nova', goal: 1 },
-    { id: 'bell-1', action: 'bell', icon: '🔔', title: 'Ligar o sino de 1 pessoa', goal: 1 },
-    { id: 'search-1', action: 'search', icon: '🔎', title: 'Buscar 1 pessoa pelo nome', goal: 1 },
-    { id: 'wishlist-1', action: 'wishlist', icon: '💛', title: 'Guardar 1 item na lista de desejos', goal: 1 },
-    { id: 'profile-phrase-1', action: 'profilePhrase', icon: '✍️', title: 'Atualizar sua frase do perfil', goal: 1 },
+  { minLevel: 1, points: 5, rewardFlames: 2, missions: [
+    { id: 'login', action: 'login', icon: '📅', title: 'Entrar no ChamaAí hoje', goal: 1, reward: { icon: '🚪', label: 'Medalha Primeira Entrada' } },
+    { id: 'like-1', action: 'like', icon: '❤️', title: 'Curtir 1 postagem', goal: 1, reward: { icon: '❤️‍🔥', label: 'Coração Aceso' } },
+    { id: 'vote-1', action: 'vote', icon: '📊', title: 'Votar em 1 enquete', goal: 1, reward: { icon: '🗳️', label: 'Voz da Enquete' } },
+    { id: 'follow-1', action: 'follow', icon: '🔥', title: 'Seguir 1 pessoa nova', goal: 1, reward: { icon: '👣', label: 'Primeiro Passo Social' } },
+    { id: 'bell-1', action: 'bell', icon: '🔔', title: 'Ligar o sino de 1 pessoa', goal: 1, reward: { icon: '🔔', label: 'Sino Despertado' } },
+    { id: 'search-1', action: 'search', icon: '🔎', title: 'Buscar 1 pessoa pelo nome', goal: 1, reward: { icon: '🧭', label: 'Explorador de Pessoas' } },
+    { id: 'wishlist-1', action: 'wishlist', icon: '💛', title: 'Guardar 1 item na lista de desejos', goal: 1, reward: { icon: '💛', label: 'Cofrinho de Desejos' } },
+    { id: 'profile-phrase-1', action: 'profilePhrase', icon: '✍️', title: 'Atualizar sua frase do perfil', goal: 1, reward: { icon: '✒️', label: 'Assinatura Viva' } },
   ] },
-  { minLevel: 2, points: 5, missions: [
-    { id: 'comment-1', action: 'comment', icon: '💬', title: 'Comentar em 1 postagem', goal: 1 },
-    { id: 'sticker-1', action: 'sticker', icon: '😀', title: 'Mandar 1 figurinha', goal: 1 },
-    { id: 'wink-1', action: 'wink', icon: '😉', title: 'Mandar 1 wink', goal: 1 },
-    { id: 'flame-1', action: 'flame', icon: '🔥', title: 'Dar chama na música de 1 contato', goal: 1 },
-    { id: 'status-like-1', action: 'statusLike', icon: '⏳', title: 'Curtir 1 status de contato', goal: 1 },
-    { id: 'group-message-1', action: 'groupMessage', icon: '👥', title: 'Mandar 1 mensagem num grupo', goal: 1 },
-    { id: 'music-1', action: 'music', icon: '🎵', title: 'Ouvir 1 música do aparelho', goal: 1 },
-    { id: 'radar-1', action: 'radar', icon: '📡', title: 'Olhar quem está no radar', goal: 1 },
+  { minLevel: 2, points: 5, rewardFlames: 3, missions: [
+    { id: 'comment-1', action: 'comment', icon: '💬', title: 'Comentar em 1 postagem', goal: 1, reward: { icon: '💬', label: 'Papo Aberto' } },
+    { id: 'sticker-1', action: 'sticker', icon: '😀', title: 'Mandar 1 figurinha', goal: 1, reward: { icon: '😀', label: 'Figurinha Solta' } },
+    { id: 'wink-1', action: 'wink', icon: '😉', title: 'Mandar 1 wink', goal: 1, reward: { icon: '😉', label: 'Piscada Certa' } },
+    { id: 'flame-1', action: 'flame', icon: '🔥', title: 'Dar chama na música de 1 contato', goal: 1, reward: { icon: '🎧', label: 'Chama no Som' } },
+    { id: 'status-like-1', action: 'statusLike', icon: '⏳', title: 'Curtir 1 status de contato', goal: 1, reward: { icon: '👀', label: 'Status Visto' } },
+    { id: 'group-message-1', action: 'groupMessage', icon: '👥', title: 'Mandar 1 mensagem num grupo', goal: 1, reward: { icon: '🗨️', label: 'Voz do Grupo' } },
+    { id: 'music-1', action: 'music', icon: '🎵', title: 'Ouvir 1 música do aparelho', goal: 1, reward: { icon: '🎵', label: 'Ouvido Ligado' } },
+    { id: 'radar-1', action: 'radar', icon: '📡', title: 'Olhar quem está no radar', goal: 1, reward: { icon: '📡', label: 'Radar Ligado' } },
   ] },
-  { minLevel: 3, points: 10, missions: [
-    { id: 'photos', action: 'photo', icon: '📷', title: 'Postar 1 foto', goal: 1 },
-    { id: 'status', action: 'status', icon: '⏳', title: 'Colocar 1 status', goal: 1 },
-    { id: 'phrase-1', action: 'phrase', icon: '✍️', title: 'Postar 1 frase no status', goal: 1 },
-    { id: 'text-post-1', action: 'textPost', icon: '📣', title: 'Publicar 1 texto no feed', goal: 1 },
-    { id: 'poll-post-1', action: 'pollPost', icon: '📊', title: 'Criar 1 enquete', goal: 1 },
-    { id: 'video-post-1', action: 'videoPost', icon: '🎬', title: 'Postar 1 vídeo', goal: 1 },
-    { id: 'live-watch-1', action: 'liveWatch', icon: '🔴', title: 'Assistir 1 live', goal: 1 },
-    { id: 'cart-1', action: 'cart', icon: '🛒', title: 'Colocar 1 item no carrinho da Loja', goal: 1 },
+  { minLevel: 3, points: 10, rewardFlames: 5, missions: [
+    { id: 'photos', action: 'photo', icon: '📷', title: 'Postar 1 foto', goal: 1, reward: { icon: '📷', label: 'Clique Guardado' } },
+    { id: 'status', action: 'status', icon: '⏳', title: 'Colocar 1 status', goal: 1, reward: { icon: '🌟', label: 'Status no Ar' } },
+    { id: 'phrase-1', action: 'phrase', icon: '✍️', title: 'Postar 1 frase no status', goal: 1, reward: { icon: '📝', label: 'Frase do Dia' } },
+    { id: 'text-post-1', action: 'textPost', icon: '📣', title: 'Publicar 1 texto no feed', goal: 1, reward: { icon: '📣', label: 'Voz no Feed' } },
+    { id: 'poll-post-1', action: 'pollPost', icon: '📊', title: 'Criar 1 enquete', goal: 1, reward: { icon: '📊', label: 'Pergunta Boa' } },
+    { id: 'video-post-1', action: 'videoPost', icon: '🎬', title: 'Postar 1 vídeo', goal: 1, reward: { icon: '🎬', label: 'Cena Postada' } },
+    { id: 'live-watch-1', action: 'liveWatch', icon: '🔴', title: 'Assistir 1 live', goal: 1, reward: { icon: '🔴', label: 'Olho na Live' } },
+    { id: 'cart-1', action: 'cart', icon: '🛒', title: 'Colocar 1 item no carrinho da Loja', goal: 1, reward: { icon: '🛒', label: 'Carrinho Esperto' } },
   ] },
-  { minLevel: 4, points: 10, missions: [
-    { id: 'chat', action: 'chatPeople', icon: '💬', title: 'Conversar com 2 pessoas diferentes', goal: 2 },
-    { id: 'friends', action: 'friends', icon: '👥', title: 'Adicionar 1 amigo novo', goal: 1 },
-    { id: 'contact-request-1', action: 'contactRequest', icon: '➕', title: 'Pedir 1 contato novo', goal: 1 },
-    { id: 'live-comment-2', action: 'liveComment', icon: '🔴', title: 'Comentar 2 vezes numa live', goal: 2 },
-    { id: 'status-comment-1', action: 'statusComment', icon: '⏳', title: 'Comentar em 1 status de contato', goal: 1 },
-    { id: 'group-create-1', action: 'groupCreate', icon: '👥', title: 'Criar 1 grupo', goal: 1 },
-    { id: 'profile-avatar-1', action: 'profileAvatar', icon: '🖼️', title: 'Trocar sua foto de perfil', goal: 1 },
-    { id: 'profile-cover-1', action: 'profileCover', icon: '🌄', title: 'Trocar a capa do seu perfil', goal: 1 },
+  { minLevel: 4, points: 10, rewardFlames: 8, missions: [
+    { id: 'chat', action: 'chatPeople', icon: '💬', title: 'Conversar com 2 pessoas diferentes', goal: 2, reward: { icon: '🤝', label: 'Conversa em Dobro' } },
+    { id: 'friends', action: 'friends', icon: '👥', title: 'Adicionar 1 amigo novo', goal: 1, reward: { icon: '🌱', label: 'Amizade Nova' } },
+    { id: 'contact-request-1', action: 'contactRequest', icon: '➕', title: 'Pedir 1 contato novo', goal: 1, reward: { icon: '🪪', label: 'Ponte de Contato' } },
+    { id: 'live-comment-2', action: 'liveComment', icon: '🔴', title: 'Comentar 2 vezes numa live', goal: 2, reward: { icon: '🎙️', label: 'Voz da Live' } },
+    { id: 'status-comment-1', action: 'statusComment', icon: '⏳', title: 'Comentar em 1 status de contato', goal: 1, reward: { icon: '💭', label: 'Recado no Status' } },
+    { id: 'group-create-1', action: 'groupCreate', icon: '👥', title: 'Criar 1 grupo', goal: 1, reward: { icon: '🏠', label: 'Casa de Grupo' } },
+    { id: 'profile-avatar-1', action: 'profileAvatar', icon: '🖼️', title: 'Trocar sua foto de perfil', goal: 1, reward: { icon: '🖼️', label: 'Rosto Novo' } },
+    { id: 'profile-cover-1', action: 'profileCover', icon: '🌄', title: 'Trocar a capa do seu perfil', goal: 1, reward: { icon: '🌄', label: 'Capa Renovada' } },
   ] },
-  { minLevel: 5, points: 15, missions: [
-    { id: 'status-photo-1', action: 'statusPhoto', icon: '📷', title: 'Postar 1 foto no status', goal: 1 },
-    { id: 'status-video-1', action: 'statusVideo', icon: '🎬', title: 'Postar 1 vídeo no status', goal: 1 },
-    { id: 'photo-effect-1', action: 'photoEffect', icon: '✨', title: 'Postar 1 foto com efeito', goal: 1 },
-    { id: 'photo-caption-2', action: 'photoCaption', icon: '📷', title: 'Postar 2 fotos com legenda', goal: 2 },
-    { id: 'live-start-1', action: 'liveStart', icon: '🔴', title: 'Entrar ao vivo 1 vez', goal: 1 },
-    { id: 'group-people-2', action: 'groupPeople', icon: '👥', title: 'Conversar em 2 grupos diferentes', goal: 2 },
-    { id: 'feed-post-2', action: 'feedPost', icon: '📣', title: 'Fazer 2 publicações no feed', goal: 2 },
-    { id: 'photo-music-1', action: 'photoMusic', icon: '🎵', title: 'Postar 1 foto com música', goal: 1 },
+  { minLevel: 5, points: 15, rewardFlames: 12, missions: [
+    { id: 'status-photo-1', action: 'statusPhoto', icon: '📷', title: 'Postar 1 foto no status', goal: 1, reward: { icon: '📸', label: 'Foto Relâmpago' } },
+    { id: 'status-video-1', action: 'statusVideo', icon: '🎬', title: 'Postar 1 vídeo no status', goal: 1, reward: { icon: '🎞️', label: 'Vídeo Relâmpago' } },
+    { id: 'photo-effect-1', action: 'photoEffect', icon: '✨', title: 'Postar 1 foto com efeito', goal: 1, reward: { icon: '✨', label: 'Toque de Efeito' } },
+    { id: 'photo-caption-2', action: 'photoCaption', icon: '📷', title: 'Postar 2 fotos com legenda', goal: 2, reward: { icon: '🏷️', label: 'Legenda em Dobro' } },
+    { id: 'live-start-1', action: 'liveStart', icon: '🔴', title: 'Entrar ao vivo 1 vez', goal: 1, reward: { icon: '🚨', label: 'Ao Vivo sem Medo' } },
+    { id: 'group-people-2', action: 'groupPeople', icon: '👥', title: 'Conversar em 2 grupos diferentes', goal: 2, reward: { icon: '🗣️', label: 'Dois Palcos' } },
+    { id: 'feed-post-2', action: 'feedPost', icon: '📣', title: 'Fazer 2 publicações no feed', goal: 2, reward: { icon: '📰', label: 'Feed Aquecido' } },
+    { id: 'photo-music-1', action: 'photoMusic', icon: '🎵', title: 'Postar 1 foto com música', goal: 1, reward: { icon: '🎶', label: 'Foto com Trilha' } },
   ] },
-  { minLevel: 6, points: 15, missions: [
-    { id: 'messages-10', action: 'messages', icon: '💬', title: 'Mandar 10 mensagens', goal: 10 },
-    { id: 'random-call-1', action: 'randomCall', icon: '🎲', title: 'Fazer 1 chamada na roleta', goal: 1 },
-    { id: 'voice-call-1', action: 'voiceCall', icon: '📞', title: 'Fazer 1 ligação de voz', goal: 1 },
-    { id: 'call', action: 'videoCall', icon: '🎥', title: 'Fazer 1 chamada de vídeo', goal: 1 },
-    { id: 'call-chat-3', action: 'callChat', icon: '💬', title: 'Mandar 3 mensagens numa chamada', goal: 3 },
-    { id: 'call-nudge-1', action: 'callNudge', icon: '📣', title: 'Chamar atenção 1 vez na chamada', goal: 1 },
-    { id: 'call-photo-1', action: 'callPhoto', icon: '📷', title: 'Mandar 1 foto numa chamada', goal: 1 },
-    { id: 'live-gift-1', action: 'liveGift', icon: '🎁', title: 'Mandar 1 presente numa live', goal: 1 },
+  { minLevel: 6, points: 15, rewardFlames: 20, missions: [
+    { id: 'messages-10', action: 'messages', icon: '💬', title: 'Mandar 10 mensagens', goal: 10, reward: { icon: '⌨️', label: 'Teclado Quente' } },
+    { id: 'random-call-1', action: 'randomCall', icon: '🎲', title: 'Fazer 1 chamada na roleta', goal: 1, reward: { icon: '🎲', label: 'Roleta Encarada' } },
+    { id: 'voice-call-1', action: 'voiceCall', icon: '📞', title: 'Fazer 1 ligação de voz', goal: 1, reward: { icon: '📞', label: 'Voz na Linha' } },
+    { id: 'call', action: 'videoCall', icon: '🎥', title: 'Fazer 1 chamada de vídeo', goal: 1, reward: { icon: '🎥', label: 'Câmera Aberta' } },
+    { id: 'call-chat-3', action: 'callChat', icon: '💬', title: 'Mandar 3 mensagens numa chamada', goal: 3, reward: { icon: '💌', label: 'Chat na Chamada' } },
+    { id: 'call-nudge-1', action: 'callNudge', icon: '📣', title: 'Chamar atenção 1 vez na chamada', goal: 1, reward: { icon: '🔆', label: 'Sinal de Atenção' } },
+    { id: 'call-photo-1', action: 'callPhoto', icon: '📷', title: 'Mandar 1 foto numa chamada', goal: 1, reward: { icon: '🤳', label: 'Foto na Chamada' } },
+    { id: 'live-gift-1', action: 'liveGift', icon: '🎁', title: 'Mandar 1 presente numa live', goal: 1, reward: { icon: '🎁', label: 'Presente de Live' } },
   ] },
 ];
 const MISSION_POOL = MISSION_SLOTS.flatMap((slot, slotIndex) =>
-  slot.missions.map((m) => ({ ...m, points: slot.points, minLevel: slot.minLevel, slot: slotIndex })));
+  slot.missions.map((m) => ({ ...m, points: slot.points, rewardFlames: slot.rewardFlames, minLevel: slot.minLevel, slot: slotIndex })));
 const MISSIONS = MISSION_POOL; // catálogo completo (a lista do dia é dailyMissionsFor)
+const DAILY_MISSION_COUNT = MISSION_SLOTS.length; // 6 pra todo mundo, 1 de cada nível
 const MISSION_CYCLE_DAYS = MISSION_SLOTS[0].missions.length; // 8
 const MAX_POINTS_PER_DAY = MISSION_SLOTS.reduce((sum, slot) => sum + slot.points, 0); // 60
 const MISSION_ANCHOR_DATE = '2026-12-14';
@@ -2717,28 +2715,58 @@ function missionSlotOrder(slotIndex, cycle) {
   }
   return order;
 }
-function clampMissionLevel(userLevel) {
-  const n = Number.isInteger(userLevel) ? userLevel : LEVELS.length;
-  return Math.max(1, Math.min(LEVELS.length, n));
-}
-function dailyMissionsFor(dateKey, userLevel = LEVELS.length) {
-  const level = clampMissionLevel(userLevel);
+function dailyMissionsFor(dateKey) {
   const offset = missionDateOrdinal(dateKey) - missionDateOrdinal(MISSION_ANCHOR_DATE);
   const cycle = Math.floor(offset / MISSION_CYCLE_DAYS);
   const dayInCycle = offset - cycle * MISSION_CYCLE_DAYS;
-  return MISSION_SLOTS
-    .map((slot, slotIndex) => ({ slot, slotIndex }))
-    .filter(({ slot }) => slot.minLevel <= level)
-    .map(({ slot, slotIndex }) => {
-      const picked = missionSlotOrder(slotIndex, cycle)[dayInCycle];
-      return { ...picked, points: slot.points, minLevel: slot.minLevel, slot: slotIndex };
-    });
+  // 6 pra todos: uma missão de cada classificação (Nv1..Nv6), sem
+  // repetir dentro do ciclo de 8 dias nem a lista do dia anterior.
+  return MISSION_SLOTS.map((slot, slotIndex) => {
+    const picked = missionSlotOrder(slotIndex, cycle)[dayInCycle];
+    return { ...picked, points: slot.points, rewardFlames: slot.rewardFlames, minLevel: slot.minLevel, slot: slotIndex };
+  });
 }
 function maxPointsTodayFor(u) {
   return todaysMissions(u).reduce((sum, m) => sum + m.points, 0);
 }
 function missionById(missionId) {
   return MISSION_POOL.find((m) => m.id === missionId) || null;
+}
+// Recompensa única de cada missão 🏅: medalha própria + chamas,
+// entregue uma vez só (primeira conclusão). Fica guardada na conta
+// em u.missionRewards { missionId: quando }; repetir a missão em
+// outro dia nunca entrega o prêmio de novo: pontos + metade do bônus.
+function earnedMissionRewardsOf(u) {
+  if (!u || !u.missionRewards || typeof u.missionRewards !== 'object' || Array.isArray(u.missionRewards)) return {};
+  const out = {};
+  for (const [missionId, at] of Object.entries(u.missionRewards)) {
+    if (missionById(missionId)) out[missionId] = typeof at === 'string' ? at : '';
+  }
+  return out;
+}
+function missionRewardFlamesOf(u) {
+  const n = u ? u.missionRewardFlames : 0;
+  return (typeof n === 'number' && Number.isFinite(n) && n > 0) ? Math.floor(n) : 0;
+}
+function missionRewardPayload(u, m) {
+  const earned = !!earnedMissionRewardsOf(u)[m.id];
+  return {
+    icon: m.reward.icon, label: m.reward.label, flames: m.rewardFlames,
+    repeatFlames: Math.max(1, Math.floor(m.rewardFlames / 2)),
+    earned, claimed: earned || hasFullAccess(u),
+  };
+}
+function missionRewardsPayload(u) {
+  const earned = earnedMissionRewardsOf(u);
+  const full = hasFullAccess(u);
+  const claimed = MISSION_POOL
+    .filter((m) => full || earned[m.id])
+    .map((m) => ({
+      missionId: m.id, missionTitle: m.title, minLevel: m.minLevel,
+      icon: m.reward.icon, label: m.reward.label, flames: m.rewardFlames,
+      earned: !!earned[m.id],
+    }));
+  return { claimed, count: claimed.length, total: MISSION_POOL.length };
 }
 // Prêmio de entrada: conta nova nasce com 25 pontos de boas-vindas
 // (metade do caminho para o Bronze), uma única vez, só no cadastro.
@@ -3023,23 +3051,21 @@ function ensureDaily(u) {
   }
   // Lista do dia guardada na conta: se o catálogo mudar num deploy no
   // meio do dia, a pessoa não troca de missão no meio do caminho.
-  const userLevel = levelForPoints(u.points).level;
-  const expectedIds = dailyMissionsFor(d.date, userLevel).map((m) => m.id);
+  // São 6 pra todo mundo (uma de cada nível); lista antiga com menos
+  // (formato por nível alcançado) completa as que faltam no mesmo dia,
+  // preservando progresso e missões já concluídas.
+  const expectedIds = dailyMissionsFor(d.date).map((m) => m.id);
   const validIds = Array.isArray(d.missionIds)
     && d.missionIds.length >= 1
-    && d.missionIds.length <= MISSION_SLOTS.length
+    && d.missionIds.length <= DAILY_MISSION_COUNT
     && new Set(d.missionIds).size === d.missionIds.length
     && d.missionIds.every((missionId, i) => {
       const m = missionById(missionId);
-      return m && m.slot === i && m.minLevel <= userLevel;
+      return m && m.slot === i;
     });
   if (validIds && d.missionIds.length < expectedIds.length) {
-    // Subiu de nível hoje: libera a(s) missão(ões) nova(s) no mesmo
-    // dia, preservando progresso e missões já concluídas.
     d.missionIds = [...d.missionIds, ...expectedIds.slice(d.missionIds.length)];
   } else if (validIds && d.missionIds.length > expectedIds.length) {
-    // Lista antiga (antes da classificação por nível) com missão de
-    // nível acima do usuário: mantém só as do nível dele.
     d.missionIds = d.missionIds.slice(0, expectedIds.length);
   }
   if (!validIds) {
@@ -3167,10 +3193,11 @@ function missionsPayload(u) {
     primaveraMission: primaveraMissionPayload(u), // 🌸 pacote por missão, não vende
     pointsToday: d.pointsToday,
     maxPointsToday: maxPointsTodayFor(u),
+    missionRewards: missionRewardsPayload(u), // 🏅 recompensas únicas já suas (x/48)
     missionCycleDays: MISSION_CYCLE_DAYS,
     missions: todaysMissions(u).map((m) => ({
       id: m.id, icon: m.icon, title: m.title, points: m.points, goal: m.goal,
-      minLevel: m.minLevel,
+      minLevel: m.minLevel, reward: missionRewardPayload(u, m),
       progress: missionProgress(u, m), done: !!d.completed[m.id],
     })),
   };
@@ -3182,30 +3209,47 @@ function completeMission(u, missionId) {
   if (!u) return false;
   const d = ensureDaily(u);
   const mission = missionById(missionId);
-  // Só missão da lista de HOJE e do nível do usuário pontua.
+  // Só missão da lista de HOJE pontua (6 pra todo mundo, uma de
+  // cada classificação de nível; a classificação não trava ninguém).
   if (!mission || !d.missionIds.includes(missionId) || d.completed[missionId]) return false;
-  if (mission.minLevel > levelForPoints(u.points).level) return false;
   if ((d.progress[mission.action] || 0) < mission.goal) return false;
   const before = levelForPoints(u.points).level;
-  // Teto do dia conforme o nível (Nv6 = 60), mesmo na troca de
+  // Teto do dia: 60 pontos pra todo mundo, mesmo na troca de
   // formato/deploy no meio do dia.
   const awarded = Math.max(0, Math.min(mission.points, maxPointsTodayFor(u) - d.pointsToday));
   d.completed[missionId] = true;
   d.pointsToday += awarded;
   u.points += awarded;
+  // Recompensa única 🏅: medalha + bônus inteiro só na primeira
+  // conclusão desta missão na vida da conta. Repetida (outro dia):
+  // pontos da missão + metade do bônus em chamas, sem repetir o
+  // prêmio. Vale uma vez por dia, como a própria missão.
+  if (!u.missionRewards || typeof u.missionRewards !== 'object' || Array.isArray(u.missionRewards)) u.missionRewards = {};
+  const rewardAlreadyEarned = !!u.missionRewards[missionId];
+  let rewardGranted = null;
+  let rewardRepeatFlames = 0;
+  if (!rewardAlreadyEarned) {
+    u.missionRewards[missionId] = now();
+    u.missionRewardFlames = missionRewardFlamesOf(u) + mission.rewardFlames;
+    rewardGranted = { icon: mission.reward.icon, label: mission.reward.label, flames: mission.rewardFlames };
+  } else {
+    rewardRepeatFlames = Math.max(1, Math.floor(mission.rewardFlames / 2));
+    u.missionRewardFlames = missionRewardFlamesOf(u) + rewardRepeatFlames;
+  }
   const lvl = levelForPoints(u.points);
   const leveledUp = lvl.level > before ? { level: lvl.level, name: lvl.name } : null;
-  saveDb();
   const notice = {
-    completedMission: { id: mission.id, icon: mission.icon, title: mission.title, points: awarded },
+    completedMission: { id: mission.id, icon: mission.icon, title: mission.title, points: awarded, rewardGranted, rewardAlreadyEarned, rewardRepeatFlames },
     leveledUp,
   };
   if (online.has(u.id)) {
     sendTo(u.id, { type: 'missions:update', ...notice, missions: missionsPayload(u) });
   } else {
     u.pendingToasts.push(notice);
-    saveDb();
   }
+  // Grava na hora: pontos + prêmio único não podem se perder se o
+  // servidor gratuito dormir/restartar logo depois (debounce).
+  saveDbNow();
   if (leveledUp) broadcastPresence(u.id); // contatos veem a borda nova
   return true;
 }
@@ -4415,7 +4459,7 @@ app.post('/api/register', async (req, res) => {
     nowPlaying: '', showNowPlaying: true,
     radarOptIn: false, lat: null, lng: null, createdAt: now(),
     points: WELCOME_POINTS + (inviter ? INVITE_POINTS_INVITED : 0),
-    welcomeBonus: true, missions: null, chosenBorder: null,
+    welcomeBonus: true, missions: null, missionRewards: {}, missionRewardFlames: 0, chosenBorder: null,
     ownedStateBorders: [], chosenStateBorder: null, chosenInfluencerBorder: null,
     ownedBorders: [], chosenPremiumBorder: null,
     background: DEFAULT_BACKGROUND, ownedBackgrounds: [], ownedPremiumEmojis: [], ownedWinks: [], ownedStickerKits: [], ownedSignos: [], ownedPhotoEffects: [],

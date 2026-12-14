@@ -5275,6 +5275,8 @@ function missionNoticeToasts(notice) {
   if (notice.completedMission) {
     const m = notice.completedMission;
     queueToast(`🎯 Missão completa: ${m.icon} ${m.title} (+${m.points} pontos)`);
+    if (m.rewardGranted) queueToast(`🏅 Recompensa única sua: ${m.rewardGranted.icon} ${m.rewardGranted.label} + ${m.rewardGranted.flames} chamas! Fica na sua coleção em Missões.`);
+    else if (m.rewardAlreadyEarned) queueToast(`🏅 Prêmio único já seu — repetida rendeu os pontos + metade do bônus: +${m.rewardRepeatFlames || 0} chamas.`);
     notifyIfBackground('ChamaAí 📣', `🎯 Missão completa: ${m.icon} ${m.title} (+${m.points} pontos)`,
       { tag: 'chamaai-missao', data: { kind: 'mission' } });
   }
@@ -5378,11 +5380,21 @@ async function loadMissions() {
         <span class="mission-info">
           <span class="mission-title">${esc(m.title)}</span>
           <span class="mission-progress">${m.minLevel ? `Nv ${m.minLevel} · ` : ''}${m.done ? 'Concluída!' : `${m.progress}/${m.goal}`}</span>
+          ${m.reward ? `<span class="mission-reward">${m.reward.claimed ? `🏅 Recompensa já sua: ${m.reward.icon} ${esc(m.reward.label)} · repetida: pontos + ${m.reward.repeatFlames || 0} chamas (metade do bônus)` : `🎁 Recompensa única: ${m.reward.icon} ${esc(m.reward.label)} + ${m.reward.flames} chamas (uma vez só)`}</span>` : ''}
         </span>
         <span class="mission-points">+${m.points} pts</span>
       </li>`).join('');
     $('missions-total').textContent =
-      `Missões do seu nível ${data.level}: hoje ${data.pointsToday} de ${data.maxPointsToday} pontos. Subindo de nível, libera missão nova. Amanhã entram missões novas, sem repetir as de hoje. 🔄🎯`;
+      `6 missões pra todo mundo, uma de cada nível: hoje ${data.pointsToday} de ${data.maxPointsToday} pontos. Amanhã entram 6 novas, sem repetir as de hoje. 🔄🎯`;
+    const rewardsBox = $('mission-rewards-list');
+    if (rewardsBox) {
+      const rewards = data.missionRewards || { claimed: [], count: 0, total: 48 };
+      rewardsBox.innerHTML = rewards.claimed.length
+        ? rewards.claimed.map((r) => `<span class="mission-reward-chip" title="${esc(r.missionTitle)} · Nv ${r.minLevel}">${r.icon} ${esc(r.label)}</span>`).join('')
+        : '<span class="muted">Nenhuma ainda — complete uma missão de hoje e a recompensa única dela entra aqui pra sempre. 🏅</span>';
+      const rewardsTotal = $('mission-rewards-total');
+      if (rewardsTotal) rewardsTotal.textContent = `🏅 ${rewards.count} de ${rewards.total} recompensas únicas`;
+    }
     // Efeitos de animal 🐾: missão própria de cada bicho, progresso
     // vitalício e desbloqueio permanente pra videochamada.
     const animalList = $('animal-missions-list');

@@ -933,6 +933,12 @@ body.nudge { animation: nudge .45s ease-in-out 3; }
   border-radius: 999px; padding: 3px 10px; font-size: 13px;
 }
 .missions-total { font-weight: 800; color: var(--bg1); text-align: center; }
+.mission-reward { color: #8a6408; font-size: 12.5px; font-weight: 700; }
+.mission-rewards { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 14px; }
+.mission-reward-chip {
+  background: #fff6d9; border: 1.5px solid #f5c542; color: #8a6408;
+  border-radius: 999px; padding: 4px 10px; font-size: 13px; font-weight: 700;
+}
 .level-legend { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 10px; }
 
 /* Músicas do aparelho (player local, arquivos só no celular) */
