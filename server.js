@@ -2587,9 +2587,16 @@ function publicFeedItem(meId, item) {
 
 // ---------- Níveis, bordas e missões diárias ----------
 // Missões iguais para todo mundo, geradas pelo app, renovam todo dia
-// (fuso America/Sao_Paulo). Máximo de 60 pontos/dia. Nada de ponto por
-// foto/mensagem individual: só completa a missão ao atingir a meta, e
-// repetir a ação não repontua (anti-farm).
+// (fuso America/Sao_Paulo) em rodízio, sem repetir a lista de ontem.
+// Máximo de 60 pontos/dia; repetir a ação não repontua (anti-farm).
+// Missões diárias ROTATIVAS (wilton, 2026-12-14): nada de repetir a
+// mesma lista todo dia. São 6 missões por dia (5+5+10+10+15+15=60
+// pontos), uma de cada faixa, sorteadas de forma determinística pela
+// data (America/Sao_Paulo) de um catálogo de 48. Cada faixa tem 8
+// missões e o ciclo dura 8 dias: dentro do ciclo nenhuma missão se
+// repete; na virada do ciclo, o primeiro dia também não repete o
+// último dia anterior. Amanhã é outra lista inteira, igual pra todo
+// mundo, sem depender de sorteio guardado no banco.
 const LEVELS = [
   { level: 1, name: 'Iniciante', points: 0 },
   { level: 2, name: 'Bronze', points: 50 },
@@ -2598,15 +2605,126 @@ const LEVELS = [
   { level: 5, name: 'Diamante', points: 1000 },
   { level: 6, name: 'Lenda', points: 2500 },
 ];
-const MISSIONS = [
-  { id: 'login', icon: '📅', title: 'Entrar no ChamaAí hoje', points: 5, goal: 1 },
-  { id: 'photos', icon: '📷', title: 'Postar 3 fotos', points: 15, goal: 3 },
-  { id: 'status', icon: '⏳', title: 'Colocar 1 status', points: 10, goal: 1 },
-  { id: 'friends', icon: '👥', title: 'Adicionar 2 amigos novos', points: 20, goal: 2 },
-  { id: 'chat', icon: '💬', title: 'Conversar com 3 pessoas diferentes', points: 5, goal: 3 },
-  { id: 'call', icon: '🎥', title: 'Fazer 1 chamada de vídeo', points: 5, goal: 1 },
+const MISSION_SLOTS = [
+  { points: 5, missions: [
+    { id: 'login', action: 'login', icon: '📅', title: 'Entrar no ChamaAí hoje', goal: 1 },
+    { id: 'like-1', action: 'like', icon: '❤️', title: 'Curtir 1 postagem', goal: 1 },
+    { id: 'vote-1', action: 'vote', icon: '📊', title: 'Votar em 1 enquete', goal: 1 },
+    { id: 'follow-1', action: 'follow', icon: '🔥', title: 'Seguir 1 pessoa nova', goal: 1 },
+    { id: 'bell-1', action: 'bell', icon: '🔔', title: 'Ligar o sino de 1 pessoa', goal: 1 },
+    { id: 'search-1', action: 'search', icon: '🔎', title: 'Buscar 1 pessoa pelo nome', goal: 1 },
+    { id: 'wishlist-1', action: 'wishlist', icon: '💛', title: 'Guardar 1 item na lista de desejos', goal: 1 },
+    { id: 'profile-phrase-1', action: 'profilePhrase', icon: '✍️', title: 'Atualizar sua frase do perfil', goal: 1 },
+  ] },
+  { points: 5, missions: [
+    { id: 'comment-1', action: 'comment', icon: '💬', title: 'Comentar em 1 postagem', goal: 1 },
+    { id: 'sticker-1', action: 'sticker', icon: '😀', title: 'Mandar 1 figurinha', goal: 1 },
+    { id: 'wink-1', action: 'wink', icon: '😉', title: 'Mandar 1 wink', goal: 1 },
+    { id: 'flame-1', action: 'flame', icon: '🔥', title: 'Dar chama na música de 1 contato', goal: 1 },
+    { id: 'status-like-1', action: 'statusLike', icon: '⏳', title: 'Curtir 1 status de contato', goal: 1 },
+    { id: 'group-message-1', action: 'groupMessage', icon: '👥', title: 'Mandar 1 mensagem num grupo', goal: 1 },
+    { id: 'music-1', action: 'music', icon: '🎵', title: 'Ouvir 1 música do aparelho', goal: 1 },
+    { id: 'radar-1', action: 'radar', icon: '📡', title: 'Olhar quem está no radar', goal: 1 },
+  ] },
+  { points: 10, missions: [
+    { id: 'photos', action: 'photo', icon: '📷', title: 'Postar 1 foto', goal: 1 },
+    { id: 'status', action: 'status', icon: '⏳', title: 'Colocar 1 status', goal: 1 },
+    { id: 'phrase-1', action: 'phrase', icon: '✍️', title: 'Postar 1 frase no status', goal: 1 },
+    { id: 'text-post-1', action: 'textPost', icon: '📣', title: 'Publicar 1 texto no feed', goal: 1 },
+    { id: 'poll-post-1', action: 'pollPost', icon: '📊', title: 'Criar 1 enquete', goal: 1 },
+    { id: 'video-post-1', action: 'videoPost', icon: '🎬', title: 'Postar 1 vídeo', goal: 1 },
+    { id: 'live-watch-1', action: 'liveWatch', icon: '🔴', title: 'Assistir 1 live', goal: 1 },
+    { id: 'cart-1', action: 'cart', icon: '🛒', title: 'Colocar 1 item no carrinho da Loja', goal: 1 },
+  ] },
+  { points: 10, missions: [
+    { id: 'chat', action: 'chatPeople', icon: '💬', title: 'Conversar com 2 pessoas diferentes', goal: 2 },
+    { id: 'friends', action: 'friends', icon: '👥', title: 'Adicionar 1 amigo novo', goal: 1 },
+    { id: 'contact-request-1', action: 'contactRequest', icon: '➕', title: 'Pedir 1 contato novo', goal: 1 },
+    { id: 'live-comment-2', action: 'liveComment', icon: '🔴', title: 'Comentar 2 vezes numa live', goal: 2 },
+    { id: 'status-comment-1', action: 'statusComment', icon: '⏳', title: 'Comentar em 1 status de contato', goal: 1 },
+    { id: 'group-create-1', action: 'groupCreate', icon: '👥', title: 'Criar 1 grupo', goal: 1 },
+    { id: 'profile-avatar-1', action: 'profileAvatar', icon: '🖼️', title: 'Trocar sua foto de perfil', goal: 1 },
+    { id: 'profile-cover-1', action: 'profileCover', icon: '🌄', title: 'Trocar a capa do seu perfil', goal: 1 },
+  ] },
+  { points: 15, missions: [
+    { id: 'status-photo-1', action: 'statusPhoto', icon: '📷', title: 'Postar 1 foto no status', goal: 1 },
+    { id: 'status-video-1', action: 'statusVideo', icon: '🎬', title: 'Postar 1 vídeo no status', goal: 1 },
+    { id: 'photo-effect-1', action: 'photoEffect', icon: '✨', title: 'Postar 1 foto com efeito', goal: 1 },
+    { id: 'photo-caption-2', action: 'photoCaption', icon: '📷', title: 'Postar 2 fotos com legenda', goal: 2 },
+    { id: 'live-start-1', action: 'liveStart', icon: '🔴', title: 'Entrar ao vivo 1 vez', goal: 1 },
+    { id: 'group-people-2', action: 'groupPeople', icon: '👥', title: 'Conversar em 2 grupos diferentes', goal: 2 },
+    { id: 'feed-post-2', action: 'feedPost', icon: '📣', title: 'Fazer 2 publicações no feed', goal: 2 },
+    { id: 'photo-music-1', action: 'photoMusic', icon: '🎵', title: 'Postar 1 foto com música', goal: 1 },
+  ] },
+  { points: 15, missions: [
+    { id: 'messages-10', action: 'messages', icon: '💬', title: 'Mandar 10 mensagens', goal: 10 },
+    { id: 'random-call-1', action: 'randomCall', icon: '🎲', title: 'Fazer 1 chamada na roleta', goal: 1 },
+    { id: 'voice-call-1', action: 'voiceCall', icon: '📞', title: 'Fazer 1 ligação de voz', goal: 1 },
+    { id: 'call', action: 'videoCall', icon: '🎥', title: 'Fazer 1 chamada de vídeo', goal: 1 },
+    { id: 'call-chat-3', action: 'callChat', icon: '💬', title: 'Mandar 3 mensagens numa chamada', goal: 3 },
+    { id: 'call-nudge-1', action: 'callNudge', icon: '📣', title: 'Chamar atenção 1 vez na chamada', goal: 1 },
+    { id: 'call-photo-1', action: 'callPhoto', icon: '📷', title: 'Mandar 1 foto numa chamada', goal: 1 },
+    { id: 'live-gift-1', action: 'liveGift', icon: '🎁', title: 'Mandar 1 presente numa live', goal: 1 },
+  ] },
 ];
-const MAX_POINTS_PER_DAY = MISSIONS.reduce((sum, m) => sum + m.points, 0); // 60
+const MISSION_POOL = MISSION_SLOTS.flatMap((slot, slotIndex) =>
+  slot.missions.map((m) => ({ ...m, points: slot.points, slot: slotIndex })));
+const MISSIONS = MISSION_POOL; // catálogo completo (a lista do dia é dailyMissionsFor)
+const MISSION_CYCLE_DAYS = MISSION_SLOTS[0].missions.length; // 8
+const MAX_POINTS_PER_DAY = MISSION_SLOTS.reduce((sum, slot) => sum + slot.points, 0); // 60
+const MISSION_ANCHOR_DATE = '2026-12-14';
+function missionDateOrdinal(dateKey) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(typeof dateKey === 'string' ? dateKey : '');
+  if (!m) return 0;
+  return Math.floor(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) / 86400000);
+}
+// Embaralhamento determinístico (mesma ordem em qualquer servidor,
+// sem guardar sorteio): semente = ciclo + faixa.
+function missionSlotOrder(slotIndex, cycle) {
+  const order = MISSION_SLOTS[slotIndex].missions.slice();
+  let seed = crypto.createHash('sha256')
+    .update(`chamaai-missoes:${cycle}:${slotIndex}`).digest().readUInt32LE(0) || 1;
+  const rand = () => {
+    seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5;
+    return (seed >>> 0) / 4294967296;
+  };
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  // Virada do ciclo: o 1º dia novo não repete o último dia anterior.
+  // Trocar 1º/2º basta (são distintos) e não mexe no último dia.
+  const prevOrder = (() => {
+    const prev = MISSION_SLOTS[slotIndex].missions.slice();
+    let s = crypto.createHash('sha256')
+      .update(`chamaai-missoes:${cycle - 1}:${slotIndex}`).digest().readUInt32LE(0) || 1;
+    const r = () => {
+      s ^= s << 13; s ^= s >>> 17; s ^= s << 5;
+      return (s >>> 0) / 4294967296;
+    };
+    for (let i = prev.length - 1; i > 0; i--) {
+      const j = Math.floor(r() * (i + 1));
+      [prev[i], prev[j]] = [prev[j], prev[i]];
+    }
+    return prev;
+  })();
+  if (order[0].id === prevOrder[prevOrder.length - 1].id) {
+    [order[0], order[1]] = [order[1], order[0]];
+  }
+  return order;
+}
+function dailyMissionsFor(dateKey) {
+  const offset = missionDateOrdinal(dateKey) - missionDateOrdinal(MISSION_ANCHOR_DATE);
+  const cycle = Math.floor(offset / MISSION_CYCLE_DAYS);
+  const dayInCycle = offset - cycle * MISSION_CYCLE_DAYS;
+  return MISSION_SLOTS.map((slot, slotIndex) => {
+    const picked = missionSlotOrder(slotIndex, cycle)[dayInCycle];
+    return { ...picked, points: slot.points, slot: slotIndex };
+  });
+}
+function missionById(missionId) {
+  return MISSION_POOL.find((m) => m.id === missionId) || null;
+}
 // Prêmio de entrada: conta nova nasce com 25 pontos de boas-vindas
 // (metade do caminho para o Bronze), uma única vez, só no cadastro.
 const WELCOME_POINTS = 25;
@@ -2858,6 +2976,8 @@ function todayKey(at = new Date()) {
 function freshDaily(date) {
   return {
     date, photos: 0, status: 0, friends: 0, chatContacts: [], call: 0,
+    missionIds: dailyMissionsFor(date).map((m) => m.id),
+    progress: {}, progressKeys: {},
     completed: {}, pointsToday: 0,
   };
 }
@@ -2875,13 +2995,77 @@ function ensureDaily(u) {
   }
   if (!Array.isArray(d.chatContacts)) d.chatContacts = [];
   if (!d.completed || typeof d.completed !== 'object') d.completed = {};
+  if (!d.progress || typeof d.progress !== 'object' || Array.isArray(d.progress)) d.progress = {};
+  if (!d.progressKeys || typeof d.progressKeys !== 'object' || Array.isArray(d.progressKeys)) {
+    d.progressKeys = {};
+  }
+  for (const [action, value] of Object.entries(d.progress)) {
+    if (typeof value !== 'number' || !(value >= 0)) delete d.progress[action];
+  }
+  for (const [action, keys] of Object.entries(d.progressKeys)) {
+    if (!Array.isArray(keys)) { delete d.progressKeys[action]; continue; }
+    d.progressKeys[action] = [...new Set(keys.filter((k) => typeof k === 'string' && k))].slice(0, 200);
+  }
+  // Lista do dia guardada na conta: se o catálogo mudar num deploy no
+  // meio do dia, a pessoa não troca de missão no meio do caminho.
+  const validIds = Array.isArray(d.missionIds)
+    && d.missionIds.length === MISSION_SLOTS.length
+    && new Set(d.missionIds).size === MISSION_SLOTS.length
+    && d.missionIds.every((missionId, i) => {
+      const m = missionById(missionId);
+      return m && m.slot === i;
+    });
+  if (!validIds) {
+    d.missionIds = dailyMissionsFor(d.date).map((m) => m.id);
+    // Migração do formato antigo (lista fixa) no mesmo dia: aproveita
+    // o progresso já feito hoje em vez de zerar a pessoa.
+    const migrated = {
+      login: d.completed.login ? 1 : 0,
+      photo: d.photos, status: d.status, friends: d.friends,
+      chatPeople: d.chatContacts.length, videoCall: d.call,
+    };
+    for (const [action, value] of Object.entries(migrated)) {
+      if (value > 0 && !(d.progress[action] > 0)) d.progress[action] = value;
+    }
+    if (d.chatContacts.length && !d.progressKeys.chatPeople) {
+      d.progressKeys.chatPeople = d.chatContacts.filter((k) => !String(k).startsWith('group:'));
+    }
+  }
   return d;
+}
+function todaysMissions(u) {
+  const d = ensureDaily(u);
+  return d.missionIds.map(missionById).filter(Boolean);
 }
 function missionProgress(u, m) {
   const d = ensureDaily(u);
-  if (m.id === 'login') return d.completed.login ? 1 : 0;
-  if (m.id === 'chat') return Math.min(d.chatContacts.length, m.goal);
-  return Math.min(d[m.id] || 0, m.goal);
+  if (d.completed[m.id]) return m.goal;
+  return Math.min(d.progress[m.action] || 0, m.goal);
+}
+// Registra uma ação do dia e completa a missão de hoje se bater a
+// meta. uniqueKey: a mesma pessoa/postagem/grupo não conta duas vezes
+// (anti-farm). Ação fora da lista de hoje só guarda progresso do dia,
+// sem pontuar — amanhã a lista é outra e o progresso zera.
+function recordDailyAction(u, action, amount = 1, uniqueKey = null) {
+  if (!u || !action) return false;
+  const d = ensureDaily(u);
+  if (uniqueKey !== null && uniqueKey !== undefined) {
+    const key = String(uniqueKey).slice(0, 160);
+    if (!key) return false;
+    if (!Array.isArray(d.progressKeys[action])) d.progressKeys[action] = [];
+    if (d.progressKeys[action].includes(key)) return false;
+    d.progressKeys[action].push(key);
+  }
+  const inc = typeof amount === 'number' && amount > 0 ? amount : 1;
+  d.progress[action] = (d.progress[action] || 0) + inc;
+  let completedAny = false;
+  for (const m of todaysMissions(u)) {
+    if (m.action === action && d.progress[action] >= m.goal) {
+      if (completeMission(u, m.id)) completedAny = true;
+    }
+  }
+  saveDb();
+  return completedAny;
 }
 function missionsPayload(u) {
   const d = ensureDaily(u);
@@ -2950,7 +3134,8 @@ function missionsPayload(u) {
     primaveraMission: primaveraMissionPayload(u), // 🌸 pacote por missão, não vende
     pointsToday: d.pointsToday,
     maxPointsToday: MAX_POINTS_PER_DAY,
-    missions: MISSIONS.map((m) => ({
+    missionCycleDays: MISSION_CYCLE_DAYS,
+    missions: todaysMissions(u).map((m) => ({
       id: m.id, icon: m.icon, title: m.title, points: m.points, goal: m.goal,
       progress: missionProgress(u, m), done: !!d.completed[m.id],
     })),
@@ -2962,17 +3147,21 @@ function missionsPayload(u) {
 function completeMission(u, missionId) {
   if (!u) return false;
   const d = ensureDaily(u);
-  const mission = MISSIONS.find((m) => m.id === missionId);
-  if (!mission || d.completed[missionId]) return false;
+  const mission = missionById(missionId);
+  // Só missão da lista de HOJE pontua (a de ontem/amanhã, não).
+  if (!mission || !d.missionIds.includes(missionId) || d.completed[missionId]) return false;
+  if ((d.progress[mission.action] || 0) < mission.goal) return false;
   const before = levelForPoints(u.points).level;
+  // Teto de 60/dia mesmo na troca de formato/deploy no meio do dia.
+  const awarded = Math.max(0, Math.min(mission.points, MAX_POINTS_PER_DAY - d.pointsToday));
   d.completed[missionId] = true;
-  d.pointsToday += mission.points;
-  u.points += mission.points;
+  d.pointsToday += awarded;
+  u.points += awarded;
   const lvl = levelForPoints(u.points);
   const leveledUp = lvl.level > before ? { level: lvl.level, name: lvl.name } : null;
   saveDb();
   const notice = {
-    completedMission: { id: mission.id, icon: mission.icon, title: mission.title, points: mission.points },
+    completedMission: { id: mission.id, icon: mission.icon, title: mission.title, points: awarded },
     leveledUp,
   };
   if (online.has(u.id)) {
@@ -2986,8 +3175,7 @@ function completeMission(u, missionId) {
 }
 // Entrar no app hoje (login, cadastro, sessão restaurada ou buscar missões).
 function touchLogin(u) {
-  ensureDaily(u);
-  completeMission(u, 'login');
+  recordDailyAction(u, 'login', 1, ensureDaily(u).date);
   recordAnimalStat(u, 'loginDays', todayKey()); // 🐼 panda
 }
 
@@ -3776,17 +3964,24 @@ function touchGroupRead(g, uid) {
   if (!g.reads || typeof g.reads !== 'object' || Array.isArray(g.reads)) g.reads = {};
   g.reads[uid] = now();
 }
-// Missão de conversa: 1 conversa conta uma vez por dia, não por
-// mensagem. Grupo conta como uma conversa ('group:<id>').
-function recordChatMission(me, key) {
-  if (key && !String(key).startsWith('group:')) {
+// Missões de conversa/mensagem do rodízio diário: pessoa e grupo
+// contam uma vez por dia nas missões de variedade; mensagem,
+// figurinha e wink contam por envio (a missão completa uma vez).
+function recordChatMission(me, key, content = null) {
+  const isGroup = !!(key && String(key).startsWith('group:'));
+  if (key && !isGroup) {
     recordAnimalStat(me, 'chatPeople', String(key)); // 🐱 gato / 🐸 sapo
+    recordDailyAction(me, 'chatPeople', 1, String(key));
+  }
+  if (isGroup) {
+    recordDailyAction(me, 'groupPeople', 1, String(key));
+    recordDailyAction(me, 'groupMessage');
   }
   const daily = ensureDaily(me);
-  if (!daily.chatContacts.includes(key)) {
-    daily.chatContacts.push(key);
-    if (daily.chatContacts.length >= 3) completeMission(me, 'chat');
-  }
+  if (key && !daily.chatContacts.includes(key)) daily.chatContacts.push(key);
+  recordDailyAction(me, 'messages');
+  if (content && content.type === 'sticker') recordDailyAction(me, 'sticker');
+  if (content && content.type === 'wink') recordDailyAction(me, 'wink');
 }
 // Conteúdo de uma mensagem (texto, figurinha, wink ou Emoji Premium),
 // validado do mesmo jeito na conversa normal e no grupo.
@@ -3893,11 +4088,13 @@ app.post('/api/videos',
     }
     if (!Array.isArray(db.videos)) db.videos = [];
     db.videos.push(video);
+    recordDailyAction(me, 'videoPost');
+    if (inFeed) recordDailyAction(me, 'feedPost');
     if (isStatus) {
-      const daily = ensureDaily(me);
-      daily.status += 1;
+      ensureDaily(me).status += 1;
       recordAnimalStat(me, 'statuses'); // 🦊 raposa
-      completeMission(me, 'status');
+      recordDailyAction(me, 'status');
+      recordDailyAction(me, 'statusVideo');
     }
     saveDb();
     notifyPhotosChanged(me.id);
@@ -4869,6 +5066,11 @@ app.patch('/api/me', auth, (req, res) => {
   if (b.nowPlaying !== undefined) pendingNowPlaying = clean(b.nowPlaying, 120);
   if (b.showNowPlaying !== undefined) pendingShowNowPlaying = !!b.showNowPlaying;
   if (b.radarOptIn !== undefined) pendingRadarOptIn = !!b.radarOptIn;
+  // Missões do dia ligadas ao perfil: só conta mudança de verdade.
+  const missionOldPhrase = u.phrase || '';
+  const missionOldAvatar = u.avatar || '';
+  const missionOldCover = `${u.coverPhoto || ''}|${u.coverBackground || ''}`;
+  const missionOldNowPlaying = u.nowPlaying || '';
   // Tudo válido: agora sim aplica de uma vez.
   if (pendingNickname !== undefined) u.nickname = pendingNickname;
   if (pendingNameColor !== undefined) u.nameColor = pendingNameColor;
@@ -4920,6 +5122,21 @@ app.patch('/api/me', auth, (req, res) => {
   // libera a borda daquela região pra sempre, entra em uso na hora e
   // trava — trocar a cidade depois não presenteia outra.
   const stateGift = ensureStateBorderGift(u);
+  if (pendingPhrase !== undefined && pendingPhrase && pendingPhrase !== missionOldPhrase) {
+    recordDailyAction(u, 'profilePhrase');
+  }
+  if (pendingAvatar !== undefined && pendingAvatar && pendingAvatar !== missionOldAvatar) {
+    recordDailyAction(u, 'profileAvatar');
+  }
+  if (pendingCover !== undefined
+      && `${u.coverPhoto || ''}|${u.coverBackground || ''}` !== missionOldCover
+      && (u.coverPhoto || u.coverBackground)) {
+    recordDailyAction(u, 'profileCover');
+  }
+  if (pendingNowPlaying !== undefined && pendingNowPlaying
+      && pendingNowPlaying !== missionOldNowPlaying) {
+    recordDailyAction(u, 'music', 1, pendingNowPlaying.toLowerCase());
+  }
   saveDb();
   broadcastPresence(u.id); // contatos veem a borda nova na hora
   res.json({
@@ -4946,6 +5163,7 @@ app.post('/api/location', auth, (req, res) => {
 
 app.get('/api/radar', auth, (req, res) => {
   const me = req.user;
+  if (me.radarOptIn) recordDailyAction(me, 'radar');
   if (!me.radarOptIn) return res.json({ people: [], radarOff: true });
   if (me.lat === null || me.lng === null) return res.json({ people: [], needsLocation: true });
   const people = [];
@@ -4996,6 +5214,7 @@ app.get('/api/people/search', auth, (req, res) => {
     || a.onlineNow - b.onlineNow
     || b.followers - a.followers
     || a.nick.localeCompare(b.nick, 'pt-BR'));
+  recordDailyAction(me, 'search', 1, q);
   const people = matches.slice(0, PEOPLE_SEARCH_LIMIT)
     .map(({ u }) => {
       const { nowPlaying, zodiac, ...profile } = publicProfile(u, false, me.id);
@@ -5062,6 +5281,7 @@ app.post('/api/contacts/request', auth, (req, res) => {
   }
   const f = { id: id(), fromId: me.id, toId: other.id, status: 'pending', createdAt: now() };
   db.friendships.push(f);
+  recordDailyAction(me, 'contactRequest', 1, other.id);
   saveDb();
   notifyContactsChanged(me.id, other.id);
   res.status(201).json({ ok: true, friendshipId: f.id });
@@ -5098,6 +5318,7 @@ function createContactRequest(me, other, via, res) {
   lastCallContactRequestAt.set(pairKey, nowMs);
   const f = { id: id(), fromId: me.id, toId: other.id, status: 'pending', createdAt: now(), via };
   db.friendships.push(f);
+  recordDailyAction(me, 'contactRequest', 1, other.id);
   saveDb();
   notifyContactsChanged(me.id, other.id);
   return res.status(201).json({ ok: true, already: false, status: 'pending-out', friendshipId: f.id });
@@ -5142,10 +5363,9 @@ app.post('/api/contacts/:friendshipId/respond', auth, (req, res) => {
       for (const uid of [me.id, f.fromId]) {
         const u = userById(uid);
         if (!u) continue;
-        const d = ensureDaily(u);
-        d.friends += 1;
+        ensureDaily(u).friends += 1;
         recordAnimalStat(u, 'friends'); // 🐻 urso
-        if (d.friends >= 2) completeMission(u, 'friends');
+        recordDailyAction(u, 'friends', 1, pairKey);
       }
     }
   } else {
@@ -5210,7 +5430,7 @@ app.post('/api/messages', auth, (req, res) => {
     createdAt: now(), read: false,
   };
   db.messages.push(message);
-  recordChatMission(me, other.id);
+  recordChatMission(me, other.id, content);
   saveDb();
   sendTo(other.id, { type: 'message:new', message: publicMessage(message), from: publicProfile(me, true) });
   res.status(201).json({ message: publicMessage(message) });
@@ -5296,6 +5516,7 @@ app.post('/api/groups', auth, (req, res) => {
   };
   for (const uid of group.memberIds) touchGroupRead(group, uid);
   db.groups.push(group);
+  recordDailyAction(me, 'groupCreate', 1, group.id);
   saveDb();
   notifyGroupChanged(group, [], { created: true });
   res.status(201).json({ group: publicGroup(group, me.id) });
@@ -5337,7 +5558,7 @@ app.post('/api/groups/:groupId/messages', auth, (req, res) => {
   db.groupMessages.push(message);
   group.updatedAt = message.createdAt;
   touchGroupRead(group, me.id);
-  recordChatMission(me, 'group:' + group.id);
+  recordChatMission(me, 'group:' + group.id, content);
   saveDb();
   const pub = publicGroupMessage(message);
   for (const uid of groupMemberIds(group)) {
@@ -5528,14 +5749,18 @@ app.post('/api/photos', auth, (req, res) => {
     expiresAt: isStatus ? new Date(created.getTime() + STATUS_TTL_MS).toISOString() : null,
   };
   db.photos.push(photo);
-  const daily = ensureDaily(me);
-  daily.photos += 1;
+  ensureDaily(me).photos += 1;
   recordAnimalStat(me, 'photos'); // 🐰 coelho
   if (isStatus) recordAnimalStat(me, 'statuses'); // 🦊 raposa
-  if (daily.photos >= 3) completeMission(me, 'photos');
+  recordDailyAction(me, 'photo');
+  if (inGallery) recordDailyAction(me, 'feedPost');
+  if (effect) recordDailyAction(me, 'photoEffect');
+  if (photo.caption) recordDailyAction(me, 'photoCaption');
+  if (parsedMusic.music) recordDailyAction(me, 'photoMusic');
   if (isStatus) {
-    daily.status += 1;
-    completeMission(me, 'status');
+    ensureDaily(me).status += 1;
+    recordDailyAction(me, 'status');
+    recordDailyAction(me, 'statusPhoto');
   }
   // Grava JÁ (sem debounce): publicação frequente reinicia o
   // servidor grátis e a foto recém-postada não pode sumir.
@@ -5687,7 +5912,11 @@ app.post('/api/follow/:userId', auth, (req, res) => {
   const wantBell = !!(req.body && req.body.notifyPosts);
   if (isFollowing(me.id, other.id)) {
     const rec = followRecord(me.id, other.id);
-    if (wantBell && rec && !rec.notifyPosts) { rec.notifyPosts = true; saveDb(); }
+    if (wantBell && rec && !rec.notifyPosts) {
+      rec.notifyPosts = true;
+      recordDailyAction(me, 'bell', 1, other.id);
+      saveDb();
+    }
     return res.json({ ok: true, already: true, following: true,
       bellOn: bellOn(me.id, other.id),
       followersCount: followersCountOf(other.id), followingCount: followingCountOf(me.id) });
@@ -5696,6 +5925,8 @@ app.post('/api/follow/:userId', auth, (req, res) => {
   if (!Array.isArray(db.followRewards)) db.followRewards = [];
   db.follows.push({ followerId: me.id, followingId: other.id, createdAt: now(),
     notifyPosts: wantBell });
+  recordDailyAction(me, 'follow', 1, other.id);
+  if (wantBell) recordDailyAction(me, 'bell', 1, other.id);
   const pairKey = `${me.id}->${other.id}`;
   let pointsAwarded = 0;
   let frameMilestone = null;
@@ -5755,12 +5986,15 @@ app.post('/api/follow/:userId/bell', auth, (req, res) => {
   if (isBlocked(me.id, other.id)) return res.status(403).json({ error: 'Não dá para ligar o sino dessa pessoa.' });
   const on = !!(req.body && req.body.on);
   let rec = followRecord(me.id, other.id);
+  const bellWasOn = !!(rec && rec.notifyPosts);
   if (on && !rec) {
     // Sino sem seguir: segue primeiro (mesma regra/pontos do Seguir).
     if (!Array.isArray(db.follows)) db.follows = [];
     if (!Array.isArray(db.followRewards)) db.followRewards = [];
     rec = { followerId: me.id, followingId: other.id, createdAt: now(), notifyPosts: true };
     db.follows.push(rec);
+    recordDailyAction(me, 'follow', 1, other.id);
+    recordDailyAction(me, 'bell', 1, other.id);
     const pairKey = `${me.id}->${other.id}`;
     if (!db.followRewards.includes(pairKey)) {
       db.followRewards.push(pairKey);
@@ -5773,6 +6007,7 @@ app.post('/api/follow/:userId/bell', auth, (req, res) => {
     broadcastPresence(other.id);
   } else if (rec) {
     rec.notifyPosts = on;
+    if (on && !bellWasOn) recordDailyAction(me, 'bell', 1, other.id);
   }
   saveDb();
   res.json({ ok: true, following: isFollowing(me.id, other.id),
@@ -5852,10 +6087,10 @@ app.post('/api/status/phrase', auth, (req, res) => {
   };
   if (!Array.isArray(db.statusPhrases)) db.statusPhrases = [];
   db.statusPhrases.push(phrase);
-  const daily = ensureDaily(me);
-  daily.status += 1;
+  ensureDaily(me).status += 1;
   recordAnimalStat(me, 'statuses'); // 🦊 raposa
-  completeMission(me, 'status');
+  recordDailyAction(me, 'status');
+  recordDailyAction(me, 'phrase');
   saveDb();
   notifyPhotosChanged(me.id);
   broadcastFeedChanged();
@@ -5883,7 +6118,10 @@ app.post('/api/status/:itemKey/like', auth, (req, res) => {
   const item = statusItemByKey(me.id, req.params.itemKey);
   if (!item) return res.status(404).json({ error: 'Status não encontrado.' });
   const { likedByMe, newlyLiked } = setLike(me, item.key, req.body && req.body.liked);
-  if (newlyLiked) notifyPostActivity(item.author, me, 'like', 'status');
+  if (newlyLiked) {
+    recordDailyAction(me, 'statusLike', 1, item.key);
+    notifyPostActivity(item.author, me, 'like', 'status');
+  }
   saveDb();
   broadcastFeedChanged();
   res.json({ ok: true, likedByMe,
@@ -5895,6 +6133,7 @@ app.post('/api/status/:itemKey/comments', auth, (req, res) => {
   if (!item) return res.status(404).json({ error: 'Status não encontrado.' });
   const out = addComment(me, item.key, req.body && req.body.text);
   if (out.error) return res.status(out.status).json({ error: out.error });
+  recordDailyAction(me, 'statusComment', 1, item.key);
   notifyPostActivity(item.author, me, 'comment', 'status', out.comment.text);
   saveDb();
   broadcastFeedChanged();
@@ -5961,6 +6200,8 @@ app.post('/api/feed/posts', auth, (req, res) => {
   const post = { id: id(), ownerId: me.id, type, text, options, createdAt: now() };
   if (!Array.isArray(db.posts)) db.posts = [];
   db.posts.push(post);
+  recordDailyAction(me, type === 'poll' ? 'pollPost' : 'textPost');
+  recordDailyAction(me, 'feedPost');
   saveDb();
   broadcastFeedChanged();
   notifyBellFollowers(me, type === 'poll' ? 'poll' : 'text', false);
@@ -5996,6 +6237,7 @@ app.post('/api/feed/posts/:postId/vote', auth, (req, res) => {
   if (!Array.isArray(db.pollVotes)) db.pollVotes = [];
   db.pollVotes = pollVotes().filter((x) => !(x.postId === item.post.id && x.userId === me.id));
   db.pollVotes.push({ id: id(), postId: item.post.id, userId: me.id, optionIndex, createdAt: now() });
+  recordDailyAction(me, 'vote', 1, item.post.id);
   saveDb();
   broadcastFeedChanged();
   res.json({ ok: true, item: publicFeedItem(me.id, item) });
@@ -6005,7 +6247,10 @@ app.post('/api/feed/:itemKey/like', auth, (req, res) => {
   const item = feedItemByKey(me.id, req.params.itemKey);
   if (!item) return res.status(404).json({ error: 'Postagem não encontrada.' });
   const { likedByMe, newlyLiked } = setLike(me, item.key, req.body && req.body.liked);
-  if (newlyLiked) notifyPostActivity(item.author, me, 'like', 'post');
+  if (newlyLiked) {
+    recordDailyAction(me, 'like', 1, item.key);
+    notifyPostActivity(item.author, me, 'like', 'post');
+  }
   saveDb();
   broadcastFeedChanged();
   res.json({ ok: true, likedByMe,
@@ -6017,6 +6262,7 @@ app.post('/api/feed/:itemKey/comments', auth, (req, res) => {
   if (!item) return res.status(404).json({ error: 'Postagem não encontrada.' });
   const out = addComment(me, item.key, req.body && req.body.text);
   if (out.error) return res.status(out.status).json({ error: out.error });
+  recordDailyAction(me, 'comment');
   notifyPostActivity(item.author, me, 'comment', 'post', out.comment.text);
   saveDb();
   broadcastFeedChanged();
@@ -6080,6 +6326,7 @@ app.post('/api/flames', auth, (req, res) => {
   }
   const flame = { id: id(), fromId: me.id, toId: other.id, song, createdAt: now() };
   db.flames.push(flame);
+  recordDailyAction(me, 'flame', 1, `${other.id}:${flameSongKey(song)}`);
   saveDb();
   const total = flamesReceivedCount(other.id);
   // Aviso em tempo real para quem recebeu a chama.
@@ -6216,7 +6463,10 @@ app.post('/api/shop/cart', auth, (req, res) => {
     })) {
       return res.status(400).json({ error: 'Esse item já está dentro de um pacote no seu carrinho. 🎁' });
     }
-    if (!cart.includes(item.key)) cart.push(item.key);
+    if (!cart.includes(item.key)) {
+      cart.push(item.key);
+      recordDailyAction(req.user, 'cart', 1, item.key);
+    }
   } else {
     return res.status(400).json({ error: 'Ação do carrinho inválida.' });
   }
@@ -6232,7 +6482,10 @@ app.post('/api/shop/wishlist', auth, (req, res) => {
   if (action === 'remove' || (action === 'toggle' && wishlist.includes(item.key))) {
     wishlist = wishlist.filter((k) => k !== item.key);
   } else if (action === 'add' || action === 'toggle') {
-    if (!wishlist.includes(item.key)) wishlist.push(item.key);
+    if (!wishlist.includes(item.key)) {
+      wishlist.push(item.key);
+      recordDailyAction(req.user, 'wishlist', 1, item.key);
+    }
   } else {
     return res.status(400).json({ error: 'Ação da lista de desejos inválida.' });
   }
@@ -6442,7 +6695,10 @@ app.post('/api/lives/:liveId/ready', auth, (req, res) => {
   const firstReady = !live.ready;
   live.ready = true;
   broadcastLiveList();
-  if (firstReady) notifyBellFollowers(req.user, 'live', false);
+  if (firstReady) {
+    recordDailyAction(req.user, 'liveStart', 1, live.id);
+    notifyBellFollowers(req.user, 'live', false);
+  }
   res.json({ live: publicLive(live, req.user.id) });
 });
 app.delete('/api/lives/:liveId', auth, (req, res) => {
@@ -6497,13 +6753,14 @@ function pairUp(a, b, mode, kind) {
   partnerOf.set(a, b);
   partnerOf.set(b, a);
   rememberCallPartners(a, b);
-  // Chamada direta aceita ou roleta que conectou: missão de chamada
-  // para os dois (uma vez por dia; completeMission trava a repetição).
+  // Chamada direta aceita ou roleta que conectou: missões de chamada
+  // do rodízio para os dois (roleta/voz/vídeo são missões distintas).
   for (const uid of [a, b]) {
     const u = userById(uid);
     if (!u) continue;
     ensureDaily(u).call += 1;
-    completeMission(u, 'call');
+    recordDailyAction(u, callKind === 'voice' ? 'voiceCall' : 'videoCall');
+    if (mode === 'random') recordDailyAction(u, 'randomCall');
     recordAnimalStat(u, 'calls'); // 🐶 cachorro / 🦁 leão
   }
   // Perfil do parceiro já com a relação (contato/pedido/seguindo)
@@ -6558,6 +6815,7 @@ function handleLiveWs(me, ws, msg) {
       }
       live.viewers.add(me.id);
       liveViewerOf.set(me.id, live.id);
+      recordDailyAction(me, 'liveWatch', 1, live.id);
       sendTo(live.hostId, {
         type: 'live:viewer-joined', liveId: live.id,
         viewer: publicProfile(me, false, live.hostId), viewerCount: live.viewers.size,
@@ -6594,6 +6852,7 @@ function handleLiveWs(me, ws, msg) {
     const comment = { id: id(), from: publicProfile(me), text, createdAt: now() };
     live.comments.push(comment);
     if (live.comments.length > 50) live.comments = live.comments.slice(-50);
+    recordDailyAction(me, 'liveComment');
     broadcastLive(live, { type: 'live:comment', liveId: live.id, comment });
     return;
   }
@@ -6616,6 +6875,7 @@ function handleLiveWs(me, ws, msg) {
     }
     live.lastGiftAt.set(me.id, Date.now());
     const credited = creditLiveGift(me, host, gift);
+    recordDailyAction(me, 'liveGift');
     live.giftsTotal += 1;
     live.giftFlames += credited;
     broadcastLive(live, {
@@ -6655,7 +6915,13 @@ wss.on('connection', (ws, req) => {
     // Presença / status / "o que estou ouvindo"
     if (type === 'presence') {
       if (STATUSES.includes(msg.status)) me.status = msg.status;
-      if (typeof msg.nowPlaying === 'string') me.nowPlaying = msg.nowPlaying.slice(0, 120);
+      if (typeof msg.nowPlaying === 'string') {
+        const nextSong = msg.nowPlaying.slice(0, 120);
+        if (nextSong && nextSong !== me.nowPlaying) {
+          recordDailyAction(me, 'music', 1, nextSong.toLowerCase());
+        }
+        me.nowPlaying = nextSong;
+      }
       if (typeof msg.showNowPlaying === 'boolean') me.showNowPlaying = msg.showNowPlaying;
       saveDb();
       broadcastPresence(me.id);
@@ -6769,12 +7035,16 @@ wss.on('connection', (ws, req) => {
       }
     } else if (type === 'chat') {
       const text = clean(msg.text, 1000);
-      if (text) sendTo(partnerId, { type: 'chat', text, from: publicProfile(me) });
+      if (text) {
+        recordDailyAction(me, 'callChat');
+        sendTo(partnerId, { type: 'chat', text, from: publicProfile(me) });
+      }
     } else if (type === 'nudge') {
       if (Date.now() - (lastNudgeAt.get(me.id) || 0) < WINK_MIN_INTERVAL_MS) {
         return send(ws, { type: 'error', message: 'Calma aí! Espera um pouquinho entre um chamar atenção e outro. 📣' });
       }
       lastNudgeAt.set(me.id, Date.now());
+      recordDailyAction(me, 'callNudge');
       sendTo(partnerId, { type: 'nudge', from: publicProfile(me) });
     } else if (type === 'wink') {
       const wink = winkById(clean(msg.wink, 40) || clean(msg.kind, 30));
@@ -6788,10 +7058,12 @@ wss.on('connection', (ws, req) => {
         return send(ws, { type: 'error', message: 'Calma aí! Espera um pouquinho entre um wink e outro. 😉' });
       }
       lastCallWinkAt.set(me.id, Date.now());
+      recordDailyAction(me, 'wink');
       sendTo(partnerId, { type: 'wink', wink: wink.id, kind: wink.id, from: publicProfile(me) });
     } else if (type === 'photo') {
       if (typeof msg.dataUrl === 'string' && msg.dataUrl.startsWith('data:image/') &&
           msg.dataUrl.length <= MAX_PHOTO_CHARS) {
+        recordDailyAction(me, 'callPhoto');
         sendTo(partnerId, { type: 'photo', dataUrl: msg.dataUrl, from: publicProfile(me) });
       } else {
         send(ws, { type: 'error', message: 'Foto muito grande (máx. ~1,8 MB).' });

@@ -5382,7 +5382,7 @@ async function loadMissions() {
         <span class="mission-points">+${m.points} pts</span>
       </li>`).join('');
     $('missions-total').textContent =
-      `Hoje: ${data.pointsToday} de ${data.maxPointsToday} pontos. As missões renovam todo dia. 🎯`;
+      `Hoje: ${data.pointsToday} de ${data.maxPointsToday} pontos. Amanhã entram missões novas, sem repetir as de hoje. 🔄🎯`;
     // Efeitos de animal 🐾: missão própria de cada bicho, progresso
     // vitalício e desbloqueio permanente pra videochamada.
     const animalList = $('animal-missions-list');
