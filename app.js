@@ -5377,12 +5377,12 @@ async function loadMissions() {
         <span class="mission-icon">${m.done ? '✅' : m.icon}</span>
         <span class="mission-info">
           <span class="mission-title">${esc(m.title)}</span>
-          <span class="mission-progress">${m.done ? 'Concluída!' : `${m.progress}/${m.goal}`}</span>
+          <span class="mission-progress">${m.minLevel ? `Nv ${m.minLevel} · ` : ''}${m.done ? 'Concluída!' : `${m.progress}/${m.goal}`}</span>
         </span>
         <span class="mission-points">+${m.points} pts</span>
       </li>`).join('');
     $('missions-total').textContent =
-      `Hoje: ${data.pointsToday} de ${data.maxPointsToday} pontos. Amanhã entram missões novas, sem repetir as de hoje. 🔄🎯`;
+      `Missões do seu nível ${data.level}: hoje ${data.pointsToday} de ${data.maxPointsToday} pontos. Subindo de nível, libera missão nova. Amanhã entram missões novas, sem repetir as de hoje. 🔄🎯`;
     // Efeitos de animal 🐾: missão própria de cada bicho, progresso
     // vitalício e desbloqueio permanente pra videochamada.
     const animalList = $('animal-missions-list');

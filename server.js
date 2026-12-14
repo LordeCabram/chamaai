@@ -2586,17 +2586,21 @@ function publicFeedItem(meId, item) {
 }
 
 // ---------- Níveis, bordas e missões diárias ----------
-// Missões iguais para todo mundo, geradas pelo app, renovam todo dia
-// (fuso America/Sao_Paulo) em rodízio, sem repetir a lista de ontem.
-// Máximo de 60 pontos/dia; repetir a ação não repontua (anti-farm).
+// Missões geradas pelo app conforme o NÍVEL de cada usuário, renovam
+// todo dia (fuso America/Sao_Paulo) em rodízio, sem repetir a lista
+// de ontem. Repetir a ação não repontua (anti-farm).
 // Missões diárias ROTATIVAS (wilton, 2026-12-14): nada de repetir a
-// mesma lista todo dia. São 6 missões por dia (5+5+10+10+15+15=60
-// pontos), uma de cada faixa, sorteadas de forma determinística pela
-// data (America/Sao_Paulo) de um catálogo de 48. Cada faixa tem 8
+// mesma lista todo dia. As 48 missões são classificadas por nível:
+// 8 missões por nível (Nv1 a Nv6). O sistema reconhece o nível do
+// usuário e entrega 1 missão diária de cada nível já alcançado:
+// Nv1 = 1 missão/5 pts, Nv2 = 2/10, Nv3 = 3/20, Nv4 = 4/30,
+// Nv5 = 5/45 e Nv6 Lenda = 6 missões/60 pontos por dia. A escolha é
+// determinística pela data (America/Sao_Paulo). Cada faixa tem 8
 // missões e o ciclo dura 8 dias: dentro do ciclo nenhuma missão se
 // repete; na virada do ciclo, o primeiro dia também não repete o
 // último dia anterior. Amanhã é outra lista inteira, igual pra todo
-// mundo, sem depender de sorteio guardado no banco.
+// mundo do mesmo nível, sem depender de sorteio guardado no banco.
+// Subir de nível no meio do dia libera a missão nova no mesmo dia.
 const LEVELS = [
   { level: 1, name: 'Iniciante', points: 0 },
   { level: 2, name: 'Bronze', points: 50 },
@@ -2606,7 +2610,7 @@ const LEVELS = [
   { level: 6, name: 'Lenda', points: 2500 },
 ];
 const MISSION_SLOTS = [
-  { points: 5, missions: [
+  { minLevel: 1, points: 5, missions: [
     { id: 'login', action: 'login', icon: '📅', title: 'Entrar no ChamaAí hoje', goal: 1 },
     { id: 'like-1', action: 'like', icon: '❤️', title: 'Curtir 1 postagem', goal: 1 },
     { id: 'vote-1', action: 'vote', icon: '📊', title: 'Votar em 1 enquete', goal: 1 },
@@ -2616,7 +2620,7 @@ const MISSION_SLOTS = [
     { id: 'wishlist-1', action: 'wishlist', icon: '💛', title: 'Guardar 1 item na lista de desejos', goal: 1 },
     { id: 'profile-phrase-1', action: 'profilePhrase', icon: '✍️', title: 'Atualizar sua frase do perfil', goal: 1 },
   ] },
-  { points: 5, missions: [
+  { minLevel: 2, points: 5, missions: [
     { id: 'comment-1', action: 'comment', icon: '💬', title: 'Comentar em 1 postagem', goal: 1 },
     { id: 'sticker-1', action: 'sticker', icon: '😀', title: 'Mandar 1 figurinha', goal: 1 },
     { id: 'wink-1', action: 'wink', icon: '😉', title: 'Mandar 1 wink', goal: 1 },
@@ -2626,7 +2630,7 @@ const MISSION_SLOTS = [
     { id: 'music-1', action: 'music', icon: '🎵', title: 'Ouvir 1 música do aparelho', goal: 1 },
     { id: 'radar-1', action: 'radar', icon: '📡', title: 'Olhar quem está no radar', goal: 1 },
   ] },
-  { points: 10, missions: [
+  { minLevel: 3, points: 10, missions: [
     { id: 'photos', action: 'photo', icon: '📷', title: 'Postar 1 foto', goal: 1 },
     { id: 'status', action: 'status', icon: '⏳', title: 'Colocar 1 status', goal: 1 },
     { id: 'phrase-1', action: 'phrase', icon: '✍️', title: 'Postar 1 frase no status', goal: 1 },
@@ -2636,7 +2640,7 @@ const MISSION_SLOTS = [
     { id: 'live-watch-1', action: 'liveWatch', icon: '🔴', title: 'Assistir 1 live', goal: 1 },
     { id: 'cart-1', action: 'cart', icon: '🛒', title: 'Colocar 1 item no carrinho da Loja', goal: 1 },
   ] },
-  { points: 10, missions: [
+  { minLevel: 4, points: 10, missions: [
     { id: 'chat', action: 'chatPeople', icon: '💬', title: 'Conversar com 2 pessoas diferentes', goal: 2 },
     { id: 'friends', action: 'friends', icon: '👥', title: 'Adicionar 1 amigo novo', goal: 1 },
     { id: 'contact-request-1', action: 'contactRequest', icon: '➕', title: 'Pedir 1 contato novo', goal: 1 },
@@ -2646,7 +2650,7 @@ const MISSION_SLOTS = [
     { id: 'profile-avatar-1', action: 'profileAvatar', icon: '🖼️', title: 'Trocar sua foto de perfil', goal: 1 },
     { id: 'profile-cover-1', action: 'profileCover', icon: '🌄', title: 'Trocar a capa do seu perfil', goal: 1 },
   ] },
-  { points: 15, missions: [
+  { minLevel: 5, points: 15, missions: [
     { id: 'status-photo-1', action: 'statusPhoto', icon: '📷', title: 'Postar 1 foto no status', goal: 1 },
     { id: 'status-video-1', action: 'statusVideo', icon: '🎬', title: 'Postar 1 vídeo no status', goal: 1 },
     { id: 'photo-effect-1', action: 'photoEffect', icon: '✨', title: 'Postar 1 foto com efeito', goal: 1 },
@@ -2656,7 +2660,7 @@ const MISSION_SLOTS = [
     { id: 'feed-post-2', action: 'feedPost', icon: '📣', title: 'Fazer 2 publicações no feed', goal: 2 },
     { id: 'photo-music-1', action: 'photoMusic', icon: '🎵', title: 'Postar 1 foto com música', goal: 1 },
   ] },
-  { points: 15, missions: [
+  { minLevel: 6, points: 15, missions: [
     { id: 'messages-10', action: 'messages', icon: '💬', title: 'Mandar 10 mensagens', goal: 10 },
     { id: 'random-call-1', action: 'randomCall', icon: '🎲', title: 'Fazer 1 chamada na roleta', goal: 1 },
     { id: 'voice-call-1', action: 'voiceCall', icon: '📞', title: 'Fazer 1 ligação de voz', goal: 1 },
@@ -2668,7 +2672,7 @@ const MISSION_SLOTS = [
   ] },
 ];
 const MISSION_POOL = MISSION_SLOTS.flatMap((slot, slotIndex) =>
-  slot.missions.map((m) => ({ ...m, points: slot.points, slot: slotIndex })));
+  slot.missions.map((m) => ({ ...m, points: slot.points, minLevel: slot.minLevel, slot: slotIndex })));
 const MISSIONS = MISSION_POOL; // catálogo completo (a lista do dia é dailyMissionsFor)
 const MISSION_CYCLE_DAYS = MISSION_SLOTS[0].missions.length; // 8
 const MAX_POINTS_PER_DAY = MISSION_SLOTS.reduce((sum, slot) => sum + slot.points, 0); // 60
@@ -2713,14 +2717,25 @@ function missionSlotOrder(slotIndex, cycle) {
   }
   return order;
 }
-function dailyMissionsFor(dateKey) {
+function clampMissionLevel(userLevel) {
+  const n = Number.isInteger(userLevel) ? userLevel : LEVELS.length;
+  return Math.max(1, Math.min(LEVELS.length, n));
+}
+function dailyMissionsFor(dateKey, userLevel = LEVELS.length) {
+  const level = clampMissionLevel(userLevel);
   const offset = missionDateOrdinal(dateKey) - missionDateOrdinal(MISSION_ANCHOR_DATE);
   const cycle = Math.floor(offset / MISSION_CYCLE_DAYS);
   const dayInCycle = offset - cycle * MISSION_CYCLE_DAYS;
-  return MISSION_SLOTS.map((slot, slotIndex) => {
-    const picked = missionSlotOrder(slotIndex, cycle)[dayInCycle];
-    return { ...picked, points: slot.points, slot: slotIndex };
-  });
+  return MISSION_SLOTS
+    .map((slot, slotIndex) => ({ slot, slotIndex }))
+    .filter(({ slot }) => slot.minLevel <= level)
+    .map(({ slot, slotIndex }) => {
+      const picked = missionSlotOrder(slotIndex, cycle)[dayInCycle];
+      return { ...picked, points: slot.points, minLevel: slot.minLevel, slot: slotIndex };
+    });
+}
+function maxPointsTodayFor(u) {
+  return todaysMissions(u).reduce((sum, m) => sum + m.points, 0);
 }
 function missionById(missionId) {
   return MISSION_POOL.find((m) => m.id === missionId) || null;
@@ -2973,10 +2988,10 @@ function todayKey(at = new Date()) {
   const get = (t) => parts.find((p) => p.type === t).value;
   return `${get('year')}-${get('month')}-${get('day')}`;
 }
-function freshDaily(date) {
+function freshDaily(date, userLevel = LEVELS.length) {
   return {
     date, photos: 0, status: 0, friends: 0, chatContacts: [], call: 0,
-    missionIds: dailyMissionsFor(date).map((m) => m.id),
+    missionIds: dailyMissionsFor(date, userLevel).map((m) => m.id),
     progress: {}, progressKeys: {},
     completed: {}, pointsToday: 0,
   };
@@ -2986,7 +3001,7 @@ function ensureDaily(u) {
   if (!Array.isArray(u.pendingToasts)) u.pendingToasts = [];
   const today = todayKey();
   if (!u.missions || typeof u.missions !== 'object' || u.missions.date !== today) {
-    u.missions = freshDaily(today);
+    u.missions = freshDaily(today, levelForPoints(u.points).level);
   }
   // Formato antigo/parcial das missões: completa o que faltar em vez de quebrar.
   const d = u.missions;
@@ -3008,15 +3023,27 @@ function ensureDaily(u) {
   }
   // Lista do dia guardada na conta: se o catálogo mudar num deploy no
   // meio do dia, a pessoa não troca de missão no meio do caminho.
+  const userLevel = levelForPoints(u.points).level;
+  const expectedIds = dailyMissionsFor(d.date, userLevel).map((m) => m.id);
   const validIds = Array.isArray(d.missionIds)
-    && d.missionIds.length === MISSION_SLOTS.length
-    && new Set(d.missionIds).size === MISSION_SLOTS.length
+    && d.missionIds.length >= 1
+    && d.missionIds.length <= MISSION_SLOTS.length
+    && new Set(d.missionIds).size === d.missionIds.length
     && d.missionIds.every((missionId, i) => {
       const m = missionById(missionId);
-      return m && m.slot === i;
+      return m && m.slot === i && m.minLevel <= userLevel;
     });
+  if (validIds && d.missionIds.length < expectedIds.length) {
+    // Subiu de nível hoje: libera a(s) missão(ões) nova(s) no mesmo
+    // dia, preservando progresso e missões já concluídas.
+    d.missionIds = [...d.missionIds, ...expectedIds.slice(d.missionIds.length)];
+  } else if (validIds && d.missionIds.length > expectedIds.length) {
+    // Lista antiga (antes da classificação por nível) com missão de
+    // nível acima do usuário: mantém só as do nível dele.
+    d.missionIds = d.missionIds.slice(0, expectedIds.length);
+  }
   if (!validIds) {
-    d.missionIds = dailyMissionsFor(d.date).map((m) => m.id);
+    d.missionIds = expectedIds;
     // Migração do formato antigo (lista fixa) no mesmo dia: aproveita
     // o progresso já feito hoje em vez de zerar a pessoa.
     const migrated = {
@@ -3059,10 +3086,16 @@ function recordDailyAction(u, action, amount = 1, uniqueKey = null) {
   const inc = typeof amount === 'number' && amount > 0 ? amount : 1;
   d.progress[action] = (d.progress[action] || 0) + inc;
   let completedAny = false;
-  for (const m of todaysMissions(u)) {
-    if (m.action === action && d.progress[action] >= m.goal) {
-      if (completeMission(u, m.id)) completedAny = true;
+  // Mais de uma passada: completar pode subir o nível e liberar uma
+  // missão nova cuja ação já foi feita hoje.
+  for (let pass = 0; pass < MISSION_SLOTS.length; pass++) {
+    let completedThisPass = false;
+    for (const m of todaysMissions(u)) {
+      if (m.action === action && d.progress[action] >= m.goal) {
+        if (completeMission(u, m.id)) { completedAny = true; completedThisPass = true; }
+      }
     }
+    if (!completedThisPass) break;
   }
   saveDb();
   return completedAny;
@@ -3133,10 +3166,11 @@ function missionsPayload(u) {
     animalEffects: animalEffectsPayload(u), // 🐾 progresso dos bichos
     primaveraMission: primaveraMissionPayload(u), // 🌸 pacote por missão, não vende
     pointsToday: d.pointsToday,
-    maxPointsToday: MAX_POINTS_PER_DAY,
+    maxPointsToday: maxPointsTodayFor(u),
     missionCycleDays: MISSION_CYCLE_DAYS,
     missions: todaysMissions(u).map((m) => ({
       id: m.id, icon: m.icon, title: m.title, points: m.points, goal: m.goal,
+      minLevel: m.minLevel,
       progress: missionProgress(u, m), done: !!d.completed[m.id],
     })),
   };
@@ -3148,12 +3182,14 @@ function completeMission(u, missionId) {
   if (!u) return false;
   const d = ensureDaily(u);
   const mission = missionById(missionId);
-  // Só missão da lista de HOJE pontua (a de ontem/amanhã, não).
+  // Só missão da lista de HOJE e do nível do usuário pontua.
   if (!mission || !d.missionIds.includes(missionId) || d.completed[missionId]) return false;
+  if (mission.minLevel > levelForPoints(u.points).level) return false;
   if ((d.progress[mission.action] || 0) < mission.goal) return false;
   const before = levelForPoints(u.points).level;
-  // Teto de 60/dia mesmo na troca de formato/deploy no meio do dia.
-  const awarded = Math.max(0, Math.min(mission.points, MAX_POINTS_PER_DAY - d.pointsToday));
+  // Teto do dia conforme o nível (Nv6 = 60), mesmo na troca de
+  // formato/deploy no meio do dia.
+  const awarded = Math.max(0, Math.min(mission.points, maxPointsTodayFor(u) - d.pointsToday));
   d.completed[missionId] = true;
   d.pointsToday += awarded;
   u.points += awarded;
