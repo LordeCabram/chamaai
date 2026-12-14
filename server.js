@@ -3709,6 +3709,102 @@ app.post('/api/videos',
     }
     return next(err);
   });
+
+// ---------- Transferência segura de contas (Bonto -> Enzonic) ----------
+// Backup completo (db + arquivos de vídeo) SÓ para o dono logado OU
+// com token de migração efêmero: no código vai só o SHA-256 do token
+// (o token em si nunca entra no repositório). Importação só aceita
+// servidor VAZIO (0 contas): nunca sobrescreve nem apaga conta de
+// ninguém. Depois da transferência, trocar/remover o hash abaixo.
+const MIGRATION_TOKEN_SHA256 = 'c4cc29bba21a4dd047515273d2535dd758f9975e78a5aceca580ed71ede1f3d7';
+let migrationFails = [];
+function migrationAuthorized(req) {
+  const nowMs = Date.now();
+  migrationFails = migrationFails.filter((t) => nowMs - t < 10 * 60 * 1000);
+  if (migrationFails.length >= 10) return false;
+  const header = req.headers.authorization || '';
+  if (header.startsWith('Bearer ')) {
+    try {
+      const payload = jwt.verify(header.slice(7), JWT_SECRET);
+      const u = userById(payload.sub);
+      if (u && isOwnerAccount(u)) return true;
+    } catch { /* cai para o token de migração */ }
+  }
+  const token = typeof req.headers['x-migration-token'] === 'string'
+    ? req.headers['x-migration-token'] : '';
+  if (token) {
+    const got = crypto.createHash('sha256').update(token).digest();
+    const want = Buffer.from(MIGRATION_TOKEN_SHA256, 'hex');
+    if (got.length === want.length && crypto.timingSafeEqual(got, want)) return true;
+  }
+  migrationFails.push(nowMs);
+  return false;
+}
+app.post('/api/owner/migration/export', (req, res) => {
+  if (!migrationAuthorized(req)) {
+    return res.status(403).json({ error: 'Backup só do dono do ChamaAí. 👑' });
+  }
+  const videoFiles = {};
+  try {
+    for (const name of fs.readdirSync(VIDEO_DIR)) {
+      if (!/^[A-Za-z0-9._-]+$/.test(name)) continue;
+      const full = path.join(VIDEO_DIR, name);
+      if (fs.statSync(full).isFile()) {
+        videoFiles[name] = fs.readFileSync(full).toString('base64');
+      }
+    }
+  } catch { /* sem pasta de vídeos: backup vai só com o banco */ }
+  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+  res.json({
+    format: 'chamaai-backup-v1', exportedAt: now(),
+    users: db.users.length, db, videoFiles,
+  });
+});
+app.post('/api/owner/migration/import',
+  express.json({ limit: '150mb' }), (req, res) => {
+    if (!migrationAuthorized(req)) {
+      return res.status(403).json({ error: 'Importação só do dono do ChamaAí. 👑' });
+    }
+    if (db.users.length > 0) {
+      return res.status(409).json({
+        error: 'Servidor já tem contas: importação recusada para não sobrescrever ninguém.',
+        users: db.users.length,
+      });
+    }
+    const body = req.body || {};
+    const incoming = body.db;
+    if (body.format !== 'chamaai-backup-v1' || !incoming
+        || !Array.isArray(incoming.users) || incoming.users.length === 0
+        || !incoming.users.every((u) => u && typeof u.id === 'string'
+          && typeof u.email === 'string' && typeof u.passwordHash === 'string')) {
+      return res.status(400).json({ error: 'Backup inválido.' });
+    }
+    try {
+      fs.mkdirSync(VIDEO_DIR, { recursive: true });
+      const files = (body.videoFiles && typeof body.videoFiles === 'object')
+        ? body.videoFiles : {};
+      let videosWritten = 0;
+      for (const [name, b64] of Object.entries(files)) {
+        if (!/^[A-Za-z0-9._-]+$/.test(name) || typeof b64 !== 'string') continue;
+        const dest = path.join(VIDEO_DIR, path.basename(name));
+        if (!fs.existsSync(dest)) {
+          fs.writeFileSync(dest, Buffer.from(b64, 'base64'));
+          videosWritten += 1;
+        }
+      }
+      if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+      const tmp = DB_FILE + '.import.tmp';
+      fs.writeFileSync(tmp, JSON.stringify(incoming));
+      fs.renameSync(tmp, DB_FILE);
+      loadDb(); // normaliza igual à subida normal do servidor
+      res.json({ ok: true, users: db.users.length, videosWritten });
+    } catch (err) {
+      console.error('[ChamaAí] Erro na importação do backup:', err.message);
+      res.status(500).json({ error: 'Falha ao importar o backup.' });
+    }
+  });
+
 app.use(express.json({ limit: '3mb' })); // foto postada + trecho de música da foto
 app.use('/api', (req, res, next) => {
   res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
