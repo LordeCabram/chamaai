@@ -9010,7 +9010,7 @@ function roundRectPath(ctx, x, y, w, h, r) {
 const FACE_EFFECT_IDS = new Set([
   'natal-gorro', 'coroa-flores', 'asas', 'arco-iris', 'ouro', 'diamante',
   'premium-coroa-ouro', 'premium-brasil-luxo',
-  'premium-diamante-azul',
+  'premium-diamante-azul', 'premium-dragao',
   // Pastas pagas de rosto (wilton, 2026-12-11): anjo + Halloween.
   'rosto-anjo', 'rosto-anjo-dourado', 'rosto-anjo-celeste',
   'rosto-caveira',
@@ -9345,6 +9345,27 @@ function faceGeometryForImage(img, w, h) {
     w: norm.w * w, h: norm.h * h, angle: norm.angle || 0,
     confidence: norm.confidence, fallback: false,
   };
+}
+// Arte do Dragão Premium 🐉🔥 (wilton, 2026-12-14): chifres e
+// escamas de lava realistas igual à amostra aprovada, centro vazio
+// pro rosto aparecer; ancorada no rosto detectado (posição, tamanho
+// e inclinação), na câmera, na foto e na prévia da Loja.
+let dragonEffectImg = null;
+let dragonEffectLoading = null;
+function loadDragonEffect() {
+  if (dragonEffectImg) return Promise.resolve(dragonEffectImg);
+  if (dragonEffectLoading) return dragonEffectLoading;
+  dragonEffectLoading = new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      dragonEffectImg = img; resolve(img);
+      // Prévia parada do editor redesenha quando a arte chega.
+      try { if (state.photoEffect === 'premium-dragao') renderPhotoPreview(); } catch { /* ok */ }
+    };
+    img.onerror = () => { dragonEffectLoading = null; resolve(null); };
+    img.src = assetUrl('efeito-dragao-premium.webp');
+  });
+  return dragonEffectLoading;
 }
 // Desenha a camada do efeito por cima da foto já desenhada.
 // opts: { now: Date, megaphoneImg: Image|null, phase, face }
@@ -10231,63 +10252,44 @@ function drawPhotoEffect(ctx, w, h, effectId, opts = {}) {
         });
         sparkles(12, '#e1bee7');
       } else if (effectId === 'premium-dragao') {
-        const bob = Math.sin(t * 1.6) * u * 0.012;
-        ctx.save(); ctx.translate(0, bob);
-        // corpo curvado no topo (desenho original)
-        ctx.strokeStyle = '#1b7a43'; ctx.lineCap = 'round';
-        ctx.lineWidth = u * 0.075;
-        ctx.beginPath();
-        ctx.moveTo(w * 0.06, h * 0.2);
-        ctx.bezierCurveTo(w * 0.3, h * 0.02, w * 0.55, h * 0.3, w * 0.76, h * 0.13);
-        ctx.stroke();
-        ctx.strokeStyle = '#a5d6a7'; ctx.lineWidth = u * 0.03; // barriga
-        ctx.beginPath();
-        ctx.moveTo(w * 0.1, h * 0.215);
-        ctx.bezierCurveTo(w * 0.32, h * 0.06, w * 0.55, h * 0.315, w * 0.74, h * 0.155);
-        ctx.stroke();
-        for (let i = 0; i < 9; i++) { // escamas/espinhos nas costas
-          const fx = 0.12 + i * 0.075;
-          const fy = 0.13 - Math.sin(i / 8 * Math.PI) * 0.045 + (i > 5 ? (i - 5) * 0.012 : 0);
-          ctx.fillStyle = '#ffd54f';
+        // Dragão de lava realista (amostra aprovada 2026-12-14):
+        // arte detalhada ancorada no rosto — chifres grandes, escamas
+        // nas laterais e armadura descendo, centro livre pro rosto.
+        const vig = ctx.createRadialGradient(face.cx, face.cy, face.w * 0.4, face.cx, face.cy, Math.max(w, h) * 0.78);
+        vig.addColorStop(0, 'rgba(255,90,0,0)'); vig.addColorStop(1, 'rgba(60,8,0,.5)');
+        ctx.fillStyle = vig; ctx.fillRect(0, 0, w, h);
+        const img = dragonEffectImg || (loadDragonEffect(), null);
+        if (img && img.naturalWidth) {
+          // Centro do oval vazio da arte: (0.43, 0.485) do arquivo.
+          const ow = face.w * 1.92;
+          const oh = ow * (img.naturalHeight / img.naturalWidth);
+          ctx.save();
+          ctx.translate(face.cx, face.cy);
+          ctx.rotate(face.angle || 0);
+          ctx.shadowColor = 'rgba(255,80,0,.55)';
+          ctx.shadowBlur = u * 0.035;
+          ctx.drawImage(img, -ow * 0.43, -oh * 0.485, ow, oh);
+          ctx.restore();
+        }
+        // Brasas subindo + chamas nas bordas de baixo, como na amostra.
+        for (let i = 0; i < 42; i++) {
+          const y = (((rnd() - phase * (0.22 + rnd() * 0.4)) % 1) + 1) % 1;
+          ctx.globalAlpha = 0.4 + rnd() * 0.6;
+          ctx.fillStyle = i % 3 ? '#ffb300' : '#ff5722';
+          ctx.shadowColor = 'rgba(255,140,0,.95)'; ctx.shadowBlur = u * 0.018;
           ctx.beginPath();
-          ctx.moveTo(w * fx - u * 0.02, h * fy);
-          ctx.lineTo(w * fx, h * fy - u * 0.055);
-          ctx.lineTo(w * fx + u * 0.02, h * fy);
-          ctx.closePath(); ctx.fill();
+          ctx.arc(rnd() * w + Math.sin(t * 2 + i * 2.3) * u * 0.02, y * h,
+            u * (0.0035 + rnd() * 0.008), 0, Math.PI * 2);
+          ctx.fill();
         }
-        // asa
-        ctx.fillStyle = 'rgba(46,160,90,.92)';
-        ctx.beginPath();
-        ctx.moveTo(w * 0.42, h * 0.12);
-        ctx.quadraticCurveTo(w * 0.3, h * 0.0, w * 0.18, h * 0.02);
-        ctx.quadraticCurveTo(w * 0.28, h * 0.09, w * 0.3, h * 0.15);
-        ctx.quadraticCurveTo(w * 0.37, h * 0.1, w * 0.44, h * 0.16);
-        ctx.closePath(); ctx.fill();
-        // cabeca + focinho + chifres + olho
-        const hx = w * 0.8, hy = h * 0.12;
-        ctx.fillStyle = '#1b7a43';
-        ctx.beginPath(); ctx.ellipse(hx, hy, u * 0.085, u * 0.07, -0.25, 0, Math.PI * 2); ctx.fill();
-        ctx.beginPath(); ctx.ellipse(hx + u * 0.085, hy + u * 0.025, u * 0.06, u * 0.04, 0.15, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#fff8e1';
-        [[-0.05, -0.075, -0.5], [0.01, -0.09, -0.25]].forEach(([dx, dy, rot]) => {
-          ctx.save(); ctx.translate(hx + dx * u, hy + dy * u); ctx.rotate(rot);
-          ctx.beginPath(); ctx.moveTo(-u * 0.016, 0); ctx.lineTo(0, -u * 0.085); ctx.lineTo(u * 0.016, 0);
-          ctx.closePath(); ctx.fill(); ctx.restore();
-        });
-        ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(hx + u * 0.02, hy - u * 0.025, u * 0.022, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(hx + u * 0.027, hy - u * 0.025, u * 0.011, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#ffffff'; // dentinhos
-        for (let i = 0; i < 3; i++) {
-          const tx = hx + u * (0.07 + i * 0.035);
-          ctx.beginPath(); ctx.moveTo(tx, hy + u * 0.055); ctx.lineTo(tx + u * 0.014, hy + u * 0.055);
-          ctx.lineTo(tx + u * 0.007, hy + u * 0.09); ctx.closePath(); ctx.fill();
+        ctx.globalAlpha = 1; ctx.shadowBlur = 0;
+        const fn = Math.max(8, Math.round(w / (u * 0.09)));
+        for (let i = 0; i <= fn; i++) {
+          const edge = Math.min(i, fn - i) / Math.max(1, fn / 2); // maior nos cantos
+          drawFlame(ctx, (w / fn) * i + (rnd() - 0.5) * u * 0.03, h + u * 0.02,
+            u * (0.34 - edge * 0.16 + rnd() * 0.08) * (1 + Math.sin(t * 3.4 + i * 1.3) * 0.13),
+            Math.sin(t * 2 + i) * 0.4);
         }
-        ctx.restore();
-        for (let i = 0; i < 7; i++) { // baforada de fogo
-          drawFlame(ctx, w * (0.9 + rnd() * 0.07), h * (0.16 + rnd() * 0.1),
-            u * (0.07 + rnd() * 0.07) * (1 + Math.sin(t * 4 + i * 2) * 0.18), 0.85);
-        }
-        sparkles(8, '#a5d6a7');
       } else if (effectId === 'premium-coroa-ouro') {
         frame('#8a5a00', '#ffe082', 'rgba(255,200,0,.85)', 0.02);
         ctx.save(); ctx.translate(face.cx, face.cy - face.h * 0.58); ctx.rotate(face.angle);
@@ -11135,6 +11137,7 @@ $('btn-photo-publish').addEventListener('click', async () => {
   try {
     // Grava filtro + efeito na imagem publicada (mesmo desenho da prévia).
     if (state.photoEffect === 'megafone') await loadMegaphoneSticker();
+    if (state.photoEffect === 'premium-dragao') await loadDragonEffect();
     let image = state.pendingPhoto;
     if (state.pendingPhotoImg &&
         (state.photoFilter !== 'normal' || state.photoEffect !== 'none')) {
