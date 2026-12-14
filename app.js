@@ -9480,7 +9480,7 @@ function loadFlowerEffect() {
         if (c) paintShopPreviewFx();
       } catch { /* ok */ }
     };
-    img.onerror = () => { flowerBackgroundLoading = null; flowerBackgroundFailed = true; resolve(null); };
+    img.onerror = () => { flowerBackgroundLoading = null; flowerBackgroundFailed = true; reportBug('imagem', 'Fundo de flores não carregou', 'camera/flores'); resolve(null); };
     img.src = assetUrl('efeito-flores-fundo.webp');
   });
   return flowerBackgroundLoading;
@@ -9519,6 +9519,7 @@ function loadPersonSegmenter() {
       return personSegmenter;
     } catch {
       personSegmenterFailed = true;
+      reportBug('tela', 'Recorte da pessoa não carregou no efeito de flores', 'camera/flores');
       return null;
     } finally {
       personSegmenterLoading = null;
