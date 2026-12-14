@@ -3896,12 +3896,15 @@ function renderOwnerBugAlerts() {
   const box = $('owner-bug-alerts');
   renderBugBadge();
   if (!box) return;
-  if (!ownerBugAlerts.length) {
-    box.innerHTML = '<p class="muted">Nenhum bug avisado. Tá tudo quieto por aqui. ✅</p>';
+  // Resolvido sai da lista: Base limpa, só bug aberto aparece
+  // (wilton, 2026-12-14 — "Resolve").
+  const openAlerts = ownerBugAlerts.filter((a) => !a.resolved);
+  if (!openAlerts.length) {
+    box.innerHTML = '<p class="muted">Nenhum bug aberto. Tá tudo quieto por aqui. ✅</p>';
     return;
   }
   const kindLabel = { servidor: '🖥️ Servidor', api: '🔌 Conexão/API', tela: '📱 Tela', imagem: '🖼️ Imagem' };
-  box.innerHTML = '<ul class="owner-bug-list">' + ownerBugAlerts.map((a) => `
+  box.innerHTML = '<ul class="owner-bug-list">' + openAlerts.map((a) => `
     <li class="owner-bug${a.resolved ? ' resolved' : ''}">
       <strong>${a.resolved ? '✅' : '🐞'} ${esc(kindLabel[a.kind] || 'Bug')}${a.status ? ' · ' + esc(String(a.status)) : ''}</strong>
       <span>${esc(a.message || '')}</span>

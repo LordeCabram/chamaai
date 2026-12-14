@@ -3758,8 +3758,16 @@ function compactBugAlerts() {
   const list = bugAlertsList();
   const byKey = new Map();
   const weekAgo = Date.now() - 7 * 24 * 3600 * 1000;
+  const hourAgo = Date.now() - 3600 * 1000;
   for (const a of list) {
     if (!a || typeof a !== 'object') continue;
+    // Imagem que falhou uma vez (servidor dormindo/caindo) e não
+    // voltou a falhar por 1h está resolvida sozinha — ex.: alerta
+    // das 12:05 da Bonto instável, com a figurinha já carregando
+    // 200 no servidor novo (wilton, 2026-12-14). Se falhar de
+    // novo, recordBugAlert reabre o aviso na hora.
+    if (a.kind === 'imagem' && !a.resolved
+      && Date.parse(a.lastAt || '') < hourAgo) a.resolved = true;
     if (a.resolved && Date.parse(a.lastAt || '') < weekAgo) continue;
     const key = a.kind === 'imagem'
       ? [a.source || 'cliente', a.kind, a.where || 'app'].join('|')
