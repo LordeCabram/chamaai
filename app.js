@@ -2788,7 +2788,7 @@ async function api(path, opts = {}) {
     let res;
     try {
       const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-      const timer = ctrl ? setTimeout(() => ctrl.abort(), 8000) : null;
+      const timer = ctrl ? setTimeout(() => ctrl.abort(), opts.timeoutMs || 8000) : null;
       try {
         res = await fetch(path, {
           method,
@@ -7273,7 +7273,7 @@ let contactsSeq = 0;        // só a resposta mais recente desenha a lista
 let knownIncomingIds = null; // pedidos já vistos (null = primeira carga)
 let contactsRetryTimer = null;
 let contactsFailures = 0;
-async function loadContacts() {
+async function loadContacts(opts = {}) {
   const seq = ++contactsSeq;
   try {
     const data = await api('/api/contacts');
@@ -7335,7 +7335,7 @@ async function loadContacts() {
     knownIncomingIds = incomingIds;
   } catch (ex) {
     if (seq !== contactsSeq) return;
-    toast(ex.message);
+    if (!opts.quiet) toast(ex.message); // recarga de fundo: tenta de novo calada
     // Sem lista na tela: mostra o botão E tenta de novo sozinho com
     // espera crescente (servidor reiniciando numa atualização volta
     // em segundos; a pessoa não precisa ficar apertando nada).
@@ -10832,7 +10832,7 @@ function photoBadges(p) {
   if (p.inGallery) parts.push('🖼️ Galeria');
   return parts.join(' · ');
 }
-async function loadMyPhotos() {
+async function loadMyPhotos(opts = {}) {
   try {
     const data = await api('/api/photos/me');
     $('my-photos').innerHTML = data.photos.length ? data.photos.map((p) => `
@@ -10847,7 +10847,7 @@ async function loadMyPhotos() {
         </figcaption>
       </figure>`).join('')
       : '<p class="muted">Nenhuma foto ainda. Toque em 📷 Postar foto aqui em cima. 👆</p>';
-  } catch (ex) { toast(ex.message); }
+  } catch (ex) { if (!opts.quiet) toast(ex.message); }
 }
 // Prévia ao vivo: redesenha foto + filtro + efeito no canvas do editor.
 let megaphoneStickerImg = null;
@@ -10885,6 +10885,8 @@ async function applyPostPhotoFile(file, bakedEffect = 'none') {
     // Efeito escolhido na câmera já vem gravado na foto: não reaplica
     // na prévia, mas o id vai junto na publicação (servidor valida).
     state.pendingPhotoEffect = photoEffectById(bakedEffect) ? bakedEffect : 'none';
+    state.pendingPhotoClientId = (crypto.randomUUID ? crypto.randomUUID()
+      : 'foto-' + Date.now() + '-' + Math.random().toString(36).slice(2));
     const bakedNote = $('photo-baked-effect');
     if (bakedNote) {
       const be = photoEffectById(state.pendingPhotoEffect);
@@ -10930,6 +10932,7 @@ $('photo-effects').addEventListener('click', async (e) => {
   renderPhotoPreview();
 });
 function cancelPhotoEditor() {
+  state.pendingPhotoClientId = null;
   state.pendingPhoto = null;
   state.pendingPhotoImg = null;
   state.pendingPhotoEffect = 'none';
@@ -10939,6 +10942,30 @@ function cancelPhotoEditor() {
 $('btn-photo-cancel').addEventListener('click', () =>
   navBackOr(cancelPhotoEditor,
     (cur, prev) => cur.layers.includes('photo-editor') && !prev.layers.includes('photo-editor')));
+// Foto detalhada/noite pode passar do teto do servidor mesmo a
+// 1080px: encolhe qualidade/tamanho até caber, em vez de dar erro.
+async function fitPhotoForPost(image) {
+  const MAX_CHARS = 1300000;
+  if (!image || image.length <= MAX_CHARS) return image;
+  const img = await new Promise((resolve, reject) => {
+    const el = new Image();
+    el.onload = () => resolve(el);
+    el.onerror = reject;
+    el.src = image;
+  }).catch(() => null);
+  if (!img) return image;
+  let scale = 1;
+  for (const quality of [0.78, 0.68, 0.58, 0.48]) {
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(img.width * scale));
+    canvas.height = Math.max(1, Math.round(img.height * scale));
+    canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+    const out = canvas.toDataURL('image/jpeg', quality);
+    if (out.length <= MAX_CHARS) return out;
+    scale *= 0.85;
+  }
+  return image;
+}
 $('btn-photo-publish').addEventListener('click', async () => {
   const err = $('photo-error');
   err.classList.add('hidden');
@@ -10991,22 +11018,29 @@ $('btn-photo-publish').addEventListener('click', async () => {
         return;
       }
     }
+    image = await fitPhotoForPost(image);
     await api('/api/photos', {
       method: 'POST',
-      body: { image, caption: $('photo-caption').value, gallery, status, effect: effectiveEffect, music },
+      idempotent: true, // repete em falha passageira; clientId impede duplicar
+      timeoutMs: 30000, // upload em rede/servidor grátis lento não morre em 8s
+      body: { image, caption: $('photo-caption').value, gallery, status,
+        effect: effectiveEffect, music, clientId: state.pendingPhotoClientId || '' },
     });
     state.pendingPhoto = null;
     state.pendingPhotoImg = null;
     state.pendingPhotoEffect = 'none';
+    state.pendingPhotoClientId = null;
     resetPhotoMusicChoice();
     $('photo-editor').classList.add('hidden');
     navReplaceSnapshot();
     toast('Foto publicada! 📷📣');
-    loadMyPhotos();
-    loadContacts();
+    loadMyPhotos({ quiet: true }); // recarga de fundo não cobre o sucesso com erro
+    loadContacts({ quiet: true });
     loadMissions(); // missões de fotos/status
   } catch (ex) {
-    err.textContent = ex.message;
+    err.textContent = (!ex.status || ex.status >= 500)
+      ? 'O servidor está ocupado agora. Toque em Publicar de novo — não duplica a foto. 📷'
+      : ex.message;
     err.classList.remove('hidden');
   } finally {
     $('btn-photo-publish').disabled = false;
@@ -12222,8 +12256,8 @@ function handleWs(msg) {
       if (state.me && !$('tab-home').classList.contains('hidden')) loadFeed();
       break;
     case 'photos:changed':
-      loadContacts(); // indicador de status na lista
-      if (state.me && msg.userId === state.me.id) loadMyPhotos();
+      loadContacts({ quiet: true }); // indicador de status na lista
+      if (state.me && msg.userId === state.me.id) loadMyPhotos({ quiet: true });
       if (state.contactProfile && msg.userId === state.contactProfile.user.id) {
         openContactProfile(msg.userId);
       }

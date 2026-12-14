@@ -5273,13 +5273,22 @@ app.post('/api/photos', auth, (req, res) => {
   }
   const parsedMusic = parsePhotoMusic(b.music);
   if (parsedMusic.error) return res.status(400).json({ error: parsedMusic.error });
+  // Idempotência (wilton, 2026-12-13: postar foto dava erro): se a
+  // resposta se perder (servidor grátis lento/reiniciando) e o
+  // aparelho repetir com o mesmo clientId, devolve a foto já
+  // postada em vez de duplicar ou contar missão de novo.
+  const clientId = clean(b.clientId, 80);
+  if (clientId) {
+    const existing = db.photos.find((x) => x && x.ownerId === me.id && x.clientId === clientId);
+    if (existing) return res.status(200).json({ photo: publicPhoto(existing), deduped: true });
+  }
   const mine = db.photos.filter((p) => p.ownerId === me.id && photoVisible(p));
   if (mine.length >= MAX_PHOTOS_PER_USER) {
     return res.status(409).json({ error: `Limite de ${MAX_PHOTOS_PER_USER} fotos. Apague alguma para postar outra.` });
   }
   const created = new Date();
   const photo = {
-    id: id(), ownerId: me.id, image,
+    id: id(), ownerId: me.id, clientId: clientId || null, image,
     caption: clean(b.caption, 200),
     effect: effect ? effect.id : null,
     music: parsedMusic.music,
@@ -5297,7 +5306,11 @@ app.post('/api/photos', auth, (req, res) => {
     daily.status += 1;
     completeMission(me, 'status');
   }
-  saveDb();
+  // Grava JÁ (sem debounce): publicação frequente reinicia o
+  // servidor grátis e a foto recém-postada não pode sumir.
+  if (!saveDbNow()) {
+    return res.status(500).json({ error: 'Não consegui salvar a foto agora. Toque em Publicar de novo — não duplica.' });
+  }
   notifyPhotosChanged(me.id);
   broadcastFeedChanged();
   res.status(201).json({ photo: publicPhoto(photo) });
@@ -5309,11 +5322,11 @@ app.get('/api/photos/me', auth, (req, res) => {
   pruneExpiredVideos();
   const mine = visiblePhotosOf(req.user.id);
   const photos = mine.map((p) => publicPhoto(p, req.user.id));
+  // Só `photos` (com inGallery/isStatus em cada uma): repetir as
+  // mesmas fotos em gallery/status triplicava o base64 da resposta
+  // e a recarga pós-postagem estourava no celular/servidor grátis.
   res.json({
     photos,
-    gallery: photos.filter((p) => p.inGallery),
-    status: mine.filter((p) => photoStatusActive(p))
-      .map((p) => publicPhoto(p, req.user.id, 'status')),
     statusPhrases: activePhrasesOf(req.user.id).map((ph) => publicStatusPhrase(req.user.id, ph)),
     statusVideos: activeStatusVideosOf(req.user.id).map((v) => publicVideo(req.user.id, v, 'status')),
   });
@@ -6171,6 +6184,12 @@ app.use('/api', (req, res) => {
 app.use((err, req, res, next) => {
   console.error('[ChamaAí] Erro na rota', req.method, req.path, '-', err && err.stack || err);
   if (res.headersSent) return;
+  if (err && (err.type === 'entity.too.large' || err.status === 413)) {
+    return res.status(413).json({ error: 'Arquivo muito grande para o servidor. Tente uma foto menor. 📷' });
+  }
+  if (err && err.type === 'entity.parse.failed') {
+    return res.status(400).json({ error: 'Não consegui ler o que foi enviado. Tente de novo.' });
+  }
   res.status(500).json({ error: 'Algo deu errado aqui no servidor. Tente de novo em instantes.' });
 });
 
