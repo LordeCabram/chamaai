@@ -6186,3 +6186,18 @@ body.galaxia-premium-app .fire-text small { color: var(--muted); }
 .palette-dot.name-bar-galaxia{background:url('barra-galaxia.webp') center 50%/cover no-repeat padding-box,linear-gradient(130deg,#2563eb,#7c3aed,#e879f9) border-box}
 
 .bg-swatch.bg-capa-galaxia-premium{background-image:url('capa-galaxia.webp');background-size:cover;background-position:center}
+
+/* Galáxia Premium detalhada: arte aprovada inteira, sem lista roxa.
+   Fundo branco da amostra vira transparência; planeta, nebulosa,
+   asteroides, chama e ChamaAí ficam visíveis ao redor da foto. */
+.avatar.pb-galaxia{border:none!important;background:transparent!important;box-shadow:none!important;overflow:visible!important}
+.avatar.pb-galaxia img.galaxia-frame{position:absolute!important;left:50%!important;top:50%!important;width:174%!important;height:174%!important;max-width:none!important;transform:translate(-50%,-50%)!important;object-fit:contain!important;border-radius:0!important;z-index:3!important;pointer-events:none;filter:drop-shadow(0 4px 10px rgba(0,0,0,.55)) drop-shadow(0 0 12px rgba(168,85,247,.65))}
+.avatar.pb-galaxia .galaxia-photo{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;z-index:1!important;border-radius:50%;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.avatar.pb-galaxia .galaxia-photo img{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;object-fit:cover!important;border-radius:50%!important}
+.person .avatar.pb-galaxia{margin-left:20px!important;margin-right:8px!important}
+.contact-profile-head .avatar.big.contact-profile-avatar:has(.avatar.pb-galaxia){margin-left:42px!important;margin-bottom:34px!important}
+#me-avatar.pb-galaxia{margin-left:18px!important}
+/* Capa Galáxia igual à amostra: imagem inteira, sem cortar planeta/chama
+   e sem véu escuro apagando os detalhes. */
+.bg-swatch.bg-capa-galaxia-premium{background-image:url('capa-galaxia.webp')!important;background-size:100% 100%!important;background-position:center!important;background-repeat:no-repeat!important}
+.profile-cover:has(.bg-capa-galaxia-premium)::after{background:linear-gradient(180deg,transparent,rgba(4,1,20,.28))!important;height:34px!important}
