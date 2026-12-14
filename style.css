@@ -5770,3 +5770,25 @@ body[data-background="ano-novo"] #app { position: relative; z-index: 1; }
 #tab-music.theme-galaxia-premium .ringtone-option.selected{border-color:#e879f9;box-shadow:0 0 0 1px #e879f9 inset,0 0 26px rgba(217,70,239,.55)}
 #tab-music.theme-galaxia-premium .background-sub,
 #tab-music.theme-galaxia-premium .ringtone-info small{color:#ddd6fe}
+
+/* Correção perfil (wilton, 2026-12-13): borda Natal quadrada era
+   cortada na esquerda do avatar e o centro branco aparecia. No
+   perfil e na lista de contatos a arte vira anel redondo envolvendo
+   o avatar inteiro, centrada, sem corte e sem o vão de baixo.
+   Capa Ninja: lua vermelha menor e inteira dentro da capa. */
+.contact-profile-head .avatar.big.contact-profile-avatar.pb-natal {
+  margin: 0 0 6px 14px;
+}
+.contact-profile-head .avatar.big.contact-profile-avatar.pb-natal img.natal-frame,
+.person .avatar.pb-natal img.natal-frame {
+  width: 152%; height: 152%;
+  transform: translate(-50%, -50%);
+  object-fit: cover; border-radius: 50%;
+}
+.person .avatar.pb-natal { margin-left: 10px; }
+.profile-cover .profile-cover-bg.bg-ninja {
+  background:
+    radial-gradient(circle at 84% 36%, #e0332b 0 30px, rgba(224,51,43,.35) 34px, transparent 48px),
+    repeating-linear-gradient(125deg, rgba(255,255,255,.045) 0 14px, transparent 14px 34px),
+    linear-gradient(165deg, #0b0e2a, #1b2150 55%, #101736);
+}
