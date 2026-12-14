@@ -9978,46 +9978,74 @@ function loadButterflies() {
   });
   return butterfliesLoading;
 }
-// Desenha as borboletas reais ao redor do rosto, igual à amostra:
-// monarca pousada no topo, roxa no cabelo, azul na bochecha e
-// azul no ombro, mais três menores voando nas bordas. Asas
-// batendo (achata/espelha), balanço leve. Retorna false se a
-// arte ainda não chegou (quem chama usa o desenho de reserva).
+// Desenha as borboletas reais ao redor do rosto. Ajuste do
+// wilton (2026-12-14, captura): TODAS no tamanho da borboleta
+// roxa que apareceu no celular dele, inteiras (sem cortar na
+// borda da tela) e cada uma na sua cor original. Como cada
+// sprite tem uma margem transparente diferente na folha, o
+// tamanho é normalizado pela caixa visível da borboleta
+// (medida na arte), não pelo tamanho da célula — assim a
+// monarca não fica gigante nem as outras miúdas.
 function drawRealButterflies(ctx, w, h, face, phase, t) {
   const img = butterfliesImg || (loadButterflies(), null);
   if (!img || !img.naturalWidth) return false;
   const cell = img.naturalWidth / 2;
-  // [sprite, dx, dy, tamanho, rotação, alpha] — dx/dy/tamanho em
-  // frações da largura/altura do rosto.
+  // Caixa visível de cada sprite na célula (frações medidas na
+  // arte): [x0, y0, x1, y1] — monarca, roxa, azul, azul.
+  const boxes = [
+    [0.159, 0.096, 0.841, 0.901],
+    [0.234, 0.268, 0.763, 0.729],
+    [0.242, 0.214, 0.755, 0.784],
+    [0.211, 0.193, 0.786, 0.805],
+  ];
+  // Tamanho visível único: o da roxa na captura (~1/3 da
+  // largura do rosto), igual pra todas.
+  const target = face.w * 0.34;
+  // [sprite, dx, dy, rotação] — dx/dy em frações do rosto.
   const spots = [
-    [0, 0.30, -0.78, 0.98, 0.12, 1],
-    [1, 0.46, -0.50, 0.62, 0.35, 1],
-    [2, -0.52, -0.04, 0.68, -0.50, 1],
-    [3, 0.66, 0.58, 0.74, 0.40, 1],
-    [1, -0.82, -0.80, 0.40, -0.30, 0.9],
-    [2, 0.92, -0.18, 0.44, 0.55, 0.9],
-    [0, -0.88, 0.66, 0.52, -0.35, 0.85],
+    [0, 0.42, -0.74, 0.10],
+    [1, -0.50, -0.66, -0.25],
+    [2, -0.66, -0.02, -0.40],
+    [3, 0.68, 0.16, 0.35],
+    [1, 0.80, -0.52, 0.30],
+    [2, -0.78, 0.52, -0.30],
+    [0, 0.62, 0.66, -0.15],
   ];
   ctx.save();
   ctx.translate(face.cx, face.cy);
   ctx.rotate(face.angle || 0);
-  spots.forEach(([sprite, dx, dy, sizeF, rot, alpha], i) => {
-    const size = face.w * sizeF;
-    const bob = Math.sin(t * 1.7 + i * 2.3) * face.h * 0.018;
-    const sway = Math.cos(t * 1.3 + i * 1.9) * face.w * 0.02;
-    // Batida de asas: achata na horizontal e volta, como voo real.
-    const flap = 0.45 + Math.abs(Math.sin(t * 4.2 + i * 1.7)) * 0.55;
+  spots.forEach(([sprite, dx, dy, rot], i) => {
+    const [bx0, by0, bx1, by1] = boxes[sprite];
+    const bw = bx1 - bx0;
+    const bh = by1 - by0;
+    const scale = target / Math.max(bw, bh);
+    const dw = bw * scale;
+    const dh = bh * scale;
+    const bob = Math.sin(t * 1.7 + i * 2.3) * face.h * 0.014;
+    const sway = Math.cos(t * 1.3 + i * 1.9) * face.w * 0.016;
+    // Batida de asas suave: encolhe um pouco e volta, sem
+    // achatar a borboleta a ponto de parecer cortada.
+    const flap = 0.74 + Math.abs(Math.sin(t * 4.2 + i * 1.7)) * 0.26;
+    // Inteira na tela: prende o centro dentro do quadro com
+    // folga pra rotação/balanço, pra nenhuma sair cortada.
+    const margin = target * 0.62;
+    const px = Math.max(-face.cx + margin,
+      Math.min(w - face.cx - margin, dx * face.w + sway));
+    const py = Math.max(-face.cy + margin,
+      Math.min(h - face.cy - margin, dy * face.h + bob));
     ctx.save();
-    ctx.translate(dx * face.w + sway, dy * face.h + bob);
-    ctx.rotate(rot + Math.sin(t * 1.1 + i * 2.1) * 0.08);
+    ctx.translate(px, py);
+    ctx.rotate(rot + Math.sin(t * 1.1 + i * 2.1) * 0.07);
     ctx.scale(flap, 1);
-    ctx.globalAlpha = alpha;
+    ctx.globalAlpha = 1;
     ctx.shadowColor = 'rgba(40,25,10,.35)';
-    ctx.shadowBlur = size * 0.06;
-    ctx.shadowOffsetY = size * 0.04;
+    ctx.shadowBlur = target * 0.06;
+    ctx.shadowOffsetY = target * 0.04;
     ctx.drawImage(img,
-      (sprite % 2) * cell, Math.floor(sprite / 2) * cell, cell, cell,
-      -size / 2, -size / 2, size, size);
+      (sprite % 2) * cell + bx0 * cell,
+      Math.floor(sprite / 2) * cell + by0 * cell,
+      bw * cell, bh * cell,
+      -dw / 2, -dh / 2, dw, dh);
     ctx.restore();
   });
   ctx.restore();
