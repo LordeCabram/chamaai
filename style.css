@@ -6172,3 +6172,4 @@ body.galaxia-premium-app .fire-option {
 }
 body.galaxia-premium-app .fire-text strong { color: #fff; }
 body.galaxia-premium-app .fire-text small { color: var(--muted); }
+.avatar.pb-natal img.natal-frame{left:50%!important;top:50%!important;width:150%!important;height:150%!important;transform:translate(-50%,-50%)!important;object-fit:cover!important;border-radius:50%!important}
