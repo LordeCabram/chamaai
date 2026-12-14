@@ -6219,3 +6219,62 @@ body.galaxia-premium-app .fire-text small { color: var(--muted); }
   width: 30px; height: 30px; box-shadow: 0 4px 12px rgba(0,0,0,.5);
 }
 #profile-border-picker { margin-top: 10px; }
+
+/* Seletor de bordas: TODAS as artes cabem no card, foto no centro
+   (wilton, 2026-12-14 — Halloween/Ano Novo/Galáxia sobrepunham os
+   cards e o texto). Causa: artes-pôster altas (Halloween 864x1536,
+   Ano Novo 864x1080) em 138-158% da largura viravam 2x a altura do
+   avatar e vazavam pra cima; Galáxia em 174% passava da largura do
+   card e cobria o nome. Correção só dentro do seletor (.border-picker,
+   vale pra Missões e pro lápis do perfil): quadro premium contido
+   numa caixa de 150% do avatar (44px -> 66px, menor que o card),
+   centrado na foto (left/top 50% + translate -50%,-50%), arte
+   inteira via contain (Natal/Galáxia redondas via cover/contain),
+   respiro uniforme em volta do avatar maior que a sobra do quadro
+   (11px), nome/subtítulo acima da arte e card sem vazar. Loja,
+   perfil e contatos não mudam. */
+.border-picker .border-option { overflow: hidden; }
+.border-picker .border-option .avatar.border-preview {
+  width: 44px; height: 44px; margin: 16px 0 16px; flex: none;
+}
+.border-picker .border-option .avatar.border-preview img[class$="-frame"] {
+  position: absolute !important; left: 50% !important; top: 50% !important;
+  width: 150% !important; height: 150% !important; max-width: none !important;
+  transform: translate(-50%, -50%) !important;
+  object-fit: contain !important; pointer-events: none;
+}
+.border-picker .border-option .avatar.border-preview.pb-natal img.natal-frame {
+  object-fit: cover !important; border-radius: 50% !important;
+}
+.border-picker .border-option .avatar.border-preview .car-frame { inset: -20%; }
+.border-picker .border-option .avatar.border-preview .halloween-photo,
+.border-picker .border-option .avatar.border-preview .natal-photo,
+.border-picker .border-option .avatar.border-preview .ano-novo-photo,
+.border-picker .border-option .avatar.border-preview .galaxia-photo {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 50%; overflow: hidden;
+}
+.border-picker .border-option .avatar.border-preview .halloween-photo img,
+.border-picker .border-option .avatar.border-preview .natal-photo img,
+.border-picker .border-option .avatar.border-preview .ano-novo-photo img,
+.border-picker .border-option .avatar.border-preview .galaxia-photo img {
+  width: 100%; height: 100%; object-fit: cover; border-radius: 50%;
+}
+.border-picker .border-option .border-name,
+.border-picker .border-option .border-sub {
+  position: relative; z-index: 4; max-width: 100%;
+}
+/* Coroa influencer/Lenda e selo do estado menores no seletor,
+   sem sair do card nem cobrir a foto. */
+.border-picker .border-option .avatar.border-preview .inf-crown {
+  top: -11px; right: -8px; font-size: 15px; padding: 2px 4px;
+}
+.border-picker .border-option .avatar.border-preview .inf-crown-5 { font-size: 16px; }
+.border-picker .border-option .avatar.border-preview .inf-crown-6 { font-size: 17px; padding: 2px 5px; }
+.border-picker .border-option .avatar.border-preview .crown {
+  top: -10px; right: -5px; font-size: 17px;
+}
+.border-picker .border-option .avatar.border-preview .uf-badge {
+  bottom: -5px; right: -7px;
+}
