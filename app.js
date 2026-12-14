@@ -890,9 +890,14 @@ function applyMusicThemeVisual() {
   const themeId = currentMusicTheme().id;
   const stage = $('music-stage');
   if (stage) stage.className = 'music-stage theme-' + themeId;
-  // Galáxia Premium muda a página Músicas TODA (wilton, 2026-12-13).
+  // Galáxia Premium muda o APLICATIVO TODO (wilton, 2026-12-13):
+  // ativou o tema, início, contatos, fotos, missões, músicas,
+  // perfil e Loja ficam em galáxia (classe no body); trocou de
+  // tema, volta o visual/fundo de antes. A aba Músicas mantém a
+  // classe própria dela (player/lista já tingidos).
   const tab = $('tab-music');
   if (tab) tab.classList.toggle('theme-galaxia-premium', themeId === 'galaxia-premium');
+  document.body.classList.toggle('galaxia-premium-app', themeId === 'galaxia-premium');
 }
 function renderMusicThemePicker() {
   const box = $('music-theme-picker');
@@ -903,7 +908,9 @@ function renderMusicThemePicker() {
     const mission = theme.mission ? musicThemeMissionOf(theme) : null;
     const sub = locked
       ? (theme.mission ? `🔒 Missão · ${theme.missionText}${mission ? ` (${mission.progress}/${mission.goal})` : ''}` : `🔒 Premium · ${theme.price}`)
-      : (theme.mission ? '🎯 Missão completa · liberado' : theme.premium ? 'Premium liberado' : 'Grátis · base');
+      : (theme.mission ? '🎯 Missão completa · liberado'
+        : theme.id === 'galaxia-premium' ? 'Premium liberado · aplicativo todo 🌌'
+        : theme.premium ? 'Premium liberado' : 'Grátis · base');
     return `
     <button type="button" class="background-option music-theme-option${current === theme.id ? ' selected' : ''}${locked ? ' locked' : ''}"
       data-music-theme="${theme.id}" aria-pressed="${current === theme.id}">
@@ -930,7 +937,9 @@ async function chooseMusicTheme(theme) {
     renderMusicThemePicker();
   renderRingtonePicker();
     renderShop();
-    toast(`Tema ${theme.label} no player! 🎵`);
+    toast(theme.id === 'galaxia-premium'
+      ? '🌌 Galáxia Premium no aplicativo todo!'
+      : `Tema ${theme.label} no player! 🎵`);
   } catch (ex) {
     toast(ex.message);
   }
@@ -3853,6 +3862,7 @@ $('btn-logout').addEventListener('click', () => {
   renderOwnerBase(); // state.me já é null: botão da Base some
   localStorage.removeItem('chamaai_token');
   document.body.classList.remove('conversation-open');
+  document.body.classList.remove('galaxia-premium-app'); // tema sai junto com a conta
   applyBackground('azul-classico');
   $('app').classList.add('hidden');
   $('auth').classList.remove('hidden');
@@ -6646,7 +6656,7 @@ function renderShop() {
       return `<article class="shop-card" data-shop-preview="tema-musica:${theme.id}" tabindex="0" role="button" aria-label="Ver prévia do tema ${esc(theme.label)}">
         <span class="music-swatch shop-swatch theme-${theme.id}" aria-hidden="true">${theme.icon}</span>
         <div class="shop-name">${theme.icon} ${esc(theme.label)}</div>
-        <span class="shop-sub">Tema do player de música${theme.mission ? ` · exclusivo de missão: ${esc(theme.missionText)}` : theme.premium ? '' : ' · base grátis'}</span>
+        <span class="shop-sub">${theme.id === 'galaxia-premium' ? 'Tema do aplicativo todo 🌌 · início, contatos, fotos, missões, músicas, perfil e Loja' : `Tema do player de música${theme.mission ? ` · exclusivo de missão: ${esc(theme.missionText)}` : theme.premium ? '' : ' · base grátis'}`}</span>
         ${theme.mission ? (liberado ? '<span class="shop-badge liberado">✅ Missão completa</span>' : '<span class="shop-badge preco">🎯 Missão</span>') : theme.premium ? shopBadge(owned, theme.price) : '<span class="shop-badge liberado">✅ Grátis</span>'}
         ${liberado
           ? `<button type="button" class="btn${emUso ? '' : ' primary'} shop-buy" data-shop-music-theme="${theme.id}" ${emUso ? 'disabled' : ''}>${emUso ? '✅ Tema em uso' : '🎵 Usar tema'}</button>`

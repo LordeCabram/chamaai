@@ -5836,3 +5836,339 @@ body[data-background="ano-novo"] #app { position: relative; z-index: 1; }
 .person .avatar .inf-crown { right: -6px; }
 .person .avatar .uf-badge { right: -6px; }
 .person .avatar .crown { right: -5px; }
+
+/* 🌌 Galáxia Premium no APLICATIVO TODO (wilton, 2026-12-13):
+   comprou/ativou o tema, TUDO fica em galáxia — início, contatos,
+   fotos, missões, músicas, perfil, Loja, conversa, modais e barra
+   de baixo. A classe .galaxia-premium-app vai no body (app.js,
+   applyMusicThemeVisual) só com o tema galaxia-premium em uso;
+   trocou de tema ou saiu da conta, volta o visual/fundo de antes.
+   Arte aprovada (musica-galaxia-premium.webp) fixa atrás do app
+   com véu roxo escuro pra leitura — texto claro sobre roxo escuro
+   em toda superfície, nunca fundo branco. Capa/foto/bordas da
+   pessoa não mudam (são dela); só o tema do aparelho tinge. */
+body.galaxia-premium-app {
+  --ink: #f5f0ff;
+  --muted: #d8ccff;
+  --accent: #a855f7;
+  --panel: rgba(24, 8, 58, .9);
+  --panel2: rgba(46, 16, 101, .9);
+  --teal-line: rgba(192, 132, 252, .42);
+  --teal-glow: 0 12px 34px rgba(0, 0, 0, .55), 0 0 0 1px rgba(192, 132, 252, .12), inset 0 1px 0 rgba(216, 180, 254, .22), 0 0 34px rgba(147, 51, 234, .28);
+  background-color: #05021c;
+  color: var(--ink);
+}
+body.galaxia-premium-app::before {
+  content: ""; position: fixed; inset: 0; z-index: 0;
+  pointer-events: none;
+  background-color: #05021c;
+  background-image:
+    linear-gradient(180deg, rgba(5,2,24,.62), rgba(18,4,48,.5) 38%, rgba(4,1,20,.78)),
+    url("musica-galaxia-premium.webp");
+  background-size: cover;
+  background-position: center 38%;
+  background-repeat: no-repeat;
+}
+body.galaxia-premium-app::after {
+  content: ""; position: fixed; inset: 0; z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 12% 18%, #fff 0 1.6px, transparent 2.6px),
+    radial-gradient(circle at 84% 12%, #f5d0fe 0 1.8px, transparent 3px),
+    radial-gradient(circle at 66% 42%, #fff 0 1.4px, transparent 2.4px),
+    radial-gradient(circle at 28% 58%, #bae6fd 0 1.6px, transparent 2.8px),
+    radial-gradient(circle at 92% 68%, #fff 0 1.5px, transparent 2.6px),
+    radial-gradient(circle at 44% 84%, #fbcfe8 0 1.7px, transparent 2.9px),
+    radial-gradient(62% 34% at 18% 0%, rgba(168,85,247,.34), transparent 70%),
+    radial-gradient(58% 32% at 88% 100%, rgba(236,72,153,.26), transparent 70%),
+    radial-gradient(70% 36% at 50% 55%, rgba(59,130,246,.18), transparent 72%);
+  background-size: 210px 210px, 260px 260px, 190px 190px, 240px 240px, 220px 220px, 280px 280px, auto, auto, auto;
+  animation: galaxia-app-cintila 3.4s ease-in-out infinite alternate;
+}
+@keyframes galaxia-app-cintila {
+  from { opacity: .55; }
+  to { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  body.galaxia-premium-app::after { animation: none; }
+}
+body.galaxia-premium-app #app { position: relative; z-index: 1; }
+
+/* Superfícies principais: cartões e abas em roxo cósmico translúcido */
+body.galaxia-premium-app .card,
+body.galaxia-premium-app .tab-page,
+body.galaxia-premium-app #me-bar,
+body.galaxia-premium-app .feed-card {
+  background: linear-gradient(165deg, rgba(46,16,101,.88), rgba(10,4,38,.94));
+  border: 1px solid rgba(192,132,252,.48);
+  box-shadow: var(--teal-glow);
+  color: var(--ink);
+}
+body.galaxia-premium-app h1,
+body.galaxia-premium-app h2,
+body.galaxia-premium-app h3 { color: #fff; text-shadow: 0 0 18px rgba(192,132,252,.65); }
+body.galaxia-premium-app .tagline,
+body.galaxia-premium-app .muted { color: var(--muted); }
+body.galaxia-premium-app label { color: var(--ink); }
+body.galaxia-premium-app .error { color: #fda4af; }
+
+/* Campos legíveis sobre a galáxia */
+body.galaxia-premium-app input[type="text"],
+body.galaxia-premium-app input[type="email"],
+body.galaxia-premium-app input[type="password"],
+body.galaxia-premium-app input[type="search"],
+body.galaxia-premium-app select,
+body.galaxia-premium-app textarea,
+body.galaxia-premium-app .feed-composer textarea,
+body.galaxia-premium-app .shop-pix-form input {
+  background: rgba(8, 3, 34, .82); color: #faf5ff;
+  border: 1px solid rgba(192,132,252,.5);
+}
+body.galaxia-premium-app input::placeholder,
+body.galaxia-premium-app textarea::placeholder,
+body.galaxia-premium-app .feed-composer textarea::placeholder { color: #b8a6e8; }
+body.galaxia-premium-app select option { background: #1e0a4a; color: #f5f0ff; }
+body.galaxia-premium-app input:focus,
+body.galaxia-premium-app select:focus,
+body.galaxia-premium-app textarea:focus,
+body.galaxia-premium-app .feed-composer textarea:focus {
+  outline: 2px solid rgba(232,121,249,.75); outline-offset: 1px;
+}
+
+/* Botões: primário em degradê azul→roxo→rosa, resto vidro roxo */
+body.galaxia-premium-app .btn {
+  background: linear-gradient(180deg, rgba(168,85,247,.24), rgba(76,29,149,.22));
+  border: 1px solid rgba(216,180,254,.5); color: #faf5ff;
+  box-shadow: 0 4px 16px rgba(0,0,0,.38), inset 0 1px 0 rgba(216,180,254,.25);
+}
+body.galaxia-premium-app .btn.primary,
+body.galaxia-premium-app #btn-profile {
+  background: linear-gradient(135deg, #2563eb, #9333ea 52%, #ec4899);
+  border-color: rgba(240,171,252,.85); color: #fff; font-weight: 800;
+  box-shadow: 0 8px 24px rgba(147,51,234,.55), 0 0 22px rgba(217,70,239,.4);
+}
+body.galaxia-premium-app .btn.danger {
+  background: linear-gradient(180deg, rgba(244,114,182,.32), rgba(190,24,93,.34));
+  border-color: rgba(249,168,212,.65); color: #ffe4f1;
+}
+body.galaxia-premium-app #btn-logout { background: rgba(76,29,149,.3); color: #f5d0fe; }
+body.galaxia-premium-app .tabs .tab {
+  background: rgba(76,29,149,.28); border-color: rgba(192,132,252,.45); color: var(--muted);
+}
+body.galaxia-premium-app .tabs .tab.active {
+  background: linear-gradient(135deg, rgba(124,58,237,.55), rgba(219,39,119,.4));
+  border-color: rgba(240,171,252,.8); color: #fff;
+}
+
+/* Topo: marca, Base, Loja e sininho cósmicos */
+body.galaxia-premium-app .app-brand {
+  color: #fff;
+  text-shadow: 0 0 20px rgba(236,72,153,.8), 0 0 34px rgba(147,51,234,.7);
+}
+body.galaxia-premium-app .app-brand .brand-ai { color: #e879f9; }
+body.galaxia-premium-app #btn-bell,
+body.galaxia-premium-app #btn-base {
+  background: rgba(76,29,149,.42); border: 1px solid rgba(216,180,254,.55); color: #faf5ff;
+  box-shadow: 0 0 18px rgba(147,51,234,.4);
+}
+body.galaxia-premium-app #btn-shop {
+  background: linear-gradient(135deg, rgba(124,58,237,.6), rgba(219,39,119,.45));
+  border-color: rgba(240,171,252,.75); color: #fff;
+  box-shadow: 0 0 22px rgba(217,70,239,.5);
+}
+body.galaxia-premium-app #btn-shop.active {
+  background: linear-gradient(135deg, #2563eb, #9333ea 52%, #ec4899);
+  border-color: #f0abfc; color: #fff;
+}
+body.galaxia-premium-app .nowplaying { color: #f0abfc; }
+body.galaxia-premium-app .dot { border-color: #1e0a4a; box-shadow: 0 0 0 1px rgba(216,180,254,.5); }
+body.galaxia-premium-app .avatar { background: linear-gradient(180deg, #5b21b6, #2e1065); }
+
+/* Listas e cartões de conteúdo (contatos, feed, fotos, missões, loja) */
+body.galaxia-premium-app .person,
+body.galaxia-premium-app .music-item,
+body.galaxia-premium-app .flame-item,
+body.galaxia-premium-app .mission,
+body.galaxia-premium-app .photo-card,
+body.galaxia-premium-app .shop-card,
+body.galaxia-premium-app .shop-order,
+body.galaxia-premium-app .shop-lines li,
+body.galaxia-premium-app .shop-quick-card,
+body.galaxia-premium-app .live-card,
+body.galaxia-premium-app .border-option,
+body.galaxia-premium-app .background-option,
+body.galaxia-premium-app .base-stat,
+body.galaxia-premium-app #level-card {
+  background: linear-gradient(165deg, rgba(76,29,149,.42), rgba(16,6,52,.82));
+  border: 1px solid rgba(192,132,252,.4);
+  box-shadow: 0 8px 22px rgba(0,0,0,.42), inset 0 1px 0 rgba(216,180,254,.18);
+  color: var(--ink);
+}
+body.galaxia-premium-app .border-option.selected,
+body.galaxia-premium-app .background-option.selected {
+  border-color: #e879f9; background: rgba(147,51,234,.34);
+  box-shadow: 0 0 0 1px #e879f9 inset, 0 0 24px rgba(217,70,239,.5);
+}
+body.galaxia-premium-app .person .sub,
+body.galaxia-premium-app .dm-head .sub,
+body.galaxia-premium-app .music-item .music-sub,
+body.galaxia-premium-app .flame-info .sub,
+body.galaxia-premium-app .border-sub,
+body.galaxia-premium-app .background-sub,
+body.galaxia-premium-app .shop-sub,
+body.galaxia-premium-app .mission-progress { color: var(--muted); }
+body.galaxia-premium-app .person .sub.photo-line,
+body.galaxia-premium-app .photo-badges { color: #f0abfc; }
+body.galaxia-premium-app .photo-card figcaption { color: var(--ink); }
+body.galaxia-premium-app .feed-status-avatar {
+  box-shadow: 0 0 0 3px #a855f7, 0 0 0 5px #ec4899, 0 0 20px rgba(217,70,239,.7);
+}
+body.galaxia-premium-app .feed-poll-btn {
+  border-color: rgba(216,180,254,.6); background: rgba(8,3,34,.8); color: #faf5ff;
+}
+body.galaxia-premium-app .feed-poll-btn.chosen {
+  border-color: #e879f9; box-shadow: inset 0 0 0 1.5px #e879f9;
+}
+body.galaxia-premium-app .feed-poll-bar { background: rgba(168,85,247,.42); }
+
+/* Missões e níveis */
+body.galaxia-premium-app #level-title { color: #fff; }
+body.galaxia-premium-app .level-bar {
+  background: rgba(8,3,34,.82); border-color: rgba(192,132,252,.45);
+}
+body.galaxia-premium-app #level-bar-fill {
+  background: linear-gradient(90deg, #38bdf8, #a855f7 55%, #ec4899);
+  box-shadow: 0 0 14px rgba(217,70,239,.65);
+}
+body.galaxia-premium-app .mission.done {
+  background: rgba(147,51,234,.32); border-color: rgba(240,171,252,.75);
+}
+body.galaxia-premium-app .mission.done .mission-title,
+body.galaxia-premium-app .mission.done .mission-progress { color: #f5d0fe; }
+body.galaxia-premium-app .missions-total { color: #f5d0fe; }
+body.galaxia-premium-app .flames-total {
+  color: #ffe4f1;
+  background: linear-gradient(180deg, rgba(236,72,153,.3), rgba(147,51,234,.24));
+  border-color: rgba(249,168,212,.6);
+}
+body.galaxia-premium-app .notify-btn.is-on {
+  background: linear-gradient(135deg, rgba(124,58,237,.55), rgba(219,39,119,.4));
+  border-color: rgba(240,171,252,.8); color: #fff;
+}
+body.galaxia-premium-app .notify-help {
+  background: rgba(147,51,234,.22); border-color: rgba(216,180,254,.6); color: var(--ink);
+}
+
+/* Loja em galáxia (hero incluso: tema premium muda tudo) */
+body.galaxia-premium-app .shop-hero {
+  color: #fff;
+  background:
+    radial-gradient(70% 90% at 90% 0%, rgba(236,72,153,.5), transparent 60%),
+    linear-gradient(120deg, #1d4ed8, #7c3aed 55%, #db2777);
+  border: 1px solid rgba(240,171,252,.7);
+  box-shadow: 0 10px 30px rgba(0,0,0,.5), 0 0 30px rgba(147,51,234,.5);
+}
+body.galaxia-premium-app .shop-hero-btn { background: #fff; color: #6d28d9; }
+body.galaxia-premium-app .shop-hero-tag {
+  background: rgba(10,4,38,.92); color: #f0abfc;
+  border: 1px solid rgba(240,171,252,.6);
+}
+body.galaxia-premium-app .shop-name { color: #fff; }
+body.galaxia-premium-app .shop-badge.liberado,
+body.galaxia-premium-app .shop-badge.comprado {
+  color: #f5d0fe; background: rgba(147,51,234,.34); border-color: rgba(240,171,252,.7);
+}
+body.galaxia-premium-app .shop-pix-box {
+  background: rgba(76,29,149,.34); border-color: rgba(240,171,252,.65); color: var(--ink);
+}
+body.galaxia-premium-app .shop-order-head span { color: var(--muted); }
+
+/* Perfil em tela toda: folha em galáxia, capa da pessoa intacta */
+body.galaxia-premium-app #contact-profile .contact-profile-card {
+  background:
+    linear-gradient(180deg, rgba(5,2,24,.78), rgba(14,4,44,.94) 46%, rgba(4,1,20,.98)),
+    url("musica-galaxia-premium.webp") center top / cover no-repeat,
+    #07031f;
+  box-shadow: 0 0 54px rgba(147,51,234,.5);
+  color: var(--ink);
+}
+body.galaxia-premium-app .profile-section h3,
+body.galaxia-premium-app .profile-section-head h3 { color: #fff; }
+body.galaxia-premium-app .profile-section h3 .muted,
+body.galaxia-premium-app .profile-section-head h3 .muted { color: var(--muted); }
+body.galaxia-premium-app .profile-section-link { color: #f0abfc; }
+body.galaxia-premium-app .profile-empty-card,
+body.galaxia-premium-app .contact-profile-music,
+body.galaxia-premium-app .contact-profile-zodiac {
+  background: linear-gradient(165deg, rgba(76,29,149,.42), rgba(16,6,52,.82));
+  border-color: rgba(192,132,252,.4); color: var(--ink);
+}
+
+/* Conversa: sala em galáxia, bolha própria no degradê cósmico */
+body.galaxia-premium-app #tab-conversation.chat-room {
+  background:
+    radial-gradient(70% 40% at 90% 0%, rgba(236,72,153,.24), transparent 60%),
+    radial-gradient(70% 45% at 0% 100%, rgba(124,58,237,.34), transparent 62%),
+    linear-gradient(180deg, rgba(10,4,38,.9), rgba(5,2,24,.96));
+  border-color: rgba(192,132,252,.55);
+}
+body.galaxia-premium-app #dm-box,
+body.galaxia-premium-app #chat-box,
+body.galaxia-premium-app #dm-picker,
+body.galaxia-premium-app #emoticons,
+body.galaxia-premium-app #photo-editor {
+  background: rgba(8,3,34,.72); border-color: rgba(192,132,252,.4);
+}
+body.galaxia-premium-app .msg.me {
+  background: linear-gradient(135deg, #2563eb, #9333ea 52%, #ec4899);
+  border-color: rgba(240,171,252,.7); color: #fff;
+}
+body.galaxia-premium-app .msg.them {
+  background: rgba(76,29,149,.4); border-color: rgba(192,132,252,.4); color: #faf5ff;
+}
+body.galaxia-premium-app .msg .who { color: #f0abfc; }
+body.galaxia-premium-app #dm-box .msg .time { color: rgba(233,213,255,.85); }
+body.galaxia-premium-app #dm-box .msg .read-status { color: #f0abfc; }
+body.galaxia-premium-app #dm-sticker-grid button {
+  background: rgba(76,29,149,.34); border-color: rgba(192,132,252,.45);
+}
+body.galaxia-premium-app #dm-emoji-grid button:active,
+body.galaxia-premium-app #emoticons button:active,
+body.galaxia-premium-app #dm-sticker-grid button:active,
+body.galaxia-premium-app #dm-winks button:active { background: rgba(168,85,247,.4); }
+
+/* Modais, toast e barra de baixo */
+body.galaxia-premium-app .modal { background: rgba(4,1,20,.82); }
+body.galaxia-premium-app #toast {
+  background: linear-gradient(135deg, #4c1d95, #831843);
+  border: 1px solid rgba(240,171,252,.75); color: #fff;
+  box-shadow: 0 10px 30px rgba(0,0,0,.55), 0 0 26px rgba(217,70,239,.5);
+}
+body.galaxia-premium-app #main-tabs {
+  background: rgba(12,4,44,.96);
+  border-top: 1px solid rgba(192,132,252,.55);
+  box-shadow: 0 -8px 32px rgba(0,0,0,.6), inset 0 1px 0 rgba(216,180,254,.3), 0 0 30px rgba(147,51,234,.35);
+}
+body.galaxia-premium-app #main-tabs .nav-item { color: #c4b5fd; }
+body.galaxia-premium-app #main-tabs .nav-item.active {
+  color: #fff;
+  background: linear-gradient(180deg, rgba(168,85,247,.5), rgba(219,39,119,.32));
+  box-shadow: inset 0 0 0 1.5px rgba(240,171,252,.75), 0 0 20px rgba(217,70,239,.55);
+}
+body.galaxia-premium-app #btn-fire { border-color: #1e0a4a; }
+body.galaxia-premium-app .nav-center-label { color: #f0abfc; }
+body.galaxia-premium-app #fire-menu {
+  background: linear-gradient(165deg, rgba(46,16,101,.98), rgba(10,4,38,.98));
+  border-color: rgba(192,132,252,.55);
+  box-shadow: 0 18px 44px rgba(0,0,0,.65), 0 0 30px rgba(147,51,234,.4);
+}
+body.galaxia-premium-app #fire-menu::after {
+  background: #1e0a4a;
+  border-right-color: rgba(192,132,252,.55);
+  border-bottom-color: rgba(192,132,252,.55);
+}
+body.galaxia-premium-app .fire-option {
+  background: rgba(76,29,149,.36); border-color: rgba(192,132,252,.45); color: var(--ink);
+}
+body.galaxia-premium-app .fire-text strong { color: #fff; }
+body.galaxia-premium-app .fire-text small { color: var(--muted); }
