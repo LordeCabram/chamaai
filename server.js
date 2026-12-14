@@ -3685,7 +3685,7 @@ app.post('/api/videos',
       expiresAt: isStatus ? new Date(created.getTime() + STATUS_TTL_MS).toISOString() : null,
     };
     try {
-      fs.mkdirSync(VIDEO_DIR, { recursive: true });
+      try{fs.mkdirSync(VIDEO_DIR, { recursive: true });}catch(e){}
       fs.writeFileSync(videoFilePath(video), buf);
     } catch (err) {
       console.error('[ChamaAí] Erro ao guardar vídeo:', err.message);
@@ -3780,7 +3780,7 @@ app.post('/api/owner/migration/import',
       return res.status(400).json({ error: 'Backup inválido.' });
     }
     try {
-      fs.mkdirSync(VIDEO_DIR, { recursive: true });
+      try{fs.mkdirSync(VIDEO_DIR, { recursive: true });}catch(e){}
       const files = (body.videoFiles && typeof body.videoFiles === 'object')
         ? body.videoFiles : {};
       let videosWritten = 0;
@@ -3788,7 +3788,7 @@ app.post('/api/owner/migration/import',
         if (!/^[A-Za-z0-9._-]+$/.test(name) || typeof b64 !== 'string') continue;
         const dest = path.join(VIDEO_DIR, path.basename(name));
         if (!fs.existsSync(dest)) {
-          fs.writeFileSync(dest, Buffer.from(b64, 'base64'));
+          try{fs.writeFileSync(dest, Buffer.from(b64, 'base64'));}catch(e){}
           videosWritten += 1;
         }
       }
