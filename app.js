@@ -4717,6 +4717,7 @@ async function setCameraEffect(effectId) {
   if (video) video.style.filter = cameraState.effect === 'none'
     ? '' : photoBaseFilter('normal', cameraState.effect);
   if (cameraState.effect === 'megafone') await loadMegaphoneSticker();
+  if (cameraState.effect === 'flores') loadFlowerPetals();
   if (cameraState.effect === 'coroa-flores') {
     loadFlowerEffect();
     loadPersonSegmenter().then((seg) => {
@@ -4893,6 +4894,7 @@ async function snapCameraPhoto() {
   canvas.height = raw.height;
   const ctx = canvas.getContext('2d');
   let composited = false;
+  if (effect === 'flores') await loadFlowerPetals();
   if (effect === 'coroa-flores') {
     // Fundo todo de flores + pessoa na frente + pétalas, sem arco.
     const [, mask] = await Promise.all([
@@ -9463,12 +9465,84 @@ function loadDragonEffect() {
 // imagem sai do celular). Sem recorte (offline/aparelho fraco),
 // vale a foto/vídeo original com as pétalas — nunca cobre a
 // pessoa com o fundo.
+
+// Pétalas REAIS 🌸 (wilton, 2026-12-14: "pétalas de vdd"):
+// recortadas da própria amostra aprovada (rosas rosas caindo),
+// folha 3x2 com 5 pétalas de verdade (textura, dobra e brilho),
+// fundo transparente. Valem pros efeitos Flores e Fundo de flores;
+// caem balançando, girando e virando (flip) como pétala de verdade.
+let flowerPetalsImg = null;
+let flowerPetalsLoading = null;
+let flowerPetalsFailed = false;
+function loadFlowerPetals() {
+  if (flowerPetalsImg) return Promise.resolve(flowerPetalsImg);
+  if (flowerPetalsFailed) return Promise.resolve(null);
+  if (flowerPetalsLoading) return flowerPetalsLoading;
+  flowerPetalsLoading = new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      flowerPetalsImg = img; resolve(img);
+      try {
+        if (state.photoEffect === 'coroa-flores' || state.photoEffect === 'flores') renderPhotoPreview();
+      } catch { /* ok */ }
+      try {
+        const c = document.querySelector('#shop-preview-body canvas[data-shop-fx]');
+        if (c && (c.dataset.shopFx === 'coroa-flores' || c.dataset.shopFx === 'flores')) paintShopPreviewFx();
+      } catch { /* ok */ }
+    };
+    img.onerror = () => {
+      flowerPetalsLoading = null; flowerPetalsFailed = true;
+      reportBug('imagem', 'Pétalas reais não carregaram', 'camera/flores');
+      resolve(null);
+    };
+    img.src = assetUrl('efeito-flores-petalas.webp');
+  });
+  return flowerPetalsLoading;
+}
+// Desenha as pétalas reais caindo. Retorna false se a arte ainda
+// não chegou (quem chama usa o desenho antigo de reserva).
+function drawRealPetals(ctx, w, h, u, rnd, phase, t, count, big) {
+  const img = flowerPetalsImg || (loadFlowerPetals(), null);
+  if (!img || !img.naturalWidth) return false;
+  const cell = img.naturalWidth / 3;
+  for (let i = 0; i < count; i++) {
+    const depth = rnd(); // 0 longe (pequena/translúcida) .. 1 perto
+    const seedX = rnd(); const seedY = rnd();
+    const speed = 0.10 + depth * 0.16 + rnd() * 0.06;
+    const fall = (seedY + phase * speed) % 1;
+    const size = u * ((big ? 0.055 : 0.045) + depth * (big ? 0.115 : 0.085));
+    const sway = Math.sin(t * (0.9 + depth * 0.7) + i * 2.17) * u * (0.02 + depth * 0.035);
+    const px = seedX * w + sway;
+    const py = -size + fall * (h + size * 2);
+    const rot = rnd() * Math.PI * 2 + Math.sin(t * 0.8 + i * 1.63) * 0.55 + t * (0.10 + rnd() * 0.16);
+    // Virando no ar: achata e espelha como pétala de verdade.
+    const flip = Math.cos(t * (1.1 + rnd() * 0.9) + i * 2.41);
+    const sx = Math.sign(flip || 1) * Math.max(0.22, Math.abs(flip));
+    const sy = 0.82 + Math.abs(Math.sin(t * 0.9 + i * 1.31)) * 0.28;
+    const sprite = i % 5;
+    ctx.save();
+    ctx.translate(px, py);
+    ctx.rotate(rot);
+    ctx.scale(sx, sy);
+    ctx.globalAlpha = 0.5 + depth * 0.5;
+    ctx.shadowColor = 'rgba(140,45,80,.35)';
+    ctx.shadowBlur = size * 0.10;
+    ctx.shadowOffsetY = size * 0.06;
+    ctx.drawImage(img,
+      (sprite % 3) * cell, Math.floor(sprite / 3) * cell, cell, cell,
+      -size / 2, -size / 2, size, size);
+    ctx.restore();
+  }
+  ctx.globalAlpha = 1; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+  return true;
+}
+
 let flowerBackgroundImg = null;
 let flowerBackgroundLoading = null;
 let flowerBackgroundFailed = false;
 function loadFlowerEffect() {
-  if (flowerBackgroundImg) return Promise.resolve(flowerBackgroundImg);
-  if (flowerBackgroundFailed) return Promise.resolve(null);
+  if (flowerBackgroundImg) return loadFlowerPetals().then(() => flowerBackgroundImg);
+  if (flowerBackgroundFailed) return loadFlowerPetals().then(() => null);
   if (flowerBackgroundLoading) return flowerBackgroundLoading;
   flowerBackgroundLoading = new Promise((resolve) => {
     const img = new Image();
@@ -9483,7 +9557,7 @@ function loadFlowerEffect() {
     img.onerror = () => { flowerBackgroundLoading = null; flowerBackgroundFailed = true; reportBug('imagem', 'Fundo de flores não carregou', 'camera/flores'); resolve(null); };
     img.src = assetUrl('efeito-flores-fundo.webp');
   });
-  return flowerBackgroundLoading;
+  return Promise.all([flowerBackgroundLoading, loadFlowerPetals()]).then(([img]) => img);
 }
 let personSegmenter = null;
 let personSegmenterLoading = null;
@@ -10076,6 +10150,12 @@ function drawPhotoEffect(ctx, w, h, effectId, opts = {}) {
           '#fff3b0', 0.85);
       }
     } else if (effectId === 'flores') {
+      // Pétalas reais caindo (amostra aprovada); desenho antigo só
+      // de reserva enquanto a arte não chega.
+      const glowF = ctx.createRadialGradient(w / 2, h * 0.4, u * 0.2, w / 2, h / 2, Math.max(w, h) * 0.78);
+      glowF.addColorStop(0, 'rgba(255,183,213,.13)'); glowF.addColorStop(1, 'rgba(255,183,213,0)');
+      ctx.fillStyle = glowF; ctx.fillRect(0, 0, w, h);
+      if (!drawRealPetals(ctx, w, h, u, rnd, phase, t, 26, false)) {
       const petals = ['#ff8fab', '#ffb7d5', '#c39bff', '#ffd166', '#ffffff', '#ff9f68'];
       for (let i = 0; i < 20; i++) {
         const edge = rnd();
@@ -10099,6 +10179,7 @@ function drawPhotoEffect(ctx, w, h, effectId, opts = {}) {
         ctx.restore();
       }
       ctx.globalAlpha = 1;
+      }
     } else if (effectId === 'nuvem-fofa') {
       const soft = ctx.createLinearGradient(0, 0, 0, h);
       soft.addColorStop(0, 'rgba(179,229,252,.30)');
@@ -10218,6 +10299,9 @@ function drawPhotoEffect(ctx, w, h, effectId, opts = {}) {
       const glow = ctx.createRadialGradient(w / 2, h * 0.42, u * 0.2, w / 2, h / 2, Math.max(w, h) * 0.78);
       glow.addColorStop(0, 'rgba(255,183,213,.14)'); glow.addColorStop(1, 'rgba(255,183,213,0)');
       ctx.fillStyle = glow; ctx.fillRect(0, 0, w, h);
+      // Pétalas de verdade da amostra aprovada, caindo e virando;
+      // as desenhadas ficam só de reserva se a arte não carregar.
+      if (!drawRealPetals(ctx, w, h, u, rnd, phase, t, 34, true)) {
       const petalColors = ['#ffc2d4', '#ff8fab', '#fff0f3', '#ffb7d5', '#ffffff'];
       for (let i = 0; i < 42; i++) {
         const fall = (rnd() + phase * (0.14 + rnd() * 0.26)) % 1;
@@ -10238,6 +10322,7 @@ function drawPhotoEffect(ctx, w, h, effectId, opts = {}) {
         ctx.restore();
       }
       ctx.globalAlpha = 1; ctx.shadowBlur = 0;
+      }
       for (let i = 0; i < 12; i++) {
         drawSparkle(ctx, rnd() * w, rnd() * h,
           u * (0.01 + rnd() * 0.02) * (1 + Math.sin(t * 2 + i * 2.4) * 0.3),
@@ -11476,6 +11561,7 @@ $('photo-effects').addEventListener('click', async (e) => {
   state.photoEffect = btn.dataset.effect;
   renderPhotoEffects();
   if (state.photoEffect === 'megafone') await loadMegaphoneSticker();
+  if (state.photoEffect === 'flores') loadFlowerPetals();
   if (state.photoEffect === 'coroa-flores') {
     loadFlowerEffect();
     if (state.pendingPhotoImg) {
@@ -11556,6 +11642,7 @@ $('btn-photo-publish').addEventListener('click', async () => {
     // Grava filtro + efeito na imagem publicada (mesmo desenho da prévia).
     if (state.photoEffect === 'megafone') await loadMegaphoneSticker();
     if (state.photoEffect === 'premium-dragao') await loadDragonEffect();
+    if (state.photoEffect === 'flores') await loadFlowerPetals();
     if (state.photoEffect === 'coroa-flores') {
       await loadFlowerEffect();
       if (state.pendingPhotoImg) await prepareFlowerPersonMask(state.pendingPhotoImg);
