@@ -8682,7 +8682,7 @@ const PHOTO_EFFECTS = [
   { id: 'anime', label: 'Anime', short: 'Anime', icon: '🎌', minLevel: 5 },
   { id: 'galaxia', label: 'Galáxia', short: 'Galáxia', icon: '🌌', minLevel: 5 },
   { id: 'asas', label: 'Asas', short: 'Asas', icon: '🪽', minLevel: 5 },
-  { id: 'coroa-flores', label: 'Coroa de flores', short: 'Coroa flores', icon: '🌺', minLevel: 5 },
+  { id: 'coroa-flores', label: 'Arco de flores', short: 'Arco flores', icon: '🌸', minLevel: 5 },
   { id: 'diamante', label: 'Diamante Lenda', short: 'Diamante', icon: '💎', minLevel: 6 },
   // 9 efeitos PREMIUM de camera (wilton, 2026-12-10; ninja
   // removido em 2026-12-11): pagos na Loja,
@@ -9367,6 +9367,25 @@ function loadDragonEffect() {
   });
   return dragonEffectLoading;
 }
+// Arte do Arco de flores 🌸 (wilton, 2026-12-14): arco realista
+// de rosas/peônias/mosquitinho igual à amostra aprovada, centro
+// vazio pro rosto; ancorado no rosto detectado, pétalas caindo.
+let flowerEffectImg = null;
+let flowerEffectLoading = null;
+function loadFlowerEffect() {
+  if (flowerEffectImg) return Promise.resolve(flowerEffectImg);
+  if (flowerEffectLoading) return flowerEffectLoading;
+  flowerEffectLoading = new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      flowerEffectImg = img; resolve(img);
+      try { if (state.photoEffect === 'coroa-flores') renderPhotoPreview(); } catch { /* ok */ }
+    };
+    img.onerror = () => { flowerEffectLoading = null; resolve(null); };
+    img.src = assetUrl('efeito-flores-arco.webp');
+  });
+  return flowerEffectLoading;
+}
 // Desenha a camada do efeito por cima da foto já desenhada.
 // opts: { now: Date, megaphoneImg: Image|null, phase, face }
 // opts.face: rosto detectado (currentFaceGeometry) pros efeitos de
@@ -9816,45 +9835,52 @@ function drawPhotoEffect(ctx, w, h, effectId, opts = {}) {
           '#fff8e1', 0.85);
       }
     } else if (effectId === 'coroa-flores') {
-      const petals = ['#ff8fab', '#ffffff', '#ffd166', '#c39bff', '#ff9f68', '#f8bbd0'];
-      // Coroa sentada na cabeça, do tamanho do rosto.
-      const cx = face.cx, cy = face.cy - face.h * 0.3, rx = face.w * 0.6, ry = face.h * 0.36;
-      ctx.save(); ctx.translate(cx, cy); ctx.rotate(face.angle); ctx.translate(-cx, -cy);
-      ctx.strokeStyle = 'rgba(56,142,60,.9)';
-      ctx.lineWidth = Math.max(2, u * 0.012);
-      ctx.beginPath();
-      ctx.ellipse(cx, cy, rx, ry, 0, Math.PI * 1.06, Math.PI * 1.94);
-      ctx.stroke();
-      for (let i = 0; i <= 14; i++) {
-        const a = Math.PI * (1.06 + (0.88 * i) / 14);
-        const x = cx + Math.cos(a) * rx;
-        const y = cy + Math.sin(a) * ry;
-        ctx.save(); // folhinha atras da flor
-        ctx.translate(x, y);
-        ctx.rotate(a + Math.PI / 2);
-        ctx.fillStyle = i % 2 ? '#66bb6a' : '#43a047';
-        ctx.beginPath();
-        ctx.ellipse(u * 0.035, 0, u * 0.04, u * 0.016, 0.5, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-        drawFlower(ctx, x, y, face.w * (0.072 + (i % 3) * 0.015),
-          petals[i % petals.length], i % 2 ? '#ffea00' : '#ff9100',
-          i * 0.7 + t * 0.05, 0.97);
-      }
-      ctx.restore();
-      for (let i = 0; i < 8; i++) { // petalas soltas caindo
-        const y = ((rnd() + phase * (0.08 + rnd() * 0.14)) % 1) * h;
+      // Arco de flores realista (amostra aprovada 2026-12-14):
+      // arte detalhada ancorada no rosto — arco sobre a cabeça,
+      // cascatas nas laterais, centro livre e pétalas caindo.
+      const glow = ctx.createRadialGradient(face.cx, face.cy - face.h * 0.4, face.w * 0.3, face.cx, face.cy, Math.max(w, h) * 0.75);
+      glow.addColorStop(0, 'rgba(255,183,213,.20)'); glow.addColorStop(1, 'rgba(255,183,213,0)');
+      ctx.fillStyle = glow; ctx.fillRect(0, 0, w, h);
+      const img = flowerEffectImg || (loadFlowerEffect(), null);
+      if (img && img.naturalWidth) {
+        // Centro do oval vazio da arte: (0.50, 0.78) do arquivo.
+        const ow = face.w * 2.0;
+        const oh = ow * (img.naturalHeight / img.naturalWidth);
         ctx.save();
-        ctx.translate(rnd() * w + Math.sin(t * 1.8 + i * 2.2) * u * 0.02, y);
-        ctx.rotate(rnd() * Math.PI + t * 0.5);
-        ctx.globalAlpha = 0.8;
-        ctx.fillStyle = petals[i % petals.length];
+        ctx.translate(face.cx, face.cy);
+        ctx.rotate(face.angle || 0);
+        ctx.shadowColor = 'rgba(255,143,171,.45)';
+        ctx.shadowBlur = u * 0.025;
+        ctx.drawImage(img, -ow * 0.50, -oh * 0.78, ow, oh);
+        ctx.restore();
+      }
+      // Pétalas soltando do arco e caindo com balanço, como na amostra.
+      const petalColors = ['#ffc2d4', '#ff8fab', '#fff0f3', '#ffb7d5', '#ffffff'];
+      for (let i = 0; i < 30; i++) {
+        const fall = (rnd() + phase * (0.16 + rnd() * 0.24)) % 1;
+        const px = face.cx + (rnd() - 0.5) * face.w * 2.1
+          + Math.sin(t * 1.7 + i * 2.3) * u * 0.035;
+        const py = face.cy - face.h * 0.85 + fall * (face.h * 1.9);
+        const ps = u * (0.016 + rnd() * 0.026);
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.rotate(rnd() * Math.PI + t * (0.5 + rnd() * 0.7));
+        ctx.globalAlpha = 0.55 + rnd() * 0.45;
+        ctx.fillStyle = petalColors[i % petalColors.length];
+        ctx.shadowColor = 'rgba(255,143,171,.8)'; ctx.shadowBlur = u * 0.01;
         ctx.beginPath();
-        ctx.ellipse(0, 0, u * 0.028, u * 0.015, 0, 0, Math.PI * 2);
+        ctx.moveTo(0, -ps);
+        ctx.bezierCurveTo(ps * 0.9, -ps * 0.4, ps * 0.7, ps * 0.8, 0, ps);
+        ctx.bezierCurveTo(-ps * 0.7, ps * 0.8, -ps * 0.9, -ps * 0.4, 0, -ps);
         ctx.fill();
         ctx.restore();
       }
-      ctx.globalAlpha = 1;
+      ctx.globalAlpha = 1; ctx.shadowBlur = 0;
+      for (let i = 0; i < 10; i++) {
+        drawSparkle(ctx, rnd() * w, rnd() * h * 0.7,
+          u * (0.01 + rnd() * 0.02) * (1 + Math.sin(t * 2 + i * 2.4) * 0.3),
+          '#fff0f3', 0.8);
+      }
     } else if (effectId.startsWith('natal-') || effectId.startsWith('ano-novo-')) {
       // Efeitos SAZONAIS (desenho original animado, wilton 2026-12-10):
       // Natal = neve/arvore/gorro/luzinhas; Ano Novo = fogos/confete
@@ -11138,6 +11164,7 @@ $('btn-photo-publish').addEventListener('click', async () => {
     // Grava filtro + efeito na imagem publicada (mesmo desenho da prévia).
     if (state.photoEffect === 'megafone') await loadMegaphoneSticker();
     if (state.photoEffect === 'premium-dragao') await loadDragonEffect();
+    if (state.photoEffect === 'coroa-flores') await loadFlowerEffect();
     let image = state.pendingPhoto;
     if (state.pendingPhotoImg &&
         (state.photoFilter !== 'normal' || state.photoEffect !== 'none')) {
