@@ -5517,6 +5517,171 @@ function feedPollHtml(item) {
   return `<div class="feed-poll">${options}
     <p class="muted">${total} ${total === 1 ? 'voto' : 'votos'} · toque numa opção pra votar</p></div>`;
 }
+
+// Final de vídeo 🔥 (wilton, 2026-12-14): TODO vídeo postado no app
+// termina na tela escura aprovada (chama + ChamaAí + obrigado por
+// assistir). Os botões são de verdade, cada um na sua função:
+// 👍 Curta curte o vídeo, INSCREVA-SE segue o autor (inscrição no
+// perfil dele) e 🔔 Ative o sininho liga o aviso de postagens dele.
+function videoEndScreenHtml(author, opts = {}) {
+  const u = author || {};
+  const mine = !!opts.mine || (state.me && u.id === state.me.id);
+  const following = !!u.isFollowing;
+  const bell = !!u.bellOn;
+  return `<div class="video-end-screen hidden" role="dialog" aria-label="Final do vídeo ChamaAí">
+    <img class="video-end-art" src="${esc(assetUrl('final-video-chamaai.webp'))}" alt="ChamaAí — obrigado por assistir">
+    <button type="button" class="video-end-close" data-video-end-close aria-label="Fechar final do vídeo">✕</button>
+    <div class="video-end-body">
+      <button type="button" class="video-end-author" data-video-end-profile="${esc(u.id || '')}">
+        <span class="avatar mini ${levelClass(u)}">${avatarHtml(u)}</span>
+        <span>${nameHtml(u)}<small>${mine ? 'Seu vídeo' : 'Toque pra ver o perfil'}</small></span>
+      </button>
+      <div class="video-end-actions">
+        <button type="button" class="video-end-btn video-end-like${opts.liked ? ' is-on' : ''}"
+          data-video-end-like="${esc(opts.itemKey || '')}" data-video-end-context="${esc(opts.context || 'feed')}"
+          data-liked="${opts.liked ? '1' : '0'}" aria-pressed="${opts.liked ? 'true' : 'false'}"
+          aria-label="Curtir este vídeo"><span>${opts.liked ? '❤️' : '👍'}</span><small>CURTA · ${opts.likesCount || 0}</small></button>
+        ${mine
+          ? `<button type="button" class="video-end-subscribe" data-video-end-profile="${esc(u.id || '')}">👤 MEU PERFIL</button>`
+          : `<button type="button" class="video-end-subscribe${following ? ' is-on' : ''}" data-follow="${esc(u.id || '')}"
+              data-following="${following ? '1' : '0'}" title="${FOLLOW_TITLE}"
+              aria-label="${following ? 'Inscrito neste perfil; toque para cancelar a inscrição' : 'Inscrever-se neste perfil'}">${following ? '✓ INSCRITO' : '▶ INSCREVA-SE'}</button>
+             <button type="button" class="video-end-btn video-end-bell bell-btn${bell ? ' is-on' : ''}" data-bell="${esc(u.id || '')}"
+              data-bell-on="${bell ? '1' : '0'}" aria-pressed="${bell ? 'true' : 'false'}" title="${BELL_TITLE}"
+              aria-label="${bell ? 'Sininho ligado; toque para desligar' : 'Ativar o sininho de postagens'}"><span>🔔</span><small>${bell ? 'SININHO LIGADO' : 'ATIVE O SININHO'}</small></button>`}
+      </div>
+      <button type="button" class="video-end-replay" data-video-end-replay>↻ Assistir de novo</button>
+    </div>
+  </div>`;
+}
+function syncFollowBellButtons(userId, following, bellOn) {
+  if (!userId) return;
+  if (state.feed && Array.isArray(state.feed.items)) {
+    for (const item of state.feed.items) {
+      if (item.author && item.author.id === userId) {
+        if (typeof following === 'boolean') item.author.isFollowing = following;
+        if (typeof bellOn === 'boolean') item.author.bellOn = bellOn;
+      }
+    }
+  }
+  if (state.photosViewer && state.photosViewer.user && state.photosViewer.user.id === userId) {
+    if (typeof following === 'boolean') state.photosViewer.user.isFollowing = following;
+    if (typeof bellOn === 'boolean') state.photosViewer.user.bellOn = bellOn;
+  }
+  if (state.contactProfile && state.contactProfile.user.id === userId) {
+    if (typeof following === 'boolean') state.contactProfile.user.isFollowing = following;
+    if (typeof bellOn === 'boolean') state.contactProfile.user.bellOn = bellOn;
+  }
+  document.querySelectorAll(`[data-follow="${CSS.escape(userId)}"]`).forEach((btn) => {
+    if (typeof following !== 'boolean') return;
+    btn.dataset.following = following ? '1' : '0';
+    if (btn.classList.contains('video-end-subscribe')) {
+      btn.classList.toggle('is-on', following);
+      btn.textContent = following ? '✓ INSCRITO' : '▶ INSCREVA-SE';
+      btn.setAttribute('aria-label', following
+        ? 'Inscrito neste perfil; toque para cancelar a inscrição' : 'Inscrever-se neste perfil');
+    } else {
+      btn.classList.toggle('primary', !following);
+      btn.textContent = following ? '🔥 Seguindo' : '🔥 Seguir';
+      btn.setAttribute('aria-label', following ? 'Seguindo' : 'Seguir');
+    }
+  });
+  document.querySelectorAll(`[data-bell="${CSS.escape(userId)}"]`).forEach((btn) => {
+    if (typeof bellOn !== 'boolean') return;
+    btn.dataset.bellOn = bellOn ? '1' : '0';
+    btn.classList.toggle('is-on', bellOn);
+    btn.setAttribute('aria-pressed', bellOn ? 'true' : 'false');
+    if (btn.classList.contains('video-end-bell')) {
+      btn.innerHTML = `<span>🔔</span><small>${bellOn ? 'SININHO LIGADO' : 'ATIVE O SININHO'}</small>`;
+      btn.setAttribute('aria-label', bellOn
+        ? 'Sininho ligado; toque para desligar' : 'Ativar o sininho de postagens');
+    } else {
+      btn.textContent = bellOn ? '🔔 Sino ligado' : '🔕 Sino';
+      btn.setAttribute('aria-label', bellOn
+        ? 'Sino ligado: avisos de postagem ativados' : 'Ligar sino de avisos de postagem');
+    }
+  });
+}
+document.addEventListener('ended', (e) => {
+  const video = e.target;
+  if (!video || !video.classList || !video.classList.contains('feed-video')) return;
+  const wrap = video.closest('.video-end-wrap');
+  const end = wrap && wrap.querySelector('.video-end-screen');
+  if (end) end.classList.remove('hidden');
+}, true);
+document.addEventListener('play', (e) => {
+  const video = e.target;
+  if (!video || !video.classList || !video.classList.contains('feed-video')) return;
+  const wrap = video.closest('.video-end-wrap');
+  const end = wrap && wrap.querySelector('.video-end-screen');
+  if (end) end.classList.add('hidden');
+}, true);
+document.addEventListener('click', async (e) => {
+  const close = e.target.closest('[data-video-end-close]');
+  const replay = e.target.closest('[data-video-end-replay]');
+  const profile = e.target.closest('[data-video-end-profile]');
+  const like = e.target.closest('[data-video-end-like]');
+  if (close) {
+    const end = close.closest('.video-end-screen');
+    if (end) end.classList.add('hidden');
+    return;
+  }
+  if (replay) {
+    const wrap = replay.closest('.video-end-wrap');
+    const video = wrap && wrap.querySelector('video.feed-video');
+    const end = replay.closest('.video-end-screen');
+    if (end) end.classList.add('hidden');
+    if (video) { video.currentTime = 0; video.play().catch(() => {}); }
+    return;
+  }
+  if (profile && profile.dataset.videoEndProfile) {
+    if (profile.closest('#photos-viewer')) closePhotosViewer();
+    openContactProfile(profile.dataset.videoEndProfile);
+    return;
+  }
+  if (!like || like.disabled) return;
+  const context = like.dataset.videoEndContext;
+  like.disabled = true;
+  try {
+    if (context === 'viewer') {
+      const v = state.photosViewer;
+      if (!v) return;
+      const p = v.photos[v.index];
+      const key = viewerItemKey(p, v.mode);
+      if (!key) return;
+      const data = await api(`${viewerEndpoint(key)}${encodeURIComponent(key)}/like`,
+        { method: 'POST', body: { liked: !p.likedByMe }, idempotent: true });
+      applyViewerInteraction(data);
+      like.dataset.liked = data.likedByMe ? '1' : '0';
+      like.classList.toggle('is-on', !!data.likedByMe);
+      like.setAttribute('aria-pressed', data.likedByMe ? 'true' : 'false');
+      like.innerHTML = `<span>${data.likedByMe ? '❤️' : '👍'}</span><small>CURTA · ${data.likesCount || 0}</small>`;
+      if (v.mode === 'status') loadFeed();
+    } else {
+      const itemKey = like.dataset.videoEndLike;
+      const want = like.dataset.liked !== '1';
+      const data = await api(`/api/feed/${encodeURIComponent(itemKey)}/like`,
+        { method: 'POST', body: { liked: want }, idempotent: true });
+      like.dataset.liked = data.likedByMe ? '1' : '0';
+      like.classList.toggle('is-on', !!data.likedByMe);
+      like.setAttribute('aria-pressed', data.likedByMe ? 'true' : 'false');
+      like.innerHTML = `<span>${data.likedByMe ? '❤️' : '👍'}</span><small>CURTA · ${data.likesCount || 0}</small>`;
+      const cardBtn = document.querySelector(`[data-feed-like="${CSS.escape(itemKey)}"]`);
+      if (cardBtn) {
+        cardBtn.dataset.feedLiked = data.likedByMe ? '1' : '0';
+        cardBtn.classList.toggle('primary', !!data.likedByMe);
+        cardBtn.setAttribute('aria-pressed', data.likedByMe ? 'true' : 'false');
+        cardBtn.textContent = `${data.likedByMe ? '❤️' : '🤍'} ${data.likesCount || 0}`;
+      }
+      if (state.feed && Array.isArray(state.feed.items)) {
+        const item = state.feed.items.find((x) => x.id === itemKey);
+        if (item) { item.likedByMe = !!data.likedByMe; item.likesCount = data.likesCount || 0; }
+      }
+    }
+  } catch (ex) { toast(`Não deu pra curtir agora: ${ex.message}`); }
+  like.disabled = false;
+});
+
 function feedItemHtml(item) {
   const u = item.author || {};
   const media = item.kind === 'photo' && item.photo
@@ -5526,8 +5691,12 @@ function feedItemHtml(item) {
     : item.kind === 'video' && item.video
       ? `<button type="button" class="feed-video-load" data-feed-video-load="${esc(item.video.id)}">
            ▶️ Assistir vídeo${item.video.durationSeconds ? ` · ${videoFmtTime(item.video.durationSeconds)}` : ''}</button>
-         <video class="feed-video hidden" controls playsinline preload="metadata"
-           data-feed-video-el="${esc(item.video.id)}"></video>
+         <div class="video-end-wrap">
+           <video class="feed-video hidden" controls playsinline preload="metadata"
+             data-feed-video-el="${esc(item.video.id)}"></video>
+           ${videoEndScreenHtml(u, { itemKey: item.id, liked: item.likedByMe,
+             likesCount: item.likesCount, mine: item.mine, context: 'feed' })}
+         </div>
          ${item.video.caption ? `<p class="feed-text">${esc(item.video.caption)}</p>` : ''}`
       : `<p class="feed-text">${esc(item.text || '')}</p>${item.kind === 'poll' ? feedPollHtml(item) : ''}`;
   const comments = (item.comments || []).map((c) => `
@@ -7920,8 +8089,11 @@ async function toggleFollow(userId, btn) {
   try {
     const data = await api(`/api/follow/${userId}`, { method: following ? 'DELETE' : 'POST' });
     if (state.me && typeof data.followingCount === 'number') state.me.followingCount = data.followingCount;
+    syncFollowBellButtons(userId, !!data.following,
+      typeof data.bellOn === 'boolean' ? data.bellOn : undefined);
     if (state.partner && state.partner.id === userId) {
       state.partner.isFollowing = !!data.following;
+      if (typeof data.bellOn === 'boolean') state.partner.bellOn = data.bellOn;
       if (typeof data.followersCount === 'number') state.partner.followersCount = data.followersCount;
       renderCallPartnerCard();
     }
@@ -7962,6 +8134,7 @@ async function toggleBell(userId, btn) {
   try {
     const data = await api(`/api/follow/${userId}/bell`, { method: 'POST', body: { on } });
     if (state.me && typeof data.followingCount === 'number') state.me.followingCount = data.followingCount;
+    syncFollowBellButtons(userId, !!data.following, !!data.bellOn);
     if (state.partner && state.partner.id === userId) {
       state.partner.isFollowing = !!data.following;
       state.partner.bellOn = !!data.bellOn;
@@ -12938,7 +13111,7 @@ async function openPhotosViewer(userId, startIndex = 0, forceFetch = false, mode
       }
       return;
     }
-    state.photosViewer = { userId, nickname: data.user.nickname, photos: data.photos, mode,
+    state.photosViewer = { userId, nickname: data.user.nickname, user: data.user, photos: data.photos, mode,
       index: Math.max(0, Math.min(startIndex, data.photos.length - 1)) };
     $('photos-viewer').classList.remove('hidden');
     renderPhotosViewer();
@@ -12953,6 +13126,8 @@ function closePhotosViewer() {
   stopPhotoMusic();
   const viewerVideo = $('photos-viewer-video');
   if (viewerVideo) { viewerVideo.pause(); viewerVideo.removeAttribute('src'); viewerVideo.load(); }
+  const viewerEnd = $('viewer-video-end');
+  if (viewerEnd) viewerEnd.innerHTML = '';
   revokeVideoBlobUrls();
   state.photosViewer = null;
   $('photos-viewer').classList.add('hidden');
@@ -12972,6 +13147,15 @@ function renderPhotosViewer() {
   const viewerVideo = $('photos-viewer-video');
   viewerVideo.pause();
   viewerVideo.classList.toggle('hidden', !isVideo);
+  const viewerEnd = $('viewer-video-end');
+  if (viewerEnd) {
+    viewerEnd.innerHTML = isVideo
+      ? videoEndScreenHtml(v.user || { id: v.userId, nickname: v.nickname }, {
+          itemKey: viewerItemKey(p, v.mode), liked: p.likedByMe,
+          likesCount: p.likesCount, mine: state.me && v.userId === state.me.id,
+          context: 'viewer' })
+      : '';
+  }
   if (isVideo) {
     viewerVideo.removeAttribute('src'); viewerVideo.load();
     loadVideoInto(viewerVideo, p.id).catch((ex) => toast(ex.message));

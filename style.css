@@ -3845,6 +3845,46 @@ button.profile-status-card { cursor: pointer; font: inherit; }
 .feed-video-load { width: 100%; margin-top: 10px; padding: 34px 12px; border-radius: 14px;
   border: 1.5px solid rgba(74,222,128,.55); cursor: pointer; font: inherit; font-weight: 900;
   color: #ecfdf5; background: linear-gradient(160deg, rgba(22,163,74,.55), rgba(4,47,46,.92) 65%, rgba(202,138,4,.45)); }
+
+/* Final de vídeo 🔥 (wilton, 2026-12-14): tela escura aprovada com
+   chama + ChamaAí; botões reais Curta / Inscreva-se / Sininho. */
+.video-end-wrap { position: relative; }
+.video-end-wrap .feed-video { margin-top: 10px; }
+.viewer-video-wrap .feed-video { margin-top: 0; }
+.video-end-screen { position: absolute; inset: 0; z-index: 4; overflow: hidden;
+  border-radius: 14px; background: #000; color: #fff; display: flex;
+  flex-direction: column; justify-content: flex-end; animation: videoEndIn .35s ease; }
+.video-end-screen.hidden { display: none; }
+@keyframes videoEndIn { from { opacity: 0; } to { opacity: 1; } }
+.video-end-art { position: absolute; inset: 0; width: 100%; height: 100%;
+  object-fit: contain; object-position: center top; pointer-events: none; }
+.video-end-screen::after { content: ''; position: absolute; inset: auto 0 0 0; height: 62%;
+  background: linear-gradient(transparent, rgba(0,0,0,.88) 55%, #000); pointer-events: none; }
+.video-end-close { position: absolute; top: 8px; right: 8px; z-index: 2; width: 34px; height: 34px;
+  border-radius: 50%; border: 1.5px solid rgba(255,255,255,.45); background: rgba(0,0,0,.55);
+  color: #fff; font: inherit; font-weight: 900; cursor: pointer; }
+.video-end-body { position: relative; z-index: 2; padding: 10px 12px 12px;
+  display: flex; flex-direction: column; align-items: center; gap: 9px; }
+.video-end-author { display: inline-flex; align-items: center; gap: 8px; max-width: 100%;
+  border: 0; background: transparent; color: #fff; font: inherit; font-weight: 900; cursor: pointer; }
+.video-end-author > span:last-child { display: flex; flex-direction: column; align-items: flex-start; }
+.video-end-author small { color: #fed7aa; font-weight: 700; }
+.video-end-actions { display: flex; align-items: stretch; justify-content: center; gap: 10px; flex-wrap: wrap; }
+.video-end-btn { min-width: 76px; padding: 7px 10px; border-radius: 999px; cursor: pointer;
+  border: 1.5px solid rgba(251,146,60,.75); background: rgba(0,0,0,.62); color: #fff;
+  font: inherit; display: flex; flex-direction: column; align-items: center; gap: 1px; }
+.video-end-btn span { font-size: 20px; line-height: 1; }
+.video-end-btn small { font-size: 10px; font-weight: 900; letter-spacing: .04em; }
+.video-end-btn.is-on { background: rgba(249,115,22,.9); border-color: #fdba74;
+  box-shadow: 0 0 16px rgba(249,115,22,.75); }
+.video-end-subscribe { padding: 10px 22px; border: 0; border-radius: 999px; cursor: pointer;
+  background: linear-gradient(92deg, #dc2626, #f97316); color: #fff; font: inherit;
+  font-weight: 1000; letter-spacing: .03em; box-shadow: 0 0 20px rgba(249,115,22,.65); }
+.video-end-subscribe.is-on { background: rgba(255,255,255,.18); box-shadow: none;
+  border: 1.5px solid rgba(255,255,255,.5); }
+.video-end-replay { border: 0; background: transparent; color: #fed7aa; font: inherit;
+  font-weight: 800; cursor: pointer; padding: 2px 8px; }
+
 .video-record-badge { position: absolute; top: 10px; left: 10px; padding: 5px 12px;
   border-radius: 999px; font-weight: 900; color: #fff;
   background: rgba(2,24,18,.82); border: 1.5px solid #ff2d2d; }
