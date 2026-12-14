@@ -739,6 +739,9 @@ const BACKGROUNDS = [
   // qualidade), varejo ou Pacote Ano Novo; uso sazonal 31 dez-2 jan,
   // wilton/Ana/VIPs sempre.
   { id: 'ano-novo', label: 'Ano Novo', icon: '🎆', premium: true, price: 'R$ 9,99', seasonal: 'ano-novo' },
+  // Primavera 🌸🦋 (wilton, 2026-12-14): jardim aprovado igual,
+  // SÓ por missão (Pacote Primavera) — não vende.
+  { id: 'primavera', label: 'Primavera', icon: '🌸', premium: true, missionOnly: true },
   // Signos do zodíaco ♈–♓ (premium, pedido do wilton 2026-12-10)
   { id: 'signo-aries', label: 'Áries', icon: '♈', premium: true, price: 'R$ 4,99', signo: true },
   { id: 'signo-touro', label: 'Touro', icon: '♉', premium: true, price: 'R$ 4,99', signo: true },
@@ -792,6 +795,7 @@ function canUseBackground(bg) {
   const me = state.me;
   if (!me) return false;
   if (!seasonalItemOpen(bg)) return false;
+  if (bg.missionOnly) return primaveraUnlocked();
   return hasFullAccess() || !!me.backgroundsUnlocked
     || (Array.isArray(me.ownedBackgrounds) && me.ownedBackgrounds.includes(bg.id));
 }
@@ -883,6 +887,7 @@ function canUseCoverBackground(bg) {
   if (!bg || !state.me) return false;
   if (hasFullAccess()) return true;
   if (!seasonalItemOpen(bg)) return false; // capa sazonal fora da janela
+  if (bg.missionOnly) return primaveraUnlocked(); // fundo Primavera também capa, só missão 🌸
   // Realista: prêmio por nível — chegou no nível, ganhou, escolhe.
   if (bg.minLevel) return myLevel() >= bg.minLevel;
   // Basiquinha/desenho: só depois de TROCAR chamas por ela 🔁
@@ -891,6 +896,7 @@ function canUseCoverBackground(bg) {
 }
 // Requisito da capa em texto curto (seletor mostra o caminho).
 function coverRequirementText(bg) {
+  if (bg && bg.missionOnly) return `🌸 Missão Primavera: ${PRIMAVERA_MISSION_TEXT} (${primaveraProgressText()})`;
   if (bg && bg.packOnly) return '🌌 Só no Pacote Galáxia Premium completo';
   if (bg && bg.premium) return `🛒 Loja · ${bg.price}`;
   if (bg && bg.minLevel) return `🎯 Nível ${bg.minLevel} · ${COVER_LEVEL_NAMES[bg.minLevel]}`;
@@ -914,6 +920,9 @@ const MUSIC_THEMES = [
   { id: 'dragao-missao', label: 'Dragão exclusivo', icon: '🐉', mission: true, missionText: 'Fazer 15 chamadas de vídeo', goal: 15 },
   { id: 'brasil-missao', label: 'Brasil exclusivo', icon: '🇧🇷', mission: true, missionText: 'Adicionar 5 amigos novos', goal: 5 },
   { id: 'carro-neon-missao', label: 'Carro Neon exclusivo', icon: '🏎️', mission: true, missionText: 'Postar 10 fotos', goal: 10 },
+  // Primavera 🌸🦋 (wilton, 2026-12-14): tema de mídia do Pacote
+  // Primavera, mesma missão das 15 fotos — não vende.
+  { id: 'primavera-missao', label: 'Primavera exclusiva', icon: '🌸', mission: true, missionText: 'Postar 15 fotos', goal: 15, primavera: true },
 ];
 function musicThemeById(id) { return MUSIC_THEMES.find((t) => t.id === id) || null; }
 function musicThemeMissionOf(theme) {
@@ -926,6 +935,7 @@ function canUseMusicTheme(theme) {
   const me = state.me;
   if (!me) return false;
   if (hasFullAccess() || !!me.musicThemesUnlocked) return true;
+  if (theme.primavera) return primaveraUnlocked();
   if (Array.isArray(me.ownedMusicThemes) && me.ownedMusicThemes.includes(theme.id)) return true;
   if (theme.mission) { const m = musicThemeMissionOf(theme); return !!(m && m.unlocked); }
   return false;
@@ -957,7 +967,7 @@ function renderMusicThemePicker() {
     const locked = !canUseMusicTheme(theme);
     const mission = theme.mission ? musicThemeMissionOf(theme) : null;
     const sub = locked
-      ? (theme.mission ? `🔒 Missão · ${theme.missionText}${mission ? ` (${mission.progress}/${mission.goal})` : ''}` : theme.packOnly ? '🔒 Só no Pacote Galáxia Premium completo 🌌' : `🔒 Premium · ${theme.price}`)
+      ? (theme.mission ? `🔒 Missão${theme.primavera ? ' Primavera 🌸' : ''} · ${theme.missionText}${theme.primavera ? ` (${primaveraProgressText()})` : mission ? ` (${mission.progress}/${mission.goal})` : ''}` : theme.packOnly ? '🔒 Só no Pacote Galáxia Premium completo 🌌' : `🔒 Premium · ${theme.price}`)
       : (theme.mission ? '🎯 Missão completa · liberado'
         : theme.id === 'galaxia-premium' ? 'Premium liberado · aplicativo todo 🌌'
         : theme.premium ? 'Premium liberado' : 'Grátis · base');
@@ -1098,6 +1108,9 @@ const NAME_BARS = [
   // Pacote Ano Novo, sem convites; uso sazonal 31 dez-2 jan, dono/Ana/VIPs sempre.
   { id: 'ano-novo', label: 'Ano Novo', icon: '🎆', premium: true, price: 'R$ 4,99', invites: 0, shopOnly: true, seasonal: 'ano-novo' },
   { id: 'galaxia', label: 'Galáxia Premium', icon: '🌌', premium: true, price: 'R$ 4,99', invites: 0, shopOnly: true, packOnly: true },
+  // Primavera 🌸🦋 (wilton, 2026-12-14): imagem aprovada igual, SÓ
+  // por missão (postar 15 fotos) — não vende.
+  { id: 'primavera', label: 'Primavera', icon: '🌸', premium: true, invites: 0, shopOnly: true, missionOnly: true },
 ];
 function cardFrameById(id) { return CARD_FRAMES.find((f) => f.id === id) || null; }
 function nameBarById(id) { return NAME_BARS.find((f) => f.id === id) || null; }
@@ -1117,12 +1130,17 @@ function canUseCardFrame(frame) {
     || (Array.isArray(me.unlockedCardFrames) && me.unlockedCardFrames.includes(frame.id))
     || (me.followersCount || 0) >= (frame.followers || 0);
 }
+const PRIMAVERA_MISSION_TEXT = 'Postar 15 fotos';
+function primaveraMission() { return (state.me && state.me.primaveraMission) || null; }
+function primaveraUnlocked() { const m = primaveraMission(); return hasFullAccess() || !!(m && m.unlocked); }
+function primaveraProgressText() { const m = primaveraMission(); return m ? `${m.progress}/${m.goal}` : '0/15'; }
 function canUseNameBar(bar) {
   if (!bar) return false;
   if (!bar.premium) return true;
   const me = state.me;
   if (!me) return false;
   if (!seasonalItemOpen(bar)) return false;
+  if (bar.missionOnly) return primaveraUnlocked();
   return hasFullAccess() || !!me.nameBarsUnlocked
     || (Array.isArray(me.ownedNameBars) && me.ownedNameBars.includes(bar.id))
     || (Array.isArray(me.unlockedNameBars) && me.unlockedNameBars.includes(bar.id))
@@ -1160,6 +1178,7 @@ function barSub(bar, unlocked) {
       && state.me.ownedNameBars.includes(bar.id));
     return owned ? `${season.icon} Sua · libera ${season.short}` : `🔒 Loja ${bar.price} ou ${season.pack} · ${season.short}`;
   }
+  if (bar.missionOnly) return `🔒 Missão Primavera: ${PRIMAVERA_MISSION_TEXT} (${primaveraProgressText()}) 🌸`;
   if (bar.packOnly) return '🔒 Só no Pacote Galáxia Premium completo 🌌';
   return bar.shopOnly ? `🔒 Loja ${bar.price} ou 🎃 Pasta Halloween` : `🔒 ${bar.invites} convidados ou ${bar.price}`;
 }
@@ -1227,6 +1246,8 @@ async function chooseNameBar(bar) {
       ? `${season.icon} A barra ${bar.label} já é sua! É de época: libera de ${season.long}. wilton, Ana e VIPs usam sempre!`
       : season
       ? `🔒 Barra ${bar.label}: é da 🛒 Loja por ${bar.price} ou vem no ${season.pack}, e o uso é sazonal, de ${season.long}. Coloque no carrinho da Loja e pague no Pix!`
+      : bar.missionOnly
+      ? `🔒 Barra ${bar.label} é do Pacote Primavera 🌸🦋, só por missão: ${PRIMAVERA_MISSION_TEXT} (${primaveraProgressText()}). Não vende! Veja em 🎯 Missões.`
       : bar.packOnly
       ? `🔒 Barra ${bar.label} só vem no 🌌 Pacote Galáxia Premium completo (tema + borda + barra + capa), na 🛒 Loja. Não vende separada!`
       : bar.shopOnly
@@ -2929,6 +2950,7 @@ function premiumBorderOf(user) {
 function canUsePaidBorder(b) {
   if (!b) return false;
   if (hasFullAccess()) return true;
+  if (b.missionOnly) return primaveraUnlocked();
   if (!seasonalItemOpen(b)) return false;
   const owned = (state.me && state.me.ownedBorders) || [];
   return owned.includes(b.id);
@@ -3266,6 +3288,10 @@ function avatarHtml(user) {
   if (pb === 'galaxia') {
     return `<img class="galaxia-frame" src="${assetUrl('borda-galaxia.webp')}" alt="" aria-hidden="true" onerror="avatarImgRetry(this)">`
       + `<span class="galaxia-photo">${inner}</span>`;
+  }
+  if (pb === 'primavera') {
+    return `<img class="primavera-frame" src="${assetUrl('borda-primavera.webp')}" alt="" aria-hidden="true" onerror="avatarImgRetry(this)">`
+      + `<span class="primavera-photo">${inner}</span>`;
   }
   const badge = pb
     ? carPremiumBorderSvg()
@@ -4152,13 +4178,14 @@ function renderBorderPicker() {
       <span class="border-sub">${locked
         ? (seasonalInfo(b) && Array.isArray(me.ownedBorders) && me.ownedBorders.includes(b.id)
           ? `${seasonalInfo(b).icon} Sua · libera ${seasonalInfo(b).short}`
+          : b.missionOnly ? `missão Primavera: ${PRIMAVERA_MISSION_TEXT} (${primaveraProgressText()}) 🌸`
           : b.packOnly ? 'só no Pacote Galáxia Premium completo 🌌'
           : `Premium · ${esc(b.price)} · ${seasonalInfo(b) ? `${seasonalInfo(b).pack} · ${seasonalInfo(b).short}` : b.id === 'halloween' ? 'Pasta Halloween 🎃' : 'pacote Carros 🏎️'}`)
         : (premiumInUse === b.id ? `em uso ${b.icon}👑` : `desbloqueada ${b.icon}👑`)}</span>
     </button>`;
   }).join('');
   const pickerHtml = auto + options +
-    '<p class="muted border-picker-note">👑 Bordas Premium: a do carro de corrida frenético 🏎️ (Pacote Carros: wink + fundo + borda), a Halloween 🎃 (Pasta Halloween: borda + fundo + barra do nome + caveira), a Natal 🎄 (Pacote Natal: borda + fundo + barra do nome, uso de 24 a 28 de dezembro) e a Ano Novo 🎆 (Pacote Ano Novo: borda + fundo + barra do nome, uso de 31 de dezembro a 2 de janeiro) — ou avulsas na Loja. A Galáxia Premium 🌌 é só no pacote completo (tema + borda + barra + capa), não vende separada. Dono, Ana e VIPs já têm liberadas sempre!</p>' +
+    '<p class="muted border-picker-note">👑 Bordas Premium: a do carro de corrida frenético 🏎️ (Pacote Carros: wink + fundo + borda), a Halloween 🎃 (Pasta Halloween: borda + fundo + barra do nome + caveira), a Natal 🎄 (Pacote Natal: borda + fundo + barra do nome, uso de 24 a 28 de dezembro) e a Ano Novo 🎆 (Pacote Ano Novo: borda + fundo + barra do nome, uso de 31 de dezembro a 2 de janeiro) — ou avulsas na Loja. A Galáxia Premium 🌌 é só no pacote completo (tema + borda + barra + capa), não vende separada. A Primavera 🌸🦋 é só por missão (postar 15 fotos: borda + barra + fundo + tema de mídia + efeitos Flores, Fundo de flores e Borboletas), não vende. Dono, Ana e VIPs já têm liberadas sempre!</p>' +
     premiumOptions +
     '<p class="muted border-picker-note">👑✨ Bordas de influencer: linha única só pros VIPs, coroa em relevo bem brilhosa. Nível por nível divulgando — 10, 25, 50, 100, 250 e 500 convidados pelo seu link. Sem mole: tem que suar! 📣</p>' +
     infOptions +
@@ -4246,9 +4273,10 @@ function renderBackgroundPicker() {
     const ownedSeasonal = !!season && Array.isArray(state.me.ownedBackgrounds)
       && state.me.ownedBackgrounds.includes(bg.id);
     const sub = locked
-      ? (ownedSeasonal ? `${season.icon} Seu · libera ${season.short}`
+      ? (bg.missionOnly ? `🔒 Missão Primavera · ${PRIMAVERA_MISSION_TEXT} (${primaveraProgressText()})`
+        : ownedSeasonal ? `${season.icon} Seu · libera ${season.short}`
         : season ? `🔒 Premium · ${bg.price} · ${season.short}` : `🔒 Premium · ${bg.price}`)
-      : (bg.premium ? 'Premium liberado' : 'Grátis');
+      : (bg.missionOnly ? '🌸 Missão completa · liberado' : bg.premium ? 'Premium liberado' : 'Grátis');
     return `
     <button type="button" class="background-option${current === bg.id ? ' selected' : ''}${locked ? ' locked' : ''}"
       data-background="${bg.id}" aria-pressed="${current === bg.id}">
@@ -4266,7 +4294,9 @@ async function applyBackgroundChoice(bg) {
     const season = seasonalInfo(bg);
     const ownedSeasonal = !!season && Array.isArray(state.me.ownedBackgrounds)
       && state.me.ownedBackgrounds.includes(bg.id);
-    toast(ownedSeasonal
+    toast(bg.missionOnly
+      ? `🔒 Fundo ${bg.label} é do Pacote Primavera 🌸🦋, só por missão: ${PRIMAVERA_MISSION_TEXT} (${primaveraProgressText()}). Não vende! Veja em 🎯 Missões.`
+      : ownedSeasonal
       ? `${season.icon} O fundo ${bg.label} já é seu! É de época: libera de ${season.long}. wilton, Ana e VIPs usam sempre!`
       : season
       ? `🔒 Fundo ${bg.label} é Premium (${bg.price}), vem no ${season.pack} da 🛒 Loja e o uso é sazonal, de ${season.long}. Coloque no carrinho da Loja e pague no Pix!`
@@ -5248,6 +5278,11 @@ function missionNoticeToasts(notice) {
     notifyIfBackground('ChamaAí 📣', `🎯 Missão completa: ${m.icon} ${m.title} (+${m.points} pontos)`,
       { tag: 'chamaai-missao', data: { kind: 'mission' } });
   }
+  if (notice.primaveraUnlocked) {
+    queueToast('🌸🦋 Pacote Primavera liberado! Borda, barra do nome, fundo, tema de mídia e efeitos Flores, Fundo de flores e Borboletas são seus pra sempre!');
+    sounds.wink();
+    notifyIfBackground('ChamaAí 📣', '🌸🦋 Pacote Primavera liberado pra sempre!', { tag: 'chamaai-primavera', data: { kind: 'mission' } });
+  }
   if (notice.animalUnlocked) {
     const a = notice.animalUnlocked;
     queueToast(`🐾 Efeito de animal liberado: ${a.icon} ${a.label}! Use na videochamada 🎥`);
@@ -5314,6 +5349,7 @@ async function loadMissions() {
     state.me.premiumEmojisUnlocked = !!data.premiumEmojisUnlocked;
     if (data.invite) state.me.invite = data.invite;
     if (Array.isArray(data.animalEffects)) state.me.animalEffects = data.animalEffects;
+    if (data.primaveraMission) state.me.primaveraMission = data.primaveraMission;
     renderInviteBox();
     renderPhotoEffects();
     renderMe();
@@ -5360,6 +5396,18 @@ async function loadMissions() {
           </span>
           <span class="mission-points">${a.unlocked ? '🎥' : '🔒'}</span>
         </li>`).join('');
+    }
+    const primaveraList = $('primavera-mission-list');
+    if (primaveraList && data.primaveraMission) {
+      const m = data.primaveraMission;
+      primaveraList.innerHTML = `<li class="mission${m.unlocked ? ' done' : ''}">
+        <span class="mission-icon">${m.unlocked ? '✅' : '🌸'}</span>
+        <span class="mission-info">
+          <span class="mission-title">🌸🦋 Pacote Primavera — ${esc(m.mission)}</span>
+          <span class="mission-progress">${m.unlocked ? 'Liberado pra sempre! Borda + barra + fundo + tema de mídia + Flores, Fundo de flores e Borboletas 🌸' : `${m.progress}/${m.goal} · não vende, é só missão`}</span>
+        </span>
+        <span class="mission-points">${m.unlocked ? '🌸' : '🔒'}</span>
+      </li>`;
     }
     const musicMissionList = $('music-theme-missions-list');
     if (musicMissionList) {
@@ -6249,6 +6297,7 @@ const PAID_BORDERS = [
   { id: 'natal', label: '🎄 Natal', icon: '🎄', price: 'R$ 4,99', seasonal: 'natal' },
   { id: 'ano-novo', label: '🎆 Ano Novo', icon: '🎆', price: 'R$ 4,99', seasonal: 'ano-novo' },
   { id: 'galaxia', label: '🌌 Galáxia Premium', icon: '🌌', price: 'R$ 4,99', packOnly: true },
+  { id: 'primavera', label: '🌸 Primavera', icon: '🌸', missionOnly: true },
 ]; // bordas pagas: pacote/pasta ou avulsas — Galáxia só no pacote completo
 const PAID_PHOTO_EFFECTS = []; // premium de verdade vive em PHOTO_EFFECTS (premium: true)
 function shopBadge(owned, price, unlocked = false) {
@@ -6682,8 +6731,9 @@ function shopPreviewHtml(key) {
     const liberado = canUseBackground(bg);
     const emUso = (backgroundById(me.background) ? me.background : 'azul-classico') === bg.id;
     return shopPreviewHead(`${bg.icon} ${bg.label}`,
-      `${bg.signo ? 'Signo do zodíaco · ' : ''}Plano de fundo Premium do app inteiro${seasonalInfo(bg) ? ` · varejo ou ${seasonalInfo(bg).pack} · uso ${seasonalInfo(bg).short}` : ''}`,
-      shopBadge(owned, bg.price))
+      bg.missionOnly ? `Plano de fundo do app inteiro · Pacote Primavera 🌸🦋 só por missão: ${PRIMAVERA_MISSION_TEXT} (${primaveraProgressText()}) — não vende`
+        : `${bg.signo ? 'Signo do zodíaco · ' : ''}Plano de fundo Premium do app inteiro${seasonalInfo(bg) ? ` · varejo ou ${seasonalInfo(bg).pack} · uso ${seasonalInfo(bg).short}` : ''}`,
+      bg.missionOnly ? (liberado ? '<span class="shop-badge liberado">✅ Missão completa</span>' : '<span class="shop-badge preco">🎯 Missão Primavera</span>') : shopBadge(owned, bg.price))
       + `<div class="bg-swatch shop-preview-bg bg-${bg.id}" aria-hidden="true">
           <span class="shop-preview-phone">
             <span class="shop-preview-phone-top">🔥 Chama Aí</span>
@@ -6702,6 +6752,9 @@ function shopPreviewHtml(key) {
           ? 'O pôster Natal aprovado, igualzinho: ChamaAí, Feliz Natal, presentes, ' +
             'bolas douradas e guirlanda — uso sazonal de 24 a 28 de dezembro, ' +
             'wilton/Ana/VIPs sempre. 🎄👑 '
+          : bg.id === 'primavera'
+          ? 'O jardim Primavera aprovado, igualzinho: cerejeiras rosas, glicínias roxas, '
+            + 'tulipas, margaridas e borboletas reais — só por missão, não vende. 🌸🦋 '
           : bg.id === 'ano-novo'
           ? 'O pôster Ano Novo aprovado, igualzinho: Feliz Ano Novo 2027 dourado, ' +
             'fogos, taças, balões e o ChamaAí — uso sazonal de 31 de dezembro ' +
@@ -6710,6 +6763,8 @@ function shopPreviewHtml(key) {
         `da conversa e da Loja — o fundo é o que você escolheu, nunca branco. 🎨</p>`
       + (liberado
         ? `<button type="button" class="btn${emUso ? '' : ' primary'} shop-buy" data-shop-background="${bg.id}" ${emUso ? 'disabled' : ''}>${emUso ? '✅ Fundo em uso' : '🎨 Aplicar fundo'}</button>`
+        : bg.missionOnly
+        ? '<button type="button" class="btn shop-buy" data-shop-missions="1">🎯 Fazer missões</button>'
         : owned
         ? shopOwnedButton(`✅ Comprado · libera ${seasonalInfo(bg) ? seasonalInfo(bg).short : '24–28 dez'} ${seasonalInfo(bg) ? seasonalInfo(bg).icon : '🎄'}`)
         : shopBuyButton(`fundo:${bg.id}`, `fundo ${bg.label}`, bg.price));
@@ -6789,6 +6844,8 @@ function shopPreviewHtml(key) {
     return shopPreviewHead(`${bar.icon} ${bar.label}`,
       `Barra com efeito atrás do apelido${seasonalInfo(bar)
         ? ` · varejo na Loja ou dentro do ${seasonalInfo(bar).pack} · uso ${seasonalInfo(bar).short}`
+        : bar.missionOnly
+        ? ` · Pacote Primavera 🌸🦋 só por missão: ${PRIMAVERA_MISSION_TEXT} (${primaveraProgressText()}) — não vende`
         : bar.packOnly
         ? ' · só vem no 🌌 Pacote Galáxia Premium completo (tema + borda + barra + capa)'
         : bar.shopOnly
@@ -6796,7 +6853,7 @@ function shopPreviewHtml(key) {
         : bar.premium
         ? ` · destrava com ${bar.invites} convidados 🎁 (você tem ${myInvitedCount()}) ou comprando`
         : ' · padrão grátis'}`,
-      bar.packOnly && !liberado ? shopPackOnlyBadge() : bar.premium ? shopBadge(owned, bar.price, liberado) : '<span class="shop-badge liberado">✅ Grátis</span>')
+      bar.missionOnly ? (liberado ? '<span class="shop-badge liberado">✅ Missão completa</span>' : '<span class="shop-badge preco">🎯 Missão Primavera</span>') : bar.packOnly && !liberado ? shopPackOnlyBadge() : bar.premium ? shopBadge(owned, bar.price, liberado) : '<span class="shop-badge liberado">✅ Grátis</span>')
       + (bar.id === 'halloween'
         ? `<div class="shop-preview-stage">${artImg('barra-halloween.webp', 'Barra Halloween aprovada', 'shop-preview-stage-art')}</div>`
         : bar.id === 'natal'
@@ -6805,6 +6862,8 @@ function shopPreviewHtml(key) {
         ? `<div class="shop-preview-stage">${artImg('barra-ano-novo.webp', 'Barra Ano Novo aprovada', 'shop-preview-stage-art')}</div>`
         : bar.id === 'galaxia'
         ? `<div class="shop-preview-stage">${artImg('barra-galaxia.webp', 'Barra Galáxia Premium aprovada', 'shop-preview-stage-art')}</div>`
+        : bar.id === 'primavera'
+        ? `<div class="shop-preview-stage">${artImg('barra-primavera.webp', 'Barra Primavera aprovada', 'shop-preview-stage-art')}</div>`
         : '')
       + `<div class="shop-preview-stage shop-preview-bar-stage">${barHtml}</div>
         <div class="shop-preview-contexts">
@@ -6824,6 +6883,8 @@ function shopPreviewHtml(key) {
           : ''}Aparece atrás do seu nome no cartão, nos contatos, na conversa e no grupo, brilhando. 🏷️</p>`
       + (liberado
         ? `<button type="button" class="btn${emUso ? '' : ' primary'} shop-buy" data-shop-name-bar="${bar.id}" ${emUso ? 'disabled' : ''}>${emUso ? '✅ Barra em uso' : '🏷️ Usar barra'}</button>`
+        : bar.missionOnly
+        ? '<button type="button" class="btn shop-buy" data-shop-missions="1">🎯 Fazer missões</button>'
         : owned
         ? shopOwnedButton(`✅ Comprado · libera ${seasonalInfo(bar) ? seasonalInfo(bar).short : '24–28 dez'} ${seasonalInfo(bar) ? seasonalInfo(bar).icon : '🎄'}`)
         : bar.packOnly ? shopPackOnlyBuyButton()
@@ -6950,12 +7011,14 @@ function shopPreviewHtml(key) {
     return shopPreviewHead(b.label,
       season
         ? `Borda Premium ${season.icon}👑 · vem no ${season.pack} (borda + fundo + barra do nome) ou avulsa · uso ${season.short}`
+        : b.missionOnly
+        ? `Borda Primavera 🌸🦋 · Pacote Primavera só por missão: ${PRIMAVERA_MISSION_TEXT} (${primaveraProgressText()}) — não vende`
         : halloween
         ? 'Borda Premium 🎃👑 · vem na Pasta Halloween (borda + fundo + barra do nome + caveira) ou avulsa'
         : b.packOnly
         ? 'Borda Premium 🌌👑 · só vem no Pacote Galáxia Premium completo (tema + borda + barra + capa)'
         : 'Borda Premium 🏎️👑 · vem no Pacote Carros Premium (wink + fundo + borda) ou avulsa',
-      b.packOnly && !liberado ? shopPackOnlyBadge() : shopBadge(owned, b.price, liberado && !owned))
+      b.missionOnly ? (liberado ? '<span class="shop-badge liberado">✅ Missão completa</span>' : '<span class="shop-badge preco">🎯 Missão Primavera</span>') : b.packOnly && !liberado ? shopPackOnlyBadge() : shopBadge(owned, b.price, liberado && !owned))
       + `<div class="shop-preview-stage"><span class="avatar shop-preview-border ${levelClass(fake)}">${avatarHtml(fake)}</span>
           <div class="shop-preview-stage-label">${esc(me.nickname || '')} · ${b.icon}👑 edição premium</div></div>
         <p class="muted">${natal
@@ -6964,12 +7027,16 @@ function shopPreviewHtml(key) {
           ? 'A imagem aprovada, igualzinha: fogos, balões dourados e azuis, taças, relógio da meia-noite e Feliz Ano Novo 2027 ChamaAí em volta da sua foto, uso sazonal de 31 de dezembro a 2 de janeiro, wilton/Ana/VIPs sempre — '
           : halloween
           ? 'A imagem aprovada, igualzinha: ChamaAí em chamas, HALLOWEEN pingando, lua, teias, caveiras e abóboras acesas em volta da sua foto — '
+          : b.missionOnly
+          ? 'A imagem aprovada, igualzinha: guirlanda de flores rosas, margaridas, lavanda, hortênsias, borboletas e laço em volta da sua foto — '
           : b.packOnly
           ? 'A imagem aprovada, igualzinha: anel de nebulosa roxa, azul e rosa com estrelas e planeta em volta da sua foto — '
           : 'Igual à amostra: anel de carbono preto com fogo laranja, xadrez de corrida, velocímetro, chamas, fumaça e o carrão soltando poeira embaixo com o ChamaAí — '}`
-      + `é assim que todo mundo te vê, em todo lugar onde seu apelido aparece. ${season ? season.icon : halloween ? '🎃' : b.packOnly ? '🌌' : '🏎️💨'}</p>`
+      + `é assim que todo mundo te vê, em todo lugar onde seu apelido aparece. ${season ? season.icon : halloween ? '🎃' : b.missionOnly ? '🌸🦋' : b.packOnly ? '🌌' : '🏎️💨'}</p>`
       + (liberado
         ? `<button type="button" class="btn${emUso ? '' : ' primary'} shop-buy" data-shop-premium-border="${b.id}" ${emUso ? 'disabled' : ''}>${emUso ? '✅ Borda em uso' : `${b.icon} Usar esta borda`}</button>`
+        : b.missionOnly
+        ? '<button type="button" class="btn shop-buy" data-shop-missions="1">🎯 Fazer missões</button>'
         : owned
         ? shopOwnedButton(`✅ Comprado · libera ${season ? season.short : '24–28 dez'} ${season ? season.icon : '🎄'}`)
         : b.packOnly ? shopPackOnlyBuyButton()
@@ -7257,10 +7324,12 @@ function renderShop() {
     return `<article class="shop-card" data-shop-preview="fundo:${bg.id}" tabindex="0" role="button" aria-label="Ver prévia do fundo ${esc(bg.label)}">
       <span class="bg-swatch shop-swatch bg-${bg.id}" aria-hidden="true"></span>
       <div class="shop-name">${bg.icon} ${esc(bg.label)}</div>
-      <span class="shop-sub">${bg.signo ? 'Signo do zodíaco · ' : ''}Plano de fundo${seasonalInfo(bg) ? ` · ${seasonalInfo(bg).pack} · ${seasonalInfo(bg).short}` : ''}</span>
-      ${shopBadge(owned, bg.price)}
+      <span class="shop-sub">${bg.missionOnly ? `Plano de fundo · Pacote Primavera 🌸🦋 só por missão: ${PRIMAVERA_MISSION_TEXT} (${primaveraProgressText()})` : `${bg.signo ? 'Signo do zodíaco · ' : ''}Plano de fundo${seasonalInfo(bg) ? ` · ${seasonalInfo(bg).pack} · ${seasonalInfo(bg).short}` : ''}`}</span>
+      ${bg.missionOnly ? (liberado ? '<span class="shop-badge liberado">✅ Missão completa</span>' : '<span class="shop-badge preco">🎯 Missão Primavera</span>') : shopBadge(owned, bg.price)}
       ${liberado
         ? `<button type="button" class="btn${emUso ? '' : ' primary'} shop-buy" data-shop-background="${bg.id}" ${emUso ? 'disabled' : ''}>${emUso ? '✅ Fundo em uso' : '🎨 Aplicar fundo'}</button>`
+        : bg.missionOnly
+        ? '<button type="button" class="btn shop-buy" data-shop-missions="1">🎯 Fazer missões</button>'
         : owned
         ? shopOwnedButton(`✅ Comprado · libera ${seasonalInfo(bg) ? seasonalInfo(bg).short : '24–28 dez'} ${seasonalInfo(bg) ? seasonalInfo(bg).icon : '🎄'}`)
         : shopBuyButton(`fundo:${bg.id}`, `fundo ${bg.label}`, bg.price)}
@@ -7335,7 +7404,7 @@ function renderShop() {
   if (barsBox) {
     const currentBar = currentNameBar().id;
     const nick = ((me && me.nickname) || 'seu apelido').slice(0, 24);
-    barsBox.innerHTML = NAME_BARS.filter((bar) => !bar.packOnly).map((bar) => {
+    barsBox.innerHTML = NAME_BARS.filter((bar) => !bar.packOnly && !bar.missionOnly).map((bar) => {
       const owned = !!(me && Array.isArray(me.ownedNameBars) && me.ownedNameBars.includes(bar.id));
       const liberado = canUseNameBar(bar);
       const emUso = currentBar === bar.id;
@@ -7442,7 +7511,7 @@ function renderShop() {
         ? `<button type="button" class="btn shop-buy" data-shop-state-locked="${s.uf}">${regUf ? '🔒 Borda única' : '📍 Ganhar de brinde'}</button>`
         : `<button type="button" class="btn${emUso ? '' : ' primary'} shop-buy" data-shop-state-border="${s.uf}" ${emUso ? 'disabled' : ''}>${emUso ? '✅ Borda em uso' : '🖼️ Usar esta borda'}</button>`}
     </article>`;
-  }).join('') + PAID_BORDERS.filter((b) => !b.packOnly).map((b) => {
+  }).join('') + PAID_BORDERS.filter((b) => !b.packOnly && !b.missionOnly).map((b) => {
     const owned = !!(me && Array.isArray(me.ownedBorders) && me.ownedBorders.includes(b.id));
     const liberado = canUsePaidBorder(b);
     const emUso = premiumInUse === b.id;
@@ -7504,11 +7573,11 @@ function renderShop() {
           : shopBuyButton(`efeito:${e.id}`, `efeito ${e.label}`, e.price))}
     </article>`;
     }
-    const locked = !effectsUnlocked && myLevel < (e.minLevel || 1);
+    const locked = !effectsUnlocked && myLevel < (e.minLevel || 1) && !(e.primavera && primaveraUnlocked());
     return `<article class="shop-card" data-shop-preview="efeito:${e.id}" tabindex="0" role="button" aria-label="Ver prévia do efeito ${esc(e.label)}">
       <div class="shop-big-icon" aria-hidden="true">${e.icon}</div>
       <div class="shop-name">${esc(e.label)}</div>
-      <span class="shop-sub">Efeito de foto</span>
+      <span class="shop-sub">${e.primavera ? 'Pacote Primavera 🌸🦋 · nível ou missão, não vende' : 'Efeito de foto'}</span>
       ${locked
         ? `<span class="shop-badge preco">🔒 Nível ${e.minLevel} · ${LEVEL_NAMES[e.minLevel]}</span>`
         : `<span class="shop-badge liberado">✅ ${e.minLevel <= 1 ? 'Grátis' : 'Desbloqueado'}</span>`}
@@ -9131,18 +9200,18 @@ const PHOTO_EFFECTS = [
   { id: 'pb', label: 'Preto e branco', short: 'P&B', icon: '🖤', minLevel: 2 },
   { id: 'gelo', label: 'Gelo e neve', short: 'Gelo', icon: '❄️', minLevel: 2 },
   { id: 'estrelas-douradas', label: 'Estrelas douradas', short: 'Estrelas', icon: '🌟', minLevel: 2 },
-  { id: 'flores', label: 'Flores', short: 'Flores', icon: '🌸', minLevel: 2 },
+  { id: 'flores', label: 'Flores', short: 'Flores', icon: '🌸', minLevel: 2, primavera: true },
   { id: 'neon', label: 'Neon', short: 'Neon', icon: '💜', minLevel: 3 },
   { id: 'nuvem-fofa', label: 'Nuvem fofa', short: 'Nuvem', icon: '☁️', minLevel: 3 },
   { id: 'brilho-rosa', label: 'Brilho rosa', short: 'Rosa', icon: '💗', minLevel: 3 },
-  { id: 'borboleta', label: 'Borboletas', short: 'Borboletas', icon: '🦋', minLevel: 4 },
+  { id: 'borboleta', label: 'Borboletas', short: 'Borboletas', icon: '🦋', minLevel: 4, primavera: true },
   { id: 'ouro', label: 'Ouro luxo', short: 'Ouro', icon: '👑', minLevel: 4 },
   { id: 'raio', label: 'Raio', short: 'Raio', icon: '⚡', minLevel: 4 },
   { id: 'confete-colorido', label: 'Confete colorido', short: 'Confete+', icon: '🎊', minLevel: 4 },
   { id: 'anime', label: 'Anime', short: 'Anime', icon: '🎌', minLevel: 5 },
   { id: 'galaxia', label: 'Galáxia', short: 'Galáxia', icon: '🌌', minLevel: 5 },
   { id: 'asas', label: 'Asas', short: 'Asas', icon: '🪽', minLevel: 5 },
-  { id: 'coroa-flores', label: 'Fundo de flores', short: 'Fundo flores', icon: '🌸', minLevel: 5 },
+  { id: 'coroa-flores', label: 'Fundo de flores', short: 'Fundo flores', icon: '🌸', minLevel: 5, primavera: true },
   { id: 'diamante', label: 'Diamante Lenda', short: 'Diamante', icon: '💎', minLevel: 6 },
   // 9 efeitos PREMIUM de camera (wilton, 2026-12-10; ninja
   // removido em 2026-12-11): pagos na Loja,
@@ -11974,6 +12043,7 @@ function canUsePhotoEffect(level, effectId, unlockedAll = false, ownedEffects = 
     return !!fullAccess || (Array.isArray(ownedEffects) && ownedEffects.includes(e.id));
   }
   if (unlockedAll) return true; // dono/Ana/Jo: sazonal sempre aberto
+  if (e.primavera && primaveraUnlocked()) return true; // Pacote Primavera por missão 🌸
   if (e.seasonal) return seasonalPhotoEffectOpen(e);
   if (e.premium) return Array.isArray(ownedEffects) && ownedEffects.includes(e.id);
   return level >= (e.minLevel || 1);
@@ -12032,6 +12102,8 @@ function photoEffectLockedMessage(e) {
       ? `O efeito ${e.label} é da ${e.folderLabel} (${e.folderPrice} na Loja, pasta completa). Na Loja: carrinho, Pix e recibo pro dono aprovar. 🛒`
       : (e.premium
         ? `O efeito ${e.label} é Premium (${e.price} na Loja, por unidade). Na Loja: carrinho, Pix e recibo pro dono aprovar. 🛒`
+        : e.primavera
+        ? `O efeito ${e.label} desbloqueia no nível ${e.minLevel} (${LEVEL_NAMES[e.minLevel]}) ou no Pacote Primavera 🌸🦋, só por missão: ${PRIMAVERA_MISSION_TEXT} (${primaveraProgressText()}). Não vende!`
         : `O efeito ${e.label} desbloqueia no nível ${e.minLevel} (${LEVEL_NAMES[e.minLevel]}). Faça missões pra subir! 🎯`));
 }
 async function loadPhotoEffectAssets(effectId) {
@@ -12692,6 +12764,7 @@ function coverOptionsHtml() {
     const sub = selected ? '✅ Capa em uso'
       : !locked ? (bg.minLevel ? `${coverRequirementText(bg)} · liberado` : '✅ Sua · liberado')
       : seasonalInfo(bg) && myOwnedCovers().includes(bg.id) ? `${seasonalInfo(bg).icon} Sua · libera ${seasonalInfo(bg).short}`
+      : bg.missionOnly ? `🔒 ${coverRequirementText(bg)}`
       : bg.premium ? `🔒 ${coverRequirementText(bg)}`
       : bg.minLevel ? `🔒 ${coverRequirementText(bg)}`
       : missing > 0 ? `🔒 Faltam ${missing} 🔥 · troca: ${price}`
@@ -12770,6 +12843,7 @@ async function chooseCoverBackground(bg) {
     return;
   }
   if (!canUseCoverBackground(bg)) {
+    if (bg.missionOnly) { toast(`🔒 Capa ${bg.label} é do Pacote Primavera 🌸🦋, só por missão: ${PRIMAVERA_MISSION_TEXT} (${primaveraProgressText()}). Não vende nem troca por chamas!`); return; }
     if (bg.premium) { toast(bg.packOnly ? `🔒 Capa ${bg.label} só vem no 🌌 Pacote Galáxia Premium completo (tema + borda + barra + capa), na 🛒 Loja. Não vende separada!` : `🔒 Capa ${bg.label}: ${bg.price} na Loja 🌌`); return; }
     if (bg.minLevel) {
       toast(`🔒 A capa ${bg.label} é prêmio do nível ${bg.minLevel} (${COVER_LEVEL_NAMES[bg.minLevel]}) 🎯 (você está no nível ${myLevel()}). Faça missões pra subir e liberar — não precisa comprar!`);

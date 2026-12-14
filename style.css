@@ -6358,3 +6358,71 @@ body.galaxia-premium-app .fire-text small { color: var(--muted); }
   border-color: rgba(251,191,36,.75); color: #fff7d6;
   box-shadow: 0 6px 18px rgba(245,158,11,.35);
 }
+
+/* 🌸🦋 Pacote Primavera (wilton, 2026-12-14): imagens aprovadas
+   iguais (trava de qualidade), SÓ por missão — não vende. Fundo
+   branco das amostras vira transparência; flores, borboletas e a
+   letra primavera ficam visíveis. Foto no centro vazio da guirlanda. */
+.avatar.pb-primavera{border:none!important;background:transparent!important;box-shadow:none!important;overflow:visible!important}
+.avatar.pb-primavera img.primavera-frame{position:absolute!important;left:50%!important;top:50%!important;width:168%!important;height:168%!important;max-width:none!important;transform:translate(-50%,-50%)!important;object-fit:contain!important;border-radius:0!important;z-index:3!important;pointer-events:none;filter:drop-shadow(0 4px 10px rgba(0,0,0,.45)) drop-shadow(0 0 10px rgba(244,114,182,.45))}
+.avatar.pb-primavera .primavera-photo{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;z-index:1!important;border-radius:50%;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.avatar.pb-primavera .primavera-photo img{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;object-fit:cover!important;border-radius:50%!important}
+.person .avatar.pb-primavera{margin-left:18px!important;margin-right:8px!important}
+#me-avatar.pb-primavera{margin-left:16px!important}
+.border-picker .avatar.pb-primavera{margin:22px!important}
+.name-bar-primavera{--b1:#ec4899;--b2:#a855f7;--b3:#f9a8d4;--bglow:rgba(236,72,153,.65)}
+.nick.name-bar-primavera{background:linear-gradient(rgba(45,10,40,.58),rgba(45,10,40,.66)) padding-box,url('barra-primavera.webp') center 50%/cover no-repeat padding-box,linear-gradient(120deg,#ec4899,#a855f7,#f9a8d4,#a855f7,#ec4899) border-box;background-size:auto,cover,300% 300%;text-shadow:0 1px 3px #000,0 0 9px rgba(0,0,0,.9)}
+.palette-dot.name-bar-primavera{background:url('barra-primavera.webp') center 50%/cover no-repeat padding-box,linear-gradient(130deg,#ec4899,#a855f7,#f9a8d4) border-box}
+
+/* 🌸🦋 Fundo + tema de mídia Primavera (wilton, 2026-12-14):
+   jardim aprovado igual (cerejeiras, glicínias, tulipas, margaridas
+   e borboletas), SÓ por missão — não vende. Fundo fixo atrás do app
+   inteiro com véu rosado leve só pra leitura, nunca branco. */
+body[data-background="primavera"] { background-color: #2a1024; }
+body[data-background="primavera"]::before {
+  content: ""; position: fixed; inset: 0; z-index: 0;
+  pointer-events: none;
+  background-color: #2a1024;
+  background-image:
+    linear-gradient(180deg, rgba(42,16,36,.42), rgba(42,16,36,.16) 38%,
+      rgba(42,16,36,.28) 68%, rgba(42,16,36,.55)),
+    url("fundo-primavera.webp");
+  background-size: cover;
+  background-position: center 42%;
+  background-repeat: no-repeat;
+}
+body[data-background="primavera"]::after {
+  content: ""; position: fixed; inset: 0; z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(60% 26% at 16% 100%, rgba(244,114,182,.20), transparent 70%),
+    radial-gradient(60% 26% at 86% 0%, rgba(168,85,247,.18), transparent 70%),
+    radial-gradient(90% 30% at 50% 0%, rgba(125,211,252,.16), transparent 70%);
+}
+body[data-background="primavera"] #app { position: relative; z-index: 1; }
+.bg-swatch.bg-primavera {
+  position: relative; overflow: hidden;
+  background-color: #2a1024;
+  background-image:
+    linear-gradient(180deg, rgba(42,16,36,.06), rgba(42,16,36,.24)),
+    url("fundo-primavera.webp");
+  background-size: cover;
+  background-position: center 42%;
+  background-repeat: no-repeat;
+}
+.bg-swatch.bg-primavera::after { content: none; }
+.shop-preview-bg.bg-primavera { background-position: center 42%; }
+.profile-cover .profile-cover-bg.bg-primavera { background-position: center 46%; }
+/* Tema de mídia Primavera: mesma arte aprovada no palco do player. */
+.music-stage.theme-primavera-missao .music-primavera { display: block; }
+.music-stage.theme-primavera-missao {
+  background: #2a1024;
+  border: 1px solid rgba(244,114,182,.65);
+  box-shadow: inset 0 0 70px rgba(0,0,0,.45), 0 0 28px rgba(244,114,182,.32);
+}
+.theme-primavera-missao .music-theme-photo { object-position: 50% 42%; }
+.music-swatch.theme-primavera-missao {
+  background: url('musica-primavera-missao.webp') center 42% / cover no-repeat, #2a1024;
+  color: transparent; text-shadow: none;
+}
+.shop-preview-music-stage.theme-primavera-missao { height: 300px; }

@@ -859,6 +859,25 @@ function animalEffectsPayload(u) {
     unlocked: animalEffectUnlocked(u, e),
   }));
 }
+// Pacote Primavera 🌸🦋 (wilton, 2026-12-14): NÃO vende. Uma missão
+// vitalícia libera o pacote inteiro de uma vez: borda + barra do nome
+// + fundo + tema de mídia das imagens aprovadas (iguais, trava de
+// qualidade) e os efeitos Flores, Fundo de flores e Borboletas.
+// Meta proposta: postar 15 fotos.
+// Progresso reaproveita o contador vitalício de fotos; wilton/Ana/VIPs
+// já têm tudo liberado pela regra do dono.
+const PRIMAVERA_MISSION = { id: 'primavera', label: 'Pacote Primavera', icon: '🌸', stat: 'photos', goal: 15, mission: 'Postar 15 fotos' };
+const PRIMAVERA_EFFECT_IDS = ['flores', 'coroa-flores', 'borboleta'];
+function primaveraProgress(u) {
+  const stats = ensureAnimalStats(u);
+  return Math.min(stats.photos || 0, PRIMAVERA_MISSION.goal);
+}
+function primaveraUnlocked(u) {
+  return hasFullAccess(u) || primaveraProgress(u) >= PRIMAVERA_MISSION.goal;
+}
+function primaveraMissionPayload(u) {
+  return { ...PRIMAVERA_MISSION, progress: hasFullAccess(u) ? PRIMAVERA_MISSION.goal : primaveraProgress(u), unlocked: primaveraUnlocked(u) };
+}
 function canUseCallEffect(u, effect) {
   if (!u || !effect) return false;
   if (effect.kind === 'face-folder') {
@@ -889,7 +908,15 @@ function recordAnimalStat(u, stat, key) {
       newly.push(e);
     }
   }
+  const primaveraNew = stat === PRIMAVERA_MISSION.stat && !hasFullAccess(u)
+    && (s[stat] || 0) >= PRIMAVERA_MISSION.goal && !u.primaveraUnlockedNotified;
+  if (primaveraNew) u.primaveraUnlockedNotified = true;
   saveDb();
+  if (primaveraNew) {
+    const notice = { primaveraUnlocked: true };
+    if (online.has(u.id)) sendTo(u.id, { type: 'missions:update', ...notice, missions: missionsPayload(u) });
+    else { if (!Array.isArray(u.pendingToasts)) u.pendingToasts = []; u.pendingToasts.push(notice); saveDb(); }
+  }
   for (const e of newly) {
     const notice = { animalUnlocked: { id: e.id, label: e.label, icon: e.icon } };
     if (online.has(u.id)) {
@@ -937,18 +964,18 @@ const PHOTO_EFFECTS = [
   { id: 'pb', label: 'Preto e branco', minLevel: 2 },
   { id: 'gelo', label: 'Gelo e neve', minLevel: 2 },
   { id: 'estrelas-douradas', label: 'Estrelas douradas', minLevel: 2 },
-  { id: 'flores', label: 'Flores', minLevel: 2 },
+  { id: 'flores', label: 'Flores', minLevel: 2, primavera: true },
   { id: 'neon', label: 'Neon', minLevel: 3 },
   { id: 'nuvem-fofa', label: 'Nuvem fofa', minLevel: 3 },
   { id: 'brilho-rosa', label: 'Brilho rosa', minLevel: 3 },
-  { id: 'borboleta', label: 'Borboletas', minLevel: 4 },
+  { id: 'borboleta', label: 'Borboletas', minLevel: 4, primavera: true },
   { id: 'ouro', label: 'Ouro luxo', minLevel: 4 },
   { id: 'raio', label: 'Raio', minLevel: 4 },
   { id: 'confete-colorido', label: 'Confete colorido', minLevel: 4 },
   { id: 'anime', label: 'Anime', minLevel: 5 },
   { id: 'galaxia', label: 'Galáxia', minLevel: 5 },
   { id: 'asas', label: 'Asas', minLevel: 5 },
-  { id: 'coroa-flores', label: 'Fundo de flores', minLevel: 5 },
+  { id: 'coroa-flores', label: 'Fundo de flores', minLevel: 5, primavera: true },
   { id: 'diamante', label: 'Diamante Lenda', minLevel: 6 },
   // 9 efeitos PREMIUM de camera (wilton, 2026-12-10; ninja
   // removido em 2026-12-11, "Midia, pode
@@ -1202,6 +1229,7 @@ function canUsePhotoEffect(user, effect) {
     return hasFullAccess(user) || ownedPhotoEffectsOf(user).includes(effect.id);
   }
   if (hasAllPhotoEffects(user)) return true; // dono, Ana e Jó: tudo liberado, sempre
+  if (effect.primavera && primaveraUnlocked(user)) return true; // Pacote Primavera por missão 🌸
   // Sazonal: gratis so na janela do evento (Natal no dia dele, Ano
   // Novo no dia dele, sem misturar); nivel/premium nao antecipa.
   if (effect.seasonal) return seasonalKitOpen(effect.seasonal);
@@ -1259,6 +1287,9 @@ const BACKGROUNDS = [
   // (trava de qualidade), varejo ou Pacote Ano Novo; uso sazonal
   // 31 dez-2 jan, wilton/Ana/VIPs sempre.
   { id: 'ano-novo', label: 'Ano Novo', premium: true, price: 'R$ 9,99', seasonal: 'ano-novo' },
+  // Primavera 🌸🦋 (wilton, 2026-12-14): jardim aprovado igual,
+  // SÓ por missão (Pacote Primavera) — não vende.
+  { id: 'primavera', label: 'Primavera', premium: true, missionOnly: true },
   // Signos do zodíaco (premium, pedido do wilton 2026-12-10)
   { id: 'signo-aries', label: 'Áries', premium: true, price: 'R$ 4,99' },
   { id: 'signo-touro', label: 'Touro', premium: true, price: 'R$ 4,99' },
@@ -1291,6 +1322,7 @@ function canUseBackground(u, bg) {
   if (!bg.premium) return true; // grátis para todos
   if (hasFullAccess(u)) return true; // dono, Ana e VIPs: tudo liberado
   if (!seasonalItemOpen(u, bg)) return false; // sazonal fora da janela
+  if (bg.missionOnly) return primaveraUnlocked(u);
   return ownedBackgroundsOf(u).includes(bg.id);
 }
 // Fundo em uso: o guardado, se válido e liberado; senão o clássico.
@@ -1396,6 +1428,7 @@ function canUseCoverBackground(u, bg) {
   if (!u || !bg) return false;
   if (hasFullAccess(u)) return true; // dono, Ana e VIPs: tudo liberado, sem gastar
   if (!seasonalItemOpen(u, bg)) return false; // capa sazonal fora da janela
+  if (bg.missionOnly) return primaveraUnlocked(u); // fundo Primavera também capa, só missão 🌸
   // Realista: prêmio por nível — chegou no nível, ganhou, escolhe.
   if (bg.minLevel) {
     ensureOwnerLevel(u);
@@ -1422,6 +1455,9 @@ const MUSIC_THEMES = [
   { id: 'dragao-missao', label: 'Dragão exclusivo', mission: true, stat: 'calls', goal: 15, missionText: 'Fazer 15 chamadas de vídeo' },
   { id: 'brasil-missao', label: 'Brasil exclusivo', mission: true, stat: 'friends', goal: 5, missionText: 'Adicionar 5 amigos novos' },
   { id: 'carro-neon-missao', label: 'Carro Neon exclusivo', mission: true, stat: 'photos', goal: 10, missionText: 'Postar 10 fotos' },
+  // Primavera 🌸🦋 (wilton, 2026-12-14): tema de mídia do Pacote
+  // Primavera, mesma missão das 15 fotos — não vende.
+  { id: 'primavera-missao', label: 'Primavera exclusiva', mission: true, stat: 'photos', goal: 15, missionText: 'Postar 15 fotos', primavera: true },
 ];
 const DEFAULT_MUSIC_THEME = 'vinil';
 function musicThemeById(id) {
@@ -1442,7 +1478,7 @@ function musicThemeMissionProgress(u, theme) {
   return Math.min(raw, theme.goal);
 }
 function musicThemeMissionsPayload(u) {
-  const icons = { 'dragao-missao': '🐉', 'brasil-missao': '🇧🇷', 'carro-neon-missao': '🏎️' };
+  const icons = { 'dragao-missao': '🐉', 'brasil-missao': '🇧🇷', 'carro-neon-missao': '🏎️', 'primavera-missao': '🌸' };
   return MUSIC_THEMES.filter((t) => t.mission).map((t) => ({
     id: t.id, label: t.label, icon: icons[t.id] || '🎵', mission: t.missionText, goal: t.goal,
     progress: hasFullAccess(u) ? t.goal : musicThemeMissionProgress(u, t),
@@ -1453,6 +1489,7 @@ function canUseMusicTheme(u, theme) {
   if (!u || !theme) return false;
   if (!theme.premium && !theme.mission) return true; // vinil: base grátis pra todos
   if (hasFullAccess(u)) return true; // wilton, Ana e VIPs: tudo liberado
+  if (theme.primavera) return primaveraUnlocked(u);
   if (ownedMusicThemesOf(u).includes(theme.id)) return true;
   if (theme.mission) return musicThemeMissionProgress(u, theme) >= theme.goal;
   return false;
@@ -1542,6 +1579,8 @@ const NAME_BARS = [
   // wilton/Ana/VIPs sempre.
   { id: 'ano-novo', label: '🎆 Ano Novo', premium: true, price: 'R$ 4,99', invites: 0, shopOnly: true, seasonal: 'ano-novo' },
   { id: 'galaxia', label: '🌌 Galáxia Premium', premium: true, price: 'R$ 4,99', invites: 0, shopOnly: true, packOnly: true },
+  // Primavera 🌸🦋: imagem aprovada igual, SÓ por missão (não vende).
+  { id: 'primavera', label: '🌸 Primavera', icon: '🌸', premium: true, invites: 0, shopOnly: true, missionOnly: true },
 ];
 const DEFAULT_CARD_FRAME = 'padrao';
 const DEFAULT_NAME_BAR = 'padrao';
@@ -1578,6 +1617,7 @@ function canUseNameBar(u, bar) {
   if (hasFullAccess(u)) return true;
   if (!seasonalItemOpen(u, bar)) return false; // sazonal fora da janela
   if (ownedNameBarsOf(u).includes(bar.id)) return true;
+  if (bar.missionOnly) return primaveraUnlocked(u);
   if (bar.shopOnly) return false; // só Loja/pacote (Halloween 🎃/Natal 🎄/Ano Novo 🎆)
   return invitedCountOf(u.id) >= (bar.invites || 0);
 }
@@ -1614,6 +1654,8 @@ const PREMIUM_BORDERS = [
   // Pacote Ano Novo; uso sazonal 31 dez-2 jan, wilton/Ana/VIPs sempre.
   { id: 'ano-novo', label: '🎆 Ano Novo', icon: '🎆', price: 'R$ 4,99', seasonal: 'ano-novo' },
   { id: 'galaxia', label: '🌌 Galáxia Premium', icon: '🌌', price: 'R$ 4,99', packOnly: true },
+  // Primavera 🌸🦋: imagem aprovada igual, SÓ por missão (não vende).
+  { id: 'primavera', label: '🌸 Primavera', icon: '🌸', missionOnly: true },
 ];
 function premiumBorderById(id) {
   return typeof id === 'string' ? (PREMIUM_BORDERS.find((b) => b.id === id) || null) : null;
@@ -1626,6 +1668,7 @@ function canUsePremiumBorder(u, border) {
   if (!u || !border) return false;
   if (hasFullAccess(u)) return true;
   if (!seasonalItemOpen(u, border)) return false; // sazonal fora da janela
+  if (border.missionOnly) return primaveraUnlocked(u);
   return ownedBordersOf(u).includes(border.id);
 }
 function chosenPremiumBorderOf(u) {
@@ -1760,12 +1803,12 @@ function shopCatalog() {
     const s = STICKERS.find((x) => x.signo === signoId);
     add('signo', signoId, `Signo ${s ? s.label : signoId}`, priceToCents(SIGNO_PRICE));
   }
-  for (const bg of BACKGROUNDS) if (bg.premium) add('fundo', bg.id, `Fundo ${bg.label}`, priceToCents(bg.price));
+  for (const bg of BACKGROUNDS) if (bg.premium && !bg.missionOnly) add('fundo', bg.id, `Fundo ${bg.label}`, priceToCents(bg.price));
   for (const t of MUSIC_THEMES) if (t.premium && !t.packOnly) add('tema-musica', t.id, `Tema de música ${t.label}`, priceToCents(t.price));
   for (const t of RINGTONES) if (t.premium) add('toque', t.id, `Toque de chamada ${t.label}`, priceToCents(t.price));
   for (const f of CARD_FRAMES) if (f.premium) add('moldura', f.id, `Moldura ${f.label}`, priceToCents(f.price));
-  for (const b of NAME_BARS) if (b.premium && !b.packOnly) add('barra-nome', b.id, `Barra de nome ${b.label}`, priceToCents(b.price));
-  for (const b of PREMIUM_BORDERS) if (!b.packOnly) add('borda', b.id, `Borda ${b.label}`, priceToCents(b.price));
+  for (const b of NAME_BARS) if (b.premium && !b.packOnly && !b.missionOnly) add('barra-nome', b.id, `Barra de nome ${b.label}`, priceToCents(b.price));
+  for (const b of PREMIUM_BORDERS) if (!b.packOnly && !b.missionOnly) add('borda', b.id, `Borda ${b.label}`, priceToCents(b.price));
   for (const c of COVER_ART) if (c.premium && !c.packOnly) add('capa', c.id, `Capa ${c.label}`, priceToCents(c.price));
   for (const e of PREMIUM_EMOJIS) add('premium', e.id, `Emoji Premium ${e.label}`, priceToCents(e.price));
   for (const k of WINK_KITS) add('wink', k.id, `Pasta de winks ${k.label}`, priceToCents(k.price));
@@ -2904,6 +2947,7 @@ function missionsPayload(u) {
     vip: isVipAccount(u), // 👑 carta VIP (divulgador com liberação total)
     invite: invitePayload(u),
     animalEffects: animalEffectsPayload(u), // 🐾 progresso dos bichos
+    primaveraMission: primaveraMissionPayload(u), // 🌸 pacote por missão, não vende
     pointsToday: d.pointsToday,
     maxPointsToday: MAX_POINTS_PER_DAY,
     missions: MISSIONS.map((m) => ({
@@ -3342,6 +3386,7 @@ function ownProfile(u) {
     // servidor nega o endpoint pra qualquer outra conta.
     isOwner: isOwnerAccount(u),
     animalEffects: animalEffectsPayload(u), // 🐾 só no próprio perfil
+    primaveraMission: primaveraMissionPayload(u),
     invite: invitePayload(u),
     // Data de nascimento é PRIVADA: só no próprio perfil, nunca no público.
     birthDay: u.birthDay || null,
@@ -4001,7 +4046,7 @@ function sendNoCache(res, file) {
 // recarrega uma vez para pegar a versão nova (só precisa de internet).
 function frontendVersion() {
   const hash = crypto.createHash('sha256');
-  for (const file of ['index.html', 'app.js', 'style.css', 'splash.webp', 'fundo-carro-premium.webp', 'carro-neon-arte.webp', 'fundo-halloween.webp', 'borda-halloween.webp', 'barra-halloween.webp', 'fundo-natal.webp', 'borda-natal.webp', 'barra-natal.webp', 'fundo-ano-novo.webp', 'borda-ano-novo.webp', 'barra-ano-novo.webp', 'borda-galaxia.webp', 'barra-galaxia.webp', 'capa-galaxia.webp', 'efeito-dragao-premium.webp', 'efeito-flores-fundo.webp', 'efeito-flores-petalas.webp', 'efeito-flores-raras.webp', 'efeito-borboletas-reais.webp', 'final-video-chamaai.webp', 'musica-vinil-detalhado.webp', 'musica-pagina-design.webp', 'musica-ondas-neon-detalhado.webp', 'musica-fita-cassete-detalhado.webp', 'musica-palco-show-detalhado.webp', 'musica-equalizador-fogo-detalhado.webp', 'musica-galaxia-premium.webp', 'musica-dragao-missao.webp', 'musica-brasil-missao.webp', 'musica-carro-neon-missao.webp', 'sw.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', ...STICKERS.map((s) => s.file), ...PREMIUM_EMOJIS.map((e) => e.file)]) {
+  for (const file of ['index.html', 'app.js', 'style.css', 'splash.webp', 'fundo-carro-premium.webp', 'carro-neon-arte.webp', 'fundo-halloween.webp', 'borda-halloween.webp', 'barra-halloween.webp', 'fundo-natal.webp', 'borda-natal.webp', 'barra-natal.webp', 'fundo-ano-novo.webp', 'borda-ano-novo.webp', 'barra-ano-novo.webp', 'borda-galaxia.webp', 'barra-galaxia.webp', 'capa-galaxia.webp', 'borda-primavera.webp', 'barra-primavera.webp', 'fundo-primavera.webp', 'musica-primavera-missao.webp', 'efeito-dragao-premium.webp', 'efeito-flores-fundo.webp', 'efeito-flores-petalas.webp', 'efeito-flores-raras.webp', 'efeito-borboletas-reais.webp', 'final-video-chamaai.webp', 'musica-vinil-detalhado.webp', 'musica-pagina-design.webp', 'musica-ondas-neon-detalhado.webp', 'musica-fita-cassete-detalhado.webp', 'musica-palco-show-detalhado.webp', 'musica-equalizador-fogo-detalhado.webp', 'musica-galaxia-premium.webp', 'musica-dragao-missao.webp', 'musica-brasil-missao.webp', 'musica-carro-neon-missao.webp', 'sw.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', ...STICKERS.map((s) => s.file), ...PREMIUM_EMOJIS.map((e) => e.file)]) {
     try { hash.update(fs.readFileSync(path.join(__dirname, file))); } catch { /* arquivo ausente */ }
   }
   return hash.digest('hex').slice(0, 12);
@@ -4042,6 +4087,10 @@ app.get('/barra-ano-novo.webp', (req, res) => sendNoCache(res, 'barra-ano-novo.w
 app.get('/borda-galaxia.webp', (req, res) => sendNoCache(res, 'borda-galaxia.webp')); // borda 🌌👑 do Pacote Galáxia Premium
 app.get('/barra-galaxia.webp', (req, res) => sendNoCache(res, 'barra-galaxia.webp')); // barra do nome 🌌👑 do Pacote Galáxia Premium
 app.get('/capa-galaxia.webp', (req, res) => sendNoCache(res, 'capa-galaxia.webp')); // capa 🌌👑 do Pacote Galáxia Premium
+app.get('/borda-primavera.webp', (req, res) => sendNoCache(res, 'borda-primavera.webp')); // borda 🌸🦋 do Pacote Primavera (missão)
+app.get('/barra-primavera.webp', (req, res) => sendNoCache(res, 'barra-primavera.webp')); // barra do nome 🌸🦋 do Pacote Primavera (missão)
+app.get('/fundo-primavera.webp', (req, res) => sendNoCache(res, 'fundo-primavera.webp')); // fundo 🌸🦋 do Pacote Primavera (missão)
+app.get('/musica-primavera-missao.webp', (req, res) => sendNoCache(res, 'musica-primavera-missao.webp')); // tema de mídia 🌸🦋 do Pacote Primavera (missão)
 app.get('/efeito-dragao-premium.webp', (req, res) => sendNoCache(res, 'efeito-dragao-premium.webp')); // arte 🐉🔥 do efeito Dragão Premium
 app.get('/efeito-flores-fundo.webp', (req, res) => sendNoCache(res, 'efeito-flores-fundo.webp')); // fundo 🌸 do efeito Fundo de flores (sem arco)
 app.get('/efeito-flores-petalas.webp', (req, res) => sendNoCache(res, 'efeito-flores-petalas.webp')); // pétalas rosas reais 🌸 (efeito Flores)
@@ -4600,6 +4649,8 @@ app.patch('/api/me', auth, (req, res) => {
             ? `A borda ${pb.label} já é sua! ${seasonalItemLockedError(pb)}`
             : pb.seasonal
             ? `A borda ${pb.label} é Premium (${pb.price}), vem no ${seasonalPackLabel(pb)} da 🛒 Loja (borda + fundo + barra do nome) e o uso é sazonal, de ${SEASONAL_STICKER_KITS[pb.seasonal].seasonLabel}. 🔒`
+            : pb.missionOnly
+            ? `A borda ${pb.label} é do Pacote Primavera 🌸🦋, só por missão: ${PRIMAVERA_MISSION.mission} (${primaveraProgress(u)}/${PRIMAVERA_MISSION.goal}). Não vende. 🔒`
             : pb.id === 'halloween'
             ? `A borda ${pb.label} é Premium (${pb.price}) e vem na Pasta Halloween da 🛒 Loja, junto com o fundo e a caveira. 🔒`
             : `A borda ${pb.label} é Premium (${pb.price}) e vem no Pacote Carros Premium da 🛒 Loja, junto com os winks e o fundo. 🔒`,
@@ -4626,6 +4677,8 @@ app.patch('/api/me', auth, (req, res) => {
       return res.status(403).json({
         error: bg.seasonal && ownedBackgroundsOf(u).includes(bg.id)
           ? `O fundo ${bg.label} já é seu! ${seasonalItemLockedError(bg)}`
+          : bg.missionOnly
+          ? `O fundo ${bg.label} é do Pacote Primavera 🌸🦋, só por missão: ${PRIMAVERA_MISSION.mission} (${primaveraProgress(u)}/${PRIMAVERA_MISSION.goal}). Não vende. 🔒`
           : bg.seasonal
           ? `O fundo ${bg.label} é Premium (${bg.price}), vem no ${seasonalPackLabel(bg)} da 🛒 Loja e o uso é sazonal, de ${SEASONAL_STICKER_KITS[bg.seasonal].seasonLabel}. 🔒`
           : `O fundo ${bg.label} é Premium (${bg.price}) e fica na 🛒 Loja. 🔒`,
@@ -4644,7 +4697,7 @@ app.patch('/api/me', auth, (req, res) => {
     if (!canUseMusicTheme(u, theme)) {
       return res.status(403).json({
         error: theme.mission
-          ? `O tema ${theme.label} é exclusivo de missão: ${theme.missionText} (${musicThemeMissionProgress(u, theme)}/${theme.goal}). 🎯`
+          ? `O tema ${theme.label} é exclusivo de missão${theme.primavera ? ' Primavera 🌸' : ''}: ${theme.missionText} (${theme.primavera ? primaveraProgress(u) : musicThemeMissionProgress(u, theme)}/${theme.goal}). Não vende. 🎯`
           : `O tema ${theme.label} é Premium (${theme.price}) e fica na Loja. 🔒`,
       });
     }
@@ -4693,6 +4746,8 @@ app.patch('/api/me', auth, (req, res) => {
           ? `A barra ${bar.label} já é sua! ${seasonalItemLockedError(bar)}`
           : bar.seasonal
           ? `A barra ${bar.label} é da 🛒 Loja por ${bar.price} ou vem no ${seasonalPackLabel(bar)}, e o uso é sazonal, de ${SEASONAL_STICKER_KITS[bar.seasonal].seasonLabel}. 🔒`
+          : bar.missionOnly
+          ? `A barra ${bar.label} é do Pacote Primavera 🌸🦋, só por missão: ${PRIMAVERA_MISSION.mission} (${primaveraProgress(u)}/${PRIMAVERA_MISSION.goal}). Não vende. 🔒`
           : bar.shopOnly
           ? `A barra ${bar.label} é da 🛒 Loja por ${bar.price} ou vem na 🎃 Pasta Halloween. 🔒`
           : `A barra ${bar.label} destrava com ${bar.invites} convidados pelo seu link 🎁 (você tem ${invitedCountOf(u.id)}) ou na Loja por ${bar.price}. 🔒`,
@@ -4730,6 +4785,11 @@ app.patch('/api/me', auth, (req, res) => {
         if (bg.seasonal && ownedCoversOf(u).includes(bg.id)) {
           return res.status(403).json({
             error: `A capa ${bg.label} já é sua! ${seasonalItemLockedError(bg)}`,
+          });
+        }
+        if (bg.missionOnly) {
+          return res.status(403).json({
+            error: `A capa ${bg.label} é do Pacote Primavera 🌸🦋, só por missão: ${PRIMAVERA_MISSION.mission} (${primaveraProgress(u)}/${PRIMAVERA_MISSION.goal}). Não vende nem troca por chamas. 🔒`,
           });
         }
         return res.status(403).json({
@@ -6054,6 +6114,7 @@ app.post('/api/covers/exchange', auth, (req, res) => {
   const me = req.user;
   const bg = coverById(clean(req.body && req.body.coverId, 60));
   if (!bg) return res.status(400).json({ error: 'Capa inválida. 🖼️' });
+  if (bg.missionOnly) return res.status(403).json({ error: `Capa ${bg.label} é do Pacote Primavera 🌸🦋, só por missão: ${PRIMAVERA_MISSION.mission} (${primaveraProgress(me)}/${PRIMAVERA_MISSION.goal}). Não troca por chamas. 🔒` });
   if (bg.premium) return res.status(403).json({ error: 'Capa premium é da Loja 🌌' });
   if (bg.minLevel) {
     return res.status(400).json({
