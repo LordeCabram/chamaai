@@ -15986,6 +15986,150 @@ async function checkForUpdate() {
   } catch { /* sem internet agora: tenta de novo depois */ }
 }
 setTimeout(checkForUpdate, 4000);
+
+// ---------- Atualização automática do APK 📲 ----------
+// O conteúdo do app já se atualiza sozinho (acima). Isto aqui é o APK
+// instalado: o servidor diz qual é a versão mais nova (/api/apk-version);
+// se a instalada for mais velha, aparece o aviso bonito (amostra aprovada
+// pelo wilton) e a pessoa toca em "Baixar atualização" — baixa pelo link
+// direto e o Android pede só a confirmação de instalar por cima, sem
+// apagar conta nem login. "Agora não" adia 24h; "Já atualizei ✓" marca a
+// versão como instalada e não avisa de novo.
+let apkUpdateChecking = false;
+let apkUpdateShownFor = '';
+function compareVersionNames(a, b) {
+  const pa = String(a || '0').split('.').map((n) => parseInt(n, 10) || 0);
+  const pb = String(b || '0').split('.').map((n) => parseInt(n, 10) || 0);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) < (pb[i] || 0) ? -1 : 1;
+  }
+  return 0;
+}
+function isInstalledAndroidApp() {
+  if (!/Android/i.test(navigator.userAgent || '')) return false;
+  const standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)
+    || window.navigator.standalone === true
+    || String(document.referrer || '').startsWith('android-app://');
+  return !!standalone;
+}
+async function installedApkVersionName() {
+  // Tenta ler a versão real do APK instalado (Chrome Android).
+  try {
+    if (navigator.getInstalledRelatedApps) {
+      const apps = await navigator.getInstalledRelatedApps();
+      const mine = (apps || []).find((a) => a && a.id === 'br.com.chamaai.app');
+      if (mine && mine.version) {
+        try { localStorage.setItem('chamaai_apk_versao_instalada', mine.version); } catch { /* ok */ }
+        return mine.version;
+      }
+    }
+  } catch { /* segue com a guardada */ }
+  try {
+    // Sem leitura do Android: vale a última marcada. Quem nunca marcou
+    // está no primeiro APK lançado (1.0.0).
+    return localStorage.getItem('chamaai_apk_versao_instalada') || '1.0.0';
+  } catch { return '1.0.0'; }
+}
+function closeApkUpdateModal() {
+  const el = document.getElementById('apk-update-modal');
+  if (el) el.remove();
+}
+function showApkUpdateModal(apk, installedVersion) {
+  closeApkUpdateModal();
+  apkUpdateShownFor = apk.versionName;
+  const modal = document.createElement('div');
+  modal.id = 'apk-update-modal';
+  modal.className = 'modal apk-update-modal';
+  modal.setAttribute('role', 'dialog');
+  modal.setAttribute('aria-modal', 'true');
+  modal.setAttribute('aria-labelledby', 'apk-update-title');
+  const notes = apk.notes ? '<p class="apk-update-notes"></p>' : '';
+  modal.innerHTML =
+    '<div class="apk-update-card">' +
+      '<div class="apk-update-mascot"><img src="/icon-512.png" alt="ChamaNego, mascote do ChamaAí"><span class="apk-update-flame" aria-hidden="true">🔥</span></div>' +
+      '<h2 id="apk-update-title" class="apk-update-title">Nova versão do<br><span>ChamaAí!</span></h2>' +
+      '<div class="apk-update-pill">📦 ' + installedVersion + ' <span aria-hidden="true">→</span> <strong>' + apk.versionName + '</strong></div>' +
+      '<p class="apk-update-text">Atualização automática: <strong>baixe e confirme a instalação.</strong><br>Seu login e suas contas continuam iguais.</p>' +
+      notes +
+      '<div class="apk-update-steps">' +
+        '<div class="apk-update-step step-1"><span class="apk-update-num">1</span><span class="apk-update-step-icon" aria-hidden="true">⬇️</span><small>Baixar</small></div>' +
+        '<div class="apk-update-step step-2"><span class="apk-update-num">2</span><span class="apk-update-step-icon" aria-hidden="true">📦</span><small>Instalar</small></div>' +
+        '<div class="apk-update-step step-3"><span class="apk-update-num">3</span><span class="apk-update-step-icon" aria-hidden="true">👤</span><small>Entrar com o mesmo login</small></div>' +
+      '</div>' +
+      '<button type="button" class="apk-update-download" id="apk-update-download">📲 Baixar atualização</button>' +
+      '<div class="apk-update-actions">' +
+        (apk.mandatory ? '' : '<button type="button" class="apk-update-later" id="apk-update-later">Agora não</button>') +
+        '<button type="button" class="apk-update-done" id="apk-update-done">Já atualizei ✓</button>' +
+      '</div>' +
+    '</div>';
+  if (apk.notes) modal.querySelector('.apk-update-notes').textContent = apk.notes;
+  document.body.appendChild(modal);
+  if (navigator.vibrate) { try { navigator.vibrate([60, 40, 60]); } catch { /* ok */ } }
+  modal.querySelector('#apk-update-download').addEventListener('click', () => {
+    try {
+      localStorage.setItem('chamaai_apk_atualizacao_pendente', apk.versionName);
+      localStorage.removeItem('chamaai_apk_atualizacao_adiada_ate');
+    } catch { /* ok */ }
+    const a = document.createElement('a');
+    a.href = apk.url || '/chamaai.apk';
+    a.download = 'chamaai.apk';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    toast('Baixando a atualização… 📲 Abre a notificação e toca em Instalar.');
+    closeApkUpdateModal();
+  });
+  const later = modal.querySelector('#apk-update-later');
+  if (later) later.addEventListener('click', () => {
+    try { localStorage.setItem('chamaai_apk_atualizacao_adiada_ate', String(Date.now() + 24 * 60 * 60 * 1000)); } catch { /* ok */ }
+    closeApkUpdateModal();
+  });
+  modal.querySelector('#apk-update-done').addEventListener('click', () => {
+    try {
+      localStorage.setItem('chamaai_apk_versao_instalada', apk.versionName);
+      localStorage.removeItem('chamaai_apk_atualizacao_pendente');
+      localStorage.removeItem('chamaai_apk_atualizacao_adiada_ate');
+    } catch { /* ok */ }
+    toast('Atualizado! 🔥 Versão ' + apk.versionName + ' do ChamaAí.');
+    closeApkUpdateModal();
+  });
+}
+async function checkApkUpdate() {
+  if (apkUpdateChecking || updateReloading) return;
+  if (!isInstalledAndroidApp()) return;
+  if (state.inCall || state.searching || state.incomingCallId || state.live.current) return;
+  if (document.getElementById('apk-update-modal')) return;
+  apkUpdateChecking = true;
+  try {
+    const res = await fetch('/api/apk-version', { cache: 'no-store' });
+    if (!res.ok) return;
+    const data = await res.json();
+    const apk = data && data.apk;
+    if (!apk || !apk.versionName) return;
+    const installed = await installedApkVersionName();
+    if (compareVersionNames(installed, apk.versionName) >= 0) {
+      try { localStorage.removeItem('chamaai_apk_atualizacao_pendente'); } catch { /* ok */ }
+      return;
+    }
+    if (apkUpdateShownFor === apk.versionName && !apk.mandatory) {
+      // Já avisou nesta sessão: só volta na próxima abertura (ou no fim do adiamento).
+      let snoozedUntil = 0;
+      try { snoozedUntil = Number(localStorage.getItem('chamaai_apk_atualizacao_adiada_ate') || 0); } catch { /* ok */ }
+      if (Date.now() < snoozedUntil) return;
+    }
+    if (!apk.mandatory) {
+      let snoozedUntil = 0;
+      try { snoozedUntil = Number(localStorage.getItem('chamaai_apk_atualizacao_adiada_ate') || 0); } catch { /* ok */ }
+      if (Date.now() < snoozedUntil) return;
+    }
+    showApkUpdateModal(apk, installed);
+  } catch { /* sem internet agora: tenta de novo depois */ }
+  finally { apkUpdateChecking = false; }
+}
+setTimeout(checkApkUpdate, 6000);
+window.addEventListener('focus', () => checkApkUpdate());
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkApkUpdate(); });
+setInterval(checkApkUpdate, 6 * 60 * 60 * 1000);
 window.addEventListener('pageshow', () => checkForUpdate());
 window.addEventListener('focus', () => checkForUpdate());
 setInterval(checkForUpdate, 2 * 60 * 1000);

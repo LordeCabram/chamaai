@@ -4459,9 +4459,26 @@ for (const sticker of STICKERS) {
 for (const emoji of PREMIUM_EMOJIS) {
   app.get('/' + emoji.file, (req, res) => sendNoCache(res, emoji.file));
 }
+// Atualização automática do APK 📲: o app instalado compara a versão dele
+// com esta e, se houver APK mais novo, avisa a pessoa e baixa pelo link
+// direto (a pessoa só confirma a instalação no Android).
+// REGRA: gerou APK novo -> sobe versionCode E versionName aqui, na MESMA
+// publicação do chamaai.apk, sempre com a mesma chave de assinatura
+// (senão o Android não instala por cima e a pessoa perde a atualização).
+const APK_VERSION = {
+  versionCode: 2,
+  versionName: '1.0.1',
+  url: '/chamaai.apk',
+  notes: 'Atualização automática do aplicativo: a partir de agora o ChamaAí avisa sozinho quando tiver versão nova.',
+  mandatory: false,
+};
+app.get('/api/apk-version', (req, res) => {
+  noCacheHeaders(res);
+  res.json({ ok: true, app: 'ChamaAí', apk: APK_VERSION });
+});
 app.get('/api/version', (req, res) => {
   noCacheHeaders(res);
-  res.json({ ok: true, app: 'ChamaAí', version: frontendVersion() });
+  res.json({ ok: true, app: 'ChamaAí', version: frontendVersion(), apk: APK_VERSION });
 });
 
 function auth(req, res, next) {
