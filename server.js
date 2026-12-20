@@ -803,6 +803,26 @@ const CALL_EFFECTS = [
   { id: 'rosto-anjo-dourado', kind: 'face-folder', folder: 'anjo-angelical' },
   { id: 'rosto-anjo-celeste', kind: 'face-folder', folder: 'anjo-angelical' },
   { id: 'rosto-caveira', kind: 'face-folder', folder: 'halloween-rosto' },
+  // Dragão 🐉 (wilton, 2026-12-20): só videochamada e live.
+  { id: 'premium-dragao', kind: 'premium', label: 'Dragão Premium', icon: '🐉' },
+  // Todos os efeitos da foto também na chamada/live (2026-12-20):
+  // kind 'photo' valida pela MESMA regra da foto (canUsePhotoEffect).
+  { id: 'megafone', kind: 'photo' }, { id: 'retro', kind: 'photo' },
+  { id: 'bolhas', kind: 'photo' }, { id: 'pb', kind: 'photo' },
+  { id: 'gelo', kind: 'photo' }, { id: 'estrelas-douradas', kind: 'photo' },
+  { id: 'flores', kind: 'photo' }, { id: 'neon', kind: 'photo' },
+  { id: 'nuvem-fofa', kind: 'photo' }, { id: 'brilho-rosa', kind: 'photo' },
+  { id: 'borboleta', kind: 'photo' }, { id: 'ouro', kind: 'photo' },
+  { id: 'confete-colorido', kind: 'photo' }, { id: 'galaxia', kind: 'photo' },
+  { id: 'asas', kind: 'photo' }, { id: 'coroa-flores', kind: 'photo' },
+  { id: 'diamante', kind: 'photo' },
+  { id: 'premium-ouro-luxo', kind: 'premium' }, { id: 'premium-diamante-azul', kind: 'premium' },
+  { id: 'premium-fogo-realista', kind: 'premium' }, { id: 'premium-galaxia', kind: 'premium' },
+  { id: 'premium-coroa-ouro', kind: 'premium' }, { id: 'premium-neon-cyber', kind: 'premium' },
+  { id: 'premium-cristal-gelo', kind: 'premium' }, { id: 'premium-brasil-luxo', kind: 'premium' },
+  { id: 'natal-arvore', kind: 'photo' }, { id: 'natal-gorro', kind: 'photo' },
+  { id: 'natal-luzinhas', kind: 'photo' }, { id: 'ano-novo-fogos', kind: 'photo' },
+  { id: 'ano-novo-confete-dourado', kind: 'photo' }, { id: 'ano-novo-champanhe', kind: 'photo' },
 ];
 const lastCallEffectAt = new Map(); // userId -> timestamp (anti-spam leve)
 function callEffectById(id) {
@@ -881,11 +901,12 @@ function primaveraMissionPayload(u) {
 }
 function canUseCallEffect(u, effect) {
   if (!u || !effect) return false;
-  if (effect.kind === 'face-folder') {
+  if (effect.kind === 'face-folder' || effect.kind === 'premium') {
     // Pasta paga de rosto: wilton/Ana/VIPs liberados; os demais só
     // com a pasta comprada. Liberação antiga de efeitos não cobre.
     return hasFullAccess(u) || ownedPhotoEffectsOf(u).includes(effect.id);
   }
+  if (effect.kind === 'photo') return canUsePhotoEffect(u, photoEffectById(effect.id));
   if (effect.kind !== 'animal') return true; // grátis e desenho pra todos
   return animalEffectUnlocked(u, effect);
 }
@@ -989,7 +1010,8 @@ const PHOTO_EFFECTS = [
   { id: 'premium-diamante-azul', label: 'Diamante azul Premium', premium: true, price: 'R$ 4,99' },
   { id: 'premium-fogo-realista', label: 'Fogo realista Premium', premium: true, price: 'R$ 4,99' },
   { id: 'premium-galaxia', label: 'Galáxia Premium', premium: true, price: 'R$ 4,99' },
-  { id: 'premium-dragao', label: 'Dragão Premium', premium: true, price: 'R$ 4,99' },
+  // Dragão: catálogo só pra Loja; uso só videochamada/live.
+  { id: 'premium-dragao', label: 'Dragão Premium', premium: true, price: 'R$ 4,99', callLiveOnly: true },
   { id: 'premium-coroa-ouro', label: 'Coroa de ouro Premium', premium: true, price: 'R$ 4,99' },
   { id: 'premium-neon-cyber', label: 'Neon cyber Premium', premium: true, price: 'R$ 4,99' },
   { id: 'premium-cristal-gelo', label: 'Cristal gelo Premium', premium: true, price: 'R$ 4,99' },
@@ -1224,6 +1246,7 @@ function ownedPhotoEffectsOf(u) {
 }
 function canUsePhotoEffect(user, effect) {
   if (!user || !effect) return false;
+  if (effect.callLiveOnly) return false; // dragão: só videochamada e live, nunca foto
   // Pasta paga de rosto (2026-12-11): só wilton/Ana/VIPs ou pasta
   // comprada — a liberação antiga de efeitos (Jó) não cobre o novo.
   if (effect.faceFolder) {
@@ -1875,7 +1898,13 @@ function shopItemOwned(u, item) {
     }
     case 'premium': return canUsePremiumEmoji(u, premiumEmojiById(item.id));
     case 'wink': return ownedWinksOf(u).includes(item.id);
-    case 'efeito': return canUsePhotoEffect(u, photoEffectById(item.id));
+    case 'efeito': {
+      const e = photoEffectById(item.id);
+      // Dragão (chamada/live): já tem = comprado ou liberação total.
+      return e && e.callLiveOnly
+        ? hasFullAccess(u) || ownedPhotoEffectsOf(u).includes(e.id)
+        : canUsePhotoEffect(u, e);
+    }
     case 'pacote': return (item.items || []).every((k) => {
       const part = shopItemOf(k) || shopPackPartOf(k);
       return part ? shopItemOwned(u, part) : false;
@@ -4115,6 +4144,7 @@ function publicLive(live, viewerId = null) {
     giftFlames: live.giftFlames,
     isMine: viewerId === live.hostId,
     isWatching: !!viewerId && liveViewerOf.get(viewerId) === live.id,
+    effect: live.effect || 'none',
   };
 }
 function liveListPayload(me) {
@@ -7219,6 +7249,7 @@ app.post('/api/lives', auth, (req, res) => {
     giftFlames: 0,
     lastCommentAt: new Map(),
     lastGiftAt: new Map(),
+    effect: 'none', // efeito do anfitrião (dragão), desenhado local em cada tela
   };
   lives.set(live.id, live);
   liveByHost.set(me.id, live.id);
@@ -7378,6 +7409,19 @@ function handleLiveWs(me, ws, msg) {
     return;
   }
   if (!isHost && !isViewer) return fail('Você não está nessa live. 🔴');
+  if (type === 'live:effect') {
+    // Só o anfitrião escolhe; qualquer efeito do catálogo, com a
+    // mesma validação da videochamada (nível/missão/premium/época).
+    if (!isHost) return;
+    const effectId = clean(msg.effect, 40);
+    if (effectId !== 'none' && !callEffectById(effectId)) return;
+    if (effectId !== 'none' && !canUseCallEffect(me, callEffectById(effectId))) {
+      return fail('🔒 Esse efeito ainda está bloqueado pra você (nível, missão, época ou Loja). ✨');
+    }
+    live.effect = effectId;
+    broadcastLive(live, { type: 'live:effect', liveId: live.id, effect: effectId });
+    return;
+  }
   if (type === 'live:comment') {
     const text = clean(msg.text, LIVE_COMMENT_MAX);
     if (!text) return;
@@ -7613,9 +7657,9 @@ wss.on('connection', (ws, req) => {
         const effect = callEffectById(effectId);
         if (!effect) return send(ws, { type: 'error', message: 'Efeito inválido.' });
         if (!canUseCallEffect(me, effect)) {
-          return send(ws, { type: 'error', message: effect.kind === 'face-folder'
-            ? '🔒 Esse efeito é de pasta paga de rosto na Loja (Anjo Angelical ou Pasta Halloween). 🛒'
-            : `🔒 ${effect.icon} ${effect.label} desbloqueia na missão: ${effect.mission} (${animalProgress(me, effect)}/${effect.goal}).` });
+          return send(ws, { type: 'error', message: effect.kind === 'animal'
+            ? `🔒 ${effect.icon} ${effect.label} desbloqueia na missão: ${effect.mission} (${animalProgress(me, effect)}/${effect.goal}).`
+            : '🔒 Esse efeito ainda está bloqueado pra você (nível, missão, época ou Loja). ✨' });
         }
         if (Date.now() - (lastCallEffectAt.get(me.id) || 0) < 200) return; // troca rápida demais: ignora
         lastCallEffectAt.set(me.id, Date.now());

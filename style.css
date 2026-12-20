@@ -3766,6 +3766,11 @@ button.profile-status-card { cursor: pointer; font: inherit; }
   object-fit: cover; background: #02181c;
 }
 #live-video.mirror { transform: scaleX(-1); }
+#live-effect-overlay {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  pointer-events: none; z-index: 1;
+}
+#live-effect-overlay.hidden { display: none; }
 #live-video-placeholder {
   position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
   text-align: center; padding: 20px; font-weight: 850; font-size: 18px; color: #bbf7d0;
@@ -6698,3 +6703,12 @@ body[data-background="primavera"] #app { position: relative; z-index: 1; }
   box-shadow: 0 10px 26px rgba(219,39,119,.35);
 }
 @media (prefers-reduced-motion: reduce) { .music-auto-mascot { animation: none; } }
+
+/* Seletor de efeitos da live ✨: bolinhas roláveis sobre a área da
+   live, mesmo desenho da videochamada/câmera (fundo nunca branco). */
+#live-effects {
+  padding: 8px 4px 2px; gap: 10px; scrollbar-width: none;
+  background: linear-gradient(180deg, rgba(20,8,40,.55), rgba(20,8,40,.25));
+  border-radius: 16px;
+}
+#live-effects::-webkit-scrollbar { display: none; }

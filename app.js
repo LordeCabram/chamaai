@@ -41,6 +41,7 @@ const state = {
     list: [], gifts: [], current: null, role: null, // 'host' | 'viewer'
     stream: null, peers: new Map(), pendingIceViewer: [],
     comments: [], starting: false, joining: false, seq: 0,
+    effect: 'none', effectRaf: 0, effectStarted: 0, effectsOpen: false, // efeito do anfitrião (seletor completo)
   },
   pendingAvatar: null,
   contacts: [],          // contatos aceitos (para abrir conversa por mensagem)
@@ -699,6 +700,46 @@ const CALL_EFFECTS = [
   { id: 'rosto-anjo-dourado', label: 'Anjo Dourado', short: 'Anjo ouro', icon: '🌟', draw: 'rosto-anjo-dourado', group: 'face-folder', folder: 'anjo-angelical', folderLabel: '👼 Pasta Anjo Angelical', folderPrice: 'R$ 14,99' },
   { id: 'rosto-anjo-celeste', label: 'Anjo Celeste', short: 'Celeste', icon: '☁️', draw: 'rosto-anjo-celeste', group: 'face-folder', folder: 'anjo-angelical', folderLabel: '👼 Pasta Anjo Angelical', folderPrice: 'R$ 14,99' },
   { id: 'rosto-caveira', label: 'Caveira', short: 'Caveira', icon: '💀', draw: 'rosto-caveira', group: 'face-folder', folder: 'halloween-rosto', folderLabel: '🎃 Pasta Halloween', folderPrice: 'R$ 14,99' },
+  // Dragão 🐉 (wilton, 2026-12-20): SÓ videochamada e live, fora
+  // da foto/câmera do álbum. Cara de dragão colada no rosto,
+  // estilo TikTok (sensor inteligente no aparelho).
+  { id: 'premium-dragao', label: 'Dragão Premium', short: 'Dragão', icon: '🐉', draw: 'premium-dragao', group: 'premium', price: 'R$ 4,99' },
+  // TODOS os efeitos da foto também na videochamada e na live
+  // (wilton, 2026-12-20: "tem que ter os efeitos pra colocar na
+  // live e botar na chamada, não é só o dragão"). Mesma regra da
+  // foto: nível/missão Primavera/época liberam; premium compra.
+  // Dragão segue o único fora da foto (callLiveOnly).
+  { id: 'megafone', label: 'Megafone OU OU OU', short: 'OU OU OU', icon: '📣', draw: 'megafone', group: 'photo', minLevel: 1 },
+  { id: 'retro', label: 'Retrô anos 2000', short: 'Retrô', icon: '📸', draw: 'retro', group: 'photo', minLevel: 1 },
+  { id: 'bolhas', label: 'Bolhas', short: 'Bolhas', icon: '🫧', draw: 'bolhas', group: 'photo', minLevel: 1 },
+  { id: 'pb', label: 'Preto e branco', short: 'P&B', icon: '🖤', draw: 'pb', group: 'photo', minLevel: 2 },
+  { id: 'gelo', label: 'Gelo e neve', short: 'Gelo', icon: '❄️', draw: 'gelo', group: 'photo', minLevel: 2 },
+  { id: 'estrelas-douradas', label: 'Estrelas douradas', short: 'Estrelas', icon: '🌟', draw: 'estrelas-douradas', group: 'photo', minLevel: 2 },
+  { id: 'flores', label: 'Flores', short: 'Flores', icon: '🌸', draw: 'flores', group: 'photo', minLevel: 2, primavera: true },
+  { id: 'neon', label: 'Neon', short: 'Neon', icon: '💜', draw: 'neon', group: 'photo', minLevel: 3 },
+  { id: 'nuvem-fofa', label: 'Nuvem fofa', short: 'Nuvem', icon: '☁️', draw: 'nuvem-fofa', group: 'photo', minLevel: 3 },
+  { id: 'brilho-rosa', label: 'Brilho rosa', short: 'Rosa', icon: '💗', draw: 'brilho-rosa', group: 'photo', minLevel: 3 },
+  { id: 'borboleta', label: 'Borboletas', short: 'Borboletas', icon: '🦋', draw: 'borboleta', group: 'photo', minLevel: 4, primavera: true },
+  { id: 'ouro', label: 'Ouro luxo', short: 'Ouro', icon: '👑', draw: 'ouro', group: 'photo', minLevel: 4 },
+  { id: 'confete-colorido', label: 'Confete colorido', short: 'Confete+', icon: '🎊', draw: 'confete-colorido', group: 'photo', minLevel: 4 },
+  { id: 'galaxia', label: 'Galáxia', short: 'Galáxia', icon: '🌌', draw: 'galaxia', group: 'photo', minLevel: 5 },
+  { id: 'asas', label: 'Asas', short: 'Asas', icon: '🪽', draw: 'asas', group: 'photo', minLevel: 5 },
+  { id: 'coroa-flores', label: 'Fundo de flores', short: 'Fundo flores', icon: '🌸', draw: 'coroa-flores', group: 'photo', minLevel: 5, primavera: true },
+  { id: 'diamante', label: 'Diamante Lenda', short: 'Diamante', icon: '💎', draw: 'diamante', group: 'photo', minLevel: 6 },
+  { id: 'premium-ouro-luxo', label: 'Ouro luxo Premium', short: 'Ouro luxo', icon: '🪙', draw: 'premium-ouro-luxo', group: 'premium', price: 'R$ 4,99' },
+  { id: 'premium-diamante-azul', label: 'Diamante azul Premium', short: 'Diamante azul', icon: '💠', draw: 'premium-diamante-azul', group: 'premium', price: 'R$ 4,99' },
+  { id: 'premium-fogo-realista', label: 'Fogo realista Premium', short: 'Fogo real', icon: '🔥', draw: 'premium-fogo-realista', group: 'premium', price: 'R$ 4,99' },
+  { id: 'premium-galaxia', label: 'Galáxia Premium', short: 'Galáxia+', icon: '🌌', draw: 'premium-galaxia', group: 'premium', price: 'R$ 4,99' },
+  { id: 'premium-coroa-ouro', label: 'Coroa de ouro Premium', short: 'Coroa ouro', icon: '👑', draw: 'premium-coroa-ouro', group: 'premium', price: 'R$ 4,99' },
+  { id: 'premium-neon-cyber', label: 'Neon cyber Premium', short: 'Neon cyber', icon: '🤖', draw: 'premium-neon-cyber', group: 'premium', price: 'R$ 4,99' },
+  { id: 'premium-cristal-gelo', label: 'Cristal gelo Premium', short: 'Cristal', icon: '🧊', draw: 'premium-cristal-gelo', group: 'premium', price: 'R$ 4,99' },
+  { id: 'premium-brasil-luxo', label: 'Brasil luxo Premium', short: 'Brasil luxo', icon: '🇧🇷', draw: 'premium-brasil-luxo', group: 'premium', price: 'R$ 4,99' },
+  { id: 'natal-arvore', label: 'Natal Árvore', short: 'Árvore', icon: '🎄', draw: 'natal-arvore', group: 'photo', minLevel: 1, seasonal: 'natal' },
+  { id: 'natal-gorro', label: 'Natal Gorro', short: 'Gorro', icon: '🎅', draw: 'natal-gorro', group: 'photo', minLevel: 1, seasonal: 'natal' },
+  { id: 'natal-luzinhas', label: 'Natal Luzinhas', short: 'Luzinhas', icon: '🌟', draw: 'natal-luzinhas', group: 'photo', minLevel: 1, seasonal: 'natal' },
+  { id: 'ano-novo-fogos', label: 'Ano Novo Fogos', short: 'Fogos', icon: '🎆', draw: 'ano-novo-fogos', group: 'photo', minLevel: 1, seasonal: 'ano-novo' },
+  { id: 'ano-novo-confete-dourado', label: 'Ano Novo Confete dourado', short: 'Confete ouro', icon: '🎊', draw: 'ano-novo-confete-dourado', group: 'photo', minLevel: 1, seasonal: 'ano-novo' },
+  { id: 'ano-novo-champanhe', label: 'Ano Novo Champanhe', short: 'Champanhe', icon: '🥂', draw: 'ano-novo-champanhe', group: 'photo', minLevel: 1, seasonal: 'ano-novo' },
 ];
 function callEffectById(id) { return CALL_EFFECTS.find((e) => e.id === id) || null; }
 // Progresso/missão de cada bicho vem do servidor (state.me.animalEffects,
@@ -709,17 +750,68 @@ function animalEffectInfo(id) {
 }
 function canUseCallEffect(effect) {
   if (!effect) return false;
-  if (effect.group === 'face-folder') {
+  if (effect.group === 'face-folder' || effect.group === 'premium') {
     // Pasta paga de rosto: wilton/Ana/VIPs liberados; os demais só
     // com a pasta comprada (efeitos gravados em ownedPhotoEffects).
     if (hasFullAccess()) return true;
     const owned = (state.me && state.me.ownedPhotoEffects) || [];
     return owned.includes(effect.id);
   }
+  if (effect.group === 'photo') {
+    // Mesma regra da foto: dono/Ana/Jó liberados; Primavera por
+    // missão; sazonal só na janela; resto por nível.
+    if (state.me && (state.me.fullAccessUnlocked || state.me.photoEffectsUnlocked)) return true;
+    if (effect.primavera && primaveraUnlocked()) return true;
+    if (effect.seasonal) return seasonalPhotoEffectOpen(photoEffectById(effect.id));
+    return levelOf(state.me) >= (effect.minLevel || 1);
+  }
   if (effect.group !== 'animal') return true; // grátis e desenho: pra todos
   if (state.me && state.me.fullAccessUnlocked) return true; // dono e Ana
   const info = animalEffectInfo(effect.id);
   return !!(info && info.unlocked);
+}
+// Cadeado do seletor (chamada e live usam o mesmo): rótulo curto,
+// título e aviso ao tocar no bloqueado.
+function callEffectLock(effect) {
+  if (!effect || canUseCallEffect(effect)) return null;
+  if (effect.group === 'premium') return {
+    suffix: ' 👑', title: `${effect.label} ${effect.price} na Loja`,
+    toast: `🔒 ${effect.icon} ${effect.label} é premium (${effect.price} na 🛒 Loja). Carrinho, Pix e recibo pro dono aprovar.` };
+  if (effect.group === 'face-folder') return {
+    suffix: ' 👑', title: `${effect.folderLabel} ${effect.folderPrice} na Loja`,
+    toast: `🔒 ${effect.icon} ${effect.label} é da ${effect.folderLabel} (${effect.folderPrice} na 🛒 Loja, pasta completa). Carrinho, Pix e recibo pro dono aprovar.` };
+  if (effect.group === 'animal') {
+    const info = animalEffectInfo(effect.id);
+    const progress = info ? `${info.progress}/${info.goal}` : `0/${effect.goal}`;
+    return { suffix: ` ${progress}`, title: `missão: ${effect.mission} (${progress})`,
+      toast: `🔒 ${effect.icon} ${effect.label} desbloqueia na missão: ${effect.mission} (${progress}). Progresso na aba Missões 🐾` };
+  }
+  if (effect.seasonal) {
+    const win = seasonalPhotoEffectWindow(photoEffectById(effect.id));
+    return { suffix: win ? ` ${win.shortLabel}` : '', title: win ? `Efeito de época: libera dia ${win.opensLabel}` : '',
+      toast: seasonalPhotoEffectLockedNote(photoEffectById(effect.id)) };
+  }
+  return { suffix: ` Nv ${effect.minLevel || 1}`,
+    title: `Desbloqueia no nível ${effect.minLevel || 1} fazendo missões`,
+    toast: effect.primavera
+      ? `🔒 ${effect.icon} ${effect.label} desbloqueia no nível ${effect.minLevel} ou no Pacote Primavera 🌸🦋 (missão: ${PRIMAVERA_MISSION_TEXT}).`
+      : `🔒 ${effect.icon} ${effect.label} desbloqueia no nível ${effect.minLevel || 1}. Faça missões pra subir! 🎯` };
+}
+// Bolinhas do seletor de efeitos — UM desenho só pra videochamada
+// e pra live (wilton, 2026-12-20): Sem + todos os efeitos, com
+// cadeado e motivo nos bloqueados.
+function effectBallsHtml(selectedId, attr) {
+  const ball = (id, icon, label, lock) =>
+    `<button type="button" class="camera-effect-ball${selectedId === id ? ' selected' : ''}${lock ? ' locked' : ''}" ` +
+    `${attr}="${id}" aria-pressed="${selectedId === id}" ` +
+    `aria-label="Efeito ${label}${lock ? `, bloqueado, ${lock.title}` : ''}"${lock ? ` title="${esc(lock.title)}"` : ''}>` +
+    `<span class="ball-icon">${icon}</span>` +
+    (lock ? '<span class="ball-lock">🔒</span>' : '') +
+    `<span class="ball-label">${label}</span></button>`;
+  return ball('none', '🚫', 'Sem', null) + CALL_EFFECTS.map((e) => {
+    const lock = callEffectLock(e);
+    return ball(e.id, e.icon, lock ? `${e.short}${lock.suffix}` : e.short, lock);
+  }).join('');
 }
 // Planos de fundo (pedido do wilton, 2026-12-10): a pessoa escolhe o
 // fundo do app (hoje é tudo azul). Temas ORIGINAIS em CSS/gradientes
@@ -4944,7 +5036,7 @@ function renderCameraEffects() {
       `<span class="ball-icon">${icon}</span>` +
       (locked ? '<span class="ball-lock">🔒</span>' : '') +
       `<span class="ball-label">${label}${locked && lockText.startsWith('Premium') ? ' 👑' : ''}${locked && badge ? ` ${badge}` : ''}</span></button>`;
-    box.innerHTML = ball('none', '🚫', 'Sem', false, '') + PHOTO_EFFECTS.map((e) => {
+    box.innerHTML = ball('none', '🚫', 'Sem', false, '') + PHOTO_EFFECTS.filter((e) => !e.callLiveOnly).map((e) => {
       const win = (typeof seasonalPhotoEffectWindow === 'function') ? seasonalPhotoEffectWindow(e) : null;
       return ball(e.id, e.icon, e.short || e.label,
         !canUsePhotoEffect(level, e.id, unlockedAll, ownedEffects, hasFullAccess()),
@@ -7750,7 +7842,9 @@ function renderShop() {
       return `<article class="shop-card" data-shop-preview="efeito:${e.id}" tabindex="0" role="button" aria-label="Ver prévia do efeito ${esc(e.label)}">
       <div class="shop-big-icon" aria-hidden="true">${e.icon}</div>
       <div class="shop-name">${esc(e.label)}</div>
-      <span class="shop-sub">${e.faceFolder
+      <span class="shop-sub">${e.callLiveOnly
+        ? '🐉 Cara de dragão colada no rosto · só videochamada e live'
+        : e.faceFolder
         ? `${esc(e.folderLabel)} · efeito grudado no rosto, chamada e foto`
         : 'Efeito Premium de câmera · unidade'}</span>
       ${liberado && !owned
@@ -7759,7 +7853,9 @@ function renderShop() {
           ? '<span class="shop-badge comprado">✅ Comprado</span>'
           : `<span class="shop-badge preco">🔒 👑 ${esc(e.faceFolder ? e.folderPrice : e.price)}</span>`)}
       ${liberado
-        ? `<button type="button" class="btn primary shop-buy" data-shop-photos="1">📷 Usar em Fotos</button>`
+        ? (e.callLiveOnly
+          ? '<button type="button" class="btn primary shop-buy" disabled>🎥 Usar na chamada/live</button>'
+          : `<button type="button" class="btn primary shop-buy" data-shop-photos="1">📷 Usar em Fotos</button>`)
         : (e.faceFolder
           ? shopBuyButton(`pacote:${e.faceFolder}`, e.folderLabel, e.folderPrice)
           : shopBuyButton(`efeito:${e.id}`, `efeito ${e.label}`, e.price))}
@@ -9413,7 +9509,9 @@ const PHOTO_EFFECTS = [
   { id: 'premium-diamante-azul', label: 'Diamante azul Premium', short: 'Diamante azul', icon: '💠', premium: true, price: 'R$ 4,99' },
   { id: 'premium-fogo-realista', label: 'Fogo realista Premium', short: 'Fogo real', icon: '🔥', premium: true, price: 'R$ 4,99' },
   { id: 'premium-galaxia', label: 'Galáxia Premium', short: 'Galáxia+', icon: '🌌', premium: true, price: 'R$ 4,99' },
-  { id: 'premium-dragao', label: 'Dragão Premium', short: 'Dragão', icon: '🐉', premium: true, price: 'R$ 4,99' },
+  // Dragão: fica no catálogo só pra Loja vender; callLiveOnly tira
+  // da câmera/foto (wilton, 2026-12-20: só videochamada e live).
+  { id: 'premium-dragao', label: 'Dragão Premium', short: 'Dragão', icon: '🐉', premium: true, price: 'R$ 4,99', callLiveOnly: true },
   { id: 'premium-coroa-ouro', label: 'Coroa de ouro Premium', short: 'Coroa ouro', icon: '👑', premium: true, price: 'R$ 4,99' },
   { id: 'premium-neon-cyber', label: 'Neon cyber Premium', short: 'Neon cyber', icon: '🤖', premium: true, price: 'R$ 4,99' },
   { id: 'premium-cristal-gelo', label: 'Cristal gelo Premium', short: 'Cristal', icon: '🧊', premium: true, price: 'R$ 4,99' },
@@ -9918,10 +10016,16 @@ function acceptFaceSample(tr, sample, now) {
     // absurdo (falso positivo) é amortecido, não teleporta.
     const dx = cx - tr.smooth.cx, dy = cy - tr.smooth.cy;
     const dist = Math.hypot(dx, dy);
-    const base = sample.source === 'nativo' ? 0.6 : 0.5;
-    let a = dist < 0.004 ? 0.08
-      : dist < 0.015 ? base * 0.55
-      : dist > 0.22 ? 0.18
+    // Salto grande com detecção fraca (pele) costuma ser mão/ombro/
+    // fundo, não a cara teleportando: ignora a amostra e mantém o
+    // efeito colado onde estava (wilton, 2026-12-20: efeito grande
+    // andando desorientado pela tela). Detector de verdade pode
+    // acompanhar movimento rápido normalmente.
+    if (dist > 0.2 && sample.source !== 'mediapipe' && sample.source !== 'nativo') return;
+    const base = sample.source === 'mediapipe' || sample.source === 'nativo' ? 0.55 : 0.34;
+    let a = dist < 0.006 ? 0.05
+      : dist < 0.02 ? base * 0.5
+      : dist > 0.22 ? 0.22
       : base;
     const nx = tr.smooth.cx + dx * a;
     const ny = tr.smooth.cy + dy * a;
@@ -9930,9 +10034,13 @@ function acceptFaceSample(tr, sample, now) {
     tr.vel.y = clampNum(tr.vel.y * 0.55 + ((ny - tr.smooth.cy) / dt) * 0.45, -vCap, vCap);
     if (dist < 0.004) { tr.vel.x *= 0.5; tr.vel.y *= 0.5; }
     tr.smooth.cx = nx; tr.smooth.cy = ny;
-    const sizeA = Math.abs(sample.w - tr.smooth.w) < 0.01 ? 0.1 : 0.3;
-    tr.smooth.w += (sample.w - tr.smooth.w) * sizeA;
-    tr.smooth.h += (sample.h - tr.smooth.h) * sizeA;
+    // Tamanho muda devagar e com teto por amostra: a caixa da pele
+    // encolhe/estica com pescoço e ombro, e isso fazia o efeito
+    // pulsar de tamanho na cara.
+    const sizeA = Math.abs(sample.w - tr.smooth.w) < 0.01 ? 0.06 : 0.16;
+    const clampStep = (cur, target) => cur + clampNum(target - cur, -cur * 0.07, cur * 0.07);
+    tr.smooth.w = clampStep(tr.smooth.w, tr.smooth.w + (sample.w - tr.smooth.w) * sizeA);
+    tr.smooth.h = clampStep(tr.smooth.h, tr.smooth.h + (sample.h - tr.smooth.h) * sizeA);
     let da = (sample.angle || 0) - tr.smooth.angle;
     while (da > Math.PI) da -= Math.PI * 2;
     while (da < -Math.PI) da += Math.PI * 2;
@@ -9941,6 +10049,85 @@ function acceptFaceSample(tr, sample, now) {
   tr.face = sample;
   tr.lastSeen = now;
   tr.lastSmoothAt = now;
+}
+// Sensor inteligente de rosto (wilton, 2026-12-20): detector de
+// verdade no aparelho (MediaPipe BlazeFace, mesma biblioteca do
+// recorte de flores, carregado sob demanda só com efeito de rosto
+// ligado; nenhuma imagem sai do celular). A segmentação por pele
+// oscila com mão/ombro/fundo e fazia o efeito grande "andar" pela
+// tela; ela vira só reserva enquanto o modelo carrega ou se ele
+// não carregar (offline/aparelho fraco) — nunca quebra.
+let mpFaceDetector = null;
+let mpFaceDetectorLoading = null;
+let mpFaceDetectorFailed = false;
+let mpFaceLastTs = 0;
+function loadMpFaceDetector() {
+  if (mpFaceDetector) return Promise.resolve(mpFaceDetector);
+  if (mpFaceDetectorFailed) return Promise.resolve(null);
+  if (mpFaceDetectorLoading) return mpFaceDetectorLoading;
+  mpFaceDetectorLoading = (async () => {
+    try {
+      const vision = await import(
+        'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14');
+      const api = vision.FaceDetector ? vision : (vision.default || {});
+      const { FilesetResolver, FaceDetector: MpFaceDetector } = api;
+      if (!FilesetResolver || !MpFaceDetector) throw new Error('sem detector');
+      const fileset = await FilesetResolver.forVisionTasks(
+        'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
+      const options = (delegate) => ({
+        baseOptions: {
+          modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite',
+          delegate,
+        },
+        runningMode: 'VIDEO',
+        minDetectionConfidence: 0.5,
+      });
+      try {
+        mpFaceDetector = await MpFaceDetector.createFromOptions(fileset, options('GPU'));
+      } catch {
+        mpFaceDetector = await MpFaceDetector.createFromOptions(fileset, options('CPU'));
+      }
+      return mpFaceDetector;
+    } catch {
+      mpFaceDetectorFailed = true;
+      return null;
+    } finally {
+      mpFaceDetectorLoading = null;
+    }
+  })();
+  return mpFaceDetectorLoading;
+}
+// Roda o detector MediaPipe num vídeo; true se ele assumiu a
+// detecção (achando ou não o rosto), false pra cair na reserva.
+function detectFaceMp(video, tr, vw, vh) {
+  if (!mpFaceDetector) { loadMpFaceDetector(); return false; }
+  try {
+    mpFaceLastTs = Math.max(mpFaceLastTs + 1, performance.now());
+    const result = mpFaceDetector.detectForVideo(video, mpFaceLastTs);
+    const det = result && result.detections && result.detections[0];
+    const bb = det && det.boundingBox;
+    if (!bb || !bb.width || !bb.height) return true; // sem rosto: mantém o último, sem pular pra pele
+    let angle = 0;
+    const kp = det.keypoints || [];
+    // BlazeFace: 0/1 = olhos (normalizados 0..1).
+    if (kp.length >= 2 && kp[0] && kp[1]) {
+      angle = Math.atan2((kp[1].y - kp[0].y) * vh, (kp[1].x - kp[0].x) * vw);
+      if (angle > Math.PI / 2) angle -= Math.PI;
+      if (angle < -Math.PI / 2) angle += Math.PI;
+      angle = clampNum(angle, -0.6, 0.6);
+      if (Math.abs(angle) < 0.03) angle = 0;
+    }
+    acceptFaceSample(tr, {
+      x: bb.originX / vw, y: bb.originY / vh,
+      w: bb.width / vw, h: bb.height / vh,
+      angle, confidence: 0.95, source: 'mediapipe',
+    }, performance.now());
+    return true;
+  } catch {
+    mpFaceDetectorFailed = true;
+    mpFaceDetector = null;
+    return false;
+  }
 }
 // Tenta detectar (no máximo ~9x/s por vídeo; o desenho segue a 60fps
 // com o rosto suavizado + uma projeção curtinha do movimento).
@@ -9975,6 +10162,7 @@ function maybeDetectFace(video) {
     acceptFaceSample(tr, skinFaceFromPixels(img.data, tw, th, prev), performance.now());
   } catch { /* vídeo protegido/sem pixels: fallback central */ }
   };
+  if (detectFaceMp(video, tr, vw, vh)) return;
   if (tr.detector) {
     tr.busy = true;
     tr.detector.detect(video).then((faces) => {
@@ -10023,9 +10211,12 @@ function currentFaceGeometry(video, cw, ch, mirrored) {
   let angle = tr.smooth.angle;
   if (mirrored) { cx = cw - cx; angle = -angle; }
   const geo = {
-    cx, cy,
-    w: Math.max(24, tr.smooth.w * dw),
-    h: Math.max(30, tr.smooth.h * dh),
+    // Centro sempre dentro da tela e tamanho com teto: detecção
+    // errada não joga o efeito pra fora nem maior que a tela.
+    cx: clampNum(cx, cw * 0.08, cw * 0.92),
+    cy: clampNum(cy, ch * 0.08, ch * 0.92),
+    w: clampNum(tr.smooth.w * dw, 24, cw * 0.78),
+    h: clampNum(tr.smooth.h * dh, 30, ch * 0.78),
     angle, confidence: tr.face ? tr.face.confidence : 0.5, fallback: false,
   };
   if (age > 1800) { // perdeu de vez: só então desliza pro centro
@@ -11515,15 +11706,30 @@ function drawPhotoEffect(ctx, w, h, effectId, opts = {}) {
         ctx.fillStyle = vig; ctx.fillRect(0, 0, w, h);
         const img = dragonEffectImg || (loadDragonEffect(), null);
         if (img && img.naturalWidth) {
-          // Centro do oval vazio da arte: (0.43, 0.485) do arquivo.
-          const ow = face.w * 1.92;
-          const oh = ow * (img.naturalHeight / img.naturalWidth);
+          // Cara de dragão COLADA no rosto (wilton, 2026-12-20):
+          // antes a arte inteira ia a 1,92x a largura do rosto e
+          // ~3x a altura (armadura gigante descendo), despropor-
+          // cional e "andando" pela tela. Agora usa só a parte da
+          // cara (chifres + escamas laterais, recorte de 85% da
+          // arte — fora a ponta da armadura e o excesso lateral)
+          // a 1,7x a largura do rosto: o oval vazio (medido na
+          // arte: centro 390,745 de 900x1432) encaixa na cara
+          // como máscara, sem cobrir olhos/boca. Teto pela
+          // largura da tela pro fallback também não estourar.
+          const cropW = img.naturalWidth * 0.85;
+          const cropH = img.naturalHeight * 0.85;
+          const ow = Math.min(face.w * 1.7, w * 0.96);
+          const oh = ow * (cropH / cropW);
+          const ovalCx = (img.naturalWidth * 0.433) / cropW;
+          const ovalCy = (img.naturalHeight * 0.52) / cropH;
           ctx.save();
           ctx.translate(face.cx, face.cy);
           ctx.rotate(face.angle || 0);
           ctx.shadowColor = 'rgba(255,80,0,.55)';
           ctx.shadowBlur = u * 0.035;
-          ctx.drawImage(img, -ow * 0.43, -oh * 0.485, ow, oh);
+          ctx.drawImage(img,
+            0, 0, cropW, cropH,
+            -ow * ovalCx, -oh * ovalCy, ow, oh);
           ctx.restore();
         }
         // Brasas subindo + chamas nas bordas de baixo, como na amostra.
@@ -12212,7 +12418,7 @@ function photoEffectsHtml(level, selectedId, unlockedAll = false, attr = 'data-e
   // unlockedAll: liberação do dono (conta dele, Ana e Jó) — nada bloqueado.
   // Premium: cadeado + preço (nível não libera; só comprando a unidade).
   // compact: carrossel da câmera do álbum (rótulo curto, rolagem lateral).
-  return btn('none', '🚫', compact ? 'Sem' : 'Sem efeito', false, '', '') + PHOTO_EFFECTS.map((e) => {
+  return btn('none', '🚫', compact ? 'Sem' : 'Sem efeito', false, '', '') + PHOTO_EFFECTS.filter((e) => !e.callLiveOnly).map((e) => {
     const locked = !canUsePhotoEffect(level, e.id, unlockedAll, ownedEffects, fullAccess);
     const win = seasonalPhotoEffectWindow(e);
     return btn(e.id, e.icon, compact ? (e.short || e.label) : e.label, locked,
@@ -12229,6 +12435,7 @@ function photoEffectsHtml(level, selectedId, unlockedAll = false, attr = 'data-e
 function canUsePhotoEffect(level, effectId, unlockedAll = false, ownedEffects = [], fullAccess = false) {
   const e = photoEffectById(effectId);
   if (!e) return true;
+  if (e.callLiveOnly) return false; // dragão: só videochamada e live
   // Pasta paga de rosto (2026-12-11): só wilton/Ana/VIPs ou pasta
   // comprada — a liberação antiga de efeitos de foto não cobre.
   if (e.faceFolder) {
@@ -14100,6 +14307,14 @@ function renderLiveStage() {
   renderLiveCounts();
   const isHost = state.live.role === 'host';
   $('btn-live-mute').classList.toggle('hidden', !isHost);
+  const fxBtn = $('btn-live-effects');
+  if (fxBtn) {
+    fxBtn.classList.toggle('hidden', !isHost);
+    const cur = callEffectById(state.live.effect);
+    fxBtn.textContent = cur ? `${cur.icon} ${cur.short}` : '✨ Efeitos';
+    fxBtn.setAttribute('aria-pressed', state.live.effectsOpen ? 'true' : 'false');
+  }
+  renderLiveEffects();
   $('btn-live-camera').classList.toggle('hidden', !isHost);
   $('btn-live-end').classList.toggle('hidden', !isHost);
   $('btn-live-leave').classList.toggle('hidden', isHost);
@@ -14212,6 +14427,11 @@ function closeLivePeer(userId) {
   try { entry.pc.onicecandidate = null; entry.pc.ontrack = null; entry.pc.close(); } catch { /* já fechada */ }
 }
 function teardownLiveLocal(message) {
+  stopLiveEffectLoop();
+  state.live.effect = 'none';
+  state.live.effectsOpen = false;
+  const lv = $('live-video'); if (lv) lv.style.filter = '';
+  resetFaceTracker($('live-video'));
   state.live.seq += 1;
   for (const userId of [...state.live.peers.keys()]) closeLivePeer(userId);
   state.live.pendingIceViewer = [];
@@ -14266,7 +14486,9 @@ async function startLive() {
     video.classList.add('mirror');
     if (video.play) video.play().catch(() => {});
     setLivePlaceholder('');
+    state.live.effect = created.effect || 'none';
     renderLiveStage();
+    startLiveEffectLoop();
     await api(`/api/lives/${created.id}/ready`, { method: 'POST', body: {} });
     state.live.current.ready = true;
     pushLiveEntry({ kind: 'system', text: '🔴 Você está ao vivo! A galera já pode assistir, comentar e mandar presentes. Sem gravar.' });
@@ -14414,11 +14636,13 @@ function handleLiveWs(msg) {
     case 'live:joined':
       state.live.joining = false;
       state.live.current = msg.live;
+      state.live.effect = (msg.live && msg.live.effect) || 'none';
       state.live.role = 'viewer';
       state.live.comments = (msg.comments || []).map((c) => ({ kind: 'comment', ...c }));
       switchTab('live');
       setLivePlaceholder('📣 Conectando o vídeo da live…');
       renderLiveStage();
+      startLiveEffectLoop();
       renderLiveComments();
       pushLiveEntry({ kind: 'system', text: '👀 Você entrou na live. Comenta aí e manda um 🔥!' });
       loadLives();
@@ -14450,6 +14674,14 @@ function handleLiveWs(msg) {
       break;
     case 'live:signal':
       handleLiveSignal(msg);
+      break;
+    case 'live:effect':
+      if (live && msg.liveId === live.id) {
+        state.live.effect = callEffectById(msg.effect) ? msg.effect : 'none';
+        if (state.live.current) state.live.current.effect = state.live.effect;
+        renderLiveStage();
+        startLiveEffectLoop();
+      }
       break;
     case 'live:comment':
       if (live && msg.liveId === live.id && msg.comment) {
@@ -14500,6 +14732,96 @@ function handleLiveWs(msg) {
       break;
   }
 }
+// Efeito da live 🐉 (wilton, 2026-12-20): o anfitrião liga o
+// Dragão e cada tela desenha local, colado no rosto dele (sensor
+// inteligente no aparelho, igual à videochamada). Só o id viaja.
+function drawLiveEffectOverlay(now) {
+  const canvas = $('live-effect-overlay');
+  const video = $('live-video');
+  if (!canvas || !video) return;
+  const effect = callEffectById(state.live.effect);
+  const on = !!state.live.current && !!effect;
+  const w = video.clientWidth, h = video.clientHeight;
+  canvas.classList.toggle('hidden', !on || !w || !h);
+  if (!on || !w || !h) return;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const cw = Math.round(w * dpr), ch = Math.round(h * dpr);
+  if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; }
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, cw, ch);
+  if (!state.live.effectStarted) state.live.effectStarted = now || performance.now();
+  const phase = (((now || performance.now()) - state.live.effectStarted) / 2400) % 1;
+  let face = null;
+  if (isFaceEffect(effect.draw)) {
+    maybeDetectFace(video);
+    // Prévia do anfitrião é espelhada; espectador vê normal.
+    face = currentFaceGeometry(video, cw, ch, state.live.role === 'host');
+  }
+  drawPhotoEffect(ctx, cw, ch, effect.draw, { phase, face });
+}
+function stopLiveEffectLoop() {
+  if (state.live.effectRaf) cancelAnimationFrame(state.live.effectRaf);
+  state.live.effectRaf = 0;
+  const canvas = $('live-effect-overlay');
+  if (canvas) {
+    canvas.classList.add('hidden');
+    if (canvas.width) canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
+  }
+}
+function startLiveEffectLoop() {
+  stopLiveEffectLoop();
+  const effect = callEffectById(state.live.effect);
+  const video = $('live-video');
+  if (video) video.style.filter = effect ? photoBaseFilter('normal', effect.draw) : '';
+  if (!state.live.current || !effect) return;
+  loadPhotoEffectAssets(effect.draw);
+  state.live.effectStarted = performance.now();
+  const tick = (now) => {
+    if (!state.live.current || state.live.effect !== effect.id) {
+      stopLiveEffectLoop();
+      return;
+    }
+    drawLiveEffectOverlay(now);
+    state.live.effectRaf = requestAnimationFrame(tick);
+  };
+  state.live.effectRaf = requestAnimationFrame(tick);
+}
+// Seletor de efeitos da live ✨ (wilton, 2026-12-20): o anfitrião
+// escolhe qualquer efeito — os mesmos da videochamada, dragão
+// incluído — e cada tela desenha local, colado no rosto dele.
+function renderLiveEffects() {
+  const box = $('live-effects');
+  if (!box) return;
+  const show = !!state.live.current && state.live.role === 'host' && state.live.effectsOpen;
+  box.classList.toggle('hidden', !show);
+  if (!show) { box.innerHTML = ''; return; }
+  box.innerHTML = effectBallsHtml(state.live.effect, 'data-live-effect');
+  const sel = box.querySelector('.camera-effect-ball.selected');
+  if (sel && sel.scrollIntoView) sel.scrollIntoView({ block: 'nearest', inline: 'center' });
+}
+function setLiveEffect(effectId) {
+  const live = state.live.current;
+  if (!live || state.live.role !== 'host') return;
+  const effect = callEffectById(effectId);
+  if (effectId !== 'none' && !effect) return;
+  const lock = effect ? callEffectLock(effect) : null;
+  if (lock) { toast(lock.toast); return; }
+  // Otimista na tela do anfitrião; servidor valida e espalha.
+  state.live.effect = effect ? effect.id : 'none';
+  renderLiveStage();
+  startLiveEffectLoop();
+  sendWs({ type: 'live:effect', liveId: live.id, effect: state.live.effect });
+}
+$('btn-live-effects').addEventListener('click', () => {
+  if (!state.live.current || state.live.role !== 'host') return;
+  state.live.effectsOpen = !state.live.effectsOpen;
+  if (state.live.effectsOpen) loadMissions(); // progresso dos bichos em dia
+  renderLiveStage();
+});
+$('live-effects').addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-live-effect]');
+  if (btn) setLiveEffect(btn.dataset.liveEffect);
+});
 $('btn-live-start').addEventListener('click', startLive);
 $('btn-live-refresh').addEventListener('click', loadLives);
 $('live-list').addEventListener('click', (e) => {
@@ -15143,24 +15465,7 @@ function renderCallEffects() {
   const show = state.inCall && state.callEffectsOpen;
   box.classList.toggle('hidden', !show);
   if (!state.inCall) { box.innerHTML = ''; return; }
-  const ball = (id, icon, label, locked, lockText) =>
-    `<button type="button" class="camera-effect-ball${state.callEffectMine === id ? ' selected' : ''}${locked ? ' locked' : ''}" ` +
-    `data-call-effect="${id}" aria-pressed="${state.callEffectMine === id}" ` +
-    `aria-label="Efeito ${label}${locked ? `, bloqueado, ${lockText}` : ''}"${locked ? ` title="${esc(lockText)}"` : ''}>` +
-    `<span class="ball-icon">${icon}</span>` +
-    (locked ? '<span class="ball-lock">🔒</span>' : '') +
-    `<span class="ball-label">${label}</span></button>`;
-  box.innerHTML = ball('none', '🚫', 'Sem', false, '') + CALL_EFFECTS.map((e) => {
-    const locked = !canUseCallEffect(e);
-    if (e.group === 'face-folder') {
-      return ball(e.id, e.icon, locked ? `${e.short} 👑` : e.short, locked,
-        locked ? `${e.folderLabel} ${e.folderPrice} na Loja` : '');
-    }
-    const info = locked ? animalEffectInfo(e.id) : null;
-    const progress = info ? `${info.progress}/${info.goal}` : `0/${e.goal || 0}`;
-    return ball(e.id, e.icon, locked ? `${e.short} ${progress}` : e.short, locked,
-      locked ? `missão: ${e.mission} (${progress})` : '');
-  }).join('');
+  box.innerHTML = effectBallsHtml(state.callEffectMine, 'data-call-effect');
   const sel = box.querySelector('.camera-effect-ball.selected');
   if (sel && sel.scrollIntoView) sel.scrollIntoView({ block: 'nearest', inline: 'center' });
 }
@@ -15225,16 +15530,9 @@ function setCallEffect(effectId) {
   if (!state.inCall) return;
   const effect = callEffectById(effectId);
   if (effectId !== 'none' && !effect) return;
-  if (effect && !canUseCallEffect(effect)) {
-    if (effect.group === 'face-folder') {
-      toast(`🔒 ${effect.icon} ${effect.label} é da ${effect.folderLabel} (${effect.folderPrice} na 🛒 Loja, pasta completa). Carrinho, Pix e recibo pro dono aprovar.`);
-      return;
-    }
-    const info = animalEffectInfo(effect.id);
-    const progress = info ? `${info.progress}/${info.goal}` : `0/${effect.goal}`;
-    toast(`🔒 ${effect.icon} ${effect.label} desbloqueia na missão: ${effect.mission} (${progress}). Progresso na aba Missões 🐾`);
-    return;
-  }
+  const lock = effect ? callEffectLock(effect) : null;
+  if (lock) { toast(lock.toast); return; }
+  if (effect) loadPhotoEffectAssets(effect.draw);
   state.callEffectMine = effect ? effect.id : 'none';
   applyCallEffectFilters();
   renderCallEffects();
@@ -15243,6 +15541,7 @@ function setCallEffect(effectId) {
 }
 function applyPartnerCallEffect(effectId) {
   const effect = callEffectById(effectId);
+  if (effect) loadPhotoEffectAssets(effect.draw);
   state.callEffectPartner = effect ? effect.id : 'none';
   applyCallEffectFilters();
   startCallEffectLoop();
