@@ -61,7 +61,11 @@ const state = {
   missions: null,         // missões de hoje / nível (GET /api/missions)
   flames: null,           // minhas chamas 🔥 (GET /api/flames/me)
   music: {                // músicas DO APARELHO (IndexedDB, nada sobe)
-    tracks: [],           // { id, title, name, size, type, addedAt, blob }
+    tracks: [],           // { id, title, name, size, type, addedAt, blob|handle, source, folderId, path }
+    folders: [],          // pastas autorizadas (mídia automática 🎵)
+    hidden: [],           // removidas pela pessoa (não voltam sozinhas)
+    scanning: false,      // varrendo pasta agora
+    query: '',            // busca na lista
     index: -1,            // faixa atual na lista do aparelho
     loaded: false,        // lista já lida do IndexedDB
     objectUrl: '',        // URL temporária da faixa tocando
@@ -5705,7 +5709,9 @@ function switchTab(name, opts = {}) {
   if (name === 'radar' && state.me && state.me.radarOptIn) refreshRadar();
   if (name === 'photos' && state.me) loadMyPhotos();
   if (name === 'missions' && state.me) { loadMissions(); loadFlames(); }
-  if (name === 'music' && state.me) loadMusicLibrary();
+  if (name === 'music' && state.me) {
+    loadMusicLibrary().then(() => refreshMusicFolders(false)).catch(() => {});
+  }
   if (name === 'shop') { renderShop(); loadShop(); }
   if (name === 'base') { loadOwnerProfiles(); loadOwnerBugAlerts(); }
   if (name === 'home' && state.me) loadFeed();
@@ -12629,9 +12635,11 @@ async function renderPhotoMusicPicker() {
   list.innerHTML = state.music.tracks.map((t) =>
     `<button type="button" class="btn small photo-music-option" data-photo-music-track="${esc(t.id)}">🎵 ${esc(t.title)}</button>`).join('');
 }
-function trackDurationSeconds(track) {
+async function trackDurationSeconds(track) {
+  const blob = await resolveTrackBlob(track).catch(() => null);
+  if (!blob) return 0;
   return new Promise((resolve) => {
-    const url = URL.createObjectURL(track.blob);
+    const url = URL.createObjectURL(blob);
     const probe = new Audio();
     probe.preload = 'metadata';
     const done = (v) => { URL.revokeObjectURL(url); resolve(v); };
@@ -12675,14 +12683,16 @@ $('photo-music-start').addEventListener('input', (e) => {
     state.pendingPhotoMusic.duration, Number(e.target.value));
   renderPhotoMusicChosen();
 });
-$('btn-photo-music-preview').addEventListener('click', () => {
+$('btn-photo-music-preview').addEventListener('click', async () => {
   const chosen = state.pendingPhotoMusic;
   if (!chosen) return;
   if (!photoMusicPreviewAudio.paused) { stopPhotoMusicPreview(); return; }
   const track = state.music.tracks.find((t) => t.id === chosen.trackId);
   if (!track) { toast('Essa música não está mais na lista.'); return; }
+  const blob = await resolveTrackBlob(track).catch(() => null);
+  if (!blob) { toast('Não consegui abrir essa música neste aparelho.'); return; }
   if (photoMusicPreviewUrl) URL.revokeObjectURL(photoMusicPreviewUrl);
-  photoMusicPreviewUrl = URL.createObjectURL(track.blob);
+  photoMusicPreviewUrl = URL.createObjectURL(blob);
   photoMusicPreviewAudio.src = photoMusicPreviewUrl;
   photoMusicPreviewAudio.currentTime = chosen.start || 0;
   const seconds = photoMusicClipSeconds(chosen.duration, chosen.start) || PHOTO_MUSIC_MAX_SECONDS;
@@ -12705,7 +12715,7 @@ async function encodePhotoMusicClip(chosen) {
   const ctx = new AC();
   let decoded;
   try {
-    decoded = await ctx.decodeAudioData(await track.blob.arrayBuffer());
+    decoded = await ctx.decodeAudioData(await (await resolveTrackBlob(track)).arrayBuffer());
   } finally {
     if (ctx.close) ctx.close().catch(() => {});
   }
@@ -13308,7 +13318,7 @@ function handleSelfEdit(action) {
   if (action === 'music') {
     closeContactProfile();
     switchTab('music');
-    toast('Toque em Permitir mídia pra adicionar suas músicas. 🎵');
+    toast('Toque em 📁 Puxar minhas músicas pra ele encontrar tudo sozinho. 🎵');
     return;
   }
   if (action in focusedTabs || action in editorTargets) {
@@ -15715,9 +15725,11 @@ $('emoticons').addEventListener('click', (e) => {
 // apenas o título do "ouvindo agora", como já acontecia no perfil.
 // Trocar de aba dentro do site NÃO para a música; entrar em
 // videochamada PAUSA (não interferir no áudio da chamada).
-const MUSIC_MAX_TRACKS = 100;
-const MUSIC_MAX_BYTES = 25 * 1024 * 1024;        // 25 MB por música
-const MUSIC_MAX_TOTAL = 300 * 1024 * 1024;       // 300 MB no total
+const MUSIC_MAX_TRACKS = 500;
+const MUSIC_MAX_BYTES = 25 * 1024 * 1024;        // 25 MB por música copiada
+const MUSIC_MAX_TOTAL = 300 * 1024 * 1024;       // 300 MB copiados no total
+const MUSIC_FOLDER_MAX_BYTES = 120 * 1024 * 1024; // pasta: referência, sem copiar
+const MUSIC_MIN_BYTES = 100 * 1024;              // abaixo disso é toque/áudio curto
 const musicAudio = new Audio();
 musicAudio.preload = 'metadata';
 
@@ -15747,27 +15759,49 @@ function nextTrackIndex(current, count, shuffle, repeat, random) {
   if (current + 1 < count) return current + 1;
   return repeat === 'all' ? 0 : -1;
 }
+const MUSIC_AUDIO_EXTS = ['mp3','m4a','aac','ogg','oga','wav','flac','webm','mp4','3gp','amr','wma','aif','aiff'];
+function isMusicAudioName(name) {
+  const ext = String(name || '').toLowerCase().split('.').pop();
+  // .opus fica fora de propósito: é o áudio de WhatsApp, não música.
+  return MUSIC_AUDIO_EXTS.includes(ext);
+}
+function musicTrackKey(folderId, path, name, size) {
+  return folderId ? folderId + '|' + String(path || name || '')
+    : 'manual|' + String(name || '') + '|' + String(size || 0);
+}
+function musicSkipDirName(name) {
+  const n = String(name || '').toLowerCase();
+  return n.startsWith('.') || ['whatsapp','telegram','android','thumbnails','cache'].includes(n);
+}
 // MUSIC-PURE-END
 
 // --- IndexedDB: guarda os arquivos no aparelho entre aberturas ---
 function musicDb() {
   return new Promise((resolve, reject) => {
     if (!window.indexedDB) return reject(new Error('sem IndexedDB'));
-    const req = indexedDB.open('chamaai-music', 1);
+    const req = indexedDB.open('chamaai-music', 2);
     req.onupgradeneeded = () => {
+      // v1 -> v2: músicas já guardadas ficam; entram pastas
+      // autorizadas e a lista de removidas (mídia automática 🎵).
       if (!req.result.objectStoreNames.contains('tracks')) {
         req.result.createObjectStore('tracks', { keyPath: 'id' });
+      }
+      if (!req.result.objectStoreNames.contains('folders')) {
+        req.result.createObjectStore('folders', { keyPath: 'id' });
+      }
+      if (!req.result.objectStoreNames.contains('hidden')) {
+        req.result.createObjectStore('hidden', { keyPath: 'key' });
       }
     };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
   });
 }
-async function musicStore(mode, run) {
+async function musicStore(mode, run, storeName) {
   const db = await musicDb();
   return new Promise((resolve, reject) => {
-    const tx = db.transaction('tracks', mode);
-    const store = tx.objectStore('tracks');
+    const tx = db.transaction(storeName || 'tracks', mode);
+    const store = tx.objectStore(storeName || 'tracks');
     const req = run(store);
     tx.oncomplete = () => { db.close(); resolve(req && req.result); };
     tx.onerror = () => { db.close(); reject(tx.error); };
@@ -15777,14 +15811,44 @@ async function musicStore(mode, run) {
 const musicDbAll = () => musicStore('readonly', (st) => st.getAll());
 const musicDbPut = (track) => musicStore('readwrite', (st) => st.put(track));
 const musicDbDelete = (id) => musicStore('readwrite', (st) => st.delete(id));
+const musicFoldersAll = () => musicStore('readonly', (st) => st.getAll(), 'folders');
+const musicFolderPut = (f) => musicStore('readwrite', (st) => st.put(f), 'folders');
+const musicFolderDelete = (id) => musicStore('readwrite', (st) => st.delete(id), 'folders');
+const musicHiddenAll = () => musicStore('readonly', (st) => st.getAll(), 'hidden');
+const musicHiddenPut = (h) => musicStore('readwrite', (st) => st.put(h), 'hidden');
+const musicHiddenDelete = (key) => musicStore('readwrite', (st) => st.delete(key), 'hidden');
+const musicHiddenClear = () => musicStore('readwrite', (st) => st.clear(), 'hidden');
+
+// Faixa da pasta guarda só a referência (handle): o arquivo continua
+// onde está no celular, sem duplicar espaço. Na hora de tocar,
+// pede o arquivo de volta (permissão já autorizada pela pessoa).
+async function resolveTrackBlob(track) {
+  if (!track) return null;
+  if (track.blob) return track.blob;
+  if (!track.handle || !track.handle.getFile) return null;
+  if (track.handle.queryPermission) {
+    let perm = await track.handle.queryPermission({ mode: 'read' }).catch(() => 'denied');
+    if (perm !== 'granted' && track.handle.requestPermission) {
+      perm = await track.handle.requestPermission({ mode: 'read' }).catch(() => 'denied');
+    }
+    if (perm !== 'granted') throw new Error('sem permissão da pasta');
+  }
+  return track.handle.getFile();
+}
 
 async function loadMusicLibrary() {
   if (state.music.loaded) { renderMusicList(); return; }
   try {
-    const tracks = await musicDbAll();
+    const [tracks, folders, hidden] = await Promise.all([
+      musicDbAll(), musicFoldersAll().catch(() => []), musicHiddenAll().catch(() => []),
+    ]);
+    state.music.folders = (folders || []).filter((f) => f && f.handle);
+    state.music.hidden = hidden || [];
+    const hiddenKeys = new Set(state.music.hidden.map((h) => h.key));
     state.music.tracks = (tracks || [])
-      .filter((t) => t && t.blob)
-      .sort((a, b) => (a.addedAt || 0) - (b.addedAt || 0));
+      .filter((t) => t && (t.blob || t.handle))
+      .filter((t) => !hiddenKeys.has(musicTrackKey(t.folderId, t.path, t.name, t.size)))
+      .sort((a, b) => String(a.title || '').localeCompare(String(b.title || ''), 'pt-BR'));
     state.music.loaded = true;
     try {
       const prefs = JSON.parse(localStorage.getItem('chamaai_music_prefs') || '{}');
@@ -15813,10 +15877,10 @@ $('input-music').addEventListener('change', async (e) => {
   await loadMusicLibrary();
   let added = 0;
   const skipped = [];
-  let total = state.music.tracks.reduce((sum, t) => sum + (t.size || 0), 0);
+  let total = state.music.tracks.filter((t) => t.blob).reduce((sum, t) => sum + (t.size || 0), 0);
   for (const file of files) {
     if (state.music.tracks.length >= MUSIC_MAX_TRACKS) {
-      skipped.push('limite de 100 músicas na lista');
+      skipped.push('limite de 500 músicas na lista');
       break;
     }
     if (file.size > MUSIC_MAX_BYTES) { skipped.push(`"${file.name}" passa de 25 MB`); continue; }
@@ -15832,13 +15896,19 @@ $('input-music').addEventListener('change', async (e) => {
       size: file.size,
       type: file.type || '',
       addedAt: Date.now() + added,
+      source: 'manual',
       blob: file,
     };
+    // Escolheu de novo na mão = quer de volta: sai das removidas.
+    const hKey = musicTrackKey(null, null, file.name, file.size);
+    state.music.hidden = state.music.hidden.filter((h) => h.key !== hKey);
+    musicHiddenDelete(hKey).catch(() => {});
     try { await musicDbPut(track); } catch { /* ouve agora; pode não ficar guardada */ }
     state.music.tracks.push(track);
     total += file.size;
     added += 1;
   }
+  state.music.tracks.sort((a, b) => String(a.title || '').localeCompare(String(b.title || ''), 'pt-BR'));
   renderMusicList();
   $('music-msg').textContent = added
     ? `🎵 ${added} música(s) adicionada(s), guardada(s) só no seu aparelho.`
@@ -15846,28 +15916,58 @@ $('input-music').addEventListener('change', async (e) => {
   if (skipped.length) toast('Não entrou: ' + skipped.slice(0, 2).join('; '));
 });
 
+function renderMusicAutoCard() {
+  const count = $('music-auto-count');
+  if (!count) return;
+  const n = state.music.tracks.length;
+  count.textContent = '✨ ' + n + (n === 1 ? ' música encontrada' : ' músicas encontradas');
+  const foldersEl = $('music-auto-folders');
+  if (foldersEl) {
+    foldersEl.innerHTML = state.music.folders.map((f) =>
+      `<span class="music-auto-folder">📁 ${esc(f.name || 'Pasta de músicas')}` +
+      `<button type="button" data-music-folder-remove="${esc(f.id)}" aria-label="Desautorizar pasta ${esc(f.name || '')}">✕</button></span>`).join('');
+  }
+  const refresh = $('music-auto-refresh');
+  if (refresh) refresh.classList.toggle('hidden', !state.music.folders.length);
+  const restore = $('music-auto-restore');
+  if (restore) {
+    restore.classList.toggle('hidden', !state.music.hidden.length);
+    restore.textContent = '↩️ Restaurar removidas (' + state.music.hidden.length + ')';
+  }
+  const pull = $('music-auto-btn');
+  if (pull) {
+    pull.disabled = state.music.scanning;
+    pull.textContent = state.music.scanning ? '🔎 Procurando suas músicas…'
+      : state.music.folders.length ? '📁 Puxar de outra pasta também' : '📁 Puxar minhas músicas';
+  }
+}
 function renderMusicList() {
   const list = $('music-list');
   if (!list) return;
-  // Ação principal da aba: "Permitir mídia" (lista vazia) vira
-  // "Adicionar mais músicas" depois que a pessoa já permitiu.
-  const allowLabel = $('music-allow-label');
-  if (allowLabel) allowLabel.textContent = state.music.tracks.length
-    ? '🎵 Adicionar mais músicas' : '🎵 Permitir mídia';
+  renderMusicAutoCard();
   if (!state.music.tracks.length) {
-    list.innerHTML = '<li class="muted">Nenhuma música ainda. Toque em "🎵 Permitir mídia" e escolha as que você tem baixadas no celular. 🎵</li>';
+    list.innerHTML = '<li class="muted">Nenhuma música ainda. Toque em "📁 Puxar minhas músicas", autorize a pasta uma vez e ele encontra tudo sozinho. 🎵</li>';
     return;
   }
-  list.innerHTML = state.music.tracks.map((t, i) => {
+  const q = String(state.music.query || '').trim().toLowerCase();
+  const shown = state.music.tracks
+    .map((t, i) => ({ t, i }))
+    .filter(({ t }) => !q || String(t.title || '').toLowerCase().includes(q));
+  if (!shown.length) {
+    list.innerHTML = '<li class="muted">Nenhuma música com esse nome na sua lista. 🔎</li>';
+    return;
+  }
+  list.innerHTML = shown.map(({ t, i }) => {
     const isCurrent = i === state.music.index;
     const playing = isCurrent && !musicAudio.paused && !musicAudio.ended;
     return `<li class="music-item${isCurrent ? ' playing' : ''}">
-      <button type="button" class="btn small" data-music-play="${i}" aria-label="${playing ? 'Pausar' : 'Tocar'} ${esc(t.title)}">${playing ? '⏸️' : '▶️'}</button>
+      <span class="music-cover" aria-hidden="true">${playing ? '🎵' : '🎧'}</span>
       <div class="music-info">
         <div class="music-title">${isCurrent ? '🎵 ' : ''}${esc(t.title)}</div>
-        <div class="music-sub">${(t.size / 1048576).toFixed(1).replace('.', ',')} MB · no aparelho</div>
+        <div class="music-sub">${(t.size / 1048576).toFixed(1).replace('.', ',')} MB · ${t.folderId ? '📁 da pasta' : 'no aparelho'}</div>
       </div>
-      <button type="button" class="btn small danger" data-music-remove="${esc(t.id)}" aria-label="Remover ${esc(t.title)} da lista">Remover</button>
+      <button type="button" class="btn small" data-music-play="${i}" aria-label="${playing ? 'Pausar' : 'Tocar'} ${esc(t.title)}">${playing ? '⏸️' : '▶️'}</button>
+      <button type="button" class="btn small danger" data-music-remove="${esc(t.id)}" aria-label="Remover ${esc(t.title)} da lista">🗑️ Remover</button>
     </li>`;
   }).join('');
 }
@@ -15884,15 +15984,199 @@ $('music-list').addEventListener('click', async (e) => {
     const id = removeBtn.dataset.musicRemove;
     const i = state.music.tracks.findIndex((t) => t.id === id);
     if (i < 0) return;
+    const removed = state.music.tracks[i];
     if (i === state.music.index) stopMusic();
     state.music.tracks.splice(i, 1);
     if (state.music.index > i) state.music.index -= 1;
+    // Removida não volta sozinha na próxima varredura — mas nunca
+    // apaga do celular; "Restaurar removidas" traz de volta.
+    const hKey = musicTrackKey(removed.folderId, removed.path, removed.name, removed.size);
+    const entry = { key: hKey, title: removed.title, removedAt: Date.now() };
+    state.music.hidden = state.music.hidden.filter((h) => h.key !== hKey).concat(entry);
+    try { await musicHiddenPut(entry); } catch { /* vale nesta abertura */ }
     try { await musicDbDelete(id); } catch { /* já saiu da lista */ }
     renderMusicList();
     renderMusicPlayer();
-    toast('Música removida da lista.');
+    toast('Removida da lista do ChamaAí. No celular ela continua. 🎵');
   }
 });
+
+// ---------- Mídia automática por pasta 🎵 (2026-12-20) ----------
+// Amostra aprovada pelo wilton: autorizar uma vez -> ele encontra
+// -> você tira o que não quer. Usa File System Access (Chrome
+// Android): a pessoa escolhe a pasta de músicas (Music/Download),
+// o app varre ela e as subpastas e guarda só a REFERÊNCIA de
+// cada música — nada copia, nada sobe pro servidor. Removida
+// entra nas ocultas e não volta sozinha; restaurar limpa e
+// varre de novo. Sem suporte à pasta, cai no seletor de arquivos.
+function musicFolderSupported() {
+  return typeof window.showDirectoryPicker === 'function';
+}
+async function scanMusicFolder(folder, opts) {
+  const interactive = !!(opts && opts.interactive);
+  const handle = folder.handle;
+  if (handle.queryPermission) {
+    let perm = await handle.queryPermission({ mode: 'read' }).catch(() => 'denied');
+    if (perm !== 'granted' && interactive && handle.requestPermission) {
+      perm = await handle.requestPermission({ mode: 'read' }).catch(() => 'denied');
+    }
+    if (perm !== 'granted') return { ok: false, reason: 'permission' };
+  }
+  const hiddenKeys = new Set(state.music.hidden.map((h) => h.key));
+  const seen = new Set();
+  let found = 0, added = 0, skippedHidden = 0, skippedSmall = 0;
+  const queue = [{ dir: handle, path: '', depth: 0 }];
+  while (queue.length) {
+    const { dir, path, depth } = queue.shift();
+    let entries;
+    try { entries = dir.values(); } catch { continue; }
+    for await (const entry of entries) {
+      if (!entry) continue;
+      const entryPath = path ? path + '/' + entry.name : entry.name;
+      if (entry.kind === 'directory') {
+        if (depth < 8 && !musicSkipDirName(entry.name)) {
+          queue.push({ dir: entry, path: entryPath, depth: depth + 1 });
+        }
+        continue;
+      }
+      if (entry.kind !== 'file' || !isMusicAudioName(entry.name)) continue;
+      const key = musicTrackKey(folder.id, entryPath);
+      seen.add(key);
+      if (hiddenKeys.has(key)) { skippedHidden += 1; continue; }
+      const already = state.music.tracks.some((t) =>
+        musicTrackKey(t.folderId, t.path, t.name, t.size) === key);
+      if (already) { found += 1; continue; }
+      let file;
+      try { file = await entry.getFile(); } catch { continue; }
+      if (file.size < MUSIC_MIN_BYTES) { skippedSmall += 1; continue; }
+      if (file.size > MUSIC_FOLDER_MAX_BYTES) continue;
+      if (state.music.tracks.length >= MUSIC_MAX_TRACKS) continue;
+      if (state.music.tracks.some((t) => t.name === file.name && t.size === file.size)) {
+        found += 1; continue; // mesma música já veio de outro caminho
+      }
+      const track = {
+        id: 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8),
+        title: cleanTrackTitle(file.name),
+        name: file.name, size: file.size, type: file.type || '',
+        addedAt: Date.now() + added, source: 'folder',
+        folderId: folder.id, path: entryPath, handle: entry,
+      };
+      try { await musicDbPut(track); } catch { /* ouve agora */ }
+      state.music.tracks.push(track);
+      found += 1; added += 1;
+      if (added % 20 === 0) {
+        $('music-msg').textContent = '🔎 Procurando… ' + state.music.tracks.length + ' música(s) na lista.';
+        renderMusicAutoCard();
+      }
+    }
+  }
+  // Sumiu da pasta = sai da lista (removidas pela pessoa já saíram).
+  const gone = state.music.tracks.filter((t) => t.folderId === folder.id &&
+    !seen.has(musicTrackKey(t.folderId, t.path, t.name, t.size)));
+  for (const t of gone) {
+    const i = state.music.tracks.indexOf(t);
+    if (i === state.music.index) stopMusic();
+    if (i >= 0) state.music.tracks.splice(i, 1);
+    musicDbDelete(t.id).catch(() => {});
+  }
+  folder.lastScanAt = Date.now();
+  folder.count = found;
+  musicFolderPut(folder).catch(() => {});
+  state.music.tracks.sort((a, b) =>
+    String(a.title || '').localeCompare(String(b.title || ''), 'pt-BR'));
+  return { ok: true, found, added, skippedHidden, skippedSmall };
+}
+async function refreshMusicFolders(interactive) {
+  if (state.music.scanning || !state.music.folders.length) return;
+  state.music.scanning = true; renderMusicAutoCard();
+  let added = 0, denied = 0;
+  try {
+    for (const folder of state.music.folders) {
+      const r = await scanMusicFolder(folder, { interactive }).catch(() => ({ ok: false }));
+      if (r && r.ok) added += r.added || 0; else denied += 1;
+    }
+  } finally {
+    state.music.scanning = false;
+    renderMusicList(); renderMusicPlayer();
+  }
+  if (added) toast('🎵 ' + added + ' música(s) nova(s) encontrada(s) na pasta!');
+  else if (denied && interactive) {
+    toast('O aparelho pediu a autorização da pasta de novo. Toque em 📁 Puxar minhas músicas.');
+  }
+}
+async function pullMusicFolder() {
+  await loadMusicLibrary();
+  if (!musicFolderSupported()) {
+    toast('Neste aparelho a pasta automática não abre — escolha os arquivos, pode marcar vários de uma vez. 🎵');
+    $('input-music').click();
+    return;
+  }
+  let handle;
+  try {
+    handle = await window.showDirectoryPicker({ mode: 'read' });
+  } catch (err) {
+    if (err && err.name === 'AbortError') return; // pessoa desistiu
+    toast('Não consegui abrir a pasta aqui — escolha os arquivos, pode marcar vários. 🎵');
+    $('input-music').click();
+    return;
+  }
+  const same = state.music.folders.find((f) => f.name === handle.name);
+  const folder = same || {
+    id: 'pasta' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+    name: handle.name || 'Pasta de músicas', handle, addedAt: Date.now(),
+  };
+  folder.handle = handle;
+  if (!same) state.music.folders.push(folder);
+  try { await musicFolderPut(folder); } catch { /* vale nesta abertura */ }
+  state.music.scanning = true; renderMusicAutoCard();
+  $('music-msg').textContent = '🔎 Procurando suas músicas na pasta "' + folder.name + '"…';
+  let result = { ok: false };
+  try {
+    result = await scanMusicFolder(folder, { interactive: true });
+  } finally {
+    state.music.scanning = false;
+    renderMusicList(); renderMusicPlayer();
+  }
+  if (result.ok) {
+    $('music-msg').textContent = '✨ ' + result.found + ' música(s) encontrada(s) na pasta "' +
+      folder.name + '". Tira o que não quer no 🗑️ Remover — no celular ela continua.';
+    if (navigator.vibrate) navigator.vibrate(60);
+  } else {
+    $('music-msg').textContent = 'A pasta não foi autorizada. Toque de novo e permita a leitura pra ele encontrar suas músicas.';
+  }
+}
+$('music-auto-btn').addEventListener('click', pullMusicFolder);
+$('music-auto-refresh').addEventListener('click', () => refreshMusicFolders(true));
+$('music-auto-restore').addEventListener('click', async () => {
+  await loadMusicLibrary();
+  state.music.hidden = [];
+  try { await musicHiddenClear(); } catch { /* ok */ }
+  renderMusicList();
+  toast('↩️ Removidas restauradas! Varrendo a pasta de novo…');
+  await refreshMusicFolders(true);
+});
+$('music-auto-folders').addEventListener('click', async (e) => {
+  const btn = e.target.closest('[data-music-folder-remove]');
+  if (!btn) return;
+  const id = btn.dataset.musicFolderRemove;
+  const folder = state.music.folders.find((f) => f.id === id);
+  state.music.folders = state.music.folders.filter((f) => f.id !== id);
+  const mine = state.music.tracks.filter((t) => t.folderId === id);
+  for (const t of mine) {
+    const i = state.music.tracks.indexOf(t);
+    if (i === state.music.index) stopMusic();
+    if (i >= 0) state.music.tracks.splice(i, 1);
+    musicDbDelete(t.id).catch(() => {});
+  }
+  try { await musicFolderDelete(id); } catch { /* já saiu */ }
+  renderMusicList(); renderMusicPlayer();
+  toast('Pasta "' + ((folder && folder.name) || '') + '" desautorizada. As músicas dela saíram da lista.');
+});
+$('music-search').addEventListener('input', (e) => {
+  state.music.query = e.target.value;
+  renderMusicList();
+});
+
 
 function renderMusicPlayer() {
   // Palco sempre visível ao abrir Músicas (wilton quer ver o design
@@ -15948,13 +16232,18 @@ function clearNowPlayingTitle() {
   state.music.nowPlayingTitle = '';
 }
 
-function playTrack(index) {
+async function playTrack(index) {
   const track = state.music.tracks[index];
   if (!track) return;
   stopPhotoMusic(); // uma música de cada vez
+  const blob = await resolveTrackBlob(track).catch(() => null);
+  if (!blob) {
+    toast('Não consegui abrir essa música. Autoriza a pasta de novo em 📁 Puxar minhas músicas.');
+    return;
+  }
   state.music.index = index;
   if (state.music.objectUrl) URL.revokeObjectURL(state.music.objectUrl);
-  state.music.objectUrl = URL.createObjectURL(track.blob);
+  state.music.objectUrl = URL.createObjectURL(blob);
   musicAudio.src = state.music.objectUrl;
   musicAudio.play().then(() => {
     setNowPlayingTitle(track.title);

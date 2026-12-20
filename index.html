@@ -396,8 +396,36 @@
       <h3>Músicas</h3>
       <p>Sua música mais perto · direto do seu aparelho</p>
     </div>
-    <label class="btn primary file-btn music-allow-btn"><span id="music-allow-label">🎵 Permitir mídia</span><input id="input-music" type="file" accept="audio/*" multiple hidden></label>
-    <p class="muted music-allow-note">Toque em <strong>Permitir mídia</strong> e escolha suas músicas baixadas — pode selecionar várias de uma vez, e tocar de novo pra adicionar mais. No site, o aparelho pede pra você escolher; no futuro APK, com a sua permissão, ele lê a biblioteca direto. Elas ficam guardadas <strong>só no seu aparelho</strong> — nenhum arquivo sobe para o servidor. Só o nome da música que você está ouvindo aparece para seus contatos (se você deixar essa opção ligada no perfil). 🔒</p>
+    <!-- Mídia automática 🎵 (amostra aprovada pelo wilton em
+         2026-12-20): autorizar uma vez a pasta de músicas, o
+         ChamaAí encontra tudo sozinho e a pessoa tira o que não
+         quer. Arquivos ficam só no celular; nada sobe. -->
+    <section class="music-auto" aria-label="Músicas automáticas do celular">
+      <div class="music-auto-head">
+        <div class="music-auto-copy">
+          <h4>Suas músicas,<br>sem adicionar<br><span>uma por uma.</span></h4>
+          <p>Autorize uma vez e o ChamaAí encontra as músicas do celular.</p>
+        </div>
+        <img class="music-auto-mascot" src="icon-512.png" alt="ChamaNego, mascote do ChamaAí">
+      </div>
+      <div class="music-auto-steps">
+        <div class="music-auto-step step-1"><span class="music-auto-num">1</span><span class="music-auto-step-icon" aria-hidden="true">🛡️</span><small>Autorizar</small></div>
+        <div class="music-auto-step step-2"><span class="music-auto-num">2</span><span class="music-auto-step-icon" aria-hidden="true">🔎</span><small>Ele encontra</small></div>
+        <div class="music-auto-step step-3"><span class="music-auto-num">3</span><span class="music-auto-step-icon" aria-hidden="true">🗑️</span><small>Você tira o que não quer</small></div>
+      </div>
+      <div class="music-auto-found">
+        <span>🎵 Músicas encontradas</span>
+        <strong id="music-auto-count">✨ 0 músicas encontradas</strong>
+      </div>
+      <div id="music-auto-folders" class="music-auto-folders"></div>
+      <button id="music-auto-btn" class="music-auto-pull" type="button">📁 Puxar minhas músicas</button>
+      <div class="music-auto-actions">
+        <button id="music-auto-refresh" class="btn small hidden" type="button">🔄 Atualizar músicas</button>
+        <button id="music-auto-restore" class="btn small hidden" type="button">↩️ Restaurar removidas</button>
+        <label class="btn small file-btn">🎵 Escolher arquivos<input id="input-music" type="file" accept="audio/*" multiple hidden></label>
+      </div>
+      <p class="music-auto-privacy"><span aria-hidden="true">🔒</span> <strong>Fica só no seu celular.</strong><br>Nada sobe pro servidor.</p>
+    </section>
     <p id="music-msg" class="muted"></p>
 
     <div id="music-player">
@@ -505,8 +533,9 @@
     <div id="music-theme-picker" class="background-picker"></div>
 
     <h3>🎵 A seguir na fila</h3>
+    <input id="music-search" class="music-search" type="search" placeholder="🔎 Buscar nas suas músicas…" aria-label="Buscar nas suas músicas">
     <ul id="music-list" class="music-list"></ul>
-    <p class="muted">Limite: até 100 músicas, 25 MB cada. Se o navegador limpar os dados do site, pode ser preciso escolher as músicas de novo.</p>
+    <p class="muted">Remover só tira da lista do ChamaAí — nunca apaga a música do celular. Se o navegador limpar os dados do site, pode ser preciso autorizar a pasta de novo.</p>
   </div>
 
   <!-- Loja 🛒 (wilton, 2026-12-10): tudo que é pago/premium separado
