@@ -13,6 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="ChamaAí">
 <title>ChamaAí 📣 — vídeo chat</title>
+<style id="chamaai-fundo-imediato">html,body{background:#06333a;margin:0;min-height:100%}</style>
 <link rel="stylesheet" href="style.css?v=20261213d">
 </head>
 <body>
@@ -20,7 +21,7 @@
 <!-- Tela de entrada (splash aprovada pelo wilton) -->
 <section id="splash" aria-label="ChamaAí — tela de entrada">
   <div class="splash-frame">
-    <img class="splash-img" src="splash.webp?v=20261213d" alt="ChamaNego, o megafone do ChamaAí. Quem chama, resolve!">
+    <img class="splash-img" fetchpriority="high" decoding="async" src="splash.webp?v=20261213d" alt="ChamaNego, o megafone do ChamaAí. Quem chama, resolve!">
     <div class="splash-actions" id="splash-actions">
       <button id="splash-login" class="splash-btn splash-btn-login" type="button">Entrar</button>
       <button id="splash-register" class="splash-btn splash-btn-register" type="button">Criar conta</button>
@@ -403,35 +404,35 @@
       <div id="music-stage" class="music-stage theme-vinil" aria-hidden="true">
         <div class="music-art">
           <div class="music-vinyl">
-            <img class="music-vinyl-photo" src="musica-vinil-detalhado.webp" alt="">
+            <img loading="lazy" decoding="async" class="music-vinyl-photo" src="musica-vinil-detalhado.webp" alt="">
             <span class="music-vinyl-shine"></span>
             <span class="music-vinyl-badge">🔥 VINIL GIRANDO</span>
             <span class="music-vinyl-rpm">33 RPM · LADO A</span>
             <div class="music-floor-flames"><i></i><i></i><i></i><i></i><i></i></div>
           </div>
           <div class="music-waves music-theme-art">
-            <img class="music-theme-photo" src="musica-ondas-neon-detalhado.webp" alt="">
+            <img loading="lazy" decoding="async" class="music-theme-photo" src="musica-ondas-neon-detalhado.webp" alt="">
             <span class="music-theme-shine"></span>
             <span class="music-theme-badge">🌊 ONDAS NEON</span>
             <span class="music-theme-sub">NEON · HIPNOTIZANTE</span>
             <div class="music-floor-flames"><i></i><i></i><i></i><i></i><i></i></div>
           </div>
           <div class="music-cassette music-theme-art">
-            <img class="music-theme-photo" src="musica-fita-cassete-detalhado.webp" alt="">
+            <img loading="lazy" decoding="async" class="music-theme-photo" src="musica-fita-cassete-detalhado.webp" alt="">
             <span class="music-theme-shine"></span>
             <span class="music-theme-badge">📼 FITA CASSETE</span>
             <span class="music-theme-sub">RETRÔ · LADO A</span>
             <div class="music-floor-flames"><i></i><i></i><i></i><i></i><i></i></div>
           </div>
           <div class="music-stage-lights music-theme-art">
-            <img class="music-theme-photo" src="musica-palco-show-detalhado.webp" alt="">
+            <img loading="lazy" decoding="async" class="music-theme-photo" src="musica-palco-show-detalhado.webp" alt="">
             <span class="music-theme-shine"></span>
             <span class="music-theme-badge">🎤 PALCO DE SHOW</span>
             <span class="music-theme-sub">AO VIVO</span>
             <div class="music-floor-flames"><i></i><i></i><i></i><i></i><i></i></div>
           </div>
           <div class="music-galaxia music-theme-art">
-            <img class="music-theme-photo" src="musica-galaxia-premium.webp" alt="">
+            <img loading="lazy" decoding="async" class="music-theme-photo" src="musica-galaxia-premium.webp" alt="">
             <span class="galaxia-nebulosa" aria-hidden="true"></span>
             <span class="galaxia-estrelas" aria-hidden="true"></span>
             <span class="galaxia-estrelas galaxia-estrelas-2" aria-hidden="true"></span>
@@ -442,35 +443,35 @@
             <div class="music-floor-flames"><i></i><i></i><i></i><i></i><i></i></div>
           </div>
           <div class="music-dragao music-theme-art">
-            <img class="music-theme-photo" src="musica-dragao-missao.webp" alt="">
+            <img loading="lazy" decoding="async" class="music-theme-photo" src="musica-dragao-missao.webp" alt="">
             <span class="music-theme-shine"></span>
             <span class="music-theme-badge">🐉 DRAGÃO</span>
             <span class="music-theme-sub">EXCLUSIVO DE MISSÃO 🎯</span>
             <div class="music-floor-flames"><i></i><i></i><i></i><i></i><i></i></div>
           </div>
           <div class="music-brasil music-theme-art">
-            <img class="music-theme-photo" src="musica-brasil-missao.webp" alt="">
+            <img loading="lazy" decoding="async" class="music-theme-photo" src="musica-brasil-missao.webp" alt="">
             <span class="music-theme-shine"></span>
             <span class="music-theme-badge">🇧🇷 BRASIL</span>
             <span class="music-theme-sub">EXCLUSIVO DE MISSÃO 🎯</span>
             <div class="music-floor-flames"><i></i><i></i><i></i><i></i><i></i></div>
           </div>
           <div class="music-carro-neon music-theme-art">
-            <img class="music-theme-photo" src="musica-carro-neon-missao.webp" alt="">
+            <img loading="lazy" decoding="async" class="music-theme-photo" src="musica-carro-neon-missao.webp" alt="">
             <span class="music-theme-shine"></span>
             <span class="music-theme-badge">🏎️ CARRO NEON</span>
             <span class="music-theme-sub">EXCLUSIVO DE MISSÃO 🎯</span>
             <div class="music-floor-flames"><i></i><i></i><i></i><i></i><i></i></div>
           </div>
           <div class="music-primavera music-theme-art">
-            <img class="music-theme-photo" src="musica-primavera-missao.webp" alt="">
+            <img loading="lazy" decoding="async" class="music-theme-photo" src="musica-primavera-missao.webp" alt="">
             <span class="music-theme-shine"></span>
             <span class="music-theme-badge">🌸 PRIMAVERA</span>
             <span class="music-theme-sub">PACOTE PRIMAVERA 🦋</span>
             <div class="music-floor-flames"><i></i><i></i><i></i><i></i><i></i></div>
           </div>
           <div class="music-eq music-theme-art">
-            <img class="music-theme-photo" src="musica-equalizador-fogo-detalhado.webp" alt="">
+            <img loading="lazy" decoding="async" class="music-theme-photo" src="musica-equalizador-fogo-detalhado.webp" alt="">
             <span class="music-theme-shine"></span>
             <span class="music-theme-badge">🔥 EQUALIZADOR</span>
             <span class="music-theme-sub">O SOM EM CHAMAS</span>
@@ -995,7 +996,7 @@
 <div id="zodiac-gift" class="modal hidden">
   <div class="card zodiac-gift-card">
     <h2 id="zodiac-gift-title">🎂 Seu signo!</h2>
-    <img id="zodiac-gift-img" class="zodiac-art" alt="">
+    <img loading="lazy" decoding="async" id="zodiac-gift-img" class="zodiac-art" alt="">
     <div id="zodiac-gift-fallback" class="art-fallback big hidden"></div>
     <p id="zodiac-gift-text" class="muted"></p>
     <div class="row">
@@ -1048,7 +1049,7 @@
 <div id="photos-viewer" class="modal hidden">
   <div class="card">
     <h2 id="photos-viewer-title">Fotos</h2>
-    <img id="photos-viewer-img" alt="Foto">
+    <img loading="lazy" decoding="async" id="photos-viewer-img" alt="Foto">
     <div class="video-end-wrap viewer-video-wrap">
       <video id="photos-viewer-video" class="feed-video hidden" controls playsinline preload="metadata"></video>
       <div id="viewer-video-end"></div>
@@ -1096,7 +1097,7 @@
     <div class="camera-stage">
       <video id="camera-video" autoplay playsinline muted aria-label="Prévia da câmera"></video>
       <canvas id="camera-effect-overlay" aria-hidden="true"></canvas>
-      <img id="camera-shot" class="hidden" alt="Foto tirada, aguardando confirmação">
+      <img loading="lazy" decoding="async" id="camera-shot" class="hidden" alt="Foto tirada, aguardando confirmação">
       <div id="camera-flash" aria-hidden="true"></div>
     </div>
     <div id="camera-effects" class="camera-effects hidden" role="group" aria-label="Efeitos da câmera do álbum"></div>

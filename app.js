@@ -1782,7 +1782,7 @@ function carStickerSvg(s, cls = '') {
   return `<span class="car-sticker ${cls}" role="img" aria-label="${esc(s.label)}" ` +
     `style="--car-body:${body};--car-neon:${neon};--car-hue:${hue}deg">` +
     `<span class="car-art-frame" aria-hidden="true">` +
-    `<img class="car-art-img" src="${assetUrl('carro-neon-arte.webp')}" alt="" draggable="false" ` +
+    `<img loading="lazy" decoding="async" class="car-art-img" src="${assetUrl('carro-neon-arte.webp')}" alt="" draggable="false" ` +
     `data-art-label="${esc(s.label)}" onerror="artImgFallback(this)">` +
     `<span class="car-art-shine"></span>` +
     `<span class="car-art-smoke"></span><span class="car-art-smoke s2"></span>` +
@@ -2495,7 +2495,7 @@ function artImgFallback(img) {
   img.replaceWith(s);
 }
 function artImg(file, label, cls) {
-  return `<img${cls ? ` class="${cls}"` : ''} src="${assetUrl(file)}" alt="" draggable="false" ` +
+  return `<img loading="lazy" decoding="async"${cls ? ` class="${cls}"` : ''} src="${assetUrl(file)}" alt="" draggable="false" ` +
     `data-art-label="${esc(label || '📣')}" onerror="artImgFallback(this)">`;
 }
 
@@ -2625,7 +2625,7 @@ function handleNotifyClick(data) {
 if ('serviceWorker' in navigator && navigator.serviceWorker.addEventListener) {
   navigator.serviceWorker.addEventListener('message', (ev) => {
     if (ev.data && ev.data.type === 'chamaai:sw-updated') {
-      // SW novo assumiu e limpou caches: confere versão já.
+      // SW novo assumiu: confere versão já (cache inteligente ⚡).
       if (typeof checkForUpdate === 'function') checkForUpdate();
     }
     if (ev.data && ev.data.type === 'chamaai:notification-click') {
@@ -3270,7 +3270,7 @@ function avatarHtml(user) {
   // apelido (ou 📣) — nunca um círculo vazio.
   const nick = user && typeof user.nickname === 'string' ? user.nickname.replace(/[^\p{L}\p{N}]/gu, '') : '';
   const fallback = `<span class="avatar-fallback" aria-hidden="true">${nick ? esc(nick[0].toUpperCase()) : '📣'}</span>`;
-  const img = (src) => `${fallback}<img src="${src}" alt="" onerror="avatarImgRetry(this)">`;
+  const img = (src) => `${fallback}<img loading="lazy" decoding="async" src="${src}" alt="" onerror="avatarImgRetry(this)">`;
   const isPhoto = /^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=\s]+$/.test(a) && a.length > 100;
   const emoji = a.startsWith('emoji:') ? a.slice(6).trim() : '';
   const inner = isPhoto ? img(a)
@@ -3287,7 +3287,7 @@ function avatarHtml(user) {
   // foto — logo/HALLOWEEN em cima, abóboras embaixo, foto no centro
   // vazio do pôster. Só otimização de tamanho do arquivo.
   if (pb === 'halloween') {
-    return `<img class="halloween-frame" src="${assetUrl('borda-halloween.webp')}" alt="" aria-hidden="true" onerror="avatarImgRetry(this)">`
+    return `<img loading="lazy" decoding="async" class="halloween-frame" src="${assetUrl('borda-halloween.webp')}" alt="" aria-hidden="true" onerror="avatarImgRetry(this)">`
       + `<span class="halloween-photo">${inner}</span>`;
   }
   // Borda Natal 🎄 (wilton, 2026-12-12): imagem aprovada igual
@@ -3295,7 +3295,7 @@ function avatarHtml(user) {
   // bolas e presentes em volta, foto no centro vazio, Borda Natal
   // ChamaAí embaixo. Só otimização de tamanho do arquivo.
   if (pb === 'natal') {
-    return `<img class="natal-frame" src="${assetUrl('borda-natal.webp')}" alt="" aria-hidden="true" onerror="avatarImgRetry(this)">`
+    return `<img loading="lazy" decoding="async" class="natal-frame" src="${assetUrl('borda-natal.webp')}" alt="" aria-hidden="true" onerror="avatarImgRetry(this)">`
       + `<span class="natal-photo">${inner}</span>`;
   }
   // Borda Ano Novo 🎆 (wilton, 2026-12-12): imagem aprovada igual
@@ -3303,15 +3303,15 @@ function avatarHtml(user) {
   // dourados/azuis e taças em volta, foto no centro, Feliz Ano Novo
   // 2027 e ChamaAí embaixo. Só otimização de tamanho do arquivo.
   if (pb === 'ano-novo') {
-    return `<img class="ano-novo-frame" src="${assetUrl('borda-ano-novo.webp')}" alt="" aria-hidden="true" onerror="avatarImgRetry(this)">`
+    return `<img loading="lazy" decoding="async" class="ano-novo-frame" src="${assetUrl('borda-ano-novo.webp')}" alt="" aria-hidden="true" onerror="avatarImgRetry(this)">`
       + `<span class="ano-novo-photo">${inner}</span>`;
   }
   if (pb === 'galaxia') {
-    return `<img class="galaxia-frame" src="${assetUrl('borda-galaxia.webp')}" alt="" aria-hidden="true" onerror="avatarImgRetry(this)">`
+    return `<img loading="lazy" decoding="async" class="galaxia-frame" src="${assetUrl('borda-galaxia.webp')}" alt="" aria-hidden="true" onerror="avatarImgRetry(this)">`
       + `<span class="galaxia-photo">${inner}</span>`;
   }
   if (pb === 'primavera') {
-    return `<img class="primavera-frame" src="${assetUrl('borda-primavera.webp')}" alt="" aria-hidden="true" onerror="avatarImgRetry(this)">`
+    return `<img loading="lazy" decoding="async" class="primavera-frame" src="${assetUrl('borda-primavera.webp')}" alt="" aria-hidden="true" onerror="avatarImgRetry(this)">`
       + `<span class="primavera-photo">${inner}</span>`;
   }
   const badge = pb
@@ -4499,7 +4499,7 @@ async function applyAvatarFile(file) {
   try {
     const dataUrl = await resizeImage(file, 256);
     state.pendingAvatar = dataUrl;
-    $('profile-avatar-preview').innerHTML = `<span class="avatar-fallback" aria-hidden="true">📣</span><img src="${dataUrl}" alt="" onerror="this.remove()">`;
+    $('profile-avatar-preview').innerHTML = `<span class="avatar-fallback" aria-hidden="true">📣</span><img loading="lazy" decoding="async" src="${dataUrl}" alt="" onerror="this.remove()">`;
   } catch { toast('Não consegui ler essa foto.'); }
 }
 $('input-avatar').addEventListener('change', (e) => {
@@ -5613,7 +5613,7 @@ function videoEndScreenHtml(author, opts = {}) {
   const following = !!u.isFollowing;
   const bell = !!u.bellOn;
   return `<div class="video-end-screen hidden" role="dialog" aria-label="Final do vídeo ChamaAí">
-    <img class="video-end-art" src="${esc(assetUrl('final-video-chamaai.webp'))}" alt="ChamaAí — obrigado por assistir">
+    <img loading="lazy" decoding="async" class="video-end-art" src="${esc(assetUrl('final-video-chamaai.webp'))}" alt="ChamaAí — obrigado por assistir">
     <button type="button" class="video-end-close" data-video-end-close aria-label="Fechar final do vídeo">✕</button>
     <div class="video-end-body">
       <button type="button" class="video-end-author" data-video-end-profile="${esc(u.id || '')}">
@@ -5769,7 +5769,7 @@ document.addEventListener('click', async (e) => {
 function feedItemHtml(item) {
   const u = item.author || {};
   const media = item.kind === 'photo' && item.photo
-    ? `<img class="feed-photo" src="${esc(item.photo.image)}" alt="Foto de ${esc(u.nickname || '')}">
+    ? `<img loading="lazy" decoding="async" class="feed-photo" src="${esc(item.photo.image)}" alt="Foto de ${esc(u.nickname || '')}">
        ${item.photo.music ? `<span class="photo-music-badge">🎵 ${esc(item.photo.music.title)}${item.photo.music.artist ? ' — ' + esc(item.photo.music.artist) : ''}</span>` : ''}
        ${item.photo.caption ? `<p class="feed-text">${esc(item.photo.caption)}</p>` : ''}`
     : item.kind === 'video' && item.video
@@ -6449,7 +6449,7 @@ function shopOrderHtml(order, ownerView = false) {
       </div>`;
   }
   const receipt = order.receiptImage
-    ? `<img class="shop-receipt-img" src="${order.receiptImage}" alt="Foto do recibo do pedido ${esc(order.code)}">`
+    ? `<img loading="lazy" decoding="async" class="shop-receipt-img" src="${order.receiptImage}" alt="Foto do recibo do pedido ${esc(order.code)}">`
     : '';
   const buyer = ownerView && order.buyer
     ? `<div class="shop-sub">👤 ${esc(order.buyer.nickname)}</div>` : '';
@@ -8745,7 +8745,7 @@ function groupAvatarHtml(g) {
   const fallback = `<span class="avatar-fallback" aria-hidden="true">${esc((g && g.emoji) || '👥')}</span>`;
   const a = g && typeof g.avatar === 'string' ? g.avatar.trim() : '';
   if (/^data:image\/(png|jpe?g|webp|gif);base64,/.test(a) && a.length > 100) {
-    return `${fallback}<img src="${a}" alt="" onerror="this.remove()" draggable="false">`;
+    return `${fallback}<img loading="lazy" decoding="async" src="${a}" alt="" onerror="this.remove()" draggable="false">`;
   }
   if (a.startsWith('emoji:') && a.slice(6).trim()) return esc(a.slice(6).trim().slice(0, 8));
   return fallback;
@@ -8967,7 +8967,7 @@ async function applyGroupAvatarFile(file) {
   try {
     state.pendingGroupAvatar = await resizeImage(file, 256);
     $('group-create-avatar').innerHTML =
-      `<span class="avatar-fallback" aria-hidden="true">👥</span><img src="${state.pendingGroupAvatar}" alt="" onerror="this.remove()">`;
+      `<span class="avatar-fallback" aria-hidden="true">👥</span><img loading="lazy" decoding="async" src="${state.pendingGroupAvatar}" alt="" onerror="this.remove()">`;
   } catch { toast('Não consegui ler essa foto.'); }
 }
 $('input-group-avatar').addEventListener('change', (e) => {
@@ -12098,7 +12098,7 @@ async function loadMyPhotos(opts = {}) {
     myPhotosById = new Map(data.photos.map((p) => [String(p.id), p]));
     $('my-photos').innerHTML = data.photos.length ? data.photos.map((p) => `
       <figure class="photo-card">
-        <img src="${esc(p.image)}" alt="Minha foto">
+        <img loading="lazy" decoding="async" src="${esc(p.image)}" alt="Minha foto">
         ${p.music ? `<span class="photo-music-badge" title="Foto com música">🎵 ${esc(p.music.title)}${p.music.artist ? ' — ' + esc(p.music.artist) : ''}</span>` : ''}
         <figcaption>
           <span class="photo-badges">${esc(photoBadges(p))}</span>
@@ -12775,7 +12775,7 @@ function profileCoverHtml(p) {
   const photo = p && validCoverPhoto(p.coverPhoto) ? p.coverPhoto : '';
   const bg = !photo && p && coverById(p.coverBackground) ? p.coverBackground : '';
   const inner = photo
-    ? `<img class="profile-cover-photo" src="${esc(photo)}" alt="" onerror="this.remove()">`
+    ? `<img loading="lazy" decoding="async" class="profile-cover-photo" src="${esc(photo)}" alt="" onerror="this.remove()">`
     : bg
       ? `<span class="profile-cover-bg bg-swatch bg-${bg}" aria-hidden="true"></span>`
       : PROFILE_COVER_SVG;
@@ -12980,7 +12980,7 @@ function renderContactProfile() {
   const thumbHtml = (ph) => {
     const i = cp.photos.indexOf(ph);
     return `<button type="button" class="contact-profile-thumb" data-profile-photo="${i}" aria-label="Ver foto de ${esc(p.nickname)}">
-      <img src="${esc(ph.image)}" alt="">
+      <img loading="lazy" decoding="async" src="${esc(ph.image)}" alt="">
       ${ph.isStatus ? '<span class="contact-profile-badge">⏳ Status 24h</span>' : ''}
       ${ph.music ? `<span class="photo-music-badge" title="Foto com música">🎵 ${esc(ph.music.title)}${ph.music.artist ? ' — ' + esc(ph.music.artist) : ''}</span>` : ''}
     </button>`;
@@ -13029,7 +13029,7 @@ function renderContactProfile() {
     : `<section class="profile-section">${sectionHead('⏳ Status', hasStatus ? 'visível agora' : '',
         isSelf ? selfEditBtn('status-photo', '➕', 'Adicionar status de 24 horas', 'section') : '')}${hasStatus
         ? `<button type="button" class="profile-info-card profile-status-card" data-profile-photo="${cp.photos.indexOf(statusPhotos[0])}" aria-label="Ver status de ${esc(p.nickname)}">
-           <img src="${esc(statusPhotos[0].image)}" alt="">
+           <img loading="lazy" decoding="async" src="${esc(statusPhotos[0].image)}" alt="">
            <span class="profile-info-text"><strong>Status de 24h ⏳</strong>
            <small>Apenas contatos · toque pra ver</small></span>
            <span class="profile-status-eye" aria-hidden="true">👁️</span></button>
@@ -13813,7 +13813,7 @@ function handleWs(msg) {
       break;
     }
     case 'photo':
-      addMediaMsg(msg.from.nickname, `<img src="${msg.dataUrl}" alt="foto compartilhada">`, false);
+      addMediaMsg(msg.from.nickname, `<img loading="lazy" decoding="async" src="${msg.dataUrl}" alt="foto compartilhada">`, false);
       sounds.message();
       break;
     case 'music':
@@ -15483,7 +15483,7 @@ $('input-photo').addEventListener('change', async (e) => {
   try {
     const dataUrl = await resizeImage(file, 1024);
     sendWs({ type: 'photo', dataUrl });
-    addMediaMsg('Você', `<img src="${dataUrl}" alt="foto compartilhada">`, true);
+    addMediaMsg('Você', `<img loading="lazy" decoding="async" src="${dataUrl}" alt="foto compartilhada">`, true);
   } catch { toast('Não consegui ler essa foto.'); }
 });
 // Sem compartilhamento/player de música na chamada: o "ouvindo agora"
@@ -16046,7 +16046,7 @@ function showApkUpdateModal(apk, installedVersion) {
   const notes = apk.notes ? '<p class="apk-update-notes"></p>' : '';
   modal.innerHTML =
     '<div class="apk-update-card">' +
-      '<div class="apk-update-mascot"><img src="/icon-512.png" alt="ChamaNego, mascote do ChamaAí"><span class="apk-update-flame" aria-hidden="true">🔥</span></div>' +
+      '<div class="apk-update-mascot"><img loading="lazy" decoding="async" src="/icon-512.png" alt="ChamaNego, mascote do ChamaAí"><span class="apk-update-flame" aria-hidden="true">🔥</span></div>' +
       '<h2 id="apk-update-title" class="apk-update-title">Nova versão do<br><span>ChamaAí!</span></h2>' +
       '<div class="apk-update-pill">📦 ' + installedVersion + ' <span aria-hidden="true">→</span> <strong>' + apk.versionName + '</strong></div>' +
       '<p class="apk-update-text">Atualização automática: <strong>baixe e confirme a instalação.</strong><br>Seu login e suas contas continuam iguais.</p>' +

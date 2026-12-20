@@ -4346,8 +4346,8 @@ app.use('/api', (req, res, next) => {
 // Pacote plano (sem subpasta public/): servir SOMENTE os arquivos do
 // frontend da mesma pasta. Nunca usar express.static(__dirname), que
 // exporia server.js, package.json e data/db.json.
-// Sem cache para o frontend: o celular sempre pega a versão nova
-// (evita ficar preso numa versão antiga do app.js/index.html).
+// Cache inteligente ⚡: ver sendCached/cacheHeadersFor abaixo —
+// versão nova continua chegando sozinha (URL ?v=hash muda).
 function sendNoCache(res, file) {
   res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
   res.setHeader('Pragma', 'no-cache');
@@ -4361,12 +4361,17 @@ function sendNoCache(res, file) {
 // Publicou algo novo -> o hash muda sozinho, sem ninguém precisar lembrar
 // de trocar número de versão. O cliente compara com /api/version e
 // recarrega uma vez para pegar a versão nova (só precisa de internet).
+let frontendVersionCache = null;
 function frontendVersion() {
+  // Arquivos não mudam com o servidor no ar: calcula uma vez só
+  // (antes relia e hasheava tudo a cada abertura/checagem).
+  if (frontendVersionCache) return frontendVersionCache;
   const hash = crypto.createHash('sha256');
   for (const file of ['index.html', 'app.js', 'style.css', 'splash.webp', 'fundo-carro-premium.webp', 'carro-neon-arte.webp', 'fundo-halloween.webp', 'borda-halloween.webp', 'barra-halloween.webp', 'fundo-natal.webp', 'borda-natal.webp', 'barra-natal.webp', 'fundo-ano-novo.webp', 'borda-ano-novo.webp', 'barra-ano-novo.webp', 'borda-galaxia.webp', 'barra-galaxia.webp', 'capa-galaxia.webp', 'borda-primavera.webp', 'barra-primavera.webp', 'fundo-primavera.webp', 'musica-primavera-missao.webp', 'efeito-dragao-premium.webp', 'efeito-flores-fundo.webp', 'efeito-flores-petalas.webp', 'efeito-flores-raras.webp', 'efeito-borboletas-reais.webp', 'final-video-chamaai.webp', 'musica-vinil-detalhado.webp', 'musica-pagina-design.webp', 'musica-ondas-neon-detalhado.webp', 'musica-fita-cassete-detalhado.webp', 'musica-palco-show-detalhado.webp', 'musica-equalizador-fogo-detalhado.webp', 'musica-galaxia-premium.webp', 'musica-dragao-missao.webp', 'musica-brasil-missao.webp', 'musica-carro-neon-missao.webp', 'sw.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', ...STICKERS.map((s) => s.file), ...PREMIUM_EMOJIS.map((e) => e.file)]) {
     try { hash.update(fs.readFileSync(path.join(__dirname, file))); } catch { /* arquivo ausente */ }
   }
-  return hash.digest('hex').slice(0, 12);
+  frontendVersionCache = hash.digest('hex').slice(0, 12);
+  return frontendVersionCache;
 }
 function noCacheHeaders(res) {
   res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
@@ -4374,6 +4379,57 @@ function noCacheHeaders(res) {
   res.setHeader('Expires', '0');
   res.setHeader('Surrogate-Control', 'no-store');
   res.setHeader('CDN-Cache-Control', 'no-store');
+}
+
+// ---------- Abertura rápida ⚡ (cache inteligente, 2026-12-20) ----------
+// Antes era no-store em tudo: toda abertura baixava 1,33 MB de novo
+// num celular fraco. Agora:
+// - arquivo com ?v=<hash da versão>: guardado no aparelho por 1 ano
+//   (immutable) — a URL muda sozinha ao publicar, então a
+//   atualização automática continua valendo, sem ficar preso.
+// - imagem/arte sem versão: 1 dia + revalida atrás (SWR).
+// - página, /api, sw.js, manifesto e APK: no-store (como antes).
+// - app.js/style.css/página vão gzipados (1,33 MB -> ~320 KB).
+const zlib = require('zlib');
+const gzipCache = new Map();
+function gzipBuffer(file, buf) {
+  const hit = gzipCache.get(file);
+  if (hit && hit.size === buf.length) return hit.gz;
+  const gz = zlib.gzipSync(buf, { level: 9 });
+  gzipCache.set(file, { size: buf.length, gz });
+  return gz;
+}
+function sendGzipText(req, res, file, fullPath, contentType, readyBuf) {
+  let buf = readyBuf;
+  if (!buf) { try { buf = fs.readFileSync(fullPath); } catch { return res.status(404).end(); } }
+  res.setHeader('Content-Type', contentType);
+  res.setHeader('Vary', 'Accept-Encoding');
+  if (/\bgzip\b/.test(req.headers['accept-encoding'] || '')) {
+    const gz = gzipBuffer(file, buf);
+    res.setHeader('Content-Encoding', 'gzip');
+    res.setHeader('Content-Length', gz.length);
+    return res.end(req.method === 'HEAD' ? undefined : gz);
+  }
+  res.setHeader('Content-Length', buf.length);
+  return res.end(req.method === 'HEAD' ? undefined : buf);
+}
+function cacheHeadersFor(req, res, file) {
+  const v = req.query && typeof req.query.v === 'string' ? req.query.v : '';
+  if (v && v === frontendVersion()) {
+    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+  } else if (/\.(webp|png|jpg|jpeg|gif|svg)$/.test(file)) {
+    res.setHeader('Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800');
+  } else {
+    // js/css sem versão: guarda mas revalida (ETag) — nunca velho.
+    res.setHeader('Cache-Control', 'no-cache');
+  }
+}
+
+function sendCached(req, res, file) {
+  cacheHeadersFor(req, res, file);
+  if (file === 'app.js') return sendGzipText(req, res, file, path.join(__dirname, file), 'text/javascript; charset=utf-8');
+  if (file === 'style.css') return sendGzipText(req, res, file, path.join(__dirname, file), 'text/css; charset=utf-8');
+  res.sendFile(path.join(__dirname, file));
 }
 function sendIndex(req, res) {
   const version = frontendVersion();
@@ -4383,47 +4439,47 @@ function sendIndex(req, res) {
   html = html.replace('<script src="app.js',
     '<script>window.CHAMAAI_VERSION = "' + version + '";</script>\n<script src="app.js');
   noCacheHeaders(res);
-  res.type('html').send(html);
+  sendGzipText(req, res, 'index.html:' + version, null, 'text/html; charset=utf-8', Buffer.from(html, 'utf8'));
 }
 app.get('/', sendIndex);
 app.get('/index.html', sendIndex);
-app.get('/style.css', (req, res) => sendNoCache(res, 'style.css'));
-app.get('/app.js', (req, res) => sendNoCache(res, 'app.js'));
-app.get('/splash.webp', (req, res) => sendNoCache(res, 'splash.webp'));
-app.get('/fundo-carro-premium.webp', (req, res) => sendNoCache(res, 'fundo-carro-premium.webp')); // fundo 🏎️👑 do Pacote Carros Premium
-app.get('/carro-neon-arte.webp', (req, res) => sendNoCache(res, 'carro-neon-arte.webp')); // arte do carrão (figurinha/wink) 🏎️👑
-app.get('/fundo-halloween.webp', (req, res) => sendNoCache(res, 'fundo-halloween.webp')); // fundo 🎃👑 da Pasta Halloween
-app.get('/borda-halloween.webp', (req, res) => sendNoCache(res, 'borda-halloween.webp')); // borda 🎃👑 da Pasta Halloween
-app.get('/barra-halloween.webp', (req, res) => sendNoCache(res, 'barra-halloween.webp')); // barra do nome 🎃👑 da Pasta Halloween
-app.get('/fundo-natal.webp', (req, res) => sendNoCache(res, 'fundo-natal.webp')); // fundo 🎄👑 do Pacote Natal
-app.get('/borda-natal.webp', (req, res) => sendNoCache(res, 'borda-natal.webp')); // borda 🎄👑 do Pacote Natal
-app.get('/barra-natal.webp', (req, res) => sendNoCache(res, 'barra-natal.webp')); // barra do nome 🎄👑 do Pacote Natal
-app.get('/fundo-ano-novo.webp', (req, res) => sendNoCache(res, 'fundo-ano-novo.webp')); // fundo 🎆👑 do Pacote Ano Novo
-app.get('/borda-ano-novo.webp', (req, res) => sendNoCache(res, 'borda-ano-novo.webp')); // borda 🎆👑 do Pacote Ano Novo
-app.get('/barra-ano-novo.webp', (req, res) => sendNoCache(res, 'barra-ano-novo.webp')); // barra do nome 🎆👑 do Pacote Ano Novo
-app.get('/borda-galaxia.webp', (req, res) => sendNoCache(res, 'borda-galaxia.webp')); // borda 🌌👑 do Pacote Galáxia Premium
-app.get('/barra-galaxia.webp', (req, res) => sendNoCache(res, 'barra-galaxia.webp')); // barra do nome 🌌👑 do Pacote Galáxia Premium
-app.get('/capa-galaxia.webp', (req, res) => sendNoCache(res, 'capa-galaxia.webp')); // capa 🌌👑 do Pacote Galáxia Premium
-app.get('/borda-primavera.webp', (req, res) => sendNoCache(res, 'borda-primavera.webp')); // borda 🌸🦋 do Pacote Primavera (missão)
-app.get('/barra-primavera.webp', (req, res) => sendNoCache(res, 'barra-primavera.webp')); // barra do nome 🌸🦋 do Pacote Primavera (missão)
-app.get('/fundo-primavera.webp', (req, res) => sendNoCache(res, 'fundo-primavera.webp')); // fundo 🌸🦋 do Pacote Primavera (missão)
-app.get('/musica-primavera-missao.webp', (req, res) => sendNoCache(res, 'musica-primavera-missao.webp')); // tema de mídia 🌸🦋 do Pacote Primavera (missão)
-app.get('/efeito-dragao-premium.webp', (req, res) => sendNoCache(res, 'efeito-dragao-premium.webp')); // arte 🐉🔥 do efeito Dragão Premium
-app.get('/efeito-flores-fundo.webp', (req, res) => sendNoCache(res, 'efeito-flores-fundo.webp')); // fundo 🌸 do efeito Fundo de flores (sem arco)
-app.get('/efeito-flores-petalas.webp', (req, res) => sendNoCache(res, 'efeito-flores-petalas.webp')); // pétalas rosas reais 🌸 (efeito Flores)
-app.get('/efeito-flores-raras.webp', (req, res) => sendNoCache(res, 'efeito-flores-raras.webp')); // chuva de pétalas raras 🌺 (Fundo de flores, na frente)
-app.get('/efeito-borboletas-reais.webp', (req, res) => sendNoCache(res, 'efeito-borboletas-reais.webp')); // borboletas reais 🦋 (efeito Borboletas)
-app.get('/final-video-chamaai.webp', (req, res) => sendNoCache(res, 'final-video-chamaai.webp')); // final de vídeo 🔥 (tela escura aprovada)
-app.get('/musica-vinil-detalhado.webp', (req, res) => sendNoCache(res, 'musica-vinil-detalhado.webp')); // vinil detalhado aprovado 🎵 (base grátis)
-app.get('/musica-pagina-design.webp', (req, res) => sendNoCache(res, 'musica-pagina-design.webp')); // fundo da página de música aprovada 🎵
-app.get('/musica-ondas-neon-detalhado.webp', (req, res) => sendNoCache(res, 'musica-ondas-neon-detalhado.webp')); // ondas neon detalhado aprovado 🎵 (Premium)
-app.get('/musica-fita-cassete-detalhado.webp', (req, res) => sendNoCache(res, 'musica-fita-cassete-detalhado.webp')); // fita cassete detalhada aprovada 🎵 (Premium)
-app.get('/musica-palco-show-detalhado.webp', (req, res) => sendNoCache(res, 'musica-palco-show-detalhado.webp')); // palco de show detalhado aprovado 🎵 (Premium)
-app.get('/musica-equalizador-fogo-detalhado.webp', (req, res) => sendNoCache(res, 'musica-equalizador-fogo-detalhado.webp')); // equalizador de fogo detalhado aprovado 🎵 (Premium)
-app.get('/musica-galaxia-premium.webp', (req, res) => sendNoCache(res, 'musica-galaxia-premium.webp')); // galáxia edição premium aprovada 🌌👑
-app.get('/musica-dragao-missao.webp', (req, res) => sendNoCache(res, 'musica-dragao-missao.webp')); // dragão exclusivo de missão 🐉🎯
-app.get('/musica-brasil-missao.webp', (req, res) => sendNoCache(res, 'musica-brasil-missao.webp')); // brasil exclusivo de missão 🇧🇷🎯
-app.get('/musica-carro-neon-missao.webp', (req, res) => sendNoCache(res, 'musica-carro-neon-missao.webp')); // carro neon exclusivo de missão 🏎️🎯
+app.get('/style.css', (req, res) => sendCached(req, res, 'style.css'));
+app.get('/app.js', (req, res) => sendCached(req, res, 'app.js'));
+app.get('/splash.webp', (req, res) => sendCached(req, res, 'splash.webp'));
+app.get('/fundo-carro-premium.webp', (req, res) => sendCached(req, res, 'fundo-carro-premium.webp')); // fundo 🏎️👑 do Pacote Carros Premium
+app.get('/carro-neon-arte.webp', (req, res) => sendCached(req, res, 'carro-neon-arte.webp')); // arte do carrão (figurinha/wink) 🏎️👑
+app.get('/fundo-halloween.webp', (req, res) => sendCached(req, res, 'fundo-halloween.webp')); // fundo 🎃👑 da Pasta Halloween
+app.get('/borda-halloween.webp', (req, res) => sendCached(req, res, 'borda-halloween.webp')); // borda 🎃👑 da Pasta Halloween
+app.get('/barra-halloween.webp', (req, res) => sendCached(req, res, 'barra-halloween.webp')); // barra do nome 🎃👑 da Pasta Halloween
+app.get('/fundo-natal.webp', (req, res) => sendCached(req, res, 'fundo-natal.webp')); // fundo 🎄👑 do Pacote Natal
+app.get('/borda-natal.webp', (req, res) => sendCached(req, res, 'borda-natal.webp')); // borda 🎄👑 do Pacote Natal
+app.get('/barra-natal.webp', (req, res) => sendCached(req, res, 'barra-natal.webp')); // barra do nome 🎄👑 do Pacote Natal
+app.get('/fundo-ano-novo.webp', (req, res) => sendCached(req, res, 'fundo-ano-novo.webp')); // fundo 🎆👑 do Pacote Ano Novo
+app.get('/borda-ano-novo.webp', (req, res) => sendCached(req, res, 'borda-ano-novo.webp')); // borda 🎆👑 do Pacote Ano Novo
+app.get('/barra-ano-novo.webp', (req, res) => sendCached(req, res, 'barra-ano-novo.webp')); // barra do nome 🎆👑 do Pacote Ano Novo
+app.get('/borda-galaxia.webp', (req, res) => sendCached(req, res, 'borda-galaxia.webp')); // borda 🌌👑 do Pacote Galáxia Premium
+app.get('/barra-galaxia.webp', (req, res) => sendCached(req, res, 'barra-galaxia.webp')); // barra do nome 🌌👑 do Pacote Galáxia Premium
+app.get('/capa-galaxia.webp', (req, res) => sendCached(req, res, 'capa-galaxia.webp')); // capa 🌌👑 do Pacote Galáxia Premium
+app.get('/borda-primavera.webp', (req, res) => sendCached(req, res, 'borda-primavera.webp')); // borda 🌸🦋 do Pacote Primavera (missão)
+app.get('/barra-primavera.webp', (req, res) => sendCached(req, res, 'barra-primavera.webp')); // barra do nome 🌸🦋 do Pacote Primavera (missão)
+app.get('/fundo-primavera.webp', (req, res) => sendCached(req, res, 'fundo-primavera.webp')); // fundo 🌸🦋 do Pacote Primavera (missão)
+app.get('/musica-primavera-missao.webp', (req, res) => sendCached(req, res, 'musica-primavera-missao.webp')); // tema de mídia 🌸🦋 do Pacote Primavera (missão)
+app.get('/efeito-dragao-premium.webp', (req, res) => sendCached(req, res, 'efeito-dragao-premium.webp')); // arte 🐉🔥 do efeito Dragão Premium
+app.get('/efeito-flores-fundo.webp', (req, res) => sendCached(req, res, 'efeito-flores-fundo.webp')); // fundo 🌸 do efeito Fundo de flores (sem arco)
+app.get('/efeito-flores-petalas.webp', (req, res) => sendCached(req, res, 'efeito-flores-petalas.webp')); // pétalas rosas reais 🌸 (efeito Flores)
+app.get('/efeito-flores-raras.webp', (req, res) => sendCached(req, res, 'efeito-flores-raras.webp')); // chuva de pétalas raras 🌺 (Fundo de flores, na frente)
+app.get('/efeito-borboletas-reais.webp', (req, res) => sendCached(req, res, 'efeito-borboletas-reais.webp')); // borboletas reais 🦋 (efeito Borboletas)
+app.get('/final-video-chamaai.webp', (req, res) => sendCached(req, res, 'final-video-chamaai.webp')); // final de vídeo 🔥 (tela escura aprovada)
+app.get('/musica-vinil-detalhado.webp', (req, res) => sendCached(req, res, 'musica-vinil-detalhado.webp')); // vinil detalhado aprovado 🎵 (base grátis)
+app.get('/musica-pagina-design.webp', (req, res) => sendCached(req, res, 'musica-pagina-design.webp')); // fundo da página de música aprovada 🎵
+app.get('/musica-ondas-neon-detalhado.webp', (req, res) => sendCached(req, res, 'musica-ondas-neon-detalhado.webp')); // ondas neon detalhado aprovado 🎵 (Premium)
+app.get('/musica-fita-cassete-detalhado.webp', (req, res) => sendCached(req, res, 'musica-fita-cassete-detalhado.webp')); // fita cassete detalhada aprovada 🎵 (Premium)
+app.get('/musica-palco-show-detalhado.webp', (req, res) => sendCached(req, res, 'musica-palco-show-detalhado.webp')); // palco de show detalhado aprovado 🎵 (Premium)
+app.get('/musica-equalizador-fogo-detalhado.webp', (req, res) => sendCached(req, res, 'musica-equalizador-fogo-detalhado.webp')); // equalizador de fogo detalhado aprovado 🎵 (Premium)
+app.get('/musica-galaxia-premium.webp', (req, res) => sendCached(req, res, 'musica-galaxia-premium.webp')); // galáxia edição premium aprovada 🌌👑
+app.get('/musica-dragao-missao.webp', (req, res) => sendCached(req, res, 'musica-dragao-missao.webp')); // dragão exclusivo de missão 🐉🎯
+app.get('/musica-brasil-missao.webp', (req, res) => sendCached(req, res, 'musica-brasil-missao.webp')); // brasil exclusivo de missão 🇧🇷🎯
+app.get('/musica-carro-neon-missao.webp', (req, res) => sendCached(req, res, 'musica-carro-neon-missao.webp')); // carro neon exclusivo de missão 🏎️🎯
 app.get('/sw.js', (req, res) => sendNoCache(res, 'sw.js')); // service worker (notificações + instalável)
 app.get('/manifest.webmanifest', (req, res) => { // PWA instalável 📲
   res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
@@ -4451,13 +4507,13 @@ app.get('/.well-known/assetlinks.json', (req, res) => {
   }]);
 });
 for (const icon of ['icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png']) {
-  app.get('/' + icon, (req, res) => sendNoCache(res, icon));
+  app.get('/' + icon, (req, res) => sendCached(req, res, icon));
 }
 for (const sticker of STICKERS) {
-  app.get('/' + sticker.file, (req, res) => sendNoCache(res, sticker.file));
+  app.get('/' + sticker.file, (req, res) => sendCached(req, res, sticker.file));
 }
 for (const emoji of PREMIUM_EMOJIS) {
-  app.get('/' + emoji.file, (req, res) => sendNoCache(res, emoji.file));
+  app.get('/' + emoji.file, (req, res) => sendCached(req, res, emoji.file));
 }
 // Atualização automática do APK 📲: o app instalado compara a versão dele
 // com esta e, se houver APK mais novo, avisa a pessoa e baixa pelo link

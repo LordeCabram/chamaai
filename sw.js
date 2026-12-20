@@ -1,13 +1,17 @@
 'use strict';
-/* ChamaAí — service worker: notificações 🔔 + aplicativo instalável 📲
-   Serve para mostrar notificação do sistema (principalmente no
-   Android, onde só o service worker pode mostrar) e para trazer o
-   app pra frente quando a pessoa toca na notificação.
-   NÃO guarda cache de páginas: a atualização automática do ChamaAí
-   continua pegando sempre a versão nova do servidor.
-   Preparado para push de verdade no futuro (evento "push"): hoje o
-   site avisa com o app aberto ou em segundo plano; com o navegador
-   totalmente fechado, o aviso vem depois, com servidor push/APK. */
+/* ChamaAí — service worker: notificações 🔔 + abertura rápida ⚡
+   Cache inteligente (aprovado pelo wilton em 2026-12-20):
+   - app.js/style.css/splash com ?v=<hash>: guardados no aparelho
+     (a URL muda sozinha quando publica versão nova, então nunca
+     fica preso na antiga — atualização automática preservada).
+   - imagens sem versão (artes/figurinhas): mostra a guardada na
+     hora e confere a nova atrás (stale-while-revalidate).
+   - página, /api, sw.js e manifesto: sempre da rede (sem cache),
+     pra atualização e dados nunca ficarem velhos. Sem internet,
+     a última página guardada abre o app mesmo assim.
+   Nunca mexe em login/dados: localStorage/IndexedDB intactos. */
+
+const CACHE = 'chamaai-cache-v2';
 
 self.addEventListener('install', () => {
   self.skipWaiting();
@@ -15,11 +19,10 @@ self.addEventListener('install', () => {
 
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
-    // Apaga qualquer cache antigo (nunca mexe em login/dados:
-    // localStorage/IndexedDB ficam intactos).
+    // Apaga só caches de versões antigas do SW (mantém o atual).
     try {
       const keys = await caches.keys();
-      await Promise.all(keys.map((k) => caches.delete(k)));
+      await Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)));
     } catch { /* sem Cache Storage: segue */ }
     await self.clients.claim();
     const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
@@ -55,16 +58,75 @@ self.addEventListener('notificationclick', (event) => {
   })());
 });
 
-// Instalável (PWA): o fetch passa direto pra rede, SEM cache —
-// requisito de instalação em navegadores mais antigos e a
-// atualização automática continua pegando sempre a versão nova.
+async function cachePut(req, res) {
+  try {
+    if (res && res.ok) {
+      const cache = await caches.open(CACHE);
+      await cache.put(req, res.clone());
+    }
+  } catch { /* quota/sem cache: segue sem guardar */ }
+  return res;
+}
+
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   let url = null;
   try { url = new URL(req.url); } catch { /* segue direto */ }
-  const isFrontend = req.method === 'GET' && url && url.origin === self.location.origin
-    && (req.mode === 'navigate' || /\.(?:html|js|css|webmanifest)$/.test(url.pathname));
-  // Frontend sempre da rede, sem cache HTTP: atualização automática
-  // de verdade (a Cloudflare troca o no-store do CSS por max-age).
-  event.respondWith(isFrontend ? fetch(req, { cache: 'no-store' }) : fetch(req));
+  if (req.method !== 'GET' || !url || url.origin !== self.location.origin) return;
+
+  // Dados e atualização: sempre rede, nunca cache.
+  if (url.pathname.startsWith('/api/') || url.pathname === '/chamaai.apk'
+      || url.pathname === '/sw.js' || url.pathname === '/manifest.webmanifest'
+      || url.pathname.startsWith('/.well-known/')) {
+    event.respondWith(fetch(req, { cache: 'no-store' }));
+    return;
+  }
+
+  // Página: rede primeiro (versão nova na hora); sem internet,
+  // abre a última guardada em vez de tela de erro.
+  if (req.mode === 'navigate' || url.pathname === '/' || url.pathname === '/index.html') {
+    event.respondWith((async () => {
+      try {
+        const res = await fetch(req, { cache: 'no-store' });
+        event.waitUntil(cachePut('/', res.clone()));
+        return res;
+      } catch (err) {
+        const cached = await caches.match('/');
+        if (cached) return cached;
+        throw err;
+      }
+    })());
+    return;
+  }
+
+  // Arquivo versionado (?v=hash): a URL é a versão — cache primeiro,
+  // abertura repetida quase instantânea e sem baixar de novo.
+  if (url.searchParams.has('v') && /\.(?:js|css|webp|png)$/.test(url.pathname)) {
+    event.respondWith((async () => {
+      const cached = await caches.match(req);
+      if (cached) return cached;
+      return cachePut(req, await fetch(req));
+    })());
+    return;
+  }
+
+  // Imagens/artes sem versão: guardada aparece na hora e a nova é
+  // conferida atrás (arte trocada entra na próxima abertura).
+  if (/\.(?:webp|png|jpg|jpeg|gif|svg)$/.test(url.pathname)) {
+    event.respondWith((async () => {
+      const cached = await caches.match(req);
+      const network = fetch(req).then((res) => cachePut(req, res)).catch(() => null);
+      if (cached) {
+        event.waitUntil(network);
+        return cached;
+      }
+      const res = await network;
+      if (res) return res;
+      return fetch(req);
+    })());
+    return;
+  }
+
+  // Resto (js/css sem versão etc.): rede, sem guardar.
+  event.respondWith(fetch(req));
 });
