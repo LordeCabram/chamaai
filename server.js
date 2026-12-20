@@ -3884,7 +3884,8 @@ function handleListenWs(me, ws, msg) {
     return;
   }
   if (type === 'listen:cancel' || type === 'listen:leave' || type === 'listen:end') {
-    endListenSession(session, 'ended', me.id);
+    // 'finished': convidado ouviu a música inteira desde o início 🎧
+    endListenSession(session, msg.reason === 'finished' ? 'finished' : 'ended', me.id);
     return;
   }
   if (session.status !== 'active') return;
@@ -3901,10 +3902,12 @@ function handleListenWs(me, ws, msg) {
   if (type === 'listen:state') {
     if (session.hostId !== me.id) return;
     const song = clean(msg.song, 120);
-    if (!song) return endListenSession(session, 'stopped');
-    session.song = song;
+    // Estado é o da reprodução do convidado (desde o início): a
+    // música do anfitrião pode já ter acabado e a sessão segue
+    // até o convidado terminar a dele. Sem título, mantém o atual.
+    if (song) session.song = song;
     const num = (v, max) => (Number.isFinite(v) ? Math.max(0, Math.min(max, v)) : 0);
-    sendTo(session.guestId, { type: 'listen:state', sessionId: session.id, song,
+    sendTo(session.guestId, { type: 'listen:state', sessionId: session.id, song: session.song,
       playing: !!msg.playing, currentTime: num(msg.currentTime, 86400),
       duration: num(msg.duration, 86400), sentAt: Date.now() });
   }
@@ -7666,8 +7669,12 @@ wss.on('connection', (ws, req) => {
       }
       if (typeof msg.showNowPlaying === 'boolean') me.showNowPlaying = msg.showNowPlaying;
       const listenMine = listenSessionOf(me.id);
+      // Esconder o "ouvindo agora" encerra na hora (privacidade).
+      // Já o título sumir porque a música do anfitrião acabou ou
+      // ele pausou NÃO encerra: o convidado está ouvindo desde o
+      // início e tem direito de terminar a música dele 🎧.
       if (listenMine && listenMine.hostId === me.id
-          && (me.showNowPlaying === false || !clean(me.nowPlaying, 120))) {
+          && me.showNowPlaying === false) {
         endListenSession(listenMine, 'stopped');
       }
       saveDb();

@@ -39,6 +39,11 @@ const state = {
     sessionId: '', role: '', peer: null, song: '', status: '',
     pc: null, pendingIce: [], remoteAudio: null,
     hostCtx: null, hostSource: null, hostGain: null, hostDest: null,
+    // Reprodução SEPARADA só pro convidado (desde o início 🎧):
+    // elemento próprio, fora dos alto-falantes do anfitrião.
+    guestAudio: null, guestSource: null, guestObjectUrl: '',
+    guestTrackId: '', guestSong: '', guestStarted: false,
+    guestQueuedTrackId: '', guestLoadSeq: 0, guestPauseTimer: null,
     stateTimer: null, progressTimer: null,
     currentTime: 0, duration: 0, playing: false, stateAt: 0,
   },
@@ -14084,7 +14089,7 @@ function handleWs(msg) {
     case 'listen:accepted':
       startListenTogether(msg).catch(() => {
         toast('Não consegui ligar o ouvir junto neste aparelho. 🎧');
-        leaveListenTogether(false);
+        leaveListenTogether(true);
       });
       break;
     case 'listen:signal':
@@ -17017,9 +17022,18 @@ if ('mediaSession' in navigator) {
 // aceita e o áudio do arquivo LOCAL vai direto entre os aparelhos
 // por WebRTC (WebAudio -> MediaStreamDestination). Nada sobe pro
 // servidor, nada fica guardado e não há baixar: o servidor só
-// sinaliza e valida contato mútuo. Sincronia é a do próprio fluxo
-// (pausar/trocar/buscar reflete na hora), com estado de tempo pra
-// barrinha do convidado acompanhar.
+// sinaliza e valida contato mútuo.
+// DESDE O INÍCIO (wilton, 2026-12-20): o convidado NÃO entra no
+// meio da música. No aparelho do anfitrião roda uma reprodução
+// SEPARADA da mesma faixa, do 0:00, ligada só no fluxo WebRTC
+// (não sai nos alto-falantes dele). A música do anfitrião segue
+// exatamente onde estava — nada de voltar, pausar ou trocar a
+// dele. Pausar/retomar o anfitrião pausa/retoma o convidado;
+// buscar na faixa dele não mexe no convidado; se o anfitrião
+// passar pra próxima, ela entra na fila do convidado e começa
+// do início quando a atual dele terminar (sem cortar ninguém).
+// Se a música do anfitrião acabar e não vier outra, o convidado
+// ouve a dele até o fim e a sessão encerra sozinha.
 function listenPeerName() {
   return state.listen.peer ? state.listen.peer.nickname : 'Contato';
 }
@@ -17033,14 +17047,14 @@ function renderListenCard(statusText) {
     ? '🎧 Quer ouvir junto' : '🎧 Ouvindo junto';
   $('listen-peer').textContent = L.status === 'incoming'
     ? `${listenPeerName()} quer ouvir com você`
-    : (L.role === 'host' ? `${listenPeerName()} está ouvindo com você`
-      : `com ${listenPeerName()}`);
+    : (L.role === 'host' ? `${listenPeerName()} está ouvindo desde o início`
+      : `com ${listenPeerName()} · desde o início`);
   $('listen-song').textContent = '🎵 ' + (L.song || 'Música');
   $('listen-status').textContent = statusText || (
     L.status === 'incoming' ? 'Aceita aí?'
       : L.status === 'waiting' ? 'Esperando aceitar…'
         : L.status === 'connecting' ? 'Conectando…'
-          : L.playing ? 'Sincronizado ▶️' : 'Pausado ⏸️');
+          : L.playing ? 'Desde o início ▶️' : 'Pausado ⏸️');
   $('listen-accept').classList.toggle('hidden', L.status !== 'incoming');
   $('listen-decline').classList.toggle('hidden', L.status !== 'incoming');
   $('listen-leave').classList.toggle('hidden', L.status === 'incoming');
@@ -17050,14 +17064,17 @@ function renderListenCard(statusText) {
 }
 function listenCurrentSeconds() {
   const L = state.listen;
-  if (L.role === 'host') return musicAudio.currentTime || 0;
+  // A barrinha é a do CONVIDADO (desde o início), não a do anfitrião.
+  if (L.role === 'host') return L.guestAudio ? (L.guestAudio.currentTime || 0) : 0;
   const extra = L.playing && L.stateAt ? (Date.now() - L.stateAt) / 1000 : 0;
   return Math.min(L.duration || Infinity, (L.currentTime || 0) + extra);
 }
 function updateListenProgressUi() {
   const L = state.listen;
   if (!L.sessionId || !$('listen-progress-bar')) return;
-  const dur = L.role === 'host' ? (musicAudio.duration || 0) : (L.duration || 0);
+  const dur = L.role === 'host'
+    ? (L.guestAudio && Number.isFinite(L.guestAudio.duration) ? L.guestAudio.duration : 0)
+    : (L.duration || 0);
   const cur = listenCurrentSeconds();
   $('listen-progress-bar').style.width = dur > 0
     ? Math.max(0, Math.min(100, (cur / dur) * 100)) + '%' : '0%';
@@ -17132,21 +17149,174 @@ function ensureListenHostStream() {
   L.hostGain = L.hostCtx.createGain();
   L.hostDest = L.hostCtx.createMediaStreamDestination();
   L.hostSource.connect(L.hostGain);
-  L.hostGain.connect(L.hostCtx.destination); // eu continuo ouvindo
-  L.hostGain.connect(L.hostDest);            // convidado ouve o mesmo
+  L.hostGain.connect(L.hostCtx.destination); // eu continuo ouvindo, sem mexer
+  // hostDest NÃO recebe a minha reprodução: quem alimenta o
+  // convidado é a reprodução separada desde o início (abaixo).
   resumeListenHostAudio();
   return L.hostDest.stream;
 }
+// LISTEN-PURE-START (decisões do convidado, testáveis fora do navegador)
+// Anfitrião trocou de faixa com o convidado ainda ouvindo a dele:
+// a nova entra na fila em vez de cortar a música do convidado.
+function listenGuestShouldQueue(guestStarted, guestEnded, guestTrackId, hostTrackId) {
+  return !!(guestStarted && !guestEnded && guestTrackId && hostTrackId
+    && guestTrackId !== hostTrackId);
+}
+// Faixa do convidado terminou: toca a que estava na fila; sem fila,
+// se o anfitrião ainda está tocando (próxima/repeat), começa a atual
+// dele do início; senão a sessão acabou (convidado ouviu inteira).
+function listenGuestNextTrackId(queuedTrackId, hostTrackId, hostPlaying) {
+  if (queuedTrackId) return queuedTrackId;
+  return hostPlaying && hostTrackId ? hostTrackId : '';
+}
+// LISTEN-PURE-END
+
+function currentHostTrack() {
+  return state.music.tracks[state.music.index] || null;
+}
+function ensureListenGuestAudio() {
+  const L = state.listen;
+  ensureListenHostStream();
+  if (!L.guestAudio) {
+    L.guestAudio = new Audio();
+    L.guestAudio.preload = 'auto';
+    L.guestAudio.playsInline = true;
+    // Ligado SÓ no destino WebRTC: nunca nos alto-falantes do
+    // anfitrião, então ele não ouve duas músicas misturadas.
+    L.guestSource = L.hostCtx.createMediaElementSource(L.guestAudio);
+    L.guestSource.connect(L.hostDest);
+    L.guestAudio.addEventListener('ended', () => { onListenGuestEnded(); });
+    L.guestAudio.addEventListener('error', () => {
+      if (L.role === 'host' && L.sessionId && L.guestTrackId) {
+        toast('Não consegui tocar a música pro convidado neste aparelho. 🎧');
+        leaveListenTogether(true);
+      }
+    });
+  }
+  return L.guestAudio;
+}
+// Carrega a faixa na reprodução do convidado, pronta no 0:00.
+// Não toca ainda se a conexão não abriu (senão ele perde o começo)
+// nem se o anfitrião está pausado (retoma junto com ele).
+async function loadListenGuestTrack(track) {
+  const L = state.listen;
+  if (!track) return false;
+  if (L.guestTrackId === track.id && L.guestAudio && L.guestAudio.src) return true;
+  const seq = ++L.guestLoadSeq;
+  const sessionId = L.sessionId;
+  const blob = await resolveTrackBlob(track).catch(() => null);
+  if (!blob) return false;
+  if (seq !== L.guestLoadSeq || L.sessionId !== sessionId || L.role !== 'host') return false;
+  const audio = ensureListenGuestAudio();
+  const url = URL.createObjectURL(blob);
+  const oldUrl = L.guestObjectUrl;
+  L.guestObjectUrl = url;
+  L.guestTrackId = track.id;
+  L.guestSong = track.title || 'Música';
+  L.song = L.guestSong;
+  L.guestStarted = false;
+  audio.src = url;
+  audio.load();
+  try { audio.currentTime = 0; } catch { /* ainda carregando: já nasce no 0 */ }
+  if (oldUrl) URL.revokeObjectURL(oldUrl);
+  if (L.status === 'active') startListenGuestPlayback();
+  sendListenState();
+  renderListenCard();
+  return true;
+}
+function startListenGuestPlayback() {
+  const L = state.listen;
+  if (L.role !== 'host' || !L.sessionId || !L.guestAudio || !L.guestTrackId) return;
+  if (L.status !== 'active') return; // espera conectar: começo inteiro
+  // Anfitrião pausado de propósito (faixa carregada): convidado
+  // espera junto e retoma com ele. Já se a música dele ACABOU ou
+  // ele parou o player, o convidado ouve a dele até o fim.
+  const hostPaused = musicAudio.paused && !musicAudio.ended
+    && state.music.index >= 0 && !!currentHostTrack() && !!musicAudio.src;
+  if (hostPaused) return;
+  resumeListenHostAudio();
+  if (!L.guestStarted) {
+    try { L.guestAudio.currentTime = 0; } catch { /* nasce no 0 */ }
+  }
+  L.guestAudio.play().then(() => {
+    L.guestStarted = true;
+    sendListenState();
+    renderListenCard();
+  }).catch(() => {
+    toast('Não consegui começar a música pro convidado. 🎧');
+  });
+}
+async function onListenGuestEnded() {
+  const L = state.listen;
+  if (L.role !== 'host' || !L.sessionId) return;
+  const queuedId = L.guestQueuedTrackId;
+  L.guestQueuedTrackId = '';
+  const hostTrack = currentHostTrack();
+  const hostPlaying = !musicAudio.paused && !musicAudio.ended;
+  const nextId = listenGuestNextTrackId(queuedId,
+    hostTrack ? hostTrack.id : '', hostPlaying);
+  const nextTrack = nextId
+    ? state.music.tracks.find((t) => t.id === nextId) : null;
+  if (nextTrack) {
+    // Próxima do convidado também desde o início, sem mexer no anfitrião.
+    L.guestTrackId = ''; // força recarregar mesmo se for a mesma (repeat)
+    if (await loadListenGuestTrack(nextTrack)) {
+      startListenGuestPlayback();
+      return;
+    }
+  }
+  toast(`🎧 ${listenPeerName()} ouviu a música inteira.`);
+  leaveListenTogether(true, 'finished');
+}
+// Anfitrião mexeu no player dele: acompanhar sem interromper ninguém.
+function syncListenGuestWithHost() {
+  const L = state.listen;
+  if (L.role !== 'host' || !L.sessionId) return;
+  const track = currentHostTrack();
+  if (track && track.id !== L.guestTrackId) {
+    const guestBusy = L.guestAudio && !L.guestAudio.ended;
+    if (listenGuestShouldQueue(L.guestStarted, !guestBusy, L.guestTrackId, track.id)) {
+      L.guestQueuedTrackId = track.id; // fila: não corta o convidado
+    } else if (!L.guestStarted || !guestBusy) {
+      L.guestQueuedTrackId = '';
+      loadListenGuestTrack(track).catch(() => {});
+    }
+  }
+  if (!L.guestAudio) return;
+  if (!musicAudio.paused && !musicAudio.ended) {
+    clearTimeout(L.guestPauseTimer);
+    if (L.status === 'active' && L.guestAudio.paused && !L.guestAudio.ended) {
+      startListenGuestPlayback();
+    }
+  } else if (!musicAudio.ended && L.guestStarted && !L.guestAudio.paused) {
+    // Pausa manual do anfitrião pausa o convidado junto. Espera um
+    // instante pra distinguir de fim de faixa/troca automática
+    // (nesses casos o convidado continua até terminar a dele).
+    const indexAtPause = state.music.index;
+    clearTimeout(L.guestPauseTimer);
+    L.guestPauseTimer = setTimeout(() => {
+      if (L.role === 'host' && L.sessionId && musicAudio.paused
+          && !musicAudio.ended && state.music.index === indexAtPause
+          && L.guestAudio && !L.guestAudio.paused) {
+        L.guestAudio.pause();
+        sendListenState();
+        renderListenCard();
+      }
+    }, 600);
+  }
+}
+
 function sendListenState() {
   const L = state.listen;
   if (L.role !== 'host' || L.status !== 'active' || !L.sessionId) return;
-  const track = state.music.tracks[state.music.index];
-  const song = (track && track.title) || state.music.nowPlayingTitle || L.song;
+  // Estado é o da reprodução do CONVIDADO (desde o início).
+  const song = L.guestSong || L.song;
   if (!song) return;
   L.song = song;
-  L.playing = !musicAudio.paused && !musicAudio.ended;
-  L.currentTime = musicAudio.currentTime || 0;
-  L.duration = Number.isFinite(musicAudio.duration) ? musicAudio.duration : 0;
+  const guest = L.guestAudio;
+  L.playing = !!(guest && !guest.paused && !guest.ended);
+  L.currentTime = guest ? (guest.currentTime || 0) : 0;
+  L.duration = guest && Number.isFinite(guest.duration) ? guest.duration : 0;
   L.stateAt = Date.now();
   sendWs({ type: 'listen:state', sessionId: L.sessionId, song,
     playing: L.playing, currentTime: L.currentTime, duration: L.duration });
@@ -17195,7 +17365,10 @@ async function startListenTogether(msg) {
     if (pc.connectionState === 'connected') {
       L.status = 'active';
       renderListenCard();
-      if (L.role === 'host') sendListenState();
+      if (L.role === 'host') {
+        startListenGuestPlayback(); // só agora: convidado pega o 0:00
+        sendListenState();
+      }
     } else if (['failed', 'closed'].includes(pc.connectionState)) {
       if (L.status === 'active' || L.status === 'connecting') {
         toast('A conexão do ouvir junto caiu. 🎧');
@@ -17205,6 +17378,10 @@ async function startListenTogether(msg) {
   };
   if (L.role === 'host') {
     const stream = ensureListenHostStream();
+    const track = currentHostTrack();
+    if (!track || !(await loadListenGuestTrack(track))) {
+      throw new Error('sem faixa pro convidado');
+    }
     for (const track of stream.getAudioTracks()) {
       const sender = pc.addTrack(track, stream);
       try {
@@ -17282,6 +17459,20 @@ function teardownListenLocal() {
     L.remoteAudio.srcObject = null;
     L.remoteAudio.removeAttribute('src');
   }
+  clearTimeout(L.guestPauseTimer);
+  L.guestPauseTimer = null;
+  L.guestLoadSeq += 1; // invalida carregamento em andamento
+  if (L.guestAudio) {
+    try { L.guestAudio.pause(); } catch { /* ok */ }
+    L.guestAudio.removeAttribute('src');
+    try { L.guestAudio.load(); } catch { /* ok */ }
+  }
+  if (L.guestObjectUrl) URL.revokeObjectURL(L.guestObjectUrl);
+  L.guestObjectUrl = '';
+  L.guestTrackId = '';
+  L.guestSong = '';
+  L.guestStarted = false;
+  L.guestQueuedTrackId = '';
   L.sessionId = '';
   L.role = '';
   L.peer = null;
@@ -17296,11 +17487,11 @@ function teardownListenLocal() {
   if (card) card.classList.add('hidden');
   if (state.openConversation) renderDmHead(state.openConversation);
 }
-function leaveListenTogether(notify = true) {
+function leaveListenTogether(notify = true, reason = '') {
   const L = state.listen;
   if (L.sessionId && notify) {
     sendWs({ type: L.status === 'incoming' ? 'listen:decline' : 'listen:leave',
-      sessionId: L.sessionId });
+      sessionId: L.sessionId, reason });
   }
   teardownListenLocal();
 }
@@ -17317,6 +17508,7 @@ function finishListenTogether(reason, silent = false) {
     call: 'Chamada começou: ouvir junto encerrado. 🎧',
     live: 'Live começou: ouvir junto encerrado. 🎧',
     blocked: 'Ouvir junto encerrado.',
+    finished: 'Você ouviu a música inteira. 🎧',
     ended: 'Ouvir junto encerrado. 🎧',
   };
   toast(texts[reason] || texts.ended);
@@ -17326,6 +17518,8 @@ $('listen-accept').addEventListener('click', async () => {
   if (!L.sessionId || L.status !== 'incoming') return;
   try {
     ensureListenHostStream(); // gesto do aceite libera o WebAudio
+    const track = currentHostTrack();
+    if (track) loadListenGuestTrack(track).catch(() => {}); // já deixa no 0:00
   } catch {
     toast('Este aparelho não conseguiu compartilhar o som da música. 🎧');
     leaveListenTogether(true);
@@ -17337,10 +17531,14 @@ $('listen-accept').addEventListener('click', async () => {
 });
 $('listen-decline').addEventListener('click', () => leaveListenTogether(true));
 $('listen-leave').addEventListener('click', () => leaveListenTogether(true));
-musicAudio.addEventListener('play', () => { resumeListenHostAudio(); sendListenState(); });
-musicAudio.addEventListener('pause', sendListenState);
-musicAudio.addEventListener('seeked', sendListenState);
-musicAudio.addEventListener('loadedmetadata', sendListenState);
+musicAudio.addEventListener('play', () => {
+  resumeListenHostAudio();
+  syncListenGuestWithHost();
+  sendListenState();
+});
+musicAudio.addEventListener('pause', () => { syncListenGuestWithHost(); sendListenState(); });
+// Buscar na minha faixa não arrasta o convidado: ele segue a dele.
+musicAudio.addEventListener('loadedmetadata', () => { syncListenGuestWithHost(); sendListenState(); });
 
 // ---------- Atualização automática ----------
 // O servidor injeta window.CHAMAAI_VERSION (hash do frontend) na página.
