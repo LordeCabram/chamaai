@@ -15730,6 +15730,13 @@ const MUSIC_MAX_BYTES = 25 * 1024 * 1024;        // 25 MB por música copiada
 const MUSIC_MAX_TOTAL = 300 * 1024 * 1024;       // 300 MB copiados no total
 const MUSIC_FOLDER_MAX_BYTES = 120 * 1024 * 1024; // pasta: referência, sem copiar
 const MUSIC_MIN_BYTES = 100 * 1024;              // abaixo disso é toque/áudio curto
+// Tetos da varredura de pasta (2026-12-20, erro de memória no
+// Moto G17): pasta enorme (raiz/Download cheio) não pode travar
+// o aparelho. Ao bater o teto, para, mantém o que já achou e
+// pede uma pasta menor — sem apagar nada da lista.
+const MUSIC_SCAN_MAX_ENTRIES = 3000;             // arquivos+pastas vistos por pasta
+const MUSIC_SCAN_MAX_DIRS = 1000;                // subpastas visitadas por pasta
+const MUSIC_SCAN_YIELD_EVERY = 50;               // cede a thread a cada N entradas
 const musicAudio = new Audio();
 musicAudio.preload = 'metadata';
 
@@ -15759,11 +15766,19 @@ function nextTrackIndex(current, count, shuffle, repeat, random) {
   if (current + 1 < count) return current + 1;
   return repeat === 'all' ? 0 : -1;
 }
-const MUSIC_AUDIO_EXTS = ['mp3','m4a','aac','ogg','oga','wav','flac','webm','mp4','3gp','amr','wma','aif','aiff'];
+// Vídeo (mp4/3gp/webm) fica FORA da varredura de pasta: pesa,
+// não é música e ajudava a estourar a memória (2026-12-20). O
+// seletor manual continua accept="audio/*", sem depender disto.
+const MUSIC_AUDIO_EXTS = ['mp3','m4a','aac','ogg','oga','wav','flac','amr','wma','aif','aiff'];
 function isMusicAudioName(name) {
   const ext = String(name || '').toLowerCase().split('.').pop();
   // .opus fica fora de propósito: é o áudio de WhatsApp, não música.
   return MUSIC_AUDIO_EXTS.includes(ext);
+}
+// Cede a thread pro aparelho respirar (pintar a tela, coletar
+// lixo) no meio de uma varredura longa.
+function musicYield() {
+  return new Promise((resolve) => setTimeout(resolve, 0));
 }
 function musicTrackKey(folderId, path, name, size) {
   return folderId ? folderId + '|' + String(path || name || '')
@@ -15776,8 +15791,12 @@ function musicSkipDirName(name) {
 // MUSIC-PURE-END
 
 // --- IndexedDB: guarda os arquivos no aparelho entre aberturas ---
+// Uma conexão reaproveitada (2026-12-20): antes abria e fechava
+// o banco a CADA faixa da varredura, pesando no aparelho fraco.
+let musicDbPromise = null;
 function musicDb() {
-  return new Promise((resolve, reject) => {
+  if (musicDbPromise) return musicDbPromise;
+  musicDbPromise = new Promise((resolve, reject) => {
     if (!window.indexedDB) return reject(new Error('sem IndexedDB'));
     const req = indexedDB.open('chamaai-music', 2);
     req.onupgradeneeded = () => {
@@ -15793,24 +15812,83 @@ function musicDb() {
         req.result.createObjectStore('hidden', { keyPath: 'key' });
       }
     };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
+    req.onsuccess = () => {
+      const db = req.result;
+      // Outra aba/versão pedindo o banco: solta e reabre na próxima.
+      db.onversionchange = () => { db.close(); musicDbPromise = null; };
+      db.onclose = () => { musicDbPromise = null; };
+      resolve(db);
+    };
+    req.onerror = () => { musicDbPromise = null; reject(req.error); };
   });
+  return musicDbPromise;
 }
 async function musicStore(mode, run, storeName) {
   const db = await musicDb();
   return new Promise((resolve, reject) => {
-    const tx = db.transaction(storeName || 'tracks', mode);
+    let tx;
+    try {
+      tx = db.transaction(storeName || 'tracks', mode);
+    } catch (err) {
+      musicDbPromise = null; // conexão morta: próxima chamada reabre
+      return reject(err);
+    }
     const store = tx.objectStore(storeName || 'tracks');
     const req = run(store);
-    tx.oncomplete = () => { db.close(); resolve(req && req.result); };
-    tx.onerror = () => { db.close(); reject(tx.error); };
-    tx.onabort = () => { db.close(); reject(tx.error); };
+    tx.oncomplete = () => resolve(req && req.result);
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
   });
 }
-const musicDbAll = () => musicStore('readonly', (st) => st.getAll());
+const musicDbGet = (id) => musicStore('readonly', (st) => st.get(id));
 const musicDbPut = (track) => musicStore('readwrite', (st) => st.put(track));
+// Lote numa transação só (varredura): 50 faixas de uma vez em
+// vez de 50 idas ao banco.
+const musicDbPutMany = (tracks) => (!tracks.length ? Promise.resolve()
+  : musicStore('readwrite', (st) => {
+    let req;
+    for (const t of tracks) req = st.put(t);
+    return req;
+  }));
 const musicDbDelete = (id) => musicStore('readwrite', (st) => st.delete(id));
+const musicDbDeleteMany = (ids) => (!ids.length ? Promise.resolve()
+  : musicStore('readwrite', (st) => {
+    let req;
+    for (const id of ids) req = st.delete(id);
+    return req;
+  }));
+// Lista as faixas SEM trazer os blobs copiados pra memória:
+// cursor um a um, soltando o arquivo de cada registro (só fica
+// hasBlob). O blob volta sob demanda ao tocar (resolveTrackBlob).
+// Antes o getAll() carregava até 300 MB copiados de uma vez.
+async function musicDbAllMeta() {
+  const db = await musicDb();
+  return new Promise((resolve, reject) => {
+    const out = [];
+    let tx;
+    try {
+      tx = db.transaction('tracks', 'readonly');
+    } catch (err) {
+      musicDbPromise = null;
+      return reject(err);
+    }
+    const req = tx.objectStore('tracks').openCursor();
+    req.onsuccess = () => {
+      const cursor = req.result;
+      if (!cursor) return;
+      const t = cursor.value;
+      if (t && (t.blob || t.handle)) {
+        if (t.blob) { t.hasBlob = true; delete t.blob; }
+        out.push(t);
+      }
+      cursor.continue();
+    };
+    req.onerror = () => reject(req.error);
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
+    tx.oncomplete = () => resolve(out);
+  });
+}
 const musicFoldersAll = () => musicStore('readonly', (st) => st.getAll(), 'folders');
 const musicFolderPut = (f) => musicStore('readwrite', (st) => st.put(f), 'folders');
 const musicFolderDelete = (id) => musicStore('readwrite', (st) => st.delete(id), 'folders');
@@ -15825,6 +15903,12 @@ const musicHiddenClear = () => musicStore('readwrite', (st) => st.clear(), 'hidd
 async function resolveTrackBlob(track) {
   if (!track) return null;
   if (track.blob) return track.blob;
+  // Cópia manual guardada: busca só ESTE blob no banco, sem
+  // segurar ele na lista (memória leve; próxima vez busca de novo).
+  if (track.hasBlob) {
+    const saved = await musicDbGet(track.id).catch(() => null);
+    if (saved && saved.blob) return saved.blob;
+  }
   if (!track.handle || !track.handle.getFile) return null;
   if (track.handle.queryPermission) {
     let perm = await track.handle.queryPermission({ mode: 'read' }).catch(() => 'denied');
@@ -15840,13 +15924,13 @@ async function loadMusicLibrary() {
   if (state.music.loaded) { renderMusicList(); return; }
   try {
     const [tracks, folders, hidden] = await Promise.all([
-      musicDbAll(), musicFoldersAll().catch(() => []), musicHiddenAll().catch(() => []),
+      musicDbAllMeta(), musicFoldersAll().catch(() => []), musicHiddenAll().catch(() => []),
     ]);
     state.music.folders = (folders || []).filter((f) => f && f.handle);
     state.music.hidden = hidden || [];
     const hiddenKeys = new Set(state.music.hidden.map((h) => h.key));
     state.music.tracks = (tracks || [])
-      .filter((t) => t && (t.blob || t.handle))
+      .filter((t) => t && (t.hasBlob || t.blob || t.handle))
       .filter((t) => !hiddenKeys.has(musicTrackKey(t.folderId, t.path, t.name, t.size)))
       .sort((a, b) => String(a.title || '').localeCompare(String(b.title || ''), 'pt-BR'));
     state.music.loaded = true;
@@ -15877,7 +15961,9 @@ $('input-music').addEventListener('change', async (e) => {
   await loadMusicLibrary();
   let added = 0;
   const skipped = [];
-  let total = state.music.tracks.filter((t) => t.blob).reduce((sum, t) => sum + (t.size || 0), 0);
+  let total = state.music.tracks.filter((t) => t.blob || t.hasBlob)
+    .reduce((sum, t) => sum + (t.size || 0), 0);
+  const nameSize = new Set(state.music.tracks.map((t) => t.name + '|' + t.size));
   for (const file of files) {
     if (state.music.tracks.length >= MUSIC_MAX_TRACKS) {
       skipped.push('limite de 500 músicas na lista');
@@ -15885,7 +15971,7 @@ $('input-music').addEventListener('change', async (e) => {
     }
     if (file.size > MUSIC_MAX_BYTES) { skipped.push(`"${file.name}" passa de 25 MB`); continue; }
     if (total + file.size > MUSIC_MAX_TOTAL) { skipped.push('limite de 300 MB no total'); break; }
-    if (state.music.tracks.some((t) => t.name === file.name && t.size === file.size)) {
+    if (nameSize.has(file.name + '|' + file.size)) {
       skipped.push(`"${file.name}" já está na lista`);
       continue;
     }
@@ -15903,7 +15989,15 @@ $('input-music').addEventListener('change', async (e) => {
     const hKey = musicTrackKey(null, null, file.name, file.size);
     state.music.hidden = state.music.hidden.filter((h) => h.key !== hKey);
     musicHiddenDelete(hKey).catch(() => {});
-    try { await musicDbPut(track); } catch { /* ouve agora; pode não ficar guardada */ }
+    try {
+      await musicDbPut(track);
+      // Guardada no banco: solta o arquivo da memória da lista
+      // (volta sob demanda ao tocar). Se não guardou, fica o
+      // blob pra ouvir agora, como antes.
+      track.hasBlob = true;
+      delete track.blob;
+    } catch { /* ouve agora; pode não ficar guardada */ }
+    nameSize.add(file.name + '|' + file.size);
     state.music.tracks.push(track);
     total += file.size;
     added += 1;
@@ -16023,35 +16117,78 @@ async function scanMusicFolder(folder, opts) {
     if (perm !== 'granted') return { ok: false, reason: 'permission' };
   }
   const hiddenKeys = new Set(state.music.hidden.map((h) => h.key));
+  // Sets pré-computados (2026-12-20): nada de some() dentro do
+  // loop — com pasta cheia aquilo virava O(n²) e pesava demais.
+  const existingKeys = new Set(state.music.tracks.map((t) =>
+    musicTrackKey(t.folderId, t.path, t.name, t.size)));
+  const nameSize = new Set(state.music.tracks.map((t) => t.name + '|' + t.size));
   const seen = new Set();
   let found = 0, added = 0, skippedHidden = 0, skippedSmall = 0;
+  let entriesSeen = 0, dirsSeen = 0, truncated = false;
+  // Faixas novas guardadas em lote (1 transação a cada 50).
+  const pendingPuts = [];
+  const flushPuts = async () => {
+    if (!pendingPuts.length) return;
+    const batch = pendingPuts.splice(0, pendingPuts.length);
+    try { await musicDbPutMany(batch); } catch { /* ouve agora */ }
+  };
+  // Pilha (profundidade): acha música logo nas primeiras
+  // subpastas, mesmo se a pasta-mãe for enorme.
   const queue = [{ dir: handle, path: '', depth: 0 }];
-  while (queue.length) {
-    const { dir, path, depth } = queue.shift();
+  let stopScan = false;
+  while (queue.length && !stopScan) {
+    const { dir, path, depth } = queue.pop();
+    dirsSeen += 1;
+    if (dirsSeen > MUSIC_SCAN_MAX_DIRS) { truncated = true; break; }
     let entries;
     try { entries = dir.values(); } catch { continue; }
     for await (const entry of entries) {
       if (!entry) continue;
+      entriesSeen += 1;
+      if (entriesSeen > MUSIC_SCAN_MAX_ENTRIES) {
+        truncated = true; stopScan = true; break;
+      }
+      // Cede a thread e mostra progresso sem render pesado:
+      // só o texto, nada de reconstruir lista/cartão aqui.
+      if (entriesSeen % MUSIC_SCAN_YIELD_EVERY === 0) {
+        const msg = $('music-msg');
+        if (msg) {
+          msg.textContent = '🔎 Procurando… ' + state.music.tracks.length +
+            ' música(s) na lista.';
+        }
+        await musicYield();
+      }
       const entryPath = path ? path + '/' + entry.name : entry.name;
       if (entry.kind === 'directory') {
         if (depth < 8 && !musicSkipDirName(entry.name)) {
-          queue.push({ dir: entry, path: entryPath, depth: depth + 1 });
+          if (dirsSeen + queue.length >= MUSIC_SCAN_MAX_DIRS) {
+            // Teto de pastas: não enfileira mais, mas termina
+            // as já enfileiradas (não volta de mãos vazias).
+            truncated = true;
+          } else {
+            queue.push({ dir: entry, path: entryPath, depth: depth + 1 });
+          }
         }
         continue;
       }
-      if (entry.kind !== 'file' || !isMusicAudioName(entry.name)) continue;
+      if (entry.kind !== 'file') continue;
       const key = musicTrackKey(folder.id, entryPath);
+      if (!isMusicAudioName(entry.name)) {
+        // Vídeo/outro arquivo não entra; mas se uma faixa antiga
+        // (ex.: mp4 de antes) já está na lista, ela não some
+        // sozinha só por causa desta regra nova.
+        if (existingKeys.has(key)) { seen.add(key); found += 1; }
+        continue;
+      }
       seen.add(key);
       if (hiddenKeys.has(key)) { skippedHidden += 1; continue; }
-      const already = state.music.tracks.some((t) =>
-        musicTrackKey(t.folderId, t.path, t.name, t.size) === key);
-      if (already) { found += 1; continue; }
+      if (existingKeys.has(key)) { found += 1; continue; }
+      if (state.music.tracks.length >= MUSIC_MAX_TRACKS) continue;
       let file;
       try { file = await entry.getFile(); } catch { continue; }
       if (file.size < MUSIC_MIN_BYTES) { skippedSmall += 1; continue; }
       if (file.size > MUSIC_FOLDER_MAX_BYTES) continue;
-      if (state.music.tracks.length >= MUSIC_MAX_TRACKS) continue;
-      if (state.music.tracks.some((t) => t.name === file.name && t.size === file.size)) {
+      if (nameSize.has(file.name + '|' + file.size)) {
         found += 1; continue; // mesma música já veio de outro caminho
       }
       const track = {
@@ -16061,43 +16198,64 @@ async function scanMusicFolder(folder, opts) {
         addedAt: Date.now() + added, source: 'folder',
         folderId: folder.id, path: entryPath, handle: entry,
       };
-      try { await musicDbPut(track); } catch { /* ouve agora */ }
+      existingKeys.add(key);
+      nameSize.add(file.name + '|' + file.size);
+      pendingPuts.push(track);
       state.music.tracks.push(track);
       found += 1; added += 1;
-      if (added % 20 === 0) {
-        $('music-msg').textContent = '🔎 Procurando… ' + state.music.tracks.length + ' música(s) na lista.';
-        renderMusicAutoCard();
+      if (pendingPuts.length >= MUSIC_SCAN_YIELD_EVERY) {
+        await flushPuts();
+        await musicYield();
       }
     }
   }
-  // Sumiu da pasta = sai da lista (removidas pela pessoa já saíram).
-  const gone = state.music.tracks.filter((t) => t.folderId === folder.id &&
-    !seen.has(musicTrackKey(t.folderId, t.path, t.name, t.size)));
-  for (const t of gone) {
-    const i = state.music.tracks.indexOf(t);
-    if (i === state.music.index) stopMusic();
-    if (i >= 0) state.music.tracks.splice(i, 1);
-    musicDbDelete(t.id).catch(() => {});
+  await flushPuts();
+  // Sumiu da pasta = sai da lista (removidas pela pessoa já
+  // saíram). SÓ com varredura completa: se bateu o teto, o que
+  // não foi visto NÃO sumiu — apagar aqui perderia a lista.
+  if (!truncated) {
+    const gone = state.music.tracks.filter((t) => t.folderId === folder.id &&
+      !seen.has(musicTrackKey(t.folderId, t.path, t.name, t.size)));
+    for (const t of gone) {
+      const i = state.music.tracks.indexOf(t);
+      if (i === state.music.index) stopMusic();
+      if (i >= 0) state.music.tracks.splice(i, 1);
+    }
+    if (gone.length) {
+      musicDbDeleteMany(gone.map((t) => t.id)).catch(() => {});
+    }
   }
   folder.lastScanAt = Date.now();
   folder.count = found;
   musicFolderPut(folder).catch(() => {});
   state.music.tracks.sort((a, b) =>
     String(a.title || '').localeCompare(String(b.title || ''), 'pt-BR'));
-  return { ok: true, found, added, skippedHidden, skippedSmall };
+  return { ok: true, found, added, skippedHidden, skippedSmall, truncated, entriesSeen };
 }
 async function refreshMusicFolders(interactive) {
   if (state.music.scanning || !state.music.folders.length) return;
   state.music.scanning = true; renderMusicAutoCard();
-  let added = 0, denied = 0;
+  let added = 0, denied = 0, truncatedFolder = null;
   try {
     for (const folder of state.music.folders) {
       const r = await scanMusicFolder(folder, { interactive }).catch(() => ({ ok: false }));
-      if (r && r.ok) added += r.added || 0; else denied += 1;
+      if (r && r.ok) {
+        added += r.added || 0;
+        if (r.truncated) truncatedFolder = folder;
+      } else denied += 1;
     }
   } finally {
     state.music.scanning = false;
     renderMusicList(); renderMusicPlayer();
+  }
+  if (truncatedFolder) {
+    // Pasta grande demais: mantém o que achou e pede uma menor,
+    // sem toast repetido a cada abertura (fica no music-msg).
+    $('music-msg').textContent = '⚠️ A pasta "' + truncatedFolder.name +
+      '" é muito grande pra varrer inteira sem travar o aparelho. ' +
+      'Mantive as músicas já encontradas. Pra achar o resto, toque em ' +
+      '"📁 Puxar de outra pasta também" e escolha uma pasta menor, ' +
+      'só de músicas (ex.: Music ou uma subpasta do Download).';
   }
   if (added) toast('🎵 ' + added + ' música(s) nova(s) encontrada(s) na pasta!');
   else if (denied && interactive) {
@@ -16137,7 +16295,14 @@ async function pullMusicFolder() {
     state.music.scanning = false;
     renderMusicList(); renderMusicPlayer();
   }
-  if (result.ok) {
+  if (result.ok && result.truncated) {
+    $('music-msg').textContent = '⚠️ A pasta "' + folder.name +
+      '" é muito grande pra varrer inteira sem travar o aparelho. ' +
+      'Mantive as ' + result.found + ' música(s) já encontrada(s). ' +
+      'Pra achar o resto, toque de novo e escolha uma pasta menor, ' +
+      'só de músicas (ex.: Music ou uma subpasta do Download).';
+    if (navigator.vibrate) navigator.vibrate(60);
+  } else if (result.ok) {
     $('music-msg').textContent = '✨ ' + result.found + ' música(s) encontrada(s) na pasta "' +
       folder.name + '". Tira o que não quer no 🗑️ Remover — no celular ela continua.';
     if (navigator.vibrate) navigator.vibrate(60);
