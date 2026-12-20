@@ -6678,4 +6678,23 @@ body[data-background="primavera"] #app { position: relative; z-index: 1; }
   box-shadow: 0 8px 18px rgba(0,0,0,.35);
 }
 .music-item .btn.danger { border-radius: 999px; }
+/* Rolagem leve da lista (2026-12-20): item fora da tela não é
+   desenhado até chegar perto (content-visibility), com altura
+   reservada pra barra de rolagem não pular. Visual igual. */
+.music-item {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 72px;
+}
+#photo-music-list .photo-music-option {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 44px;
+}
+.music-more { list-style: none; margin: 4px 0 10px; }
+.music-more .btn {
+  width: 100%; padding: 15px 14px; border-radius: 999px;
+  font-size: 16px; font-weight: 900; color: #fff;
+  background: linear-gradient(92deg, #7c3aed, #db2777 52%, #f97316);
+  border: 1.5px solid rgba(255,255,255,.35);
+  box-shadow: 0 10px 26px rgba(219,39,119,.35);
+}
 @media (prefers-reduced-motion: reduce) { .music-auto-mascot { animation: none; } }

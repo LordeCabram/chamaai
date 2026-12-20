@@ -15737,6 +15737,7 @@ const MUSIC_MIN_BYTES = 100 * 1024;              // abaixo disso é toque/áudio
 const MUSIC_SCAN_MAX_ENTRIES = 3000;             // arquivos+pastas vistos por pasta
 const MUSIC_SCAN_MAX_DIRS = 1000;                // subpastas visitadas por pasta
 const MUSIC_SCAN_YIELD_EVERY = 50;               // cede a thread a cada N entradas
+const MUSIC_LIST_PAGE = 40;                      // itens da lista por vez (rolagem leve)
 const musicAudio = new Audio();
 musicAudio.preload = 'metadata';
 
@@ -15787,6 +15788,22 @@ function musicTrackKey(folderId, path, name, size) {
 function musicSkipDirName(name) {
   const n = String(name || '').toLowerCase();
   return n.startsWith('.') || ['whatsapp','telegram','android','thumbnails','cache'].includes(n);
+}
+// Paginação leve da lista (2026-12-20, lag ao rolar no Moto G17):
+// montar até 500 itens de uma vez (degradê + sombra em cada um)
+// travava a rolagem. Renderiza uma página por vez e vai
+// acrescentando conforme a pessoa desce — sem esconder música:
+// busca continua valendo pra lista inteira.
+function musicListPage(total, limit, pageSize) {
+  const page = Math.max(1, pageSize || MUSIC_LIST_PAGE);
+  const render = Math.max(0, Math.min(total || 0, limit || page));
+  return { render, hasMore: render < (total || 0), nextLimit: render + page };
+}
+// Menor limite (múltiplo da página) que inclui a posição pos
+// da lista filtrada — pra faixa tocando nunca ficar de fora.
+function musicLimitForPos(pos, pageSize) {
+  const page = Math.max(1, pageSize || MUSIC_LIST_PAGE);
+  return (Math.floor(Math.max(0, pos) / page) + 1) * page;
 }
 // MUSIC-PURE-END
 
@@ -16035,26 +16052,25 @@ function renderMusicAutoCard() {
       : state.music.folders.length ? '📁 Puxar de outra pasta também' : '📁 Puxar minhas músicas';
   }
 }
-function renderMusicList() {
-  const list = $('music-list');
-  if (!list) return;
-  renderMusicAutoCard();
-  if (!state.music.tracks.length) {
-    list.innerHTML = '<li class="muted">Nenhuma música ainda. Toque em "📁 Puxar minhas músicas", autorize a pasta uma vez e ele encontra tudo sozinho. 🎵</li>';
-    return;
-  }
+// Lista paginada leve (2026-12-20): só MUSIC_LIST_PAGE itens no
+// DOM por vez; ao chegar perto do fim (sentinela observada) ou
+// tocar em "Mostrar mais", ACRESCENTA a próxima página sem
+// reconstruir o que já está na tela — rolar não trava e a
+// posição não pula. Busca nova volta pra primeira página;
+// remover/tocar preserva quantos já estavam abertos.
+let musicListLimit = MUSIC_LIST_PAGE;
+let musicListQuery = null;
+let musicListObserver = null;
+function musicShownTracks() {
   const q = String(state.music.query || '').trim().toLowerCase();
-  const shown = state.music.tracks
+  return state.music.tracks
     .map((t, i) => ({ t, i }))
     .filter(({ t }) => !q || String(t.title || '').toLowerCase().includes(q));
-  if (!shown.length) {
-    list.innerHTML = '<li class="muted">Nenhuma música com esse nome na sua lista. 🔎</li>';
-    return;
-  }
-  list.innerHTML = shown.map(({ t, i }) => {
-    const isCurrent = i === state.music.index;
-    const playing = isCurrent && !musicAudio.paused && !musicAudio.ended;
-    return `<li class="music-item${isCurrent ? ' playing' : ''}">
+}
+function musicItemHtml(t, i) {
+  const isCurrent = i === state.music.index;
+  const playing = isCurrent && !musicAudio.paused && !musicAudio.ended;
+  return `<li class="music-item${isCurrent ? ' playing' : ''}" data-music-item="${i}">
       <span class="music-cover" aria-hidden="true">${playing ? '🎵' : '🎧'}</span>
       <div class="music-info">
         <div class="music-title">${isCurrent ? '🎵 ' : ''}${esc(t.title)}</div>
@@ -16063,9 +16079,101 @@ function renderMusicList() {
       <button type="button" class="btn small" data-music-play="${i}" aria-label="${playing ? 'Pausar' : 'Tocar'} ${esc(t.title)}">${playing ? '⏸️' : '▶️'}</button>
       <button type="button" class="btn small danger" data-music-remove="${esc(t.id)}" aria-label="Remover ${esc(t.title)} da lista">🗑️ Remover</button>
     </li>`;
-  }).join('');
+}
+function musicMoreHtml(rest) {
+  return `<li class="music-more"><button type="button" class="btn" data-music-more>` +
+    `⬇️ Mostrar mais músicas (${rest} restante${rest === 1 ? '' : 's'})</button></li>`;
+}
+function observeMusicMore(list) {
+  if (musicListObserver) { musicListObserver.disconnect(); musicListObserver = null; }
+  const sentinel = list.querySelector('[data-music-more]');
+  if (!sentinel || typeof IntersectionObserver !== 'function') return;
+  musicListObserver = new IntersectionObserver((entries) => {
+    if (entries.some((e) => e.isIntersecting)) growMusicList();
+  }, { rootMargin: '700px 0px' });
+  musicListObserver.observe(sentinel.closest('li') || sentinel);
+}
+// Acrescenta a próxima página no fim, sem tocar nos itens já
+// desenhados (nada de innerHTML na lista inteira ao rolar).
+function growMusicList() {
+  const list = $('music-list');
+  if (!list) return;
+  const shown = musicShownTracks();
+  const page = musicListPage(shown.length, musicListLimit, MUSIC_LIST_PAGE);
+  if (!page.hasMore) return;
+  const from = page.render;
+  musicListLimit = page.nextLimit;
+  const next = musicListPage(shown.length, musicListLimit, MUSIC_LIST_PAGE);
+  const moreLi = list.querySelector('.music-more');
+  const html = shown.slice(from, next.render)
+    .map(({ t, i }) => musicItemHtml(t, i)).join('') +
+    (next.hasMore ? musicMoreHtml(shown.length - next.render) : '');
+  if (moreLi) moreLi.outerHTML = html;
+  else list.insertAdjacentHTML('beforeend', html);
+  observeMusicMore(list);
+}
+function renderMusicList() {
+  const list = $('music-list');
+  if (!list) return;
+  renderMusicAutoCard();
+  const q = String(state.music.query || '').trim().toLowerCase();
+  if (q !== musicListQuery) { musicListQuery = q; musicListLimit = MUSIC_LIST_PAGE; }
+  if (!state.music.tracks.length) {
+    list.innerHTML = '<li class="muted">Nenhuma música ainda. Toque em "📁 Puxar minhas músicas", autorize a pasta uma vez e ele encontra tudo sozinho. 🎵</li>';
+    return;
+  }
+  const shown = musicShownTracks();
+  if (!shown.length) {
+    list.innerHTML = '<li class="muted">Nenhuma música com esse nome na sua lista. 🔎</li>';
+    return;
+  }
+  // A faixa atual nunca fica fora da página desenhada.
+  const currentPos = shown.findIndex(({ i }) => i === state.music.index);
+  if (currentPos >= musicListLimit) {
+    musicListLimit = musicLimitForPos(currentPos, MUSIC_LIST_PAGE);
+  }
+  const page = musicListPage(shown.length, musicListLimit, MUSIC_LIST_PAGE);
+  list.innerHTML = shown.slice(0, page.render)
+    .map(({ t, i }) => musicItemHtml(t, i)).join('') +
+    (page.hasMore ? musicMoreHtml(shown.length - page.render) : '');
+  observeMusicMore(list);
+}
+// Play/pause/troca de faixa: mexe SÓ nos itens envolvidos, sem
+// reconstruir a lista (reconstruir até 500 itens a cada play
+// era parte do lag e fazia a rolagem pular).
+function updateMusicListPlaying() {
+  const list = $('music-list');
+  if (!list) return;
+  const shown = musicShownTracks();
+  const currentPos = shown.findIndex(({ i }) => i === state.music.index);
+  if (currentPos >= musicListLimit) {
+    // Faixa nova além da página aberta: abre até ela e desenha.
+    renderMusicList();
+    return;
+  }
+  list.querySelectorAll('[data-music-item]').forEach((li) => {
+    const i = Number(li.dataset.musicItem);
+    const track = state.music.tracks[i];
+    if (!track) return;
+    const isCurrent = i === state.music.index;
+    const playing = isCurrent && !musicAudio.paused && !musicAudio.ended;
+    if (li.classList.contains('playing') === isCurrent &&
+        li.dataset.musicPlaying === String(playing)) return;
+    li.classList.toggle('playing', isCurrent);
+    li.dataset.musicPlaying = String(playing);
+    const cover = li.querySelector('.music-cover');
+    if (cover) cover.textContent = playing ? '🎵' : '🎧';
+    const title = li.querySelector('.music-title');
+    if (title) title.textContent = (isCurrent ? '🎵 ' : '') + track.title;
+    const btn = li.querySelector('[data-music-play]');
+    if (btn) {
+      btn.textContent = playing ? '⏸️' : '▶️';
+      btn.setAttribute('aria-label', (playing ? 'Pausar ' : 'Tocar ') + track.title);
+    }
+  });
 }
 $('music-list').addEventListener('click', async (e) => {
+  if (e.target.closest('[data-music-more]')) { growMusicList(); return; }
   const playBtn = e.target.closest('[data-music-play]');
   const removeBtn = e.target.closest('[data-music-remove]');
   if (playBtn) {
@@ -16418,7 +16526,7 @@ async function playTrack(index) {
       navigator.mediaSession.metadata = new MediaMetadata({ title: track.title, artist: 'ChamaAí 📣' });
     } catch { /* ok */ }
   }
-  renderMusicList();
+  updateMusicListPlaying();
   renderMusicPlayer();
 }
 function toggleMusic() {
@@ -16436,7 +16544,7 @@ function toggleMusic() {
     musicAudio.pause();
     clearNowPlayingTitle();
   }
-  renderMusicList();
+  updateMusicListPlaying();
   renderMusicPlayer();
 }
 function stepMusic(dir) {
@@ -16474,7 +16582,7 @@ function pauseMusicForCall(message) {
   if (!musicAudio.paused && !musicAudio.ended) {
     musicAudio.pause();
     clearNowPlayingTitle();
-    renderMusicList();
+    updateMusicListPlaying();
       renderMusicPlayer();
     if (message) toast(message);
   }
@@ -16524,13 +16632,13 @@ $('music-progress').addEventListener('input', (e) => {
 });
 musicAudio.addEventListener('timeupdate', updateMusicProgress);
 musicAudio.addEventListener('loadedmetadata', updateMusicProgress);
-musicAudio.addEventListener('play', () => { renderMusicList(); renderMusicPlayer(); });
-musicAudio.addEventListener('pause', () => { renderMusicList(); renderMusicPlayer(); });
+musicAudio.addEventListener('play', () => { updateMusicListPlaying(); renderMusicPlayer(); });
+musicAudio.addEventListener('pause', () => { updateMusicListPlaying(); renderMusicPlayer(); });
 musicAudio.addEventListener('ended', () => {
   const next = nextTrackIndex(state.music.index, state.music.tracks.length,
     state.music.shuffle, state.music.repeat);
   if (next >= 0) playTrack(next);
-  else { clearNowPlayingTitle(); renderMusicList(); renderMusicPlayer(); }
+  else { clearNowPlayingTitle(); updateMusicListPlaying(); renderMusicPlayer(); }
 });
 musicAudio.addEventListener('error', () => {
   const current = state.music.index;
@@ -16538,7 +16646,7 @@ musicAudio.addEventListener('error', () => {
   const next = nextTrackIndex(current, state.music.tracks.length,
     state.music.shuffle, 'all');
   if (next >= 0 && next !== current) playTrack(next);
-  else { stopMusic(); renderMusicList(); renderMusicPlayer(); }
+  else { stopMusic(); updateMusicListPlaying(); renderMusicPlayer(); }
 });
 if ('mediaSession' in navigator) {
   try {
