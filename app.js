@@ -2500,11 +2500,10 @@ function artImg(file, label, cls) {
 }
 
 // ---------- Notificações 🔔 (pedido do wilton em 2026-12-10) ----------
-// Notificação do navegador com o app aberto ou em segundo plano:
-// mensagem nova, chamada de vídeo, pedido de contato, chama na
-// música e missão completa. Com o navegador TOTALMENTE fechado o
-// site ainda não avisa (isso precisa de servidor push/APK) — o
-// service worker (sw.js) já fica registrado e preparado pra isso.
+// Notificação do aparelho: mensagem nova, chamada de vídeo, pedido
+// de contato, chama na música e missão completa. Com o app aberto
+// ou em segundo plano avisa daqui; com o app FECHADO quem avisa é o
+// Web Push do servidor (2026-12-20, ver syncPushSubscription).
 const NOTIFY_PREF_KEY = 'chamaai_notificacoes';
 let swRegistration = null;
 function notifySupported() {
@@ -2571,6 +2570,140 @@ async function ensureServiceWorkerReady() {
   } catch { /* usa o registro mesmo assim */ }
   return reg;
 }
+// ---------- Push com app fechado 🔔📲 (wilton, 2026-12-20) ----------
+// Inscrição Web Push do aparelho: com a permissão liberada e a
+// preferência ligada, o aparelho se inscreve no servidor e passa a
+// receber mensagem/chamada/pedido/sininho mesmo com o app fechado.
+// Desligar no Perfil desinscreve de verdade (aparelho + servidor).
+const PUSH_PROMPT_KEY = 'chamaai_push_convite_em';
+let pushConfigCache = null;
+function pushSupported() {
+  return notifySupported() && 'serviceWorker' in navigator
+    && 'PushManager' in window;
+}
+function urlBase64ToUint8Array(base64String) {
+  const padding = '='.repeat((4 - base64String.length % 4) % 4);
+  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const raw = atob(base64);
+  const out = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+  return out;
+}
+async function fetchPushConfig() {
+  if (pushConfigCache) return pushConfigCache;
+  try {
+    pushConfigCache = await api('/api/push/config');
+  } catch { pushConfigCache = { enabled: false, publicKey: '' }; }
+  return pushConfigCache;
+}
+// Sincroniza a inscrição deste aparelho com a conta logada. Com
+// create=false só reenvia a que já existe (ao entrar no app); com
+// create=true cria a inscrição (toque em ativar). Nunca quebra o app.
+async function syncPushSubscription(create) {
+  try {
+    if (!pushSupported() || !state.token) return false;
+    if (notifyPermission() !== 'granted' || !notifyPrefOn()) return false;
+    const cfg = await fetchPushConfig();
+    if (!cfg.enabled || !cfg.publicKey) return false;
+    const reg = await ensureServiceWorkerReady();
+    if (!reg || !reg.pushManager) return false;
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub && create) {
+      sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(cfg.publicKey),
+      });
+    }
+    if (!sub) return false;
+    await api('/api/push/subscribe', {
+      method: 'POST', body: { subscription: sub.toJSON() },
+    });
+    return true;
+  } catch { return false; }
+}
+async function deactivatePushSubscription(capturedToken) {
+  try {
+    if (!pushSupported()) return;
+    const token = capturedToken || state.token;
+    const reg = await ensureServiceWorkerReady();
+    const sub = reg && reg.pushManager
+      ? await reg.pushManager.getSubscription() : null;
+    if (sub) {
+      // Servidor primeiro (token capturado: ao sair da conta ele é
+      // apagado da tela na hora), aparelho depois.
+      try {
+        await fetch('/api/push/unsubscribe', {
+          method: 'POST', keepalive: true,
+          headers: { 'Content-Type': 'application/json',
+            Authorization: 'Bearer ' + token },
+          body: JSON.stringify({ endpoint: sub.endpoint }),
+        });
+      } catch { /* sem rede: a inscrição morta sai no próximo aviso */ }
+      await sub.unsubscribe().catch(() => {});
+    }
+  } catch { /* desligar nunca pode travar a tela */ }
+}
+// Tela de ativar (amostra aprovada pelo wilton em 2026-12-20):
+// aparece uma vez depois de entrar, só se ainda não ativou e o
+// servidor já tem o push ligado. "Agora não" adia por 7 dias; dá
+// pra ativar quando quiser no Perfil.
+async function maybeShowPushPrompt() {
+  try {
+    if (!state.me || !pushSupported()) return;
+    if (notifyIsOn()) { syncPushSubscription(false); return; }
+    if (notifyPermission() === 'denied') return;
+    const last = Number(localStorage.getItem(PUSH_PROMPT_KEY) || 0);
+    if (last && Date.now() - last < 7 * 24 * 3600 * 1000) return;
+    const cfg = await fetchPushConfig();
+    if (!cfg.enabled) return;
+    if (document.getElementById('push-prompt-modal')) return;
+    if (document.getElementById('apk-update-modal')) return;
+    const modal = document.createElement('div');
+    modal.id = 'push-prompt-modal';
+    modal.className = 'modal push-prompt-modal';
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-labelledby', 'push-prompt-title');
+    modal.innerHTML =
+      '<div class="push-prompt-card">' +
+        '<div class="push-prompt-brand">ChamaAí</div>' +
+        '<div class="push-prompt-mascot"><img loading="lazy" decoding="async" src="/icon-512.png" alt="ChamaNego, mascote do ChamaAí"><span class="push-prompt-bell" aria-hidden="true">🔔</span></div>' +
+        '<h2 id="push-prompt-title" class="push-prompt-title">Não perde nenhuma<br><span>chamada!</span></h2>' +
+        '<p class="push-prompt-text">Ativa as notificações e o ChamaAí te avisa mesmo com o aplicativo fechado.</p>' +
+        '<div class="push-prompt-rows">' +
+          '<div class="push-prompt-row"><span class="push-prompt-chip chip-msg">MSG</span><div><strong>Mensagem nova</strong><small>Quem te chamar aparece na tela</small></div></div>' +
+          '<div class="push-prompt-row"><span class="push-prompt-chip chip-live">LIVE</span><div><strong>Chamada de vídeo</strong><small>Te chamando… toca pra atender</small></div></div>' +
+          '<div class="push-prompt-row"><span class="push-prompt-chip chip-novo">NOVO</span><div><strong>Live e novidades</strong><small>Quem tu segue entrou ao vivo</small></div></div>' +
+        '</div>' +
+        '<button type="button" class="push-prompt-activate" id="push-prompt-activate">Ativar notificações</button>' +
+        '<button type="button" class="push-prompt-later" id="push-prompt-later">Agora não</button>' +
+        '<p class="push-prompt-foot">O Android vai perguntar: toca em Permitir.<br>Dá pra desligar quando quiser no Perfil.</p>' +
+      '</div>';
+    document.body.appendChild(modal);
+    const close = () => {
+      try { localStorage.setItem(PUSH_PROMPT_KEY, String(Date.now())); } catch { /* ok */ }
+      modal.remove();
+    };
+    modal.querySelector('#push-prompt-later').addEventListener('click', close);
+    modal.querySelector('#push-prompt-activate').addEventListener('click', () => {
+      close();
+      onNotifyButtonClick();
+    });
+  } catch { /* convite é bônus, nunca trava a entrada */ }
+}
+// Toque no push com o app fechado abre /?aviso=...: ao entrar, abre
+// o lugar certo (conversa, grupo, pedidos, live) e limpa a URL.
+function handlePushDeepLink() {
+  try {
+    const params = new URLSearchParams(location.search);
+    const kind = params.get('aviso');
+    if (!kind || !state.me) return;
+    const data = { kind, userId: params.get('de') || '',
+      groupId: params.get('grupo') || '' };
+    history.replaceState(null, '', location.pathname);
+    setTimeout(() => handleNotifyClick(data), 600);
+  } catch { /* segue normal */ }
+}
 async function showAppNotification(title, body, opts = {}) {
   if (!notifySupported() || notifyPermission() !== 'granted') return false;
   const options = {
@@ -2620,6 +2753,7 @@ function handleNotifyClick(data) {
   } else if (data.kind === 'mission' || data.kind === 'flame') switchTab('missions');
   else if (data.kind === 'bug' && state.me.isOwner) switchTab('base');
   else if (data.kind === 'bell-post') { switchTab('home'); loadFeed(); }
+  else if (data.kind === 'live') switchTab('live');
   // kind 'call': a tela de chamada recebida já está aberta, só focar.
 }
 if ('serviceWorker' in navigator && navigator.serviceWorker.addEventListener) {
@@ -2631,6 +2765,9 @@ if ('serviceWorker' in navigator && navigator.serviceWorker.addEventListener) {
     if (ev.data && ev.data.type === 'chamaai:notification-click') {
       try { window.focus(); } catch { /* ok */ }
       handleNotifyClick(ev.data.data);
+    }
+    if (ev.data && ev.data.type === 'chamaai:push-subscription-changed') {
+      syncPushSubscription(false);
     }
   });
 }
@@ -2742,7 +2879,7 @@ function renderNotifySetting() {
     status.textContent = 'Este navegador não mostra notificações de site. No celular, abra o ChamaAí no Chrome para ativar. 📣';
   } else if (on) {
     btn.textContent = '✅ Notificações ativadas — tocar para desativar';
-    status.textContent = '✅ Ativadas neste aparelho. Você é avisado quando estiver fora do ChamaAí.';
+    status.textContent = '✅ Ativadas neste aparelho. Você é avisado mesmo com o aplicativo fechado.';
   } else if (perm === 'denied') {
     btn.textContent = '🔄 Tentar de novo';
     status.textContent = '🔒 Bloqueadas pelo navegador. Siga o passo a passo abaixo para liberar — quando liberar e voltar pra cá, ativa sozinho.';
@@ -2762,7 +2899,12 @@ async function activateNotifications() {
   // Confirmação só depois do service worker pronto; se ele falhar,
   // showAppNotification cai para o caminho direto.
   await ensureServiceWorkerReady();
-  showAppNotification('ChamaAí 📣', '🔔 Notificações ativadas! A gente te avisa quando chegar mensagem ou chamada.', { tag: 'chamaai-ativado' });
+  // Inscrição push: é ela que avisa com o app fechado 🔔📲.
+  const pushOk = await syncPushSubscription(true);
+  showAppNotification('ChamaAí 📣', pushOk
+    ? '🔔 Notificações ativadas! A gente te avisa mesmo com o aplicativo fechado.'
+    : '🔔 Notificações ativadas! A gente te avisa quando chegar mensagem ou chamada.',
+    { tag: 'chamaai-ativado' });
 }
 function onNotifyButtonClick() {
   if (!notifySupported()) { renderNotifySetting(); return; }
@@ -2770,6 +2912,7 @@ function onNotifyButtonClick() {
     setNotifyPref(false);
     setNotifyPending(false);
     renderNotifySetting();
+    deactivatePushSubscription();
     toast('Notificações desativadas neste aparelho. 🔕');
     return;
   }
@@ -4024,6 +4167,8 @@ $('auth-form').addEventListener('submit', async (e) => {
   }
 });
 $('btn-logout').addEventListener('click', () => {
+  // Push: este aparelho não avisa mais a conta que está saindo.
+  deactivatePushSubscription(state.token);
   pauseMusicForCall('Você saiu: música pausada.');
   endCall(true, false); // libera câmera/microfone antes de sair
   if (state.live.current) {
@@ -4091,6 +4236,11 @@ async function enterApp() {
     .catch(() => { /* mantém STUN */ });
   renderRadarAvailable();
   if (state.me.radarOptIn) refreshRadar();
+  // Push com app fechado 🔔: inscrição em dia com esta conta,
+  // convite pra ativar (uma vez) e destino do toque no aviso.
+  syncPushSubscription(false);
+  setTimeout(maybeShowPushPrompt, 2500);
+  handlePushDeepLink();
 }
 
 // ---------- Meu perfil ----------

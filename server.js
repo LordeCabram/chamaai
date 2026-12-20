@@ -53,7 +53,7 @@ const STATUSES = ['online', 'ausente', 'ocupado'];
 const NAME_COLORS = ['', 'verde', 'amarelo', 'azul', 'vermelho', 'roxo', 'rosa', 'laranja'];
 
 // ---------- Banco em arquivo JSON (escrita atômica) ----------
-let db = { users: [], friendships: [], blocks: [], reports: [], messages: [], groups: [], groupMessages: [], photos: [], flames: [], follows: [], followRewards: [], scoredFriendPairs: [], photoEffectGrants: {}, fullAccessGrants: {}, posts: [], feedLikes: [], feedComments: [], pollVotes: [], statusPhrases: [], videos: [], shopOrders: [], shopConfig: {}, bugAlerts: [] };
+let db = { users: [], friendships: [], blocks: [], reports: [], messages: [], groups: [], groupMessages: [], photos: [], flames: [], follows: [], followRewards: [], scoredFriendPairs: [], photoEffectGrants: {}, fullAccessGrants: {}, posts: [], feedLikes: [], feedComments: [], pollVotes: [], statusPhrases: [], videos: [], shopOrders: [], shopConfig: {}, bugAlerts: [], pushSubscriptions: [] };
 function loadDb() {
   try {
     fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -82,6 +82,7 @@ function loadDb() {
         videos: listOf(parsed.videos),
         shopOrders: listOf(parsed.shopOrders),
         bugAlerts: listOf(parsed.bugAlerts),
+        pushSubscriptions: listOf(parsed.pushSubscriptions),
         shopConfig: (parsed.shopConfig && typeof parsed.shopConfig === 'object'
           && !Array.isArray(parsed.shopConfig)) ? parsed.shopConfig : {},
         flames: listOf(parsed.flames),
@@ -2486,6 +2487,16 @@ function notifyBellFollowers(author, kind, isStatusOnly) {
     if (online.has(target.id)) {
       sendTo(target.id, { type: 'bell:post', ...notice });
     } else {
+      // App fechado 🔔: mesmo aviso do sininho, sem conteúdo junto.
+      const bellKinds = { photo: 'postou uma foto', video: 'postou um vídeo',
+        text: 'postou no feed', poll: 'criou uma enquete',
+        phrase: 'colocou um status', live: 'entrou ao vivo' };
+      pushIfOffline(target.id,
+        kind === 'live'
+          ? `🔴 ${author.nickname} entrou ao vivo no ChamaAí!`
+          : `🔔 ${author.nickname} ${bellKinds[kind] || 'postou'} no ChamaAí.`,
+        { kind: kind === 'live' ? 'live' : 'bell-post', userId: author.id },
+        { tag: 'chamaai-sino-' + author.id, topic: 'sino' });
       if (!Array.isArray(target.pendingToasts)) target.pendingToasts = [];
       target.pendingToasts.push(notice);
       if (target.pendingToasts.length > 50) target.pendingToasts = target.pendingToasts.slice(-50);
@@ -3685,7 +3696,19 @@ function distanceBand(km) {
 const online = new Map();       // userId -> ws
 const waitingRandom = [];       // fila da roleta
 const partnerOf = new Map();    // userId -> userId (em chamada/conectado)
-const pendingCalls = new Map(); // callId -> { fromId, toId, mode }
+const pendingCalls = new Map(); // callId -> { fromId, toId, mode, kind, expiresAt }
+// Chamada pra contato com app fechado 🔔 (2026-12-20): o push
+// urgente acorda o aparelho e a chamada fica esperando a pessoa
+// abrir o app por até 45s. Se não abrir, quem chamou é avisado
+// (call:declined) em vez de ficar tocando pra sempre.
+const PUSH_CALL_WAIT_MS = 45 * 1000;
+const lastPushCallAt = new Map(); // "de->para" -> ms (anti-spam de push)
+function expirePendingCall(callId) {
+  const call = pendingCalls.get(callId);
+  if (!call) return;
+  pendingCalls.delete(callId);
+  sendTo(call.fromId, { type: 'call:declined' });
+}
 // Parceiros recentes da chamada: depois de encerrar, ainda dá para
 // adicionar a pessoa por um tempinho (botão na tela da chamada).
 const recentCallPartners = new Map(); // userId -> Map(partnerId -> expiraEmMs)
@@ -3714,6 +3737,209 @@ function send(ws, obj) {
 }
 function sendTo(userId, obj) {
   send(online.get(userId), obj);
+}
+
+// ---------- Notificação com app fechado 🔔📲 (wilton, 2026-12-20) ----------
+// Web Push de verdade (RFC 8030/8291/8292) com o crypto nativo do
+// Node, sem dependência nova e sem custo: o servidor manda direto
+// pros serviços do Google/Mozilla/Apple. As chaves VAPID vivem SÓ
+// nas variáveis do Railway (VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY e
+// VAPID_SUBJECT) — nunca no código nem no GitHub. Sem as variáveis o
+// push fica desligado e o app segue normal, nada quebra. Se a chave
+// trocar ou se perder, TODAS as inscrições morrem (o aparelho teria
+// que ativar de novo): guardar a cópia privada igual à chave do APK.
+// Só avisa quem está OFFLINE (online já recebe na hora pelo
+// WebSocket, sem duplicar): mensagem, grupo, chamada, pedido de
+// contato e postagem/live do sininho. Sem spam de missão/chama.
+// A inscrição guarda só endpoint + chaves do aparelho: sem IP, sem
+// dado pessoal. Inscrição morta (404/410 do serviço) sai sozinha.
+const VAPID_PUBLIC_KEY = clean(process.env.VAPID_PUBLIC_KEY, 200);
+const VAPID_PRIVATE_KEY = clean(process.env.VAPID_PRIVATE_KEY, 200);
+const VAPID_SUBJECT = clean(process.env.VAPID_SUBJECT, 200)
+  || 'https://chamaai-production.up.railway.app/';
+const MAX_PUSH_SUBS_PER_USER = 5; // aparelhos por conta
+const PUSH_CALL_TTL_SECONDS = 45; // chamada: validade curta, urgente
+function b64urlDecode(v) {
+  return Buffer.from(typeof v === 'string' ? v : '', 'base64url');
+}
+function pushEnabled() {
+  try {
+    const pub = b64urlDecode(VAPID_PUBLIC_KEY);
+    const priv = b64urlDecode(VAPID_PRIVATE_KEY);
+    return pub.length === 65 && pub[0] === 4 && priv.length === 32;
+  } catch { return false; }
+}
+function pushSubsList() {
+  if (!Array.isArray(db.pushSubscriptions)) db.pushSubscriptions = [];
+  return db.pushSubscriptions;
+}
+function pushSubsOf(userId) {
+  return pushSubsList().filter((s) => s && s.userId === userId
+    && typeof s.endpoint === 'string' && s.keys
+    && typeof s.keys.p256dh === 'string' && typeof s.keys.auth === 'string');
+}
+// Só serviço de push conhecido recebe POST do servidor (nada de
+// endpoint inventado virar pedido pra endereço interno/estranho).
+const PUSH_HOSTS = ['fcm.googleapis.com', 'android.googleapis.com',
+  'updates.push.services.mozilla.com', 'web.push.apple.com'];
+function validPushEndpoint(endpoint) {
+  let url;
+  try { url = new URL(endpoint); } catch { return false; }
+  // Teste local isolado (nunca ligar em produção): captura o push
+  // num servidorzinho da própria máquina pra conferir a entrega.
+  if (process.env.CHAMAAI_PUSH_TEST_ENDPOINT === '1'
+      && url.protocol === 'http:' && url.hostname === '127.0.0.1') return true;
+  if (url.protocol !== 'https:') return false;
+  const host = url.hostname.toLowerCase();
+  return PUSH_HOSTS.includes(host)
+    || host.endsWith('.notify.windows.com')
+    || host.endsWith('.push.apple.com')
+    || host.endsWith('.push.services.mozilla.com');
+}
+function validPushSubscription(body) {
+  const sub = body && body.subscription ? body.subscription : body;
+  if (!sub || typeof sub !== 'object') return null;
+  const endpoint = typeof sub.endpoint === 'string' ? sub.endpoint.slice(0, 1000) : '';
+  const p256dh = sub.keys && typeof sub.keys.p256dh === 'string' ? sub.keys.p256dh : '';
+  const auth = sub.keys && typeof sub.keys.auth === 'string' ? sub.keys.auth : '';
+  if (!endpoint || !validPushEndpoint(endpoint)) return null;
+  try {
+    const pub = b64urlDecode(p256dh);
+    const secret = b64urlDecode(auth);
+    if (pub.length !== 65 || pub[0] !== 4 || secret.length < 16) return null;
+    // A chave pública tem que ser ponto válido da curva P-256:
+    // computeSecret com chave efêmera recusa ponto fora da curva.
+    const probe = crypto.createECDH('prime256v1');
+    probe.generateKeys();
+    probe.computeSecret(pub);
+  } catch { return null; }
+  return { endpoint, keys: { p256dh, auth } };
+}
+// HKDF-SHA256 (RFC 5869) na mão: extract + expand.
+function hkdfSha256(salt, ikm, info, length) {
+  const prk = crypto.createHmac('sha256', salt).update(ikm).digest();
+  const parts = [];
+  let t = Buffer.alloc(0);
+  let counter = 1;
+  let total = 0;
+  while (total < length) {
+    t = crypto.createHmac('sha256', prk)
+      .update(Buffer.concat([t, info, Buffer.from([counter])])).digest();
+    counter += 1;
+    parts.push(t);
+    total += t.length;
+  }
+  return Buffer.concat(parts).subarray(0, length);
+}
+// Criptografia do payload (RFC 8291, aes128gcm): ECDH efêmero por
+// mensagem + HKDF com o segredo de autenticação da inscrição. O
+// serviço de push só entrega o envelope; quem lê é o aparelho.
+// testOpts (salt/chave efêmera fixos) existe só pro teste local
+// conferir o vetor oficial da RFC byte a byte.
+function encryptPushPayload(sub, payloadText, testOpts) {
+  const uaPublic = b64urlDecode(sub.keys.p256dh);
+  const authSecret = b64urlDecode(sub.keys.auth);
+  const ecdh = crypto.createECDH('prime256v1');
+  if (testOpts && testOpts.ephemeralPrivate) {
+    ecdh.setPrivateKey(testOpts.ephemeralPrivate);
+  } else {
+    ecdh.generateKeys();
+  }
+  const asPublic = ecdh.getPublicKey(null, 'uncompressed');
+  const ecdhSecret = ecdh.computeSecret(uaPublic);
+  const keyInfo = Buffer.concat([
+    Buffer.from('WebPush: info\0', 'utf8'), uaPublic, asPublic]);
+  const ikm = hkdfSha256(authSecret, ecdhSecret, keyInfo, 32);
+  const salt = testOpts && testOpts.salt ? testOpts.salt : crypto.randomBytes(16);
+  const cek = hkdfSha256(salt, ikm,
+    Buffer.from('Content-Encoding: aes128gcm\0', 'utf8'), 16);
+  const nonce = hkdfSha256(salt, ikm,
+    Buffer.from('Content-Encoding: nonce\0', 'utf8'), 12);
+  const plain = Buffer.concat([
+    Buffer.from(payloadText, 'utf8'), Buffer.from([2])]); // delimitador
+  const cipher = crypto.createCipheriv('aes-128-gcm', cek, nonce);
+  const ciphertext = Buffer.concat([
+    cipher.update(plain), cipher.final(), cipher.getAuthTag()]);
+  const rs = Buffer.alloc(4);
+  rs.writeUInt32BE(4096, 0);
+  return Buffer.concat([
+    salt, rs, Buffer.from([asPublic.length]), asPublic, ciphertext]);
+}
+// Assinatura VAPID (RFC 8292): JWT ES256 com a chave privada das
+// variáveis. O "aud" é a origem do serviço de push da inscrição.
+function vapidAuthorization(endpoint) {
+  const aud = new URL(endpoint).origin;
+  const header = Buffer.from(JSON.stringify({ typ: 'JWT', alg: 'ES256' }))
+    .toString('base64url');
+  const payload = Buffer.from(JSON.stringify({
+    aud,
+    exp: Math.floor(Date.now() / 1000) + 12 * 3600,
+    sub: VAPID_SUBJECT,
+  })).toString('base64url');
+  const pub = b64urlDecode(VAPID_PUBLIC_KEY);
+  const key = crypto.createPrivateKey({
+    key: {
+      kty: 'EC', crv: 'P-256',
+      x: pub.subarray(1, 33).toString('base64url'),
+      y: pub.subarray(33, 65).toString('base64url'),
+      d: VAPID_PRIVATE_KEY,
+    },
+    format: 'jwk',
+  });
+  const signature = crypto.sign('sha256',
+    Buffer.from(`${header}.${payload}`),
+    { key, dsaEncoding: 'ieee-p1363' }).toString('base64url');
+  return `vapid t=${header}.${payload}.${signature}, k=${VAPID_PUBLIC_KEY}`;
+}
+async function sendPushToSubscription(sub, payload, opts) {
+  const body = encryptPushPayload(sub, JSON.stringify(payload));
+  const headers = {
+    Authorization: vapidAuthorization(sub.endpoint),
+    'Content-Encoding': 'aes128gcm',
+    'Content-Type': 'application/octet-stream',
+    TTL: String(opts && opts.ttl ? opts.ttl : 86400),
+    Urgency: opts && opts.urgency ? opts.urgency : 'normal',
+  };
+  if (opts && opts.topic) headers.Topic = String(opts.topic).slice(0, 32);
+  const res = await fetch(sub.endpoint, {
+    method: 'POST', headers, body,
+    signal: AbortSignal.timeout(10000),
+  });
+  return res.status;
+}
+// Avisa todos os aparelhos da conta. Nunca quebra a rota original:
+// falha de push é só log + limpeza de inscrição morta (404/410).
+function sendPushToUser(userId, payload, opts) {
+  if (!pushEnabled() || !userId) return Promise.resolve(0);
+  const subs = pushSubsOf(userId);
+  if (!subs.length) return Promise.resolve(0);
+  return Promise.all(subs.map(async (sub) => {
+    try {
+      const status = await sendPushToSubscription(sub, payload, opts || {});
+      if (status === 404 || status === 410) {
+        db.pushSubscriptions = pushSubsList()
+          .filter((s) => s && s.endpoint !== sub.endpoint);
+        saveDb();
+        return 0;
+      }
+      return status >= 200 && status < 300 ? 1 : 0;
+    } catch (err) {
+      console.error('[ChamaAí] Push não entregue:', err && err.message);
+      return 0;
+    }
+  })).then((results) => results.reduce((a, b) => a + b, 0))
+    .catch(() => 0);
+}
+// Atalho dos avisos v1: só pra quem está offline (sem duplicar o
+// WebSocket de quem já está no app). Título sempre ChamaAí 📣.
+function pushIfOffline(userId, body, data, opts) {
+  if (!userId || online.has(userId)) return;
+  sendPushToUser(userId, {
+    title: 'ChamaAí 📣',
+    body: String(body || 'Você tem novidade no ChamaAí.').slice(0, 240),
+    tag: (opts && opts.tag) || 'chamaai',
+    data: data || {},
+  }, opts || {}).catch(() => {});
 }
 
 // ---------- Alerta de bugs só do dono 🐞 (wilton, 2026-12-14) ----------
@@ -4638,6 +4864,86 @@ app.get('/api/me', auth, (req, res) => {
   res.json({ user: ownProfile(req.user) });
 });
 
+// Notificação com app fechado 🔔📲: chave pública pro aparelho se
+// inscrever, inscrição/desinscrição por conta e teste. A privada
+// nunca sai do servidor. Sem variáveis VAPID, enabled=false e o
+// cliente nem oferece a tela (app segue normal).
+app.get('/api/push/config', auth, (req, res) => {
+  res.json({
+    ok: true,
+    enabled: pushEnabled(),
+    publicKey: pushEnabled() ? VAPID_PUBLIC_KEY : '',
+    devices: pushSubsOf(req.user.id).length,
+  });
+});
+app.post('/api/push/subscribe', auth, (req, res) => {
+  if (!pushEnabled()) {
+    return res.status(503).json({ error: 'Notificação com app fechado ainda não está ligada no servidor. 🔔' });
+  }
+  const sub = validPushSubscription(req.body || {});
+  if (!sub) return res.status(400).json({ error: 'Inscrição de notificação inválida neste aparelho. 🔔' });
+  const list = pushSubsList();
+  const existing = list.find((s) => s && s.endpoint === sub.endpoint);
+  if (existing) {
+    // Mesmo aparelho: atualiza chaves e passa pra conta logada agora
+    // (trocar de conta no mesmo celular não avisa a conta antiga).
+    existing.userId = req.user.id;
+    existing.keys = sub.keys;
+    existing.updatedAt = now();
+  } else {
+    list.push({ id: id(), userId: req.user.id, ...sub,
+      createdAt: now(), updatedAt: now() });
+  }
+  // Teto de aparelhos por conta: os mais antigos saem primeiro.
+  const mine = pushSubsOf(req.user.id)
+    .sort((a, b) => String(a.updatedAt || a.createdAt || '')
+      .localeCompare(String(b.updatedAt || b.createdAt || '')));
+  if (mine.length > MAX_PUSH_SUBS_PER_USER) {
+    const drop = new Set(mine.slice(0, mine.length - MAX_PUSH_SUBS_PER_USER)
+      .map((s) => s.endpoint));
+    db.pushSubscriptions = list.filter((s) => s && !drop.has(s.endpoint));
+  }
+  saveDb();
+  res.json({ ok: true, devices: pushSubsOf(req.user.id).length });
+});
+app.post('/api/push/unsubscribe', auth, (req, res) => {
+  const endpoint = clean(req.body && req.body.endpoint, 1000);
+  if (endpoint) {
+    db.pushSubscriptions = pushSubsList().filter(
+      (s) => s && !(s.userId === req.user.id && s.endpoint === endpoint));
+  } else {
+    // Sem endpoint: desliga todos os aparelhos da conta.
+    db.pushSubscriptions = pushSubsList().filter(
+      (s) => s && s.userId !== req.user.id);
+  }
+  saveDb();
+  res.json({ ok: true, devices: pushSubsOf(req.user.id).length });
+});
+const pushTestLog = new Map(); // userId -> [ms] (memória, anti-spam)
+app.post('/api/push/test', auth, async (req, res) => {
+  if (!pushEnabled()) {
+    return res.status(503).json({ error: 'Notificação com app fechado ainda não está ligada no servidor. 🔔' });
+  }
+  const t = Date.now();
+  const log = (pushTestLog.get(req.user.id) || []).filter((x) => t - x < 60000);
+  if (log.length >= 3) {
+    return res.status(429).json({ error: 'Calma aí! Espera um pouquinho pra testar de novo. 🔔' });
+  }
+  log.push(t); pushTestLog.set(req.user.id, log);
+  const devices = pushSubsOf(req.user.id).length;
+  if (!devices) {
+    return res.status(409).json({ error: 'Nenhum aparelho inscrito ainda. Ative as notificações primeiro. 🔔' });
+  }
+  const sent = await sendPushToUser(req.user.id, {
+    title: 'ChamaAí 📣',
+    body: '🔔 Teste deu certo: o ChamaAí te avisa mesmo com o aplicativo fechado!',
+    tag: 'chamaai-teste',
+    data: { kind: 'test' },
+  }, { urgency: 'high', ttl: 3600 });
+  res.json({ ok: true, devices, sent });
+});
+
+
 // Base do dono 👑 (pedido do wilton, 2026-12-10): aba diferenciada
 // no canto, só a conta do dono — nem a Ana (liberação total dela é
 // de itens, não de base). Mostra quantas contas/perfis já entraram,
@@ -5498,6 +5804,9 @@ app.post('/api/contacts/request', auth, (req, res) => {
   recordDailyAction(me, 'contactRequest', 1, other.id);
   saveDb();
   notifyContactsChanged(me.id, other.id);
+  pushIfOffline(other.id, `👥 ${me.nickname} quer te adicionar como contato!`,
+    { kind: 'request', userId: me.id },
+    { tag: 'chamaai-pedido-' + me.id, topic: 'pedido' });
   res.status(201).json({ ok: true, friendshipId: f.id });
 });
 
@@ -5535,6 +5844,9 @@ function createContactRequest(me, other, via, res) {
   recordDailyAction(me, 'contactRequest', 1, other.id);
   saveDb();
   notifyContactsChanged(me.id, other.id);
+  pushIfOffline(other.id, `👥 ${me.nickname} quer te adicionar como contato!`,
+    { kind: 'request', userId: me.id },
+    { tag: 'chamaai-pedido-' + me.id, topic: 'pedido' });
   return res.status(201).json({ ok: true, already: false, status: 'pending-out', friendshipId: f.id });
 }
 app.post('/api/contacts/request-from-call', auth, (req, res) => {
@@ -5647,6 +5959,10 @@ app.post('/api/messages', auth, (req, res) => {
   recordChatMission(me, other.id, content);
   saveDb();
   sendTo(other.id, { type: 'message:new', message: publicMessage(message), from: publicProfile(me, true) });
+  pushIfOffline(other.id,
+    `💬 ${me.nickname}: ${publicMessage(message).preview || 'mensagem nova'}`,
+    { kind: 'message', userId: me.id },
+    { tag: 'chamaai-msg-' + me.id, topic: 'mensagem', urgency: 'high' });
   res.status(201).json({ message: publicMessage(message) });
 });
 
@@ -5781,6 +6097,12 @@ app.post('/api/groups/:groupId/messages', auth, (req, res) => {
       type: 'group:message', group: publicGroup(group, uid),
       message: pub, from: publicProfile(me),
     });
+    if (!isBlocked(me.id, uid)) {
+      pushIfOffline(uid,
+        `👥 ${group.name} — ${me.nickname}: ${pub.preview || 'mensagem nova'}`,
+        { kind: 'group', groupId: group.id },
+        { tag: 'chamaai-grupo-' + group.id, topic: 'grupo', urgency: 'high' });
+    }
   }
   res.status(201).json({ message: pub, group: publicGroup(group, me.id) });
 });
@@ -7120,6 +7442,21 @@ wss.on('connection', (ws, req) => {
   touchLogin(me);
   send(ws, { type: 'hello', user: ownProfile(me) });
   broadcastPresence(me.id);
+  // Chamada que chamou com o app fechado 🔔: tocou no push, abriu o
+  // app e conectou — a tela de chamada recebida aparece agora.
+  for (const [callId, call] of pendingCalls) {
+    if (call.toId !== me.id) continue;
+    if (call.expiresAt && call.expiresAt < Date.now()) {
+      expirePendingCall(callId);
+    } else if (online.has(call.fromId)) {
+      const caller = userById(call.fromId);
+      if (caller) {
+        send(ws, { type: 'call:incoming', callId,
+          from: publicProfile(caller, false, me.id),
+          mode: call.mode, kind: call.kind || 'video' });
+      }
+    }
+  }
 
   ws.on('message', (raw) => {
     let msg;
@@ -7172,7 +7509,15 @@ wss.on('connection', (ws, req) => {
       const other = userById(clean(msg.toUserId, 60));
       if (!other || other.id === me.id) return send(ws, { type: 'error', message: 'Usuário inválido.' });
       if (isBlocked(me.id, other.id)) return send(ws, { type: 'error', message: 'Não foi possível chamar.' });
-      if (!online.has(other.id)) return send(ws, { type: 'error', message: 'A pessoa está offline.' });
+      // App fechado 🔔: contato com notificação ativada recebe push
+      // urgente e a chamada espera ele abrir. Estranho do radar
+      // offline não recebe push (radar é presença, não plantão).
+      const otherOffline = !online.has(other.id);
+      const canPushCall = otherOffline && areContacts(me.id, other.id)
+        && pushEnabled() && pushSubsOf(other.id).length > 0;
+      if (otherOffline && !canPushCall) {
+        return send(ws, { type: 'error', message: 'A pessoa está offline.' });
+      }
       // Disponível no radar 📡 (wilton, 2026-12-12): quem NÃO é
       // contato só chama quem ligou o interruptor — desligado, a
       // pessoa some do radar e não recebe chamada de estranho no
@@ -7187,11 +7532,40 @@ wss.on('connection', (ws, req) => {
       if (isInLive(me.id)) return send(ws, { type: 'error', message: 'Saia da live antes de chamar alguém. 🔴' });
       if (isInLive(other.id)) return send(ws, { type: 'error', message: 'A pessoa está ao vivo agora. 🔴 Assista a live dela!' });
       if (partnerOf.has(other.id)) return send(ws, { type: 'error', message: 'A pessoa está em outra chamada.' });
+      // Anti-spam do push de chamada: uma chamada esperando por par
+      // e no máximo um push a cada 30s pro mesmo contato.
+      if (canPushCall) {
+        for (const call of pendingCalls.values()) {
+          if (call.fromId === me.id && call.toId === other.id) {
+            return send(ws, { type: 'error', message: 'Você já está chamando essa pessoa. 📣' });
+          }
+        }
+        const pairKey = `${me.id}->${other.id}`;
+        if (Date.now() - (lastPushCallAt.get(pairKey) || 0) < 30000) {
+          return send(ws, { type: 'error', message: 'Calma aí! Espera um pouquinho pra chamar de novo. 📣' });
+        }
+        lastPushCallAt.set(pairKey, Date.now());
+      }
       const callId = id();
       // Lista fechada: só 'voice' (ligar normal) ou 'video'.
       const kind = msg.kind === 'voice' ? 'voice' : 'video';
-      pendingCalls.set(callId, { fromId: me.id, toId: other.id, mode: callMode, kind });
-      sendTo(other.id, { type: 'call:incoming', callId, from: publicProfile(me, false, other.id), mode: callMode, kind });
+      pendingCalls.set(callId, { fromId: me.id, toId: other.id, mode: callMode, kind,
+        expiresAt: canPushCall ? Date.now() + PUSH_CALL_WAIT_MS : null });
+      if (canPushCall) {
+        const timer = setTimeout(() => expirePendingCall(callId), PUSH_CALL_WAIT_MS);
+        if (timer.unref) timer.unref();
+        sendPushToUser(other.id, {
+          title: 'ChamaAí 📣',
+          body: kind === 'voice'
+            ? `📞 ${me.nickname} está te ligando (só voz)! Toca pra atender.`
+            : `📹 ${me.nickname} está te chamando por vídeo! Toca pra atender.`,
+          tag: 'chamaai-chamada',
+          data: { kind: 'call', userId: me.id },
+        }, { urgency: 'high', ttl: PUSH_CALL_TTL_SECONDS, topic: 'chamada' })
+          .catch(() => {});
+      } else {
+        sendTo(other.id, { type: 'call:incoming', callId, from: publicProfile(me, false, other.id), mode: callMode, kind });
+      }
       send(ws, { type: 'call:ringing', callId });
       return;
     }
@@ -7295,8 +7669,12 @@ wss.on('connection', (ws, req) => {
     if (wasCurrent) cleanupLiveOnDisconnect(me.id); // caiu: live encerra / espectador sai
     removeFromRandomQueue(me.id);
     endPair(me.id, 'disconnected');
-    for (const [callId, call] of pendingCalls) {
-      if (call.fromId === me.id || call.toId === me.id) pendingCalls.delete(callId);
+    // Só a conexão atual encerra a chamada esperando: reconectar
+    // (abrir pelo push, trocar de aba) não pode apagar o convite.
+    if (wasCurrent) {
+      for (const [callId, call] of pendingCalls) {
+        if (call.fromId === me.id || call.toId === me.id) pendingCalls.delete(callId);
+      }
     }
     broadcastPresence(me.id);
   });

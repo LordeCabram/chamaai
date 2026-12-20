@@ -6506,3 +6506,72 @@ body[data-background="primavera"] #app { position: relative; z-index: 1; }
 }
 .apk-update-actions .apk-update-done { color: #a7f3c9; border-color: rgba(74, 222, 128, .65); }
 .apk-update-actions button:active { transform: scale(.97); }
+
+/* Convite de notificação com app fechado 🔔📲 (amostra aprovada
+   pelo wilton em 2026-12-20): cartão escuro detalhado, ChamaNego
+   no anel colorido com sininho, linhas MSG/LIVE/NOVO e botão
+   degradê laranja-rosa. Fundo nunca branco. */
+.push-prompt-modal { z-index: 90; background: rgba(1, 14, 18, .82); }
+.push-prompt-card {
+  width: 100%; max-width: 420px; max-height: 94dvh; overflow-y: auto;
+  text-align: center; color: #f2fffc; padding: 22px 22px 20px;
+  border-radius: 28px; border: 1.5px solid rgba(94, 234, 212, .75);
+  background:
+    radial-gradient(120% 60% at 50% -10%, rgba(124, 58, 237, .35), transparent 60%),
+    radial-gradient(90% 55% at 0% 110%, rgba(255, 122, 0, .28), transparent 60%),
+    radial-gradient(90% 55% at 100% 110%, rgba(255, 64, 129, .25), transparent 60%),
+    linear-gradient(170deg, #07323a, #04262c 70%);
+  box-shadow: 0 0 0 1px rgba(94,234,212,.25), 0 24px 60px rgba(0,0,0,.6);
+}
+.push-prompt-brand {
+  font-size: 30px; font-weight: 900; letter-spacing: .5px; color: #ffd166;
+  text-shadow: 0 2px 0 rgba(120, 53, 15, .55);
+}
+.push-prompt-mascot {
+  position: relative; width: 168px; height: 168px; margin: 14px auto 6px;
+  border-radius: 50%; padding: 6px;
+  background: conic-gradient(from 210deg, #ff7a00, #ff4081, #7c3aed, #ff7a00);
+  box-shadow: 0 0 28px rgba(255, 122, 0, .55), 0 0 12px rgba(255, 64, 129, .45);
+}
+.push-prompt-mascot img {
+  width: 100%; height: 100%; border-radius: 50%; display: block;
+  object-fit: cover; background: #06333a;
+}
+.push-prompt-bell {
+  position: absolute; top: -8px; right: -8px; width: 52px; height: 52px;
+  display: grid; place-items: center; font-size: 27px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ffb340, #ff7a00 70%);
+  border: 3px solid #fff7ed; box-shadow: 0 8px 20px rgba(0,0,0,.45);
+}
+.push-prompt-title { margin: 10px 0 8px; font-size: 34px; line-height: 1.12; font-weight: 900; color: #fff; }
+.push-prompt-title span { color: #ffd166; }
+.push-prompt-text { margin: 0 0 16px; font-size: 17px; line-height: 1.45; color: #d7f5ee; }
+.push-prompt-rows { display: flex; flex-direction: column; gap: 10px; margin-bottom: 18px; text-align: left; }
+.push-prompt-row {
+  display: flex; align-items: center; gap: 14px; padding: 13px 16px;
+  border-radius: 18px; background: rgba(255,255,255,.06);
+  border: 1.5px solid rgba(148, 210, 198, .35);
+}
+.push-prompt-row strong { display: block; font-size: 19px; color: #fff; line-height: 1.2; }
+.push-prompt-row small { display: block; font-size: 15px; color: #b9e6dc; line-height: 1.3; }
+.push-prompt-chip {
+  flex: 0 0 auto; padding: 7px 13px; border-radius: 999px;
+  font-size: 14px; font-weight: 900; letter-spacing: .5px; color: #04262c;
+}
+.chip-msg { background: #2dd4bf; }
+.chip-live { background: #ff7a00; }
+.chip-novo { background: #ec4899; color: #fff; }
+.push-prompt-activate {
+  width: 100%; border: 0; cursor: pointer; padding: 18px 14px; border-radius: 999px;
+  font: inherit; font-size: 22px; font-weight: 900; color: #fff;
+  background: linear-gradient(92deg, #ff7a00, #f43f5e 55%, #ec4899);
+  box-shadow: 0 10px 28px rgba(244,63,94,.45), inset 0 1px 0 rgba(255,255,255,.45);
+  -webkit-tap-highlight-color: transparent;
+}
+.push-prompt-activate:active { transform: scale(.97); }
+.push-prompt-later {
+  margin-top: 14px; border: 0; background: none; cursor: pointer;
+  font: inherit; font-size: 19px; font-weight: 800; color: #b9e6dc;
+  -webkit-tap-highlight-color: transparent;
+}
+.push-prompt-foot { margin: 12px 0 0; font-size: 14.5px; line-height: 1.45; color: #9fd8cd; }

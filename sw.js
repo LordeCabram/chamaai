@@ -30,15 +30,25 @@ self.addEventListener('activate', (event) => {
   })());
 });
 
-// Push futuro: se um dia o servidor mandar push, mostra do mesmo jeito.
+// Notificação com app fechado 🔔📲 (wilton, 2026-12-20): o servidor
+// manda Web Push (mensagem, grupo, chamada, pedido, sininho/live) e
+// aqui vira notificação do aparelho com o ChamaNego, mesmo com o
+// app fechado. Chamada vibra forte e fica na tela até tocar.
 self.addEventListener('push', (event) => {
   let data = {};
   try { data = event.data ? event.data.json() : {}; } catch { /* texto puro */ }
   const title = data.title || 'ChamaAí 📣';
+  const inner = data.data || {};
+  const isCall = inner.kind === 'call';
   event.waitUntil(self.registration.showNotification(title, {
     body: data.body || 'Você tem novidade no ChamaAí.',
+    icon: '/icon-192.png',
+    badge: '/icon-192.png',
     tag: data.tag || 'chamaai',
-    data: data.data || {},
+    renotify: true,
+    requireInteraction: isCall,
+    vibrate: isCall ? [300, 150, 300, 150, 500] : [200, 100, 200],
+    data: inner,
   }));
 });
 
@@ -54,7 +64,44 @@ self.addEventListener('notificationclick', (event) => {
         return;
       }
     }
-    if (self.clients.openWindow) await self.clients.openWindow('/');
+    // App fechado: abre o ChamaAí e deixa o destino guardado pro
+    // cliente abrir o lugar certo assim que entrar (conversa, grupo,
+    // pedidos, live). Chamada: a tela de chamada recebida aparece
+    // sozinha ao conectar, se ainda estiver tocando.
+    if (self.clients.openWindow) {
+      const params = new URLSearchParams();
+      if (data.kind) params.set('aviso', data.kind);
+      if (data.userId) params.set('de', data.userId);
+      if (data.groupId) params.set('grupo', data.groupId);
+      const qs = params.toString();
+      await self.clients.openWindow(qs ? '/?' + qs : '/');
+    }
+  })());
+});
+
+// O navegador trocou a inscrição (acontece sozinho de vez em
+// quando): reinscreve com a mesma chave na hora. O servidor fica
+// sabendo na próxima abertura do app (o cliente sincroniza ao
+// entrar) ou já, se tiver janela aberta pra avisar.
+self.addEventListener('pushsubscriptionchange', (event) => {
+  event.waitUntil((async () => {
+    try {
+      const oldSub = event.oldSubscription;
+      const key = oldSub && oldSub.options
+        ? oldSub.options.applicationServerKey : null;
+      if (!key) return;
+      const sub = await self.registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: key,
+      });
+      const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      for (const client of all) {
+        client.postMessage({
+          type: 'chamaai:push-subscription-changed',
+          subscription: sub.toJSON(),
+        });
+      }
+    } catch { /* próxima abertura do app reinscreve */ }
   })());
 });
 
