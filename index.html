@@ -975,6 +975,9 @@
     </label>
     <h3>🎁 Convidar e ganhar</h3>
     <div id="invite-box"></div>
+    <h3>🎓 Tutorial</h3>
+    <p class="muted">Reveja o passo a passo de boas-vindas: perfil, botão Chamar, contatos, músicas e missões.</p>
+    <button id="btn-tutorial-replay" class="btn primary notify-btn" type="button">🎓 Ver tutorial</button>
     <h3>🖼️ Moldura do cartão</h3>
     <p class="muted">Moldura com efeito no cartão grande do seu perfil. Tabela de recompensas: destrava por seguidores 👥 — Fogo 10, Gelo 25, Raio 50, Ouro 100, Diamante 250, Brasil 500 — ou na 🛒 Loja. Seus pontos são privados: só você vê.</p>
     <div id="card-frame-picker" class="background-picker"></div>
@@ -1035,6 +1038,17 @@
       <button id="zodiac-gift-use" class="btn primary">Usar como foto de perfil</button>
       <button id="zodiac-gift-keep" class="btn">Manter minha foto</button>
     </div>
+  </div>
+</div>
+
+<!-- Tutorial de boas-vindas 🎓: 6 passos aprovados, só conta nova -->
+<div id="tutorial-modal" class="hidden" role="dialog" aria-modal="true" aria-label="Tutorial de boas-vindas do ChamaAí">
+  <div id="tutorial-stage">
+    <img id="tutorial-img" alt="" draggable="false">
+    <button id="tutorial-skip" class="tutorial-hotspot" type="button" aria-label="Pular tutorial"></button>
+    <button id="tutorial-prev" class="tutorial-hotspot hidden" type="button" aria-label="Passo anterior"></button>
+    <button id="tutorial-next" class="tutorial-hotspot" type="button" aria-label="Próximo passo"></button>
+    <button id="tutorial-later" class="tutorial-hotspot" type="button" aria-label="Ver tutorial depois"></button>
   </div>
 </div>
 

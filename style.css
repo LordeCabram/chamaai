@@ -6786,3 +6786,36 @@ button.dm-nowplaying.listenable:focus-visible {
 .listen-play-btn:disabled { opacity:.38; cursor:not-allowed; box-shadow:none; }
 .profile-music-title-row { flex:1; min-width:0; display:flex; align-items:center; gap:10px; }
 .profile-music-title-row strong { flex:1; min-width:0; }
+
+/* Tutorial de boas-vindas 🎓 (wilton, 2026-12-20): as artes aprovadas
+   em tela cheia (9:16), fundo escuro nas sobras — nunca branco — e
+   toques invisíveis sobre os botões desenhados nas próprias artes. */
+#tutorial-modal {
+  position: fixed; inset: 0; z-index: 90; background: #0b0620;
+  display: flex; align-items: center; justify-content: center;
+}
+#tutorial-stage {
+  position: relative; aspect-ratio: 9 / 16;
+  width: min(100vw, 56.25dvh); height: min(100dvh, 177.78vw);
+  overflow: hidden; background: #0b0620;
+}
+#tutorial-img {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  object-fit: cover; user-select: none; -webkit-user-drag: none;
+}
+.tutorial-hotspot {
+  position: absolute; background: transparent; border: 0; padding: 0;
+  cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.tutorial-hotspot:focus-visible { outline: 3px solid #facc15; outline-offset: -3px; border-radius: 999px; }
+#tutorial-skip { top: 1.2%; right: 4%; width: 20%; height: 5.5%; }
+#tutorial-next { left: 12%; right: 12%; top: 82.4%; height: 7.6%; }
+#tutorial-later { left: 30%; right: 30%; top: 90.2%; height: 3.4%; }
+#tutorial-prev { left: 0; top: 14%; width: 16%; height: 62%; }
+@keyframes tutorial-in-next { from { opacity: .35; transform: translateX(26px); } to { opacity: 1; transform: none; } }
+@keyframes tutorial-in-prev { from { opacity: .35; transform: translateX(-26px); } to { opacity: 1; transform: none; } }
+.tutorial-slide-next #tutorial-img { animation: tutorial-in-next .22s ease-out; }
+.tutorial-slide-prev #tutorial-img { animation: tutorial-in-prev .22s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .tutorial-slide-next #tutorial-img, .tutorial-slide-prev #tutorial-img { animation: none; }
+}

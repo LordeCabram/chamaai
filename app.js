@@ -164,7 +164,7 @@ const NAV_TABS = ['home', 'contacts', 'radar', 'video', 'live', 'conversation',
 // Camadas que o voltar fecha antes de trocar de tela (de baixo pra cima).
 const NAV_LAYERS = ['fire-menu', 'dm-picker', 'emoticons', 'call-winks',
   'call-effects', 'photo-editor', 'photo-music-list', 'group-create',
-  'group-info', 'profile-modal', 'zodiac-gift', 'incoming-call', 'shop-preview',
+  'group-info', 'profile-modal', 'zodiac-gift', 'tutorial-modal', 'incoming-call', 'shop-preview',
   'camera-modal', 'video-record-modal'];
 function navNormalizeSnapshot(snap) {
   const s = snap || {};
@@ -350,7 +350,9 @@ function navCloseLayerDom(id) {
   if (!el) return;
   if (id === 'camera-modal') { closeCamera(); return; }
   if (id === 'video-record-modal') { closeVideoRecorder(); return; }
+  const wasVisible = !el.classList.contains('hidden');
   el.classList.add('hidden');
+  if (id === 'tutorial-modal' && wasVisible) tutorialClosed(); // voltar fecha e marca visto 🎓
   if (id === 'fire-menu') $('btn-fire').setAttribute('aria-expanded', 'false');
   if (id === 'dm-picker') $('dm-emoji-btn').setAttribute('aria-expanded', 'false');
   if (id === 'call-effects') {
@@ -2765,6 +2767,7 @@ async function maybeShowPushPrompt() {
     const cfg = await fetchPushConfig();
     if (!cfg.enabled) return;
     if (document.getElementById('push-prompt-modal')) return;
+    if (tutorialIsOpen()) return; // tutorial primeiro 🎓
     if (document.getElementById('apk-update-modal')) return;
     const modal = document.createElement('div');
     modal.id = 'push-prompt-modal';
@@ -3419,6 +3422,99 @@ function renderZodiacBox() {
   const btn = $('btn-zodiac-use');
   if (btn) btn.addEventListener('click', useZodiacAvatar);
 }
+// ---------- Tutorial de boas-vindas 🎓 (wilton, 2026-12-20) ----------
+// Conta nova vê os 6 passos aprovados (artes próprias, passo 5 com a
+// Mídia Inteligente) logo ao entrar. As imagens são as amostras
+// aprovadas em tela cheia; os toques ficam sobre os botões desenhados
+// nelas (Pular, Próximo/Começar, Ver tutorial depois), com arrastar
+// pro lado, toque nas bordas e voltar do aparelho. Fechar de qualquer
+// jeito marca no servidor pra não aparecer de novo; rever é no perfil.
+const TUTORIAL_STEPS = [
+  { file: 'tutorial-passo-1.webp', alt: 'Passo 1 de 6: Bem-vindo ao ChamaAí!' },
+  { file: 'tutorial-passo-2.webp', alt: 'Passo 2 de 6: Monte seu perfil' },
+  { file: 'tutorial-passo-3.webp', alt: 'Passo 3 de 6: Toque em Chamar' },
+  { file: 'tutorial-passo-4.webp', alt: 'Passo 4 de 6: Contatos e seguir' },
+  { file: 'tutorial-passo-5.webp', alt: 'Passo 5 de 6: Músicas e Ouvir junto, com a Mídia Inteligente' },
+  { file: 'tutorial-passo-6.webp', alt: 'Passo 6 de 6: Missões e chamas' },
+];
+let tutorialStep = 0;
+let tutorialAfterClose = null; // ex.: presente do signo esperando o tutorial
+function tutorialIsOpen() {
+  const el = $('tutorial-modal');
+  return !!el && !el.classList.contains('hidden');
+}
+function renderTutorialStep(dir) {
+  const img = $('tutorial-img');
+  const step = TUTORIAL_STEPS[tutorialStep];
+  img.src = assetUrl(step.file);
+  img.alt = step.alt;
+  $('tutorial-next').setAttribute('aria-label',
+    tutorialStep === TUTORIAL_STEPS.length - 1 ? 'Começar' : 'Próximo passo');
+  $('tutorial-prev').classList.toggle('hidden', tutorialStep === 0);
+  const stage = $('tutorial-stage');
+  stage.classList.remove('tutorial-slide-next', 'tutorial-slide-prev');
+  if (dir) { void stage.offsetWidth; stage.classList.add(dir > 0 ? 'tutorial-slide-next' : 'tutorial-slide-prev'); }
+  // Próximo passo já baixando atrás, pra virar sem piscar.
+  const next = TUTORIAL_STEPS[tutorialStep + 1];
+  if (next) { const pre = new Image(); pre.src = assetUrl(next.file); }
+}
+function showTutorial() {
+  if (tutorialIsOpen()) return;
+  tutorialStep = 0;
+  renderTutorialStep(0);
+  $('tutorial-modal').classList.remove('hidden');
+  navPushSnapshot();
+}
+function markTutorialSeen() {
+  if (!state.me || !state.me.tutorialPending) return;
+  state.me.tutorialPending = false;
+  api('/api/tutorial/seen', { method: 'POST', body: {} }).catch(() => {
+    // Sem rede agora: na próxima entrada o tutorial volta uma vez.
+    if (state.me) state.me.tutorialPending = true;
+  });
+}
+function tutorialClosed() {
+  markTutorialSeen();
+  const after = tutorialAfterClose;
+  tutorialAfterClose = null;
+  if (after) { after(); return; }
+  // Convite de notificação só depois do tutorial, nunca por cima.
+  setTimeout(maybeShowPushPrompt, 1800);
+}
+function closeTutorial() {
+  if (!tutorialIsOpen()) return;
+  navBackOr(() => { $('tutorial-modal').classList.add('hidden'); tutorialClosed(); },
+    (cur, prev) => cur.layers.includes('tutorial-modal') && !prev.layers.includes('tutorial-modal'));
+}
+function tutorialGo(dir) {
+  const target = tutorialStep + dir;
+  if (target < 0) return;
+  if (target >= TUTORIAL_STEPS.length) { closeTutorial(); return; }
+  tutorialStep = target;
+  renderTutorialStep(dir);
+}
+$('tutorial-next').addEventListener('click', () => tutorialGo(1));
+$('tutorial-prev').addEventListener('click', () => tutorialGo(-1));
+$('tutorial-skip').addEventListener('click', closeTutorial);
+$('tutorial-later').addEventListener('click', closeTutorial);
+$('btn-tutorial-replay').addEventListener('click', showTutorial);
+let tutorialTouchX = null;
+$('tutorial-stage').addEventListener('touchstart', (e) => {
+  tutorialTouchX = e.changedTouches[0].clientX;
+}, { passive: true });
+$('tutorial-stage').addEventListener('touchend', (e) => {
+  if (tutorialTouchX == null) return;
+  const dx = e.changedTouches[0].clientX - tutorialTouchX;
+  tutorialTouchX = null;
+  if (Math.abs(dx) > 48) tutorialGo(dx < 0 ? 1 : -1);
+}, { passive: true });
+document.addEventListener('keydown', (e) => {
+  if (!tutorialIsOpen()) return;
+  if (e.key === 'ArrowRight' || (e.key === 'Enter' && !(e.target instanceof HTMLButtonElement))) tutorialGo(1);
+  else if (e.key === 'ArrowLeft') tutorialGo(-1);
+  else if (e.key === 'Escape') closeTutorial();
+});
+
 // Foto que falhou uma vez (servidor reiniciando numa publicação)
 // tenta de novo sozinha em vez de sumir e ficar só a inicial
 // (wilton, 2026-12-12: foto virou a letra "E"). Só arquivo do
@@ -4267,7 +4363,11 @@ $('auth-form').addEventListener('submit', async (e) => {
     state.me = data.user;
     clearPendingInviteCode(); // convite vale uma vez, só no cadastro
     enterApp();
-    if (authMode === 'register' && state.me.zodiac) showZodiacGift(state.me.zodiac);
+    if (authMode === 'register' && state.me.zodiac) {
+      // Tutorial primeiro 🎓: o presente do signo espera ele fechar.
+      if (tutorialIsOpen()) tutorialAfterClose = () => showZodiacGift(state.me.zodiac);
+      else showZodiacGift(state.me.zodiac);
+    }
     sounds.login();
   } catch (ex) {
     err.textContent = ex.message;
@@ -4295,6 +4395,8 @@ $('btn-logout').addEventListener('click', () => {
   document.body.classList.remove('conversation-open');
   document.body.classList.remove('galaxia-premium-app'); // tema sai junto com a conta
   applyBackground('azul-classico');
+  $('tutorial-modal').classList.add('hidden');
+  tutorialAfterClose = null;
   $('app').classList.add('hidden');
   $('auth').classList.remove('hidden');
   navReplaceSnapshot({ screen: 'auth', tab: 'contacts', convKind: null, convId: null,
@@ -4345,6 +4447,8 @@ async function enterApp() {
     .catch(() => { /* mantém STUN */ });
   renderRadarAvailable();
   if (state.me.radarOptIn) refreshRadar();
+  // Conta nova: tutorial de boas-vindas por cima de tudo 🎓
+  if (state.me.tutorialPending) showTutorial();
   // Push com app fechado 🔔: inscrição em dia com esta conta,
   // convite pra ativar (uma vez) e destino do toque no aviso.
   syncPushSubscription(false);

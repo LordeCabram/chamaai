@@ -3633,6 +3633,9 @@ function ownProfile(u) {
     followerPoints: followerPointsOf(u.id),
     followerPointsEach: FOLLOWER_POINTS_EACH,
     email: u.email,
+    // Tutorial de boas-vindas 🎓: só conta nova (contas antigas, sem a
+    // marca, nunca veem). Some da conta quando a pessoa fecha o tutorial.
+    tutorialPending: !!u.needsTutorial,
     status: STATUSES.includes(u.status) ? u.status : 'online',
     nowPlaying: u.nowPlaying || '',
     showNowPlaying: u.showNowPlaying !== false,
@@ -4768,7 +4771,7 @@ function frontendVersion() {
   // (antes relia e hasheava tudo a cada abertura/checagem).
   if (frontendVersionCache) return frontendVersionCache;
   const hash = crypto.createHash('sha256');
-  for (const file of ['index.html', 'app.js', 'style.css', 'splash.webp', 'fundo-carro-premium.webp', 'carro-neon-arte.webp', 'fundo-halloween.webp', 'borda-halloween.webp', 'barra-halloween.webp', 'fundo-natal.webp', 'borda-natal.webp', 'barra-natal.webp', 'fundo-ano-novo.webp', 'borda-ano-novo.webp', 'barra-ano-novo.webp', 'borda-galaxia.webp', 'barra-galaxia.webp', 'capa-galaxia.webp', 'borda-primavera.webp', 'barra-primavera.webp', 'fundo-primavera.webp', 'musica-primavera-missao.webp', 'efeito-dragao-premium.webp', 'efeito-flores-fundo.webp', 'efeito-flores-petalas.webp', 'efeito-flores-raras.webp', 'efeito-borboletas-reais.webp', 'final-video-chamaai.webp', 'musica-vinil-detalhado.webp', 'musica-pagina-design.webp', 'musica-ondas-neon-detalhado.webp', 'musica-fita-cassete-detalhado.webp', 'musica-palco-show-detalhado.webp', 'musica-equalizador-fogo-detalhado.webp', 'musica-galaxia-premium.webp', 'musica-dragao-missao.webp', 'musica-brasil-missao.webp', 'musica-carro-neon-missao.webp', 'sw.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', ...STICKERS.map((s) => s.file), ...PREMIUM_EMOJIS.map((e) => e.file)]) {
+  for (const file of ['index.html', 'app.js', 'style.css', 'splash.webp', 'tutorial-passo-1.webp', 'tutorial-passo-2.webp', 'tutorial-passo-3.webp', 'tutorial-passo-4.webp', 'tutorial-passo-5.webp', 'tutorial-passo-6.webp', 'fundo-carro-premium.webp', 'carro-neon-arte.webp', 'fundo-halloween.webp', 'borda-halloween.webp', 'barra-halloween.webp', 'fundo-natal.webp', 'borda-natal.webp', 'barra-natal.webp', 'fundo-ano-novo.webp', 'borda-ano-novo.webp', 'barra-ano-novo.webp', 'borda-galaxia.webp', 'barra-galaxia.webp', 'capa-galaxia.webp', 'borda-primavera.webp', 'barra-primavera.webp', 'fundo-primavera.webp', 'musica-primavera-missao.webp', 'efeito-dragao-premium.webp', 'efeito-flores-fundo.webp', 'efeito-flores-petalas.webp', 'efeito-flores-raras.webp', 'efeito-borboletas-reais.webp', 'final-video-chamaai.webp', 'musica-vinil-detalhado.webp', 'musica-pagina-design.webp', 'musica-ondas-neon-detalhado.webp', 'musica-fita-cassete-detalhado.webp', 'musica-palco-show-detalhado.webp', 'musica-equalizador-fogo-detalhado.webp', 'musica-galaxia-premium.webp', 'musica-dragao-missao.webp', 'musica-brasil-missao.webp', 'musica-carro-neon-missao.webp', 'sw.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', ...STICKERS.map((s) => s.file), ...PREMIUM_EMOJIS.map((e) => e.file)]) {
     try { hash.update(fs.readFileSync(path.join(__dirname, file))); } catch { /* arquivo ausente */ }
   }
   frontendVersionCache = hash.digest('hex').slice(0, 12);
@@ -4847,6 +4850,12 @@ app.get('/index.html', sendIndex);
 app.get('/style.css', (req, res) => sendCached(req, res, 'style.css'));
 app.get('/app.js', (req, res) => sendCached(req, res, 'app.js'));
 app.get('/splash.webp', (req, res) => sendCached(req, res, 'splash.webp'));
+app.get('/tutorial-passo-1.webp', (req, res) => sendCached(req, res, 'tutorial-passo-1.webp')); // tutorial boas-vindas passo 1 🎓
+app.get('/tutorial-passo-2.webp', (req, res) => sendCached(req, res, 'tutorial-passo-2.webp')); // tutorial boas-vindas passo 2 🎓
+app.get('/tutorial-passo-3.webp', (req, res) => sendCached(req, res, 'tutorial-passo-3.webp')); // tutorial boas-vindas passo 3 🎓
+app.get('/tutorial-passo-4.webp', (req, res) => sendCached(req, res, 'tutorial-passo-4.webp')); // tutorial boas-vindas passo 4 🎓
+app.get('/tutorial-passo-5.webp', (req, res) => sendCached(req, res, 'tutorial-passo-5.webp')); // tutorial boas-vindas passo 5 🎓
+app.get('/tutorial-passo-6.webp', (req, res) => sendCached(req, res, 'tutorial-passo-6.webp')); // tutorial boas-vindas passo 6 🎓
 app.get('/fundo-carro-premium.webp', (req, res) => sendCached(req, res, 'fundo-carro-premium.webp')); // fundo 🏎️👑 do Pacote Carros Premium
 app.get('/carro-neon-arte.webp', (req, res) => sendCached(req, res, 'carro-neon-arte.webp')); // arte do carrão (figurinha/wink) 🏎️👑
 app.get('/fundo-halloween.webp', (req, res) => sendCached(req, res, 'fundo-halloween.webp')); // fundo 🎃👑 da Pasta Halloween
@@ -4994,7 +5003,7 @@ app.post('/api/register', async (req, res) => {
     nowPlaying: '', showNowPlaying: true,
     radarOptIn: false, lat: null, lng: null, createdAt: now(),
     points: WELCOME_POINTS + (inviter ? INVITE_POINTS_INVITED : 0),
-    welcomeBonus: true, missions: null, missionRewards: {}, missionRewardFlames: 0, chosenBorder: null,
+    welcomeBonus: true, needsTutorial: true, missions: null, missionRewards: {}, missionRewardFlames: 0, chosenBorder: null,
     ownedStateBorders: [], chosenStateBorder: null, chosenInfluencerBorder: null,
     ownedBorders: [], chosenPremiumBorder: null,
     background: DEFAULT_BACKGROUND, ownedBackgrounds: [], ownedPremiumEmojis: [], ownedWinks: [], ownedStickerKits: [], ownedSignos: [], ownedPhotoEffects: [],
@@ -5037,6 +5046,18 @@ app.post('/api/login', async (req, res) => {
 app.get('/api/me', auth, (req, res) => {
   touchLogin(req.user); // sessão restaurada também é entrar hoje
   res.json({ user: ownProfile(req.user) });
+});
+
+// Tutorial de boas-vindas 🎓 (wilton, 2026-12-20): aparece sozinho só
+// pra quem acabou de criar a conta; fechar (pular, ver depois, voltar
+// ou terminar os 6 passos) marca aqui pra não aparecer de novo em
+// nenhum aparelho. Rever depois é pelo perfil, sem mexer nesta marca.
+app.post('/api/tutorial/seen', auth, (req, res) => {
+  if (req.user.needsTutorial) {
+    req.user.needsTutorial = false;
+    saveDb();
+  }
+  res.json({ ok: true, tutorialPending: false });
 });
 
 // Notificação com app fechado 🔔📲: chave pública pro aparelho se
