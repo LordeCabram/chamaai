@@ -8098,11 +8098,14 @@ $('shop-receipt-file').addEventListener('change', async (ev) => {
 // ---------- Contatos ----------
 // "Ouvindo agora" só aparece na lista de contatos aceitos (showNowPlaying),
 // nunca no radar, em pedidos pendentes ou na tela da chamada.
+// Botãozinho ▶ do lado do nome da música (wilton, 2026-12-20):
+// clica e pede pra ouvir junto, desde o início.
+function listenPlayBtn(p) {
+  return `<button type="button" class="listen-play-btn" data-listen="${p.id}" ${p.online ? '' : 'disabled'} title="${p.online ? 'Ouvir junto desde o início' : 'Offline agora'}" aria-label="Ouvir junto com ${esc(p.nickname)}">▶</button>`;
+}
 function personHtml(p, actionsHtml, subExtra = '', showNowPlaying = false, compactActions = false, showPhotos = false) {
   const np = showNowPlaying && p.nowPlaying
-    ? (p.online
-      ? `<div class="sub"><button type="button" class="btn small listen-now-btn" data-listen="${p.id}" aria-label="Ouvir junto com ${esc(p.nickname)}">🎧 Ouvindo: ${esc(p.nowPlaying)} · Ouvir junto</button></div>`
-      : `<div class="sub">🎵 ouvindo: ${esc(p.nowPlaying)}</div>`)
+    ? `<div class="sub nowplaying-line"><span class="nowplaying-song">🎵 ouvindo: ${esc(p.nowPlaying)}</span>${listenPlayBtn(p)}</div>`
     : '';
   // Chama 🔥 = curtida da música (só contato aceito, igual ao ouvindo
   // agora): numeração sempre visível e botão para curtir a música atual.
@@ -13414,9 +13417,9 @@ function renderContactProfile() {
         `${p.nowPlaying ? '<span class="profile-eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>' : ''}${isSelf ? selfEditBtn('music', '➕', 'Adicionar música', 'section') : ''}`)}${p.nowPlaying
         ? `<div class="profile-music-square contact-profile-music">
            <span class="profile-music-cover" aria-hidden="true">🎵</span>
-           <strong>${esc(p.nowPlaying)}</strong>
-           <small>🎵 ouvindo agora · só contato vê</small>
-           ${isSelf ? '' : `<span class="row"><button type="button" class="btn small primary" data-listen="${p.id}" ${p.online ? '' : 'disabled'} aria-label="Ouvir junto com ${esc(p.nickname)}">🎧 Ouvir junto</button><button type="button" class="btn small flame-btn" data-flame="${p.id}" aria-label="Dar chama na música de ${esc(p.nickname)}">🔥 Curtir música</button></span>`}</div>`
+           <span class="profile-music-title-row"><strong>${esc(p.nowPlaying)}</strong>${isSelf ? '' : listenPlayBtn(p)}</span>
+           <small>🎵 ouvindo agora · só contato vê${isSelf ? '' : ' · toque ▶ pra ouvir junto'}</small>
+           ${isSelf ? '' : `<span class="row"><button type="button" class="btn small flame-btn" data-flame="${p.id}" aria-label="Dar chama na música de ${esc(p.nickname)}">🔥 Curtir música</button></span>`}</div>`
         : `<div class="profile-music-square profile-music-empty">
            <span class="profile-empty-icon" aria-hidden="true">🎵</span>
            <strong>Não está ouvindo nada agora</strong>

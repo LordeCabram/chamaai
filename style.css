@@ -6772,3 +6772,17 @@ button.dm-nowplaying.listenable:focus-visible {
 .listen-actions { justify-content: center; margin-top: 13px; }
 .listen-actions .btn { border-radius: 999px; min-width: 132px; }
 @media (prefers-reduced-motion: reduce) { .listen-progress span { transition: none; } }
+
+/* ▶ do lado da música no perfil/contatos (wilton, 2026-12-20) */
+.nowplaying-line { display:flex; align-items:center; gap:8px; }
+.nowplaying-song { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.listen-play-btn {
+  flex:none; width:40px; height:40px; border-radius:50%; border:1.5px solid rgba(250,204,21,.85);
+  display:inline-grid; place-items:center; cursor:pointer; font-size:16px; line-height:1;
+  color:#1a0b2e; background:linear-gradient(145deg,#facc15,#fb923c 58%,#db2777);
+  box-shadow:0 4px 14px rgba(219,39,119,.45);
+}
+.listen-play-btn:active { transform:scale(.94); }
+.listen-play-btn:disabled { opacity:.38; cursor:not-allowed; box-shadow:none; }
+.profile-music-title-row { flex:1; min-width:0; display:flex; align-items:center; gap:10px; }
+.profile-music-title-row strong { flex:1; min-width:0; }
