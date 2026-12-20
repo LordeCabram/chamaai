@@ -219,7 +219,7 @@
         <div id="dm-status" class="sub"></div>
         <!-- Ouvindo agora 🎵 diferenciado: música da pessoa com
              equalizador animado, no lugar do "online agora" seco -->
-        <div id="dm-nowplaying" class="dm-nowplaying hidden"></div>
+        <button id="dm-nowplaying" class="dm-nowplaying hidden" type="button" aria-label="Ouvir junto a música do contato"></button>
       </div>
       <button id="dm-flame" class="btn small flame-btn hidden" type="button" aria-label="Dar chama na música">🔥</button>
       <!-- Ligar normal e vídeo no canto de cima da mensagem
@@ -1171,6 +1171,28 @@
 
 <div id="wink-fullscreen" class="hidden" aria-hidden="true"></div>
 <div id="hero-fullscreen" class="hidden" aria-hidden="true"></div>
+
+<!-- Ouvir junto 🎧: pedido, espera e sessão sincronizada -->
+<div id="listen-card" class="listen-card hidden" role="dialog" aria-live="polite" aria-labelledby="listen-title">
+  <div class="listen-head">
+    <span class="listen-icon" aria-hidden="true">🎧</span>
+    <div class="listen-head-text">
+      <strong id="listen-title">Ouvir junto</strong>
+      <span id="listen-peer"></span>
+    </div>
+    <span class="dm-eq listen-eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+  </div>
+  <div id="listen-song" class="listen-song"></div>
+  <div class="listen-progress" aria-hidden="true"><span id="listen-progress-bar"></span></div>
+  <div class="listen-times"><span id="listen-time-now">0:00</span><span id="listen-status"></span><span id="listen-time-total">0:00</span></div>
+  <p class="listen-privacy">Só contato aceito · sem baixar · quem está ouvindo controla 🎵</p>
+  <div class="row listen-actions">
+    <button id="listen-accept" class="btn primary hidden" type="button">🎧 Aceitar</button>
+    <button id="listen-decline" class="btn danger hidden" type="button">Agora não</button>
+    <button id="listen-leave" class="btn danger hidden" type="button">Sair</button>
+  </div>
+</div>
+
 <div id="toast" class="hidden"></div>
 
 <script src="app.js?v=20261213d"></script>

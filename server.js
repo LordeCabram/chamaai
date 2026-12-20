@@ -3726,6 +3726,10 @@ const online = new Map();       // userId -> ws
 const waitingRandom = [];       // fila da roleta
 const partnerOf = new Map();    // userId -> userId (em chamada/conectado)
 const pendingCalls = new Map(); // callId -> { fromId, toId, mode, kind, expiresAt }
+const listenSessions = new Map(); // sessionId -> ouvir junto 🎧 (só memória)
+const listenByUser = new Map(); // userId -> sessionId (pendente ou ativa)
+const lastListenRequestAt = new Map(); // "convidado->anfitrião" -> ms
+const LISTEN_REQUEST_WAIT_MS = 45 * 1000;
 // Chamada pra contato com app fechado 🔔 (2026-12-20): o push
 // urgente acorda o aparelho e a chamada fica esperando a pessoa
 // abrir o app por até 45s. Se não abrir, quem chamou é avisado
@@ -3766,6 +3770,144 @@ function send(ws, obj) {
 }
 function sendTo(userId, obj) {
   send(online.get(userId), obj);
+}
+
+// ---------- Ouvir junto 🎧 (wilton, 2026-12-20) ----------
+// O contato toca no "ouvindo agora", quem está ouvindo ACEITA e o
+// áudio do arquivo local vai direto entre os aparelhos por WebRTC.
+// O servidor só sinaliza (oferta/resposta/ICE) e valida contato
+// mútuo/sem bloqueio: nenhum arquivo sobe, nada fica guardado e
+// não há botão de baixar. Sessão vive só na memória.
+function listenSessionOf(uid) {
+  const sid = listenByUser.get(uid);
+  return sid ? listenSessions.get(sid) || null : null;
+}
+function endListenSession(session, reason, exceptUserId) {
+  if (!session || !listenSessions.has(session.id)) return;
+  listenSessions.delete(session.id);
+  if (session.timer) clearTimeout(session.timer);
+  for (const uid of [session.hostId, session.guestId]) {
+    if (listenByUser.get(uid) === session.id) listenByUser.delete(uid);
+    if (uid !== exceptUserId) {
+      sendTo(uid, { type: 'listen:ended', sessionId: session.id, reason: reason || 'ended' });
+    }
+  }
+}
+function endListenForUser(uid, reason, exceptUserId) {
+  const session = listenSessionOf(uid);
+  if (session) endListenSession(session, reason, exceptUserId);
+}
+function endListenBetween(a, b, reason) {
+  const session = listenSessionOf(a);
+  if (session && (session.hostId === b || session.guestId === b)) {
+    endListenSession(session, reason);
+  }
+}
+function listenBusy(uid) {
+  return partnerOf.has(uid) || waitingRandom.includes(uid) || isInLive(uid);
+}
+function handleListenWs(me, ws, msg) {
+  const fail = (message) => send(ws, { type: 'listen:error', message });
+  const type = msg.type;
+
+  if (type === 'listen:request') {
+    const host = userById(clean(msg.toUserId, 60));
+    if (!host || host.id === me.id) return fail('Usuário inválido.');
+    if (isBlocked(me.id, host.id) || !areContacts(me.id, host.id)) {
+      return fail('Ouvir junto é só pra contato aceito. 👥');
+    }
+    if (!online.has(host.id)) return fail('A pessoa está offline agora.');
+    if (host.showNowPlaying === false || !clean(host.nowPlaying, 120)) {
+      return fail('A pessoa não está ouvindo música agora. 🎵');
+    }
+    if (listenBusy(me.id)) return fail('Encerre a chamada/live antes de ouvir junto. 🎧');
+    if (listenBusy(host.id)) return fail('A pessoa está em chamada/live agora.');
+    const mine = listenSessionOf(me.id);
+    const theirs = listenSessionOf(host.id);
+    if (mine && mine.hostId === host.id && mine.guestId === me.id && mine.status === 'pending') {
+      return send(ws, { type: 'listen:waiting', sessionId: mine.id, song: mine.song,
+        host: publicProfile(host, true, me.id) });
+    }
+    if (mine || theirs) return fail('Já tem um ouvir junto aberto. Encerre ele primeiro. 🎧');
+    const pairKey = `${me.id}->${host.id}`;
+    if (Date.now() - (lastListenRequestAt.get(pairKey) || 0) < 10000) {
+      return fail('Calma aí! Espera um pouquinho pra pedir de novo. 🎧');
+    }
+    lastListenRequestAt.set(pairKey, Date.now());
+    const session = {
+      id: id(), hostId: host.id, guestId: me.id,
+      song: clean(host.nowPlaying, 120), status: 'pending',
+      createdAt: Date.now(), timer: null,
+    };
+    session.timer = setTimeout(() => endListenSession(session, 'timeout'), LISTEN_REQUEST_WAIT_MS);
+    if (session.timer.unref) session.timer.unref();
+    listenSessions.set(session.id, session);
+    listenByUser.set(me.id, session.id);
+    listenByUser.set(host.id, session.id);
+    sendTo(host.id, { type: 'listen:incoming', sessionId: session.id, song: session.song,
+      from: publicProfile(me, false, host.id) });
+    send(ws, { type: 'listen:waiting', sessionId: session.id, song: session.song,
+      host: publicProfile(host, true, me.id) });
+    return;
+  }
+
+  const session = listenSessions.get(clean(msg.sessionId, 60));
+  if (!session || (session.hostId !== me.id && session.guestId !== me.id)) return;
+  const peerId = session.hostId === me.id ? session.guestId : session.hostId;
+  const peer = userById(peerId);
+  if (!peer || isBlocked(me.id, peerId) || !areContacts(me.id, peerId)) {
+    endListenSession(session, 'blocked');
+    return;
+  }
+
+  if (type === 'listen:accept') {
+    if (session.hostId !== me.id || session.status !== 'pending') return;
+    if (!online.has(session.guestId)) return endListenSession(session, 'offline');
+    if (me.showNowPlaying === false || !clean(me.nowPlaying, 120)) {
+      return endListenSession(session, 'stopped');
+    }
+    if (listenBusy(me.id) || listenBusy(session.guestId)) {
+      return endListenSession(session, 'busy');
+    }
+    session.status = 'active';
+    session.song = clean(me.nowPlaying, 120);
+    if (session.timer) clearTimeout(session.timer);
+    session.timer = null;
+    sendTo(session.hostId, { type: 'listen:accepted', sessionId: session.id,
+      role: 'host', song: session.song, peer: publicProfile(peer, false, me.id) });
+    sendTo(session.guestId, { type: 'listen:accepted', sessionId: session.id,
+      role: 'guest', song: session.song, peer: publicProfile(me, true, session.guestId) });
+    return;
+  }
+  if (type === 'listen:decline') {
+    if (session.status === 'pending') endListenSession(session, 'declined', me.id);
+    return;
+  }
+  if (type === 'listen:cancel' || type === 'listen:leave' || type === 'listen:end') {
+    endListenSession(session, 'ended', me.id);
+    return;
+  }
+  if (session.status !== 'active') return;
+  if (type === 'listen:signal') {
+    const data = msg.data;
+    if (!data || typeof data !== 'object'
+        || !['offer', 'answer', 'ice'].includes(data.kind)) return;
+    let size = 0;
+    try { size = JSON.stringify(data).length; } catch { return; }
+    if (size > 70000) return;
+    sendTo(peerId, { type: 'listen:signal', sessionId: session.id, fromUserId: me.id, data });
+    return;
+  }
+  if (type === 'listen:state') {
+    if (session.hostId !== me.id) return;
+    const song = clean(msg.song, 120);
+    if (!song) return endListenSession(session, 'stopped');
+    session.song = song;
+    const num = (v, max) => (Number.isFinite(v) ? Math.max(0, Math.min(max, v)) : 0);
+    sendTo(session.guestId, { type: 'listen:state', sessionId: session.id, song,
+      playing: !!msg.playing, currentTime: num(msg.currentTime, 86400),
+      duration: num(msg.duration, 86400), sentAt: Date.now() });
+  }
 }
 
 // ---------- Notificação com app fechado 🔔📲 (wilton, 2026-12-20) ----------
@@ -6980,6 +7122,7 @@ app.post('/api/block', auth, (req, res) => {
   );
   saveDb();
   endPair(me.id, 'blocked');
+  endListenBetween(me.id, other.id, 'blocked');
   kickFromLive(me.id, other.id); // bloqueado sai da minha live na hora
   kickFromLive(other.id, me.id);
   notifyContactsChanged(me.id, other.id);
@@ -7230,6 +7373,7 @@ app.post('/api/lives', auth, (req, res) => {
   if (liveViewerOf.has(me.id)) {
     return res.status(409).json({ error: 'Você está assistindo uma live. Saia dela pra entrar ao vivo. 🔴' });
   }
+  endListenForUser(me.id, 'live');
   const existingId = liveByHost.get(me.id);
   if (existingId && lives.get(existingId)) {
     return res.status(409).json({
@@ -7315,6 +7459,8 @@ function endPair(uid, reason) {
   sendTo(uid, { type: 'call:ended', reason: reason || 'ended' });
 }
 function pairUp(a, b, mode, kind) {
+  endListenForUser(a, 'call');
+  endListenForUser(b, 'call');
   // kind: 'voice' = ligar normal (só voz, sem câmera) | 'video'.
   const callKind = kind === 'voice' ? 'voice' : 'video';
   partnerOf.set(a, b);
@@ -7375,6 +7521,7 @@ function handleLiveWs(me, ws, msg) {
     if (partnerOf.has(me.id) || waitingRandom.includes(me.id)) {
       return fail('Encerre a chamada antes de assistir uma live. 🔴');
     }
+    endListenForUser(me.id, 'live');
     if (liveViewerOf.get(me.id) && liveViewerOf.get(me.id) !== live.id) leaveLive(me.id);
     if (!live.viewers.has(me.id)) {
       if (live.viewers.size >= MAX_LIVE_VIEWERS) {
@@ -7518,8 +7665,19 @@ wss.on('connection', (ws, req) => {
         me.nowPlaying = nextSong;
       }
       if (typeof msg.showNowPlaying === 'boolean') me.showNowPlaying = msg.showNowPlaying;
+      const listenMine = listenSessionOf(me.id);
+      if (listenMine && listenMine.hostId === me.id
+          && (me.showNowPlaying === false || !clean(me.nowPlaying, 120))) {
+        endListenSession(listenMine, 'stopped');
+      }
       saveDb();
       broadcastPresence(me.id);
+      return;
+    }
+
+    // Ouvir junto 🎧: pedido/aceite/sinalização entre contatos.
+    if (typeof type === 'string' && type.startsWith('listen:')) {
+      handleListenWs(me, ws, msg);
       return;
     }
 
@@ -7711,6 +7869,7 @@ wss.on('connection', (ws, req) => {
     const wasCurrent = online.get(me.id) === ws;
     if (wasCurrent) online.delete(me.id);
     if (wasCurrent) cleanupLiveOnDisconnect(me.id); // caiu: live encerra / espectador sai
+    if (wasCurrent) endListenForUser(me.id, 'offline', me.id);
     removeFromRandomQueue(me.id);
     endPair(me.id, 'disconnected');
     // Só a conexão atual encerra a chamada esperando: reconectar

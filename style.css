@@ -6712,3 +6712,63 @@ body[data-background="primavera"] #app { position: relative; z-index: 1; }
   border-radius: 16px;
 }
 #live-effects::-webkit-scrollbar { display: none; }
+
+
+/* Ouvir junto 🎧 (wilton, 2026-12-20): tocar no ouvindo agora pede
+   pra entrar; cartão flutuante escuro, nunca branco. */
+button.dm-nowplaying { font: inherit; text-align: left; cursor: pointer; }
+button.dm-nowplaying.listenable:hover,
+button.dm-nowplaying.listenable:focus-visible {
+  border-color: rgba(250,204,21,.85);
+  box-shadow: 0 0 0 2px rgba(250,204,21,.25), 0 4px 16px rgba(219,39,119,.45);
+}
+.dm-listen-cta {
+  flex: none; padding: 2px 8px; border-radius: 999px; font-weight: 900;
+  color: #1a0b2e; background: linear-gradient(92deg,#facc15,#fb923c);
+}
+.listen-now-btn { border-radius: 999px; }
+.listen-card {
+  position: fixed; left: 12px; right: 12px; bottom: 92px; z-index: 1200;
+  max-width: 560px; margin: 0 auto; padding: 16px; border-radius: 24px;
+  color: #fff; background:
+    radial-gradient(circle at 12% 0%, rgba(219,39,119,.5), transparent 42%),
+    radial-gradient(circle at 92% 8%, rgba(249,115,22,.42), transparent 40%),
+    linear-gradient(145deg, rgba(38,16,72,.97), rgba(6,51,58,.97));
+  border: 1.5px solid rgba(244,114,182,.65);
+  box-shadow: 0 22px 55px rgba(0,0,0,.55), 0 0 28px rgba(219,39,119,.35);
+}
+.listen-card.hidden { display: none !important; }
+.listen-head { display: flex; align-items: center; gap: 12px; }
+.listen-icon {
+  flex: none; width: 52px; height: 52px; display: grid; place-items: center;
+  border-radius: 50%; font-size: 27px;
+  background: linear-gradient(145deg,#7c3aed,#db2777 58%,#f97316);
+  box-shadow: 0 10px 24px rgba(219,39,119,.45);
+}
+.listen-head-text { min-width: 0; flex: 1; display: grid; gap: 2px; }
+.listen-head-text strong { font-size: 21px; }
+.listen-head-text span { color: #f5d0fe; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.listen-eq { height: 22px; }
+.listen-eq i { width: 5px; }
+.listen-song {
+  margin: 14px 0 10px; font-size: 18px; font-weight: 900; line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.listen-progress {
+  height: 9px; overflow: hidden; border-radius: 999px;
+  background: rgba(255,255,255,.16);
+}
+.listen-progress span {
+  display: block; width: 0; height: 100%; border-radius: inherit;
+  background: linear-gradient(92deg,#a78bfa,#ec4899 55%,#f97316);
+  transition: width .35s linear;
+}
+.listen-times {
+  display: flex; justify-content: space-between; gap: 10px; margin-top: 7px;
+  color: #d8b4fe; font-size: 13px; font-weight: 800;
+}
+.listen-times #listen-status { text-align: center; color: #fde68a; }
+.listen-privacy { margin: 10px 0 0; color: #b9e6dc; font-size: 14px; text-align: center; }
+.listen-actions { justify-content: center; margin-top: 13px; }
+.listen-actions .btn { border-radius: 999px; min-width: 132px; }
+@media (prefers-reduced-motion: reduce) { .listen-progress span { transition: none; } }

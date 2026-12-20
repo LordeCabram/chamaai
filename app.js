@@ -35,6 +35,13 @@ const state = {
   callEffectRaf: 0,          // requestAnimationFrame das camadas
   callEffectStarted: 0,      // início da animação (fase do desenho)
   incomingCallId: null,
+  listen: { // ouvir junto 🎧 (sessão só na memória)
+    sessionId: '', role: '', peer: null, song: '', status: '',
+    pc: null, pendingIce: [], remoteAudio: null,
+    hostCtx: null, hostSource: null, hostGain: null, hostDest: null,
+    stateTimer: null, progressTimer: null,
+    currentTime: 0, duration: 0, playing: false, stateAt: 0,
+  },
   callKind: 'video', // 'video' | 'voice' (ligar normal, só voz 📞)
   incomingCallKind: 'video',
   live: {                // Live ChamaAí 🔴 (sem gravar)
@@ -4265,6 +4272,7 @@ $('auth-form').addEventListener('submit', async (e) => {
 $('btn-logout').addEventListener('click', () => {
   // Push: este aparelho não avisa mais a conta que está saindo.
   deactivatePushSubscription(state.token);
+  leaveListenTogether(false);
   pauseMusicForCall('Você saiu: música pausada.');
   endCall(true, false); // libera câmera/microfone antes de sair
   if (state.live.current) {
@@ -8086,7 +8094,11 @@ $('shop-receipt-file').addEventListener('change', async (ev) => {
 // "Ouvindo agora" só aparece na lista de contatos aceitos (showNowPlaying),
 // nunca no radar, em pedidos pendentes ou na tela da chamada.
 function personHtml(p, actionsHtml, subExtra = '', showNowPlaying = false, compactActions = false, showPhotos = false) {
-  const np = showNowPlaying && p.nowPlaying ? `<div class="sub">🎵 ouvindo: ${esc(p.nowPlaying)}</div>` : '';
+  const np = showNowPlaying && p.nowPlaying
+    ? (p.online
+      ? `<div class="sub"><button type="button" class="btn small listen-now-btn" data-listen="${p.id}" aria-label="Ouvir junto com ${esc(p.nickname)}">🎧 Ouvindo: ${esc(p.nowPlaying)} · Ouvir junto</button></div>`
+      : `<div class="sub">🎵 ouvindo: ${esc(p.nowPlaying)}</div>`)
+    : '';
   // Chama 🔥 = curtida da música (só contato aceito, igual ao ouvindo
   // agora): numeração sempre visível e botão para curtir a música atual.
   const flameLine = showNowPlaying ? `<div class="sub flame-line">` +
@@ -8279,6 +8291,7 @@ document.addEventListener('click', async (e) => {
   const savePhoto = e.target.closest('[data-save-photo]');
   const sharePhoto = e.target.closest('[data-share-photo]');
   const flame = e.target.closest('[data-flame]');
+  const listenBtn = e.target.closest('[data-listen]');
   const followBtn = e.target.closest('[data-follow]');
   const bellBtn = e.target.closest('[data-bell]');
   const searchAdd = e.target.closest('[data-search-add]');
@@ -8294,6 +8307,7 @@ document.addEventListener('click', async (e) => {
     if (baseFilter) { setOwnerBaseFilter(baseFilter.dataset.baseFilter); return; }
     if (ownerAdd) { await addContactFromBase(ownerAdd.dataset.ownerAdd, ownerAdd); return; }
     if (ownerAccept) { await acceptContactFromBase(ownerAccept.dataset.ownerAccept, ownerAccept); return; }
+    if (listenBtn) { requestListenTogether(listenBtn.dataset.listen); return; }
     if (flame) { await giveFlame(flame.dataset.flame, flame); return; }
     if (accept) { await api(`/api/contacts/${accept.dataset.accept}/respond`, { method: 'POST', body: { accept: true } }); loadContacts(); loadMissions(); }
     if (decline) { await api(`/api/contacts/${decline.dataset.decline}/respond`, { method: 'POST', body: { accept: false } }); loadContacts(); }
@@ -8658,12 +8672,17 @@ function renderDmHead(contact) {
   const song = typeof contact.nowPlaying === 'string' ? contact.nowPlaying.trim() : '';
   if (song) {
     const eq = '<span class="dm-eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>';
+    const together = state.listen.sessionId && state.listen.peer
+      && state.listen.peer.id === contact.id;
     np.innerHTML = contact.online
       ? `<span class="dm-np-note" aria-hidden="true">🎵</span>` +
-        `<span class="dm-np-text">ouvindo agora <strong>${esc(song)}</strong></span>${eq}`
+        `<span class="dm-np-text">ouvindo agora <strong>${esc(song)}</strong></span>${eq}` +
+        `<span class="dm-listen-cta">${together ? '🎧 Junto' : '▶ Ouvir junto'}</span>`
       : `<span class="dm-np-note" aria-hidden="true">🎵</span>` +
         `<span class="dm-np-text">ouvindo <strong>${esc(song)}</strong></span>${eq}`;
-    np.title = song;
+    np.title = contact.online ? `Ouvir junto: ${song}` : song;
+    np.disabled = !contact.online;
+    np.classList.toggle('listenable', !!contact.online);
     np.classList.toggle('paused', !contact.online);
     np.classList.remove('hidden');
     $('dm-flame').classList.remove('hidden');
@@ -8671,6 +8690,8 @@ function renderDmHead(contact) {
     np.classList.add('hidden');
     np.innerHTML = '';
     np.removeAttribute('title');
+    np.disabled = true;
+    np.classList.remove('listenable');
     $('dm-flame').classList.add('hidden');
   }
   // Linha de status: some quando a música online já conta a história
@@ -8724,6 +8745,11 @@ $('dm-box').addEventListener('click', (e) => {
 });
 $('dm-flame').addEventListener('click', (e) => {
   if (state.openConversation) giveFlame(state.openConversation.id, e.currentTarget);
+});
+$('dm-nowplaying').addEventListener('click', () => {
+  if (state.openConversation && state.openConversation.online) {
+    requestListenTogether(state.openConversation.id);
+  }
 });
 // 📞 telefone = ligação comum (só voz, sem câmera) e 🔥 fogo = vídeo, direto da conversa.
 $('dm-voice-call').addEventListener('click', () => {
@@ -13385,7 +13411,7 @@ function renderContactProfile() {
            <span class="profile-music-cover" aria-hidden="true">🎵</span>
            <strong>${esc(p.nowPlaying)}</strong>
            <small>🎵 ouvindo agora · só contato vê</small>
-           ${isSelf ? '' : `<button type="button" class="btn small flame-btn" data-flame="${p.id}" aria-label="Dar chama na música de ${esc(p.nickname)}">🔥 Curtir música</button>`}</div>`
+           ${isSelf ? '' : `<span class="row"><button type="button" class="btn small primary" data-listen="${p.id}" ${p.online ? '' : 'disabled'} aria-label="Ouvir junto com ${esc(p.nickname)}">🎧 Ouvir junto</button><button type="button" class="btn small flame-btn" data-flame="${p.id}" aria-label="Dar chama na música de ${esc(p.nickname)}">🔥 Curtir música</button></span>`}</div>`
         : `<div class="profile-music-square profile-music-empty">
            <span class="profile-empty-icon" aria-hidden="true">🎵</span>
            <strong>Não está ouvindo nada agora</strong>
@@ -13898,6 +13924,7 @@ function connectWs() {
     handleWs(msg);
   };
   ws.onclose = (ev) => {
+    if (state.listen.sessionId) finishListenTogether('offline', true);
     if (state.live.current) teardownLiveLocal('Conexão caiu: live encerrada e câmera/microfone liberados.');
     if (ev.code === 4001 || !state.token) return;
     setTimeout(() => { if (state.token) connectWs(); }, 2500); // reconecta sozinho
@@ -14048,6 +14075,31 @@ function handleWs(msg) {
       }
       break;
     }
+    case 'listen:incoming':
+      showListenIncoming(msg);
+      break;
+    case 'listen:waiting':
+      showListenWaiting(msg);
+      break;
+    case 'listen:accepted':
+      startListenTogether(msg).catch(() => {
+        toast('Não consegui ligar o ouvir junto neste aparelho. 🎧');
+        leaveListenTogether(false);
+      });
+      break;
+    case 'listen:signal':
+      handleListenSignal(msg).catch(() => {});
+      break;
+    case 'listen:state':
+      updateListenState(msg);
+      break;
+    case 'listen:ended':
+      finishListenTogether(msg.reason);
+      break;
+    case 'listen:error':
+      if (state.listen.status === 'waiting') finishListenTogether('error', true);
+      toast(msg.message || 'Não consegui abrir o ouvir junto. 🎧');
+      break;
     case 'signal':
       handleSignal(msg.data);
       break;
@@ -16817,6 +16869,7 @@ async function playTrack(index) {
   if (state.music.objectUrl) URL.revokeObjectURL(state.music.objectUrl);
   state.music.objectUrl = URL.createObjectURL(blob);
   musicAudio.src = state.music.objectUrl;
+  resumeListenHostAudio();
   musicAudio.play().then(() => {
     setNowPlayingTitle(track.title);
   }).catch(() => toast('Não consegui tocar essa música neste aparelho.'));
@@ -16836,6 +16889,7 @@ function toggleMusic() {
   }
   if (musicAudio.paused || musicAudio.ended) {
     if (musicAudio.ended) musicAudio.currentTime = 0;
+    resumeListenHostAudio();
     musicAudio.play().then(() => {
       setNowPlayingTitle(track.title);
     }).catch(() => {});
@@ -16876,6 +16930,7 @@ function stopMusic() {
 // aparelho nunca interfere no áudio da conversa.
 // Não volta sozinha depois — a pessoa toca em ▶️ quando quiser.
 function pauseMusicForCall(message) {
+  if (state.listen.sessionId) leaveListenTogether(false);
   stopPhotoMusic(); // música da foto nunca interfere na chamada
   stopPhotoMusicPreview();
   if (!musicAudio.paused && !musicAudio.ended) {
@@ -16955,6 +17010,337 @@ if ('mediaSession' in navigator) {
     navigator.mediaSession.setActionHandler('previoustrack', () => stepMusic(-1));
   } catch { /* ok */ }
 }
+
+
+// ---------- Ouvir junto 🎧 (wilton, 2026-12-20) ----------
+// Tocar no "ouvindo agora" pede pra entrar; quem está ouvindo
+// aceita e o áudio do arquivo LOCAL vai direto entre os aparelhos
+// por WebRTC (WebAudio -> MediaStreamDestination). Nada sobe pro
+// servidor, nada fica guardado e não há baixar: o servidor só
+// sinaliza e valida contato mútuo. Sincronia é a do próprio fluxo
+// (pausar/trocar/buscar reflete na hora), com estado de tempo pra
+// barrinha do convidado acompanhar.
+function listenPeerName() {
+  return state.listen.peer ? state.listen.peer.nickname : 'Contato';
+}
+function renderListenCard(statusText) {
+  const L = state.listen;
+  const card = $('listen-card');
+  if (!card) return;
+  if (!L.sessionId) { card.classList.add('hidden'); return; }
+  card.classList.remove('hidden');
+  $('listen-title').textContent = L.status === 'incoming'
+    ? '🎧 Quer ouvir junto' : '🎧 Ouvindo junto';
+  $('listen-peer').textContent = L.status === 'incoming'
+    ? `${listenPeerName()} quer ouvir com você`
+    : (L.role === 'host' ? `${listenPeerName()} está ouvindo com você`
+      : `com ${listenPeerName()}`);
+  $('listen-song').textContent = '🎵 ' + (L.song || 'Música');
+  $('listen-status').textContent = statusText || (
+    L.status === 'incoming' ? 'Aceita aí?'
+      : L.status === 'waiting' ? 'Esperando aceitar…'
+        : L.status === 'connecting' ? 'Conectando…'
+          : L.playing ? 'Sincronizado ▶️' : 'Pausado ⏸️');
+  $('listen-accept').classList.toggle('hidden', L.status !== 'incoming');
+  $('listen-decline').classList.toggle('hidden', L.status !== 'incoming');
+  $('listen-leave').classList.toggle('hidden', L.status === 'incoming');
+  $('listen-leave').textContent = L.status === 'waiting' ? 'Cancelar' : 'Sair';
+  updateListenProgressUi();
+  if (state.openConversation) renderDmHead(state.openConversation);
+}
+function listenCurrentSeconds() {
+  const L = state.listen;
+  if (L.role === 'host') return musicAudio.currentTime || 0;
+  const extra = L.playing && L.stateAt ? (Date.now() - L.stateAt) / 1000 : 0;
+  return Math.min(L.duration || Infinity, (L.currentTime || 0) + extra);
+}
+function updateListenProgressUi() {
+  const L = state.listen;
+  if (!L.sessionId || !$('listen-progress-bar')) return;
+  const dur = L.role === 'host' ? (musicAudio.duration || 0) : (L.duration || 0);
+  const cur = listenCurrentSeconds();
+  $('listen-progress-bar').style.width = dur > 0
+    ? Math.max(0, Math.min(100, (cur / dur) * 100)) + '%' : '0%';
+  $('listen-time-now').textContent = formatMusicTime(cur);
+  $('listen-time-total').textContent = formatMusicTime(dur);
+}
+function requestListenTogether(userId) {
+  if (!userId || !state.me || userId === state.me.id) return;
+  const L = state.listen;
+  if (L.sessionId && L.peer && L.peer.id === userId) {
+    renderListenCard();
+    return;
+  }
+  if (L.sessionId) return toast('Já tem um ouvir junto aberto. Sai dele primeiro. 🎧');
+  if (state.inCall || state.searching || state.live.current) {
+    return toast('Encerre a chamada/live antes de ouvir junto. 🎧');
+  }
+  // O toque é o gesto que libera o áudio remoto no navegador.
+  const remote = ensureListenRemoteAudio();
+  remote.play().catch(() => {}); // prepara o elemento pro fluxo que vem
+  L.status = 'waiting';
+  L.song = '';
+  L.peer = (state.contacts || []).find((c) => c.id === userId)
+    || (state.openConversation && state.openConversation.id === userId
+      ? state.openConversation : { id: userId, nickname: 'Contato' });
+  sendWs({ type: 'listen:request', toUserId: userId });
+  renderListenCard('Pedindo pra entrar…');
+}
+function showListenWaiting(msg) {
+  const L = state.listen;
+  L.sessionId = msg.sessionId;
+  L.role = 'guest';
+  L.status = 'waiting';
+  L.song = msg.song || L.song;
+  if (msg.host) L.peer = msg.host;
+  renderListenCard();
+}
+function showListenIncoming(msg) {
+  const L = state.listen;
+  L.sessionId = msg.sessionId;
+  L.role = 'host';
+  L.status = 'incoming';
+  L.song = msg.song || state.me.nowPlaying || '';
+  L.peer = msg.from || null;
+  renderListenCard();
+  showFlameAlert(`🎧 ${listenPeerName()} quer ouvir junto`, { kind: 'listen' });
+  notifyIfBackground('ChamaAí 📣', `🎧 ${listenPeerName()} quer ouvir junto: ${L.song}`,
+    { tag: 'chamaai-ouvir-junto', data: { kind: 'listen' } });
+  if (navigator.vibrate) navigator.vibrate([70, 40, 70]);
+}
+function ensureListenRemoteAudio() {
+  const L = state.listen;
+  if (!L.remoteAudio) {
+    L.remoteAudio = new Audio();
+    L.remoteAudio.autoplay = true;
+    L.remoteAudio.playsInline = true;
+    L.remoteAudio.preload = 'auto';
+  }
+  return L.remoteAudio;
+}
+function resumeListenHostAudio() {
+  const ctx = state.listen.hostCtx;
+  if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
+}
+function ensureListenHostStream() {
+  const L = state.listen;
+  if (L.hostDest) { resumeListenHostAudio(); return L.hostDest.stream; }
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) throw new Error('sem WebAudio');
+  L.hostCtx = new AC();
+  L.hostSource = L.hostCtx.createMediaElementSource(musicAudio);
+  L.hostGain = L.hostCtx.createGain();
+  L.hostDest = L.hostCtx.createMediaStreamDestination();
+  L.hostSource.connect(L.hostGain);
+  L.hostGain.connect(L.hostCtx.destination); // eu continuo ouvindo
+  L.hostGain.connect(L.hostDest);            // convidado ouve o mesmo
+  resumeListenHostAudio();
+  return L.hostDest.stream;
+}
+function sendListenState() {
+  const L = state.listen;
+  if (L.role !== 'host' || L.status !== 'active' || !L.sessionId) return;
+  const track = state.music.tracks[state.music.index];
+  const song = (track && track.title) || state.music.nowPlayingTitle || L.song;
+  if (!song) return;
+  L.song = song;
+  L.playing = !musicAudio.paused && !musicAudio.ended;
+  L.currentTime = musicAudio.currentTime || 0;
+  L.duration = Number.isFinite(musicAudio.duration) ? musicAudio.duration : 0;
+  L.stateAt = Date.now();
+  sendWs({ type: 'listen:state', sessionId: L.sessionId, song,
+    playing: L.playing, currentTime: L.currentTime, duration: L.duration });
+  renderListenCard();
+}
+function updateListenState(msg) {
+  const L = state.listen;
+  if (!L.sessionId || msg.sessionId !== L.sessionId || L.role !== 'guest') return;
+  L.song = msg.song || L.song;
+  L.playing = !!msg.playing;
+  L.currentTime = Number(msg.currentTime) || 0;
+  L.duration = Number(msg.duration) || 0;
+  L.stateAt = Date.now();
+  if (L.status === 'connecting') L.status = 'active';
+  renderListenCard();
+}
+async function startListenTogether(msg) {
+  const L = state.listen;
+  L.sessionId = msg.sessionId;
+  L.role = msg.role === 'host' ? 'host' : 'guest';
+  L.peer = msg.peer || L.peer;
+  L.song = msg.song || L.song;
+  L.status = 'connecting';
+  L.pendingIce = [];
+  renderListenCard();
+  if (L.role === 'guest') {
+    // Minha música pausa pra não misturar com a do contato.
+    if (!musicAudio.paused && !musicAudio.ended) {
+      musicAudio.pause();
+      clearNowPlayingTitle();
+      updateMusicListPlaying();
+      renderMusicPlayer();
+    }
+    ensureListenRemoteAudio();
+  }
+  const pc = new RTCPeerConnection({ iceServers: state.iceServers });
+  L.pc = pc;
+  pc.onicecandidate = (ev) => {
+    if (ev.candidate && L.sessionId === msg.sessionId) {
+      sendWs({ type: 'listen:signal', sessionId: msg.sessionId,
+        data: { kind: 'ice', candidate: ev.candidate } });
+    }
+  };
+  pc.onconnectionstatechange = () => {
+    if (L.pc !== pc) return;
+    if (pc.connectionState === 'connected') {
+      L.status = 'active';
+      renderListenCard();
+      if (L.role === 'host') sendListenState();
+    } else if (['failed', 'closed'].includes(pc.connectionState)) {
+      if (L.status === 'active' || L.status === 'connecting') {
+        toast('A conexão do ouvir junto caiu. 🎧');
+        leaveListenTogether(false);
+      }
+    }
+  };
+  if (L.role === 'host') {
+    const stream = ensureListenHostStream();
+    for (const track of stream.getAudioTracks()) {
+      const sender = pc.addTrack(track, stream);
+      try {
+        const params = sender.getParameters();
+        if (!params.encodings || !params.encodings.length) params.encodings = [{}];
+        params.encodings[0].maxBitrate = 128000;
+        params.encodings[0].priority = 'high';
+        sender.setParameters(params).catch(() => {});
+      } catch { /* segue no padrão */ }
+    }
+    const offer = await pc.createOffer({ offerToReceiveAudio: false });
+    await pc.setLocalDescription(offer);
+    sendWs({ type: 'listen:signal', sessionId: msg.sessionId,
+      data: { kind: 'offer', sdp: pc.localDescription } });
+    clearInterval(L.stateTimer);
+    L.stateTimer = setInterval(sendListenState, 2000);
+    sendListenState();
+  } else {
+    pc.ontrack = (ev) => {
+      const audio = ensureListenRemoteAudio();
+      audio.srcObject = ev.streams && ev.streams[0]
+        ? ev.streams[0] : new MediaStream([ev.track]);
+      audio.play().then(() => {
+        L.status = 'active';
+        renderListenCard();
+      }).catch(() => toast('Toque em Ouvir junto de novo pra liberar o som. 🎧'));
+    };
+  }
+  clearInterval(L.progressTimer);
+  L.progressTimer = setInterval(updateListenProgressUi, 500);
+  renderListenCard();
+}
+async function handleListenSignal(msg) {
+  const L = state.listen;
+  if (!L.sessionId || msg.sessionId !== L.sessionId || !L.pc || !msg.data) return;
+  const pc = L.pc;
+  if (msg.data.kind === 'offer' && L.role === 'guest') {
+    await pc.setRemoteDescription(msg.data.sdp);
+    for (const c of L.pendingIce.splice(0)) {
+      try { await pc.addIceCandidate(c); } catch { /* ok */ }
+    }
+    const answer = await pc.createAnswer();
+    await pc.setLocalDescription(answer);
+    sendWs({ type: 'listen:signal', sessionId: L.sessionId,
+      data: { kind: 'answer', sdp: pc.localDescription } });
+  } else if (msg.data.kind === 'answer' && L.role === 'host') {
+    await pc.setRemoteDescription(msg.data.sdp);
+    for (const c of L.pendingIce.splice(0)) {
+      try { await pc.addIceCandidate(c); } catch { /* ok */ }
+    }
+  } else if (msg.data.kind === 'ice' && msg.data.candidate) {
+    if (pc.remoteDescription) {
+      try { await pc.addIceCandidate(msg.data.candidate); } catch { /* ok */ }
+    } else {
+      L.pendingIce.push(msg.data.candidate);
+    }
+  }
+}
+function teardownListenLocal() {
+  const L = state.listen;
+  clearInterval(L.stateTimer);
+  clearInterval(L.progressTimer);
+  L.stateTimer = null;
+  L.progressTimer = null;
+  if (L.pc) {
+    const pc = L.pc;
+    L.pc = null;
+    pc.ontrack = null;
+    pc.onicecandidate = null;
+    pc.onconnectionstatechange = null;
+    try { pc.close(); } catch { /* já fechada */ }
+  }
+  if (L.remoteAudio) {
+    try { L.remoteAudio.pause(); } catch { /* ok */ }
+    L.remoteAudio.srcObject = null;
+    L.remoteAudio.removeAttribute('src');
+  }
+  L.sessionId = '';
+  L.role = '';
+  L.peer = null;
+  L.song = '';
+  L.status = '';
+  L.pendingIce = [];
+  L.currentTime = 0;
+  L.duration = 0;
+  L.playing = false;
+  L.stateAt = 0;
+  const card = $('listen-card');
+  if (card) card.classList.add('hidden');
+  if (state.openConversation) renderDmHead(state.openConversation);
+}
+function leaveListenTogether(notify = true) {
+  const L = state.listen;
+  if (L.sessionId && notify) {
+    sendWs({ type: L.status === 'incoming' ? 'listen:decline' : 'listen:leave',
+      sessionId: L.sessionId });
+  }
+  teardownListenLocal();
+}
+function finishListenTogether(reason, silent = false) {
+  const was = !!state.listen.sessionId;
+  teardownListenLocal();
+  if (!was || silent) return;
+  const texts = {
+    declined: 'A pessoa não pôde ouvir junto agora. 🎧',
+    timeout: 'O pedido de ouvir junto expirou. 🎧',
+    stopped: 'A música parou: ouvir junto encerrado. 🎧',
+    offline: 'A pessoa saiu: ouvir junto encerrado. 🎧',
+    busy: 'A pessoa entrou em chamada/live: ouvir junto encerrado. 🎧',
+    call: 'Chamada começou: ouvir junto encerrado. 🎧',
+    live: 'Live começou: ouvir junto encerrado. 🎧',
+    blocked: 'Ouvir junto encerrado.',
+    ended: 'Ouvir junto encerrado. 🎧',
+  };
+  toast(texts[reason] || texts.ended);
+}
+$('listen-accept').addEventListener('click', async () => {
+  const L = state.listen;
+  if (!L.sessionId || L.status !== 'incoming') return;
+  try {
+    ensureListenHostStream(); // gesto do aceite libera o WebAudio
+  } catch {
+    toast('Este aparelho não conseguiu compartilhar o som da música. 🎧');
+    leaveListenTogether(true);
+    return;
+  }
+  L.status = 'connecting';
+  renderListenCard('Aceitando…');
+  sendWs({ type: 'listen:accept', sessionId: L.sessionId });
+});
+$('listen-decline').addEventListener('click', () => leaveListenTogether(true));
+$('listen-leave').addEventListener('click', () => leaveListenTogether(true));
+musicAudio.addEventListener('play', () => { resumeListenHostAudio(); sendListenState(); });
+musicAudio.addEventListener('pause', sendListenState);
+musicAudio.addEventListener('seeked', sendListenState);
+musicAudio.addEventListener('loadedmetadata', sendListenState);
 
 // ---------- Atualização automática ----------
 // O servidor injeta window.CHAMAAI_VERSION (hash do frontend) na página.
