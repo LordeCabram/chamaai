@@ -10452,6 +10452,58 @@ function loadDragonEffect() {
   });
   return dragonEffectLoading;
 }
+
+// Rostos de verdade (wilton, 2026-12-22): cabeca do bicho mesmo,
+// arte realista detalhada (cachorro, gato, dragao, sapo, raposa,
+// urso e panda) agarrada no rosto pelo foco inteligente, no lugar
+// da orelhinha/boquinha desenhada. Alpha suave nas bordas pra
+// fundir com a pele. Se a arte nao carregar, vale o desenho antigo.
+const REAL_FACE_ART = {
+  cachorro: { file: 'efeito-rosto-cachorro.webp', eye: 0.34, scale: 1.5 },
+  gato: { file: 'efeito-rosto-gato.webp', eye: 0.42, scale: 1.45 },
+  dragao: { file: 'efeito-rosto-dragao.webp', eye: 0.4, scale: 1.65 },
+  sapo: { file: 'efeito-rosto-sapo.webp', eye: 0.3, scale: 1.55 },
+  raposa: { file: 'efeito-rosto-raposa.webp', eye: 0.66, scale: 1.45 },
+  urso: { file: 'efeito-rosto-urso.webp', eye: 0.55, scale: 1.5 },
+  panda: { file: 'efeito-rosto-panda.webp', eye: 0.44, scale: 1.45 },
+};
+const realFaceImgs = {};
+const realFaceLoading = {};
+function loadRealFace(kind) {
+  const cfg = REAL_FACE_ART[kind];
+  if (!cfg) return Promise.resolve(null);
+  if (realFaceImgs[kind]) return Promise.resolve(realFaceImgs[kind]);
+  if (realFaceLoading[kind]) return realFaceLoading[kind];
+  realFaceLoading[kind] = new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => { realFaceImgs[kind] = img; resolve(img); };
+    img.onerror = () => { realFaceLoading[kind] = null; resolve(null); };
+    img.src = assetUrl(cfg.file);
+  });
+  return realFaceLoading[kind];
+}
+// Desenha a cabeca realista ancorada: linha dos olhos da arte na
+// linha dos olhos da pessoa, largura proporcional ao rosto,
+// inclinacao acompanhando a cabeca. Retorna false sem arte (fallback).
+function drawRealFace(ctx, w, h, kind, face) {
+  const cfg = REAL_FACE_ART[kind];
+  if (!cfg) return false;
+  const img = realFaceImgs[kind] || (loadRealFace(kind), null);
+  if (!img || !img.naturalWidth) return false;
+  const lm = face.landmarks || null;
+  const eyeY = lm && lm.eyeL && lm.eyeR
+    ? (lm.eyeL.y + lm.eyeR.y) / 2 : face.cy - face.h * 0.08;
+  const ow = Math.min(face.w * cfg.scale, w * 0.98);
+  const oh = ow * (img.naturalHeight / img.naturalWidth);
+  ctx.save();
+  ctx.translate(face.cx, eyeY);
+  ctx.rotate(face.angle || 0);
+  ctx.shadowColor = 'rgba(0,0,0,.35)';
+  ctx.shadowBlur = Math.max(6, face.w * 0.05);
+  ctx.drawImage(img, -ow / 2, -oh * cfg.eye, ow, oh);
+  ctx.restore();
+  return true;
+}
 // Fundo de flores 🌸 (wilton, 2026-12-14): SÓ o fundo todo de
 // flores com pétalas caindo, SEM arco. Arte gerada a partir da
 // amostra aprovada (rosas/peônias/mosquitinho/eucalipto), parede
@@ -11883,7 +11935,9 @@ function drawPhotoEffect(ctx, w, h, effectId, opts = {}) {
         vig.addColorStop(0, 'rgba(255,90,0,0)'); vig.addColorStop(1, 'rgba(60,8,0,.5)');
         ctx.fillStyle = vig; ctx.fillRect(0, 0, w, h);
         const img = dragonEffectImg || (loadDragonEffect(), null);
-        if (img && img.naturalWidth) {
+        if (drawRealFace(ctx, w, h, 'dragao', face)) {
+          // cabeca do dragao de verdade (rostos de verdade)
+        } else if (img && img.naturalWidth) {
           // Cara de dragão COLADA no rosto (wilton, 2026-12-20):
           // antes a arte inteira ia a 1,92x a largura do rosto e
           // ~3x a altura (armadura gigante descendo), despropor-
@@ -12206,6 +12260,7 @@ function drawPhotoEffect(ctx, w, h, effectId, opts = {}) {
 // detectado e acompanhando o movimento/inclinação. Sem rosto
 // detectado, face é o fallback central e o desenho é o de sempre.
 function drawAnimalEffect(ctx, w, h, kind, _u, t, rnd, face) {
+  if (drawRealFace(ctx, w, h, kind, face)) return;
   // Proporcao REAL do rosto (Efeitos Inteligentes, 2026-12-22):
   // antes a unidade era face.w/0.62 (1,6x o rosto) e a orelha do
   // cachorro saia com 60% da altura da cara, oval gigante ao lado
@@ -12739,6 +12794,7 @@ function photoEffectLockedMessage(e) {
 async function loadPhotoEffectAssets(effectId) {
   if (effectId === 'megafone') await loadMegaphoneSticker();
   if (effectId === 'premium-dragao') await loadDragonEffect();
+  if (effectId.startsWith('animal-')) await loadRealFace(effectId.slice(7));
   if (effectId === 'flores') await loadFlowerPetals();
   if (effectId === 'borboleta') await loadButterflies();
   if (effectId === 'coroa-flores') {
