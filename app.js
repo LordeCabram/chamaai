@@ -10469,7 +10469,7 @@ const REAL_FACE_ART = {
   cachorro: { file: 'efeito-rosto-cachorro.webp', eye: 0.34, scale: 1.85, blink: { dx: 0.17, r: 0.036, lid: '#c98a3d', line: '#8a5a24' } },
   gato: { file: 'efeito-rosto-gato.webp', eye: 0.42, scale: 1.85, blink: { dx: 0.17, r: 0.05, lid: '#7a6a55', line: '#4c4033' } },
   dragao: { file: 'efeito-rosto-dragao.webp', eye: 0.4, scale: 1.9, blink: { dx: 0.16, r: 0.03, lid: '#3a1c12', line: '#1c0d08' } },
-  sapo: { file: 'efeito-rosto-sapo.webp', eye: 0.3, scale: 1.8, blink: { dx: 0.24, r: 0.07, lid: '#5d7d2a', line: '#3c541a' } },
+  sapo: { file: 'efeito-rosto-sapo.webp', eye: 0.3, scale: 1.8, blink: { dx: 0.35, r: 0.058, ry: 0.095, lid: '#6f9a33', line: '#3c541a' } }, // olhos saltados nas laterais (x ~0,15/0,85 da arte), nao na linha central
   raposa: { file: 'efeito-rosto-raposa.webp', eye: 0.66, scale: 1.95, blink: { dx: 0.18, r: 0.04, lid: '#d96a1e', line: '#9c4a12' } },
   urso: { file: 'efeito-rosto-urso.webp', eye: 0.55, scale: 1.9, blink: { dx: 0.19, r: 0.032, lid: '#5a3a22', line: '#38220f' } },
   panda: { file: 'efeito-rosto-panda.webp', eye: 0.44, scale: 1.75, blink: { dx: 0.18, r: 0.037, lid: '#26221f', line: '#100e0c' } },
@@ -10534,7 +10534,7 @@ function drawRealFace(ctx, w, h, kind, face) {
       for (const side of [-1, 1]) {
         const ex = side * ow * b.dx;
         const rx = ow * b.r * 1.3;
-        const ry = ow * b.r * 1.15;
+        const ry = ow * (b.ry || b.r * 1.15); // ry proprio p/ olho alto (sapo saltado)
         ctx.save();
         ctx.beginPath();
         ctx.ellipse(ex, 0, rx, ry, 0, 0, Math.PI * 2);
