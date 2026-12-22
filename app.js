@@ -10583,87 +10583,144 @@ function blinkClosure(kind, now) {
   // Fecha rapido, abre um tiquinho mais devagar.
   return Math.sin(Math.pow(p, 0.85) * Math.PI);
 }
-// Barreira de fogo do dragao (wilton, 2026-12-22, amostra
-// aprovada): a live toda pegando fogo — chamas subindo pelas
-// laterais e embaixo, brasas voando e chama nas pontas dos
-// chifres acompanhando a cabeca. Procedural leve (dezenas de
-// chamas, sem shadowBlur nas paredes) pro Moto G17; fica nas
-// bordas, sem cobrir rosto nem controles (canvas sob a UI).
-function drawDragonFire(ctx, w, h, u, face, t, phase, rnd) {
+// Fogo REAL do dragao (wilton, 2026-12-22, depois do print):
+// "tem que botar um fogo mais real. Bem real mesmo" — o icone
+// chapado laranja/amarelo estragava a imagem, e o foguinho em
+// cima dos chifres idem. Agora sao sprites fotograficos de
+// chama (chama-real = lingua de fogo; chama-curva = chama
+// curvada que segue a curva do chifre), alpha vindo do brilho
+// da propria chama (bordas desfiadas, sem retangulo), desenhados
+// com 'lighter' pra somar luz onde se cruzam, igual a amostra
+// aprovada: barreira subindo pelas bordas com profundidade,
+// brilho quente no cenario, brasas e chama integrada na ponta
+// dos chifres. Sem sprite (offline), ficam so brilho + brasas —
+// nunca o icone chapado gigante de volta.
+const flameImgs = {};
+const flameLoading = {};
+function loadFlameSprite(kind, file) {
+  if (flameImgs[kind]) return Promise.resolve(flameImgs[kind]);
+  if (flameLoading[kind]) return flameLoading[kind];
+  flameLoading[kind] = new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => { flameImgs[kind] = img; resolve(img); };
+    img.onerror = () => { flameLoading[kind] = null; resolve(null); };
+    img.src = assetUrl(file);
+  });
+  return flameLoading[kind];
+}
+function flameSprite(kind, file) {
+  return flameImgs[kind] || (loadFlameSprite(kind, file), null);
+}
+// Desenha um sprite de chama com a BASE em (cx, baseY), subindo
+// `height`, inclinando `lean` rad e espelhando com flip=-1.
+function drawFlameSprite(ctx, img, cx, baseY, height, alpha, flip, lean) {
+  if (!img || !img.naturalWidth || !(height > 0)) return;
+  const width = height * (img.naturalWidth / img.naturalHeight);
   ctx.save();
-  // Brilho quente nas bordas (laterais + baixo).
-  const glowL = ctx.createLinearGradient(0, 0, u * 0.3, 0);
-  glowL.addColorStop(0, 'rgba(255,80,0,.38)'); glowL.addColorStop(1, 'rgba(255,80,0,0)');
-  ctx.fillStyle = glowL; ctx.fillRect(0, 0, u * 0.3, h);
-  const glowR = ctx.createLinearGradient(w, 0, w - u * 0.3, 0);
-  glowR.addColorStop(0, 'rgba(255,80,0,.38)'); glowR.addColorStop(1, 'rgba(255,80,0,0)');
-  ctx.fillStyle = glowR; ctx.fillRect(w - u * 0.3, 0, u * 0.3, h);
-  const glowB = ctx.createLinearGradient(0, h, 0, h - u * 0.42);
-  glowB.addColorStop(0, 'rgba(255,90,0,.42)'); glowB.addColorStop(1, 'rgba(255,90,0,0)');
-  ctx.fillStyle = glowB; ctx.fillRect(0, h - u * 0.42, w, u * 0.42);
-  // Paredes laterais: linguas de fogo empilhadas, maiores embaixo,
-  // onda de altura subindo (fase viaja de baixo pra cima).
-  for (const side of [-1, 1]) {
-    const edgeX = side < 0 ? u * 0.01 : w - u * 0.01;
-    const rows = 6;
-    for (let i = 0; i < rows; i++) {
-      const yn = i / (rows - 1); // 0 embaixo .. 1 no topo
-      const y = h + u * 0.02 - yn * h * 0.94;
-      const wave = 1 + Math.sin(t * 3 - yn * 7 + side * 1.3) * 0.18;
-      const size = u * (0.36 - yn * 0.17) * wave;
-      ctx.globalAlpha = 0.95 - yn * 0.5;
-      drawFlame(ctx, edgeX, y, size, -side * 0.4 + Math.sin(t * 2.2 + i * 1.4) * 0.25);
-      // Camada de dentro, menor e mais clara, pra dar profundidade.
-      if (i < rows - 1 && i % 2 === 0) {
-        ctx.globalAlpha = (0.95 - yn * 0.5) * 0.75;
-        drawFlame(ctx, edgeX - side * u * 0.075, y - h * 0.05, size * 0.58,
-          -side * 0.3 + Math.cos(t * 2.6 + i * 1.7) * 0.3);
+  ctx.translate(cx, baseY);
+  ctx.rotate(lean || 0);
+  ctx.scale(flip < 0 ? -1 : 1, 1);
+  ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+  ctx.drawImage(img, -width / 2, -height, width, height);
+  ctx.restore();
+}
+function drawDragonFire(ctx, w, h, u, face, t, phase, rnd) {
+  const real = flameSprite('real', 'chama-real.webp');
+  const curva = flameSprite('curva', 'chama-curva.webp');
+  const still = reducedMotion();
+  const tt = still ? 0 : t;
+  ctx.save();
+  // Brilho quente no cenario (laterais + baixo), como na amostra.
+  const glowL = ctx.createLinearGradient(0, 0, u * 0.34, 0);
+  glowL.addColorStop(0, 'rgba(255,80,0,.34)'); glowL.addColorStop(1, 'rgba(255,80,0,0)');
+  ctx.fillStyle = glowL; ctx.fillRect(0, 0, u * 0.34, h);
+  const glowR = ctx.createLinearGradient(w, 0, w - u * 0.34, 0);
+  glowR.addColorStop(0, 'rgba(255,80,0,.34)'); glowR.addColorStop(1, 'rgba(255,80,0,0)');
+  ctx.fillStyle = glowR; ctx.fillRect(w - u * 0.34, 0, u * 0.34, h);
+  const glowB = ctx.createLinearGradient(0, h, 0, h - u * 0.5);
+  glowB.addColorStop(0, 'rgba(255,90,0,.4)'); glowB.addColorStop(1, 'rgba(255,90,0,0)');
+  ctx.fillStyle = glowB; ctx.fillRect(0, h - u * 0.5, w, u * 0.5);
+  // Chamas somando luz onde se cruzam (fogo de verdade).
+  ctx.globalCompositeOperation = 'lighter';
+  if (real) {
+    // Paredes laterais em duas camadas (profundidade): camada de
+    // tras larga e suave, camada da frente mais viva. Cada lingua
+    // nasce na base da tela/borda e sobe tremulando desencontrada;
+    // a onda de altura viaja de baixo pra cima.
+    for (const side of [-1, 1]) {
+      const edgeX = side < 0 ? 0 : w;
+      const rows = 5;
+      for (let i = 0; i < rows; i++) {
+        const yn = i / (rows - 1); // 0 embaixo .. 1 no topo
+        const baseY = h * (1.04 - yn * 0.82);
+        const wave = 1 + Math.sin(tt * 2.6 - yn * 6.5 + side * 1.7 + i) * 0.14;
+        const height = u * (0.95 - yn * 0.42) * wave;
+        const lean = -side * (0.32 - yn * 0.1) + Math.sin(tt * 1.9 + i * 1.6 + side) * 0.06;
+        // Tras: larga, mais transparente, encostada na borda.
+        drawFlameSprite(ctx, real, edgeX + side * u * 0.02, baseY,
+          height * 1.25, 0.5 - yn * 0.22, side, lean * 0.7);
+        // Frente: menor, viva, um pouco pra dentro.
+        drawFlameSprite(ctx, i % 2 ? curva || real : real,
+          edgeX - side * u * 0.055, baseY - h * 0.03,
+          height * 0.82, 0.85 - yn * 0.38, -side, lean);
+      }
+    }
+    // Chao de fogo: linguas ao longo da base, maiores nos cantos,
+    // segunda fileira menor desencontrada subindo entre elas.
+    const fn = 7;
+    for (let i = 0; i < fn; i++) {
+      const xn = i / (fn - 1);
+      const corner = 1 - Math.min(xn, 1 - xn) * 2; // 1 nos cantos
+      const flick = 1 + Math.sin(tt * 3.1 + i * 1.9) * 0.13;
+      drawFlameSprite(ctx, i % 2 ? real : curva || real,
+        w * (0.02 + xn * 0.96), h * 1.05,
+        u * (0.52 + corner * 0.42) * flick, 0.88,
+        i % 2 ? -1 : 1, Math.sin(tt * 2.1 + i * 1.4) * 0.09);
+      if (i < fn - 1) {
+        drawFlameSprite(ctx, real, w * (0.02 + (xn + 0.5 / (fn - 1)) * 0.96), h * 1.04,
+          u * (0.34 + corner * 0.2) * (2 - flick), 0.6,
+          i % 2 ? 1 : -1, Math.cos(tt * 2.5 + i * 1.8) * 0.1);
       }
     }
   }
-  // Chao de fogo: parede embaixo, maior nos cantos (como ja era),
-  // com segunda camada menor desencontrada.
-  const fn = Math.max(8, Math.round(w / (u * 0.1)));
-  for (let i = 0; i <= fn; i++) {
-    const edge = Math.min(i, fn - i) / Math.max(1, fn / 2);
-    ctx.globalAlpha = 0.96;
-    drawFlame(ctx, (w / fn) * i + (rnd() - 0.5) * u * 0.03, h + u * 0.02,
-      u * (0.36 - edge * 0.17 + rnd() * 0.08) * (1 + Math.sin(t * 3.4 + i * 1.3) * 0.13),
-      Math.sin(t * 2 + i) * 0.4);
-    ctx.globalAlpha = 0.8;
-    drawFlame(ctx, (w / fn) * (i + 0.5), h + u * 0.015,
-      u * (0.2 - edge * 0.09) * (1 + Math.cos(t * 4 + i * 1.7) * 0.12),
-      Math.cos(t * 2.4 + i) * 0.4);
-  }
   // Brasas subindo pela tela toda.
-  for (let i = 0; i < 36; i++) {
-    const y = (((rnd() - phase * (0.22 + rnd() * 0.4)) % 1) + 1) % 1;
-    ctx.globalAlpha = 0.4 + rnd() * 0.6;
+  for (let i = 0; i < 40; i++) {
+    const y = (((rnd() - (still ? 0 : phase) * (0.2 + rnd() * 0.42)) % 1) + 1) % 1;
+    ctx.globalAlpha = 0.35 + rnd() * 0.65;
     ctx.fillStyle = i % 3 ? '#ffb300' : '#ff5722';
-    ctx.shadowColor = 'rgba(255,140,0,.95)'; ctx.shadowBlur = u * 0.018;
+    ctx.shadowColor = 'rgba(255,140,0,.95)'; ctx.shadowBlur = u * 0.016;
     ctx.beginPath();
-    ctx.arc(rnd() * w + Math.sin(t * 2 + i * 2.3) * u * 0.02, y * h,
-      u * (0.0035 + rnd() * 0.008), 0, Math.PI * 2);
+    ctx.arc(rnd() * w + Math.sin(tt * 2 + i * 2.3) * u * 0.02, y * h,
+      u * (0.003 + rnd() * 0.0075), 0, Math.PI * 2);
     ctx.fill();
   }
   ctx.shadowBlur = 0;
-  // Chamas nas pontas dos chifres, girando com a cabeca: pontas da
-  // arte realista ficam a ~+-0,315 da largura desenhada e ~0,36
-  // acima da linha dos olhos (medido na efeito-rosto-dragao).
-  const lm = face.landmarks || null;
-  const eyeY = lm && lm.eyeL && lm.eyeR
-    ? (lm.eyeL.y + lm.eyeR.y) / 2 : face.cy - face.h * 0.08;
-  const ow = Math.min(face.w * 1.9, w * 0.98);
-  ctx.translate(face.cx, eyeY);
-  ctx.rotate(face.angle || 0);
-  for (const side of [-1, 1]) {
-    const flick = 1 + Math.sin(t * 5 + side * 2.1) * 0.16;
-    ctx.globalAlpha = 0.95;
-    drawFlame(ctx, side * ow * 0.315, -ow * 0.33, ow * 0.36 * flick,
-      side * 0.45 + Math.sin(t * 3.1 + side) * 0.2);
-    ctx.globalAlpha = 0.85;
-    drawFlame(ctx, side * ow * 0.29, -ow * 0.34, ow * 0.22 * (2 - flick),
-      side * 0.3 + Math.cos(t * 3.7 + side * 1.4) * 0.2);
+  ctx.globalAlpha = 1;
+  // Chama seguindo a curva dos chifres: sprite curvado nascendo
+  // na base do chifre e subindo enrolado ate a ponta, girando e
+  // escalando com a cabeca (pontas da arte a ~+-0,315 da largura
+  // desenhada e ~0,36 acima da linha dos olhos). Pequena e
+  // integrada — nada de icone solto em cima do chifre.
+  if (curva || real) {
+    const lm = face.landmarks || null;
+    const eyeY = lm && lm.eyeL && lm.eyeR
+      ? (lm.eyeL.y + lm.eyeR.y) / 2 : face.cy - face.h * 0.08;
+    const ow = Math.min(face.w * 1.9, w * 0.98);
+    ctx.translate(face.cx, eyeY);
+    ctx.rotate(face.angle || 0);
+    for (const side of [-1, 1]) {
+      const flick = 1 + Math.sin(tt * 4.6 + side * 2.1) * 0.1;
+      // Base da chama dentro do chifre, ponta acompanhando a curva.
+      drawFlameSprite(ctx, curva || real,
+        side * ow * 0.3, -ow * 0.24,
+        ow * 0.42 * flick, 0.92, side,
+        side * 0.34 + Math.sin(tt * 2.8 + side) * 0.05);
+      // Filete menor desencontrado pra dar vida sem pesar.
+      drawFlameSprite(ctx, real || curva,
+        side * ow * 0.335, -ow * 0.3,
+        ow * 0.26 * (2 - flick), 0.65, -side,
+        side * 0.42 + Math.cos(tt * 3.4 + side * 1.3) * 0.06);
+    }
   }
   ctx.restore();
 }
