@@ -10456,18 +10456,23 @@ function loadDragonEffect() {
 // Rostos de verdade (wilton, 2026-12-22): cabeca do bicho mesmo,
 // arte realista detalhada (cachorro, gato, dragao, sapo, raposa,
 // urso, panda, leao e coelho) agarrada no rosto pelo foco inteligente, no lugar
-// da orelhinha/boquinha desenhada. Alpha suave nas bordas pra
+// da orelhinha/boquinha desenhada. Padrao animal+humano
+// (2026-12-22): cabecas maiores, descendo ate pescoco/peito
+// (juba do leao), gato/cachorro ganharam mais. Alpha suave pra
 // fundir com a pele. Se a arte nao carregar, vale o desenho antigo.
 const REAL_FACE_ART = {
-  cachorro: { file: 'efeito-rosto-cachorro.webp', eye: 0.34, scale: 1.5 },
-  gato: { file: 'efeito-rosto-gato.webp', eye: 0.42, scale: 1.45 },
-  dragao: { file: 'efeito-rosto-dragao.webp', eye: 0.4, scale: 1.65 },
-  sapo: { file: 'efeito-rosto-sapo.webp', eye: 0.3, scale: 1.55 },
-  raposa: { file: 'efeito-rosto-raposa.webp', eye: 0.66, scale: 1.45 },
-  urso: { file: 'efeito-rosto-urso.webp', eye: 0.55, scale: 1.5 },
-  panda: { file: 'efeito-rosto-panda.webp', eye: 0.44, scale: 1.45 },
-  leao: { file: 'efeito-rosto-leao.webp', eye: 0.44, scale: 1.7 },
-  coelho: { file: 'efeito-rosto-coelho.webp', eye: 0.6, scale: 1.45 },
+  cachorro: { file: 'efeito-rosto-cachorro.webp', eye: 0.34, scale: 1.85 },
+  gato: { file: 'efeito-rosto-gato.webp', eye: 0.42, scale: 1.85 },
+  dragao: { file: 'efeito-rosto-dragao.webp', eye: 0.4, scale: 1.9 },
+  sapo: { file: 'efeito-rosto-sapo.webp', eye: 0.3, scale: 1.8 },
+  raposa: { file: 'efeito-rosto-raposa.webp', eye: 0.66, scale: 1.95 },
+  urso: { file: 'efeito-rosto-urso.webp', eye: 0.55, scale: 1.9 },
+  panda: { file: 'efeito-rosto-panda.webp', eye: 0.44, scale: 1.75 },
+  leao: { file: 'efeito-rosto-leao.webp', eye: 0.44, scale: 2.05 },
+  coelho: { file: 'efeito-rosto-coelho.webp', eye: 0.6, scale: 1.75 },
+  // Halloween aterrorizante (wilton, 2026-12-22): caveira tenebrosa
+  // de olhos vermelhos pra dar medo/zoar, nada bobinha.
+  halloween: { file: 'efeito-rosto-halloween.webp', eye: 0.42, scale: 1.8 },
 };
 const realFaceImgs = {};
 const realFaceLoading = {};
@@ -10576,7 +10581,7 @@ function drawDragonFire(ctx, w, h, u, face, t, phase, rnd) {
   const lm = face.landmarks || null;
   const eyeY = lm && lm.eyeL && lm.eyeR
     ? (lm.eyeL.y + lm.eyeR.y) / 2 : face.cy - face.h * 0.08;
-  const ow = Math.min(face.w * 1.65, w * 0.98);
+  const ow = Math.min(face.w * 1.9, w * 0.98);
   ctx.translate(face.cx, eyeY);
   ctx.rotate(face.angle || 0);
   for (const side of [-1, 1]) {
@@ -12560,6 +12565,8 @@ function drawFaceFolderEffect(ctx, w, h, effectId, u, t, rnd, face) {
       ctx.fill();
     }
   }
+  const realSkull = effectId === 'rosto-caveira'
+    && drawRealFace(ctx, w, h, 'halloween', face);
   ctx.save();
   ctx.translate(cx, cy); ctx.rotate(face.angle); ctx.translate(-cx, -cy);
   const triEar = (x, y, s, color, inner, flip) => {
@@ -12653,7 +12660,7 @@ function drawFaceFolderEffect(ctx, w, h, effectId, u, t, rnd, face) {
       }
       ctx.restore();
     }
-  } else if (effectId === 'rosto-caveira') {
+  } else if (effectId === 'rosto-caveira' && !realSkull) {
     // Máscara de caveira sobre o rosto, com os olhos aparecendo
     // pelos buracos (destination-out apaga só a camada do efeito).
     ctx.save();
@@ -12866,6 +12873,7 @@ async function loadPhotoEffectAssets(effectId) {
   if (effectId === 'megafone') await loadMegaphoneSticker();
   if (effectId === 'premium-dragao') await loadDragonEffect();
   if (effectId.startsWith('animal-')) await loadRealFace(effectId.slice(7));
+  if (effectId === 'rosto-caveira') await loadRealFace('halloween');
   if (effectId === 'flores') await loadFlowerPetals();
   if (effectId === 'borboleta') await loadButterflies();
   if (effectId === 'coroa-flores') {
