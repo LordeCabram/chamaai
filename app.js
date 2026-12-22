@@ -10506,6 +10506,90 @@ function drawRealFace(ctx, w, h, kind, face) {
   ctx.restore();
   return true;
 }
+// Barreira de fogo do dragao (wilton, 2026-12-22, amostra
+// aprovada): a live toda pegando fogo — chamas subindo pelas
+// laterais e embaixo, brasas voando e chama nas pontas dos
+// chifres acompanhando a cabeca. Procedural leve (dezenas de
+// chamas, sem shadowBlur nas paredes) pro Moto G17; fica nas
+// bordas, sem cobrir rosto nem controles (canvas sob a UI).
+function drawDragonFire(ctx, w, h, u, face, t, phase, rnd) {
+  ctx.save();
+  // Brilho quente nas bordas (laterais + baixo).
+  const glowL = ctx.createLinearGradient(0, 0, u * 0.3, 0);
+  glowL.addColorStop(0, 'rgba(255,80,0,.38)'); glowL.addColorStop(1, 'rgba(255,80,0,0)');
+  ctx.fillStyle = glowL; ctx.fillRect(0, 0, u * 0.3, h);
+  const glowR = ctx.createLinearGradient(w, 0, w - u * 0.3, 0);
+  glowR.addColorStop(0, 'rgba(255,80,0,.38)'); glowR.addColorStop(1, 'rgba(255,80,0,0)');
+  ctx.fillStyle = glowR; ctx.fillRect(w - u * 0.3, 0, u * 0.3, h);
+  const glowB = ctx.createLinearGradient(0, h, 0, h - u * 0.42);
+  glowB.addColorStop(0, 'rgba(255,90,0,.42)'); glowB.addColorStop(1, 'rgba(255,90,0,0)');
+  ctx.fillStyle = glowB; ctx.fillRect(0, h - u * 0.42, w, u * 0.42);
+  // Paredes laterais: linguas de fogo empilhadas, maiores embaixo,
+  // onda de altura subindo (fase viaja de baixo pra cima).
+  for (const side of [-1, 1]) {
+    const edgeX = side < 0 ? u * 0.01 : w - u * 0.01;
+    const rows = 6;
+    for (let i = 0; i < rows; i++) {
+      const yn = i / (rows - 1); // 0 embaixo .. 1 no topo
+      const y = h + u * 0.02 - yn * h * 0.94;
+      const wave = 1 + Math.sin(t * 3 - yn * 7 + side * 1.3) * 0.18;
+      const size = u * (0.36 - yn * 0.17) * wave;
+      ctx.globalAlpha = 0.95 - yn * 0.5;
+      drawFlame(ctx, edgeX, y, size, -side * 0.4 + Math.sin(t * 2.2 + i * 1.4) * 0.25);
+      // Camada de dentro, menor e mais clara, pra dar profundidade.
+      if (i < rows - 1 && i % 2 === 0) {
+        ctx.globalAlpha = (0.95 - yn * 0.5) * 0.75;
+        drawFlame(ctx, edgeX - side * u * 0.075, y - h * 0.05, size * 0.58,
+          -side * 0.3 + Math.cos(t * 2.6 + i * 1.7) * 0.3);
+      }
+    }
+  }
+  // Chao de fogo: parede embaixo, maior nos cantos (como ja era),
+  // com segunda camada menor desencontrada.
+  const fn = Math.max(8, Math.round(w / (u * 0.1)));
+  for (let i = 0; i <= fn; i++) {
+    const edge = Math.min(i, fn - i) / Math.max(1, fn / 2);
+    ctx.globalAlpha = 0.96;
+    drawFlame(ctx, (w / fn) * i + (rnd() - 0.5) * u * 0.03, h + u * 0.02,
+      u * (0.36 - edge * 0.17 + rnd() * 0.08) * (1 + Math.sin(t * 3.4 + i * 1.3) * 0.13),
+      Math.sin(t * 2 + i) * 0.4);
+    ctx.globalAlpha = 0.8;
+    drawFlame(ctx, (w / fn) * (i + 0.5), h + u * 0.015,
+      u * (0.2 - edge * 0.09) * (1 + Math.cos(t * 4 + i * 1.7) * 0.12),
+      Math.cos(t * 2.4 + i) * 0.4);
+  }
+  // Brasas subindo pela tela toda.
+  for (let i = 0; i < 36; i++) {
+    const y = (((rnd() - phase * (0.22 + rnd() * 0.4)) % 1) + 1) % 1;
+    ctx.globalAlpha = 0.4 + rnd() * 0.6;
+    ctx.fillStyle = i % 3 ? '#ffb300' : '#ff5722';
+    ctx.shadowColor = 'rgba(255,140,0,.95)'; ctx.shadowBlur = u * 0.018;
+    ctx.beginPath();
+    ctx.arc(rnd() * w + Math.sin(t * 2 + i * 2.3) * u * 0.02, y * h,
+      u * (0.0035 + rnd() * 0.008), 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.shadowBlur = 0;
+  // Chamas nas pontas dos chifres, girando com a cabeca: pontas da
+  // arte realista ficam a ~+-0,315 da largura desenhada e ~0,36
+  // acima da linha dos olhos (medido na efeito-rosto-dragao).
+  const lm = face.landmarks || null;
+  const eyeY = lm && lm.eyeL && lm.eyeR
+    ? (lm.eyeL.y + lm.eyeR.y) / 2 : face.cy - face.h * 0.08;
+  const ow = Math.min(face.w * 1.65, w * 0.98);
+  ctx.translate(face.cx, eyeY);
+  ctx.rotate(face.angle || 0);
+  for (const side of [-1, 1]) {
+    const flick = 1 + Math.sin(t * 5 + side * 2.1) * 0.16;
+    ctx.globalAlpha = 0.95;
+    drawFlame(ctx, side * ow * 0.315, -ow * 0.33, ow * 0.36 * flick,
+      side * 0.45 + Math.sin(t * 3.1 + side) * 0.2);
+    ctx.globalAlpha = 0.85;
+    drawFlame(ctx, side * ow * 0.29, -ow * 0.34, ow * 0.22 * (2 - flick),
+      side * 0.3 + Math.cos(t * 3.7 + side * 1.4) * 0.2);
+  }
+  ctx.restore();
+}
 // Fundo de flores 🌸 (wilton, 2026-12-14): SÓ o fundo todo de
 // flores com pétalas caindo, SEM arco. Arte gerada a partir da
 // amostra aprovada (rosas/peônias/mosquitinho/eucalipto), parede
@@ -11966,25 +12050,10 @@ function drawPhotoEffect(ctx, w, h, effectId, opts = {}) {
             -ow * ovalCx, -oh * ovalCy, ow, oh);
           ctx.restore();
         }
-        // Brasas subindo + chamas nas bordas de baixo, como na amostra.
-        for (let i = 0; i < 42; i++) {
-          const y = (((rnd() - phase * (0.22 + rnd() * 0.4)) % 1) + 1) % 1;
-          ctx.globalAlpha = 0.4 + rnd() * 0.6;
-          ctx.fillStyle = i % 3 ? '#ffb300' : '#ff5722';
-          ctx.shadowColor = 'rgba(255,140,0,.95)'; ctx.shadowBlur = u * 0.018;
-          ctx.beginPath();
-          ctx.arc(rnd() * w + Math.sin(t * 2 + i * 2.3) * u * 0.02, y * h,
-            u * (0.0035 + rnd() * 0.008), 0, Math.PI * 2);
-          ctx.fill();
-        }
-        ctx.globalAlpha = 1; ctx.shadowBlur = 0;
-        const fn = Math.max(8, Math.round(w / (u * 0.09)));
-        for (let i = 0; i <= fn; i++) {
-          const edge = Math.min(i, fn - i) / Math.max(1, fn / 2); // maior nos cantos
-          drawFlame(ctx, (w / fn) * i + (rnd() - 0.5) * u * 0.03, h + u * 0.02,
-            u * (0.34 - edge * 0.16 + rnd() * 0.08) * (1 + Math.sin(t * 3.4 + i * 1.3) * 0.13),
-            Math.sin(t * 2 + i) * 0.4);
-        }
+        // Barreira de fogo (wilton, 2026-12-22): live toda pegando
+        // fogo — laterais e chao subindo, brasas e chama nos
+        // chifres, igual a amostra aprovada.
+        drawDragonFire(ctx, w, h, u, face, t, phase, rnd);
       } else if (effectId === 'premium-coroa-ouro') {
         frame('#8a5a00', '#ffe082', 'rgba(255,200,0,.85)', 0.02);
         ctx.save(); ctx.translate(face.cx, face.cy - face.h * 0.54); ctx.rotate(face.angle);
@@ -15101,12 +15170,14 @@ function startLiveEffectLoop() {
   if (!state.live.current || !effect) return;
   loadPhotoEffectAssets(effect.draw);
   state.live.effectStarted = performance.now();
+  const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const tick = (now) => {
     if (!state.live.current || state.live.effect !== effect.id) {
       stopLiveEffectLoop();
       return;
     }
-    drawLiveEffectOverlay(now);
+    // Sem animação pra quem prefere calma; o rosto ainda acompanha.
+    drawLiveEffectOverlay(calm ? state.live.effectStarted : now);
     state.live.effectRaf = requestAnimationFrame(tick);
   };
   state.live.effectRaf = requestAnimationFrame(tick);
