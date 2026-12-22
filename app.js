@@ -10460,16 +10460,21 @@ function loadDragonEffect() {
 // (2026-12-22): cabecas maiores, descendo ate pescoco/peito
 // (juba do leao), gato/cachorro ganharam mais. Alpha suave pra
 // fundir com a pele. Se a arte nao carregar, vale o desenho antigo.
+// blink: posicao/tamanho do olho na arte (fracao da largura
+// desenhada, medido nas artes) + cor da palpebra na pelagem/
+// escama de cada bicho, pra piscada parecer viva (wilton,
+// 2026-12-22: "cada bicho pisca os olhos... ar mais de
+// realidade").
 const REAL_FACE_ART = {
-  cachorro: { file: 'efeito-rosto-cachorro.webp', eye: 0.34, scale: 1.85 },
-  gato: { file: 'efeito-rosto-gato.webp', eye: 0.42, scale: 1.85 },
-  dragao: { file: 'efeito-rosto-dragao.webp', eye: 0.4, scale: 1.9 },
-  sapo: { file: 'efeito-rosto-sapo.webp', eye: 0.3, scale: 1.8 },
-  raposa: { file: 'efeito-rosto-raposa.webp', eye: 0.66, scale: 1.95 },
-  urso: { file: 'efeito-rosto-urso.webp', eye: 0.55, scale: 1.9 },
-  panda: { file: 'efeito-rosto-panda.webp', eye: 0.44, scale: 1.75 },
-  leao: { file: 'efeito-rosto-leao.webp', eye: 0.44, scale: 2.05 },
-  coelho: { file: 'efeito-rosto-coelho.webp', eye: 0.6, scale: 1.75 },
+  cachorro: { file: 'efeito-rosto-cachorro.webp', eye: 0.34, scale: 1.85, blink: { dx: 0.17, r: 0.036, lid: '#c98a3d', line: '#8a5a24' } },
+  gato: { file: 'efeito-rosto-gato.webp', eye: 0.42, scale: 1.85, blink: { dx: 0.17, r: 0.05, lid: '#7a6a55', line: '#4c4033' } },
+  dragao: { file: 'efeito-rosto-dragao.webp', eye: 0.4, scale: 1.9, blink: { dx: 0.16, r: 0.03, lid: '#3a1c12', line: '#1c0d08' } },
+  sapo: { file: 'efeito-rosto-sapo.webp', eye: 0.3, scale: 1.8, blink: { dx: 0.24, r: 0.07, lid: '#5d7d2a', line: '#3c541a' } },
+  raposa: { file: 'efeito-rosto-raposa.webp', eye: 0.66, scale: 1.95, blink: { dx: 0.18, r: 0.04, lid: '#d96a1e', line: '#9c4a12' } },
+  urso: { file: 'efeito-rosto-urso.webp', eye: 0.55, scale: 1.9, blink: { dx: 0.19, r: 0.032, lid: '#5a3a22', line: '#38220f' } },
+  panda: { file: 'efeito-rosto-panda.webp', eye: 0.44, scale: 1.75, blink: { dx: 0.18, r: 0.037, lid: '#26221f', line: '#100e0c' } },
+  leao: { file: 'efeito-rosto-leao.webp', eye: 0.44, scale: 2.05, blink: { dx: 0.14, r: 0.034, lid: '#b57a2e', line: '#7d521c' } },
+  coelho: { file: 'efeito-rosto-coelho.webp', eye: 0.6, scale: 1.75, blink: { dx: 0.2, r: 0.037, lid: '#e8e2dc', line: '#b8aca2' } },
   // Halloween aterrorizante (wilton, 2026-12-22): caveira tenebrosa
   // de olhos vermelhos pra dar medo/zoar, nada bobinha.
   halloween: { file: 'efeito-rosto-halloween.webp', eye: 0.42, scale: 1.8 },
@@ -10508,8 +10513,75 @@ function drawRealFace(ctx, w, h, kind, face) {
   ctx.shadowColor = 'rgba(0,0,0,.35)';
   ctx.shadowBlur = Math.max(6, face.w * 0.05);
   ctx.drawImage(img, -ow / 2, -oh * cfg.eye, ow, oh);
+  ctx.shadowBlur = 0;
+  // Bichos piscando: palpebra na cor do bicho descendo sobre o
+  // olho da arte (linha dos olhos = y 0 neste transform). A
+  // caveira nao pisca: o brilho vermelho das orbitas pulsa leve.
+  if (kind === 'halloween') {
+    if (!reducedMotion()) {
+      const pulse = 0.1 + 0.07 * (0.5 + 0.5 * Math.sin(performance.now() / 700));
+      ctx.fillStyle = `rgba(255,30,20,${pulse.toFixed(3)})`;
+      for (const side of [-1, 1]) {
+        ctx.beginPath();
+        ctx.ellipse(side * ow * 0.2, 0, ow * 0.065, ow * 0.055, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  } else if (cfg.blink && !reducedMotion()) {
+    const closure = blinkClosure(kind, performance.now());
+    if (closure > 0.02) {
+      const b = cfg.blink;
+      for (const side of [-1, 1]) {
+        const ex = side * ow * b.dx;
+        const rx = ow * b.r * 1.3;
+        const ry = ow * b.r * 1.15;
+        ctx.save();
+        ctx.beginPath();
+        ctx.ellipse(ex, 0, rx, ry, 0, 0, Math.PI * 2);
+        ctx.clip();
+        const lidH = ry * 2 * closure;
+        const grad = ctx.createLinearGradient(0, -ry, 0, -ry + lidH);
+        grad.addColorStop(0, b.line);
+        grad.addColorStop(0.35, b.lid);
+        grad.addColorStop(1, b.lid);
+        ctx.fillStyle = grad;
+        ctx.fillRect(ex - rx, -ry, rx * 2, lidH);
+        // Linha dos cilios na borda da palpebra.
+        ctx.strokeStyle = b.line;
+        ctx.lineWidth = Math.max(1, ow * 0.006);
+        ctx.beginPath();
+        ctx.ellipse(ex, -ry + lidH - ry * 0.55, rx, ry * 0.55, 0, 0.15 * Math.PI, 0.85 * Math.PI);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+  }
   ctx.restore();
   return true;
+}
+// Ritmo da piscada: fecha e abre em ~220ms, a cada 2,4-5,2s com
+// intervalo sorteado (nada robotico) e de vez em quando piscada
+// dupla, como bicho de verdade. Estado por efeito: trocar de
+// bicho nao sincroniza todo mundo.
+const blinkState = {};
+function blinkClosure(kind, now) {
+  let st = blinkState[kind];
+  if (!st) {
+    // Primeiro intervalo desencontrado por efeito (hash do nome).
+    let hash = 0;
+    for (let i = 0; i < kind.length; i++) hash = (hash * 31 + kind.charCodeAt(i)) % 997;
+    st = blinkState[kind] = { start: -1, next: now + 900 + hash * 2.2 };
+  }
+  if (st.start < 0 && now >= st.next) {
+    st.start = now;
+    // 18% das vezes, piscada dupla: a segunda vem logo depois.
+    st.next = now + (Math.random() < 0.18 ? 420 : 2400 + Math.random() * 2800);
+  }
+  if (st.start < 0) return 0;
+  const p = (now - st.start) / 220;
+  if (p >= 1) { st.start = -1; return 0; }
+  // Fecha rapido, abre um tiquinho mais devagar.
+  return Math.sin(Math.pow(p, 0.85) * Math.PI);
 }
 // Barreira de fogo do dragao (wilton, 2026-12-22, amostra
 // aprovada): a live toda pegando fogo — chamas subindo pelas
