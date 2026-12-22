@@ -3822,6 +3822,115 @@ button.profile-status-card { cursor: pointer; font: inherit; }
 }
 .live-comment.system { align-self: center; color: #bbf7d0; font-weight: 750; font-size: 13.5px; }
 #live-comment-form input { flex: 1; min-width: 0; }
+
+/* Live em tela cheia 📺 (wilton, 2026-12-21, amostra aprovada):
+   acontecendo a live, o palco cresce e ocupa a tela toda, de ponta
+   a ponta — vídeo cover preenchendo tudo e os controles/comentários
+   por cima da imagem, estilo TikTok. Fundo nunca branco. O palco
+   fica acima da barra inferior (z 40) e abaixo de modais/toast;
+   voltar pra outra aba esconde o palco junto com a aba, como antes.
+   O canvas de efeito cobre a mesma área do vídeo e a geometria do
+   rosto já projeta pelo cover, então o efeito segue colado. */
+#live-stage:not(.hidden) {
+  position: fixed; inset: 0; z-index: 45;
+  height: 100dvh; margin: 0; padding: 0;
+  display: flex; flex-direction: column; justify-content: flex-end;
+  background: #02181c; color: #fff; overflow: hidden;
+}
+#live-stage:not(.hidden)::before,
+#live-stage:not(.hidden)::after {
+  content: ""; position: absolute; left: 0; right: 0; z-index: 1;
+  pointer-events: none;
+}
+#live-stage:not(.hidden)::before {
+  top: 0; height: 150px;
+  background: linear-gradient(180deg, rgba(1, 14, 18, .72), transparent);
+}
+#live-stage:not(.hidden)::after {
+  bottom: 0; height: 46%;
+  background: linear-gradient(0deg, rgba(1, 14, 18, .78), transparent);
+}
+#live-stage:not(.hidden) .live-video-wrap {
+  position: absolute; inset: 0; z-index: 0;
+  width: 100%; height: 100%; max-height: none; aspect-ratio: auto;
+  border: none; border-radius: 0; box-shadow: none;
+}
+#live-stage:not(.hidden) .live-stage-head {
+  position: absolute; z-index: 3;
+  top: calc(10px + env(safe-area-inset-top)); left: 12px; right: 12px;
+  margin: 0; flex-wrap: nowrap;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, .65);
+}
+#live-stage:not(.hidden) .live-stage-host { color: #fff; }
+#live-stage:not(.hidden) .live-stage-counts {
+  padding: 5px 11px; border-radius: 999px; white-space: nowrap;
+  background: rgba(1, 14, 18, .62); border: 1px solid rgba(255, 255, 255, .22);
+  color: #d9f99d; text-shadow: none;
+}
+#live-stage:not(.hidden) .live-stage-title {
+  position: absolute; z-index: 3;
+  top: calc(62px + env(safe-area-inset-top)); left: 14px; right: 14px;
+  margin: 0; color: #fff; font-size: 16px;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, .7);
+}
+#live-stage:not(.hidden) #live-comments {
+  position: relative; z-index: 2; order: 1;
+  width: min(80%, 440px); max-height: 30dvh;
+  margin: 0 12px 6px; padding-right: 0;
+  scrollbar-width: none;
+}
+#live-stage:not(.hidden) #live-comments::-webkit-scrollbar { display: none; }
+#live-stage:not(.hidden) .live-comment {
+  background: rgba(1, 14, 18, .58); border-color: rgba(255, 255, 255, .16);
+  -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
+}
+#live-stage:not(.hidden) .live-stage-actions {
+  position: relative; z-index: 2; order: 2;
+  margin: 0; padding: 4px 12px 2px; justify-content: flex-end;
+}
+#live-stage:not(.hidden) .live-stage-actions .btn {
+  padding: 8px 13px; font-size: 13.5px; font-weight: 800; color: #fff;
+  background: rgba(1, 14, 18, .62); border: 1px solid rgba(255, 255, 255, .28);
+  -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
+}
+#live-stage:not(.hidden) .live-stage-actions .btn.danger {
+  background: linear-gradient(92deg, #e11d48, #ff2d2d);
+  border-color: rgba(255, 255, 255, .45);
+}
+#live-stage:not(.hidden) #live-effects {
+  position: relative; z-index: 2; order: 3; margin: 4px 10px 0;
+}
+#live-stage:not(.hidden) .live-gifts {
+  position: relative; z-index: 2; order: 4;
+  padding: 6px 12px 2px; scrollbar-width: none;
+}
+#live-stage:not(.hidden) .live-gifts::-webkit-scrollbar { display: none; }
+#live-stage:not(.hidden) .live-gift-btn {
+  min-width: 64px; padding: 6px 8px; color: #fff;
+  background: rgba(1, 14, 18, .58); border-color: rgba(255, 255, 255, .24);
+  -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
+}
+#live-stage:not(.hidden) .live-gift-btn .gift-icon { font-size: 23px; }
+#live-stage:not(.hidden) #live-gift-note {
+  position: relative; z-index: 2; order: 5;
+  margin: 2px 14px 0; font-size: 12px; color: rgba(255, 255, 255, .82);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, .7);
+}
+#live-stage:not(.hidden) #live-comment-form {
+  position: relative; z-index: 2; order: 6;
+  margin: 6px 0 0; padding: 0 12px calc(12px + env(safe-area-inset-bottom));
+}
+#live-stage:not(.hidden) #live-comment-input {
+  padding: 12px 16px; border-radius: 999px; color: #fff;
+  background: rgba(1, 14, 18, .62); border: 1px solid rgba(255, 255, 255, .3);
+  -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
+}
+#live-stage:not(.hidden) #live-comment-input::placeholder { color: rgba(255, 255, 255, .75); }
+#live-stage:not(.hidden) #live-comment-form .btn.primary {
+  border-radius: 999px; padding: 12px 18px; font-weight: 900; color: #fff;
+  background: linear-gradient(92deg, #7c3aed, #db2777 52%, #f97316);
+  border: 1px solid rgba(255, 255, 255, .35);
+}
 @media (prefers-reduced-motion: reduce) {
   .live-dot, .live-gift-float { animation: none; }
   .live-gift-float { opacity: 0; }
