@@ -10455,7 +10455,7 @@ function loadDragonEffect() {
 
 // Rostos de verdade (wilton, 2026-12-22): cabeca do bicho mesmo,
 // arte realista detalhada (cachorro, gato, dragao, sapo, raposa,
-// urso e panda) agarrada no rosto pelo foco inteligente, no lugar
+// urso, panda, leao e coelho) agarrada no rosto pelo foco inteligente, no lugar
 // da orelhinha/boquinha desenhada. Alpha suave nas bordas pra
 // fundir com a pele. Se a arte nao carregar, vale o desenho antigo.
 const REAL_FACE_ART = {
@@ -10466,6 +10466,8 @@ const REAL_FACE_ART = {
   raposa: { file: 'efeito-rosto-raposa.webp', eye: 0.66, scale: 1.45 },
   urso: { file: 'efeito-rosto-urso.webp', eye: 0.55, scale: 1.5 },
   panda: { file: 'efeito-rosto-panda.webp', eye: 0.44, scale: 1.45 },
+  leao: { file: 'efeito-rosto-leao.webp', eye: 0.44, scale: 1.7 },
+  coelho: { file: 'efeito-rosto-coelho.webp', eye: 0.6, scale: 1.45 },
 };
 const realFaceImgs = {};
 const realFaceLoading = {};
