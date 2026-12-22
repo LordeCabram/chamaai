@@ -3931,6 +3931,51 @@ button.profile-status-card { cursor: pointer; font: inherit; }
   background: linear-gradient(92deg, #7c3aed, #db2777 52%, #f97316);
   border: 1px solid rgba(255, 255, 255, .35);
 }
+/* Correção da live em tela cheia (print real do wilton, 2026-12-22):
+   barra inferior some durante a live, controles compactos numa
+   fileira só, topo sem colisão e campo de comentar sempre visível. */
+body:has(#live-stage:not(.hidden)) #main-tabs {
+  transform: translate(-50%, 130%); pointer-events: none;
+}
+#live-stage:not(.hidden) .live-stage-head { gap: 7px; align-items: center; }
+#live-stage:not(.hidden) .live-pill { padding: 4px 9px; font-size: 11.5px; flex: none; }
+#live-stage:not(.hidden) .live-stage-host { gap: 6px; font-size: 14px; min-width: 0; }
+#live-stage:not(.hidden) .live-stage-host .avatar { width: 30px; height: 30px; font-size: 15px; }
+#live-stage:not(.hidden) .live-stage-host > span:last-child {
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 34vw;
+}
+#live-stage:not(.hidden) .live-chip { padding: 1px 7px; font-size: 10.5px; }
+#live-stage:not(.hidden) .live-stage-counts { font-size: 11.5px; padding: 4px 9px; }
+#live-stage:not(.hidden) .live-stage-title {
+  top: calc(52px + env(safe-area-inset-top)); font-size: 13.5px; font-weight: 800;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: .92;
+}
+#live-stage:not(.hidden) #live-comments { max-height: 24dvh; width: min(76%, 420px); }
+#live-stage:not(.hidden) .live-comment { padding: 6px 10px 6px 6px; font-size: 13.5px; }
+#live-stage:not(.hidden) .live-comment .avatar { width: 26px; height: 26px; font-size: 14px; }
+#live-stage:not(.hidden) .live-stage-actions {
+  flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none;
+  justify-content: flex-start; gap: 6px; padding: 2px 12px;
+}
+#live-stage:not(.hidden) .live-stage-actions::-webkit-scrollbar { display: none; }
+#live-stage:not(.hidden) .live-stage-actions .btn {
+  flex: none; padding: 7px 11px; font-size: 12.5px; border-radius: 999px;
+}
+#live-stage:not(.hidden) .live-stage-actions .btn.end-call {
+  flex: none; padding: 7px 14px; font-size: 12.5px;
+}
+#live-stage:not(.hidden) #live-effects { margin: 2px 8px 0; max-height: 92px; }
+#live-stage:not(.hidden) .live-gifts { padding: 4px 12px 0; gap: 6px; }
+#live-stage:not(.hidden) .live-gift-btn { min-width: 54px; padding: 4px 6px; border-radius: 13px; }
+#live-stage:not(.hidden) .live-gift-btn .gift-icon { font-size: 19px; }
+#live-stage:not(.hidden) .live-gift-btn .gift-label { font-size: 11.5px; }
+#live-stage:not(.hidden) .live-gift-btn .gift-cost { font-size: 10.5px; }
+#live-stage:not(.hidden) #live-gift-note { display: none; }
+#live-stage:not(.hidden) #live-comment-form {
+  margin: 4px 0 0; padding: 0 12px calc(10px + env(safe-area-inset-bottom)); gap: 8px;
+}
+#live-stage:not(.hidden) #live-comment-input { padding: 10px 15px; font-size: 14.5px; }
+#live-stage:not(.hidden) #live-comment-form .btn.primary { padding: 10px 16px; font-size: 14px; }
 @media (prefers-reduced-motion: reduce) {
   .live-dot, .live-gift-float { animation: none; }
   .live-gift-float { opacity: 0; }
