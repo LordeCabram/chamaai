@@ -9979,7 +9979,7 @@ function isFaceEffect(effectId) {
 // que os desenhos sempre tiveram. cx/cy = centro; w/h = largura/
 // altura do rosto; angle = inclinação da linha dos olhos (rad).
 function defaultFaceGeometry(w, h) {
-  const fw = Math.min(w * 0.62, h * 0.52);
+  const fw = Math.min(w * 0.56, h * 0.48);
   return { cx: w / 2, cy: h * 0.47, w: fw, h: fw * 1.32, angle: 0, confidence: 0, fallback: true };
 }
 function clampNum(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
@@ -10128,7 +10128,7 @@ function faceTrackerFor(video) {
   if (!tr) {
     tr = {
       canvas: null, detector: null, detectorTried: false, busy: false,
-      lastTry: 0, face: null, smooth: null, vel: { x: 0, y: 0 },
+      lastTry: 0, face: null, smooth: null, vel: { x: 0, y: 0 }, pending: null,
       lastSeen: 0, lastSmoothAt: 0,
     };
     faceTrackers.set(video, tr);
@@ -10143,46 +10143,74 @@ function resetFaceTracker(video) {
 function acceptFaceSample(tr, sample, now) {
   if (!sample) return;
   const cx = sample.x + sample.w / 2, cy = sample.y + sample.h / 2;
-  if (!tr.smooth || now - tr.lastSeen > 1800) {
-    tr.smooth = { cx, cy, w: sample.w, h: sample.h, angle: sample.angle || 0 };
+  // Efeitos Inteligentes (wilton, 2026-12-22): a camera foca no
+  // rosto e o efeito fica AGARRADO na cara, proporcional, sem
+  // tremer, sem teleportar e sem vagar pela tela.
+  if (!tr.smooth || now - tr.lastSeen > 2600) {
+    tr.smooth = { cx, cy, w: sample.w, h: sample.h, angle: sample.angle || 0,
+      lm: sample.landmarks || null };
     tr.vel = { x: 0, y: 0 };
+    tr.pending = null;
   } else {
-    const dt = Math.max(16, now - tr.lastSmoothAt);
-    // Adaptativo (wilton, 2026-12-11: gorro balançando sem focar):
-    // movimento miúdo é ruído da detecção -> quase não mexe (firme
-    // na cara); movimento de verdade -> acompanha rápido. Salto
-    // absurdo (falso positivo) é amortecido, não teleporta.
+    const dt = Math.max(16, Math.min(400, now - tr.lastSmoothAt));
     const dx = cx - tr.smooth.cx, dy = cy - tr.smooth.cy;
     const dist = Math.hypot(dx, dy);
-    // Salto grande com detecção fraca (pele) costuma ser mão/ombro/
-    // fundo, não a cara teleportando: ignora a amostra e mantém o
-    // efeito colado onde estava (wilton, 2026-12-20: efeito grande
-    // andando desorientado pela tela). Detector de verdade pode
-    // acompanhar movimento rápido normalmente.
-    if (dist > 0.2 && sample.source !== 'mediapipe' && sample.source !== 'nativo') return;
-    const base = sample.source === 'mediapipe' || sample.source === 'nativo' ? 0.55 : 0.34;
-    let a = dist < 0.006 ? 0.05
-      : dist < 0.02 ? base * 0.5
-      : dist > 0.22 ? 0.22
-      : base;
+    const trusted = sample.source === 'mediapipe' || sample.source === 'nativo';
+    // Salto grande: so aceita se a proxima amostra confirmar o
+    // mesmo lugar (movimento de verdade / outra pessoa). Salto
+    // isolado e falso positivo (mao, ombro, fundo): ignora e o
+    // efeito continua colado onde estava.
+    const jumpLimit = trusted ? 0.26 : 0.17;
+    if (dist > jumpLimit) {
+      if (tr.pending && now - tr.pending.at < 500
+          && Math.hypot(cx - tr.pending.cx, cy - tr.pending.cy) < 0.07) {
+        tr.smooth.cx = cx; tr.smooth.cy = cy;
+        tr.smooth.w = sample.w; tr.smooth.h = sample.h;
+        tr.smooth.angle = sample.angle || 0;
+        tr.smooth.lm = sample.landmarks || tr.smooth.lm;
+        tr.vel = { x: 0, y: 0 };
+        tr.pending = null;
+        tr.face = sample; tr.lastSeen = now; tr.lastSmoothAt = now;
+        return;
+      }
+      tr.pending = { cx, cy, at: now };
+      return;
+    }
+    tr.pending = null;
+    // Suavizacao adaptativa por tempo (independe do fps): parado =
+    // firme (zona morta anti-tremedeira); movendo = acompanha.
+    const tau = dist < 0.008 ? 260 : dist < 0.03 ? 150 : 85;
+    let a = 1 - Math.exp(-dt / tau);
+    if (dist < 0.004) a *= 0.35;
+    if (!trusted) a *= 0.75;
     const nx = tr.smooth.cx + dx * a;
     const ny = tr.smooth.cy + dy * a;
-    const vCap = 0.0016; // teto da projeção: sem overshoot/oscilar
-    tr.vel.x = clampNum(tr.vel.x * 0.55 + ((nx - tr.smooth.cx) / dt) * 0.45, -vCap, vCap);
-    tr.vel.y = clampNum(tr.vel.y * 0.55 + ((ny - tr.smooth.cy) / dt) * 0.45, -vCap, vCap);
-    if (dist < 0.004) { tr.vel.x *= 0.5; tr.vel.y *= 0.5; }
+    const vCap = 0.0012;
+    tr.vel.x = clampNum(tr.vel.x * 0.6 + ((nx - tr.smooth.cx) / dt) * 0.4, -vCap, vCap);
+    tr.vel.y = clampNum(tr.vel.y * 0.6 + ((ny - tr.smooth.cy) / dt) * 0.4, -vCap, vCap);
+    if (dist < 0.005) { tr.vel.x *= 0.45; tr.vel.y *= 0.45; }
     tr.smooth.cx = nx; tr.smooth.cy = ny;
-    // Tamanho muda devagar e com teto por amostra: a caixa da pele
-    // encolhe/estica com pescoço e ombro, e isso fazia o efeito
-    // pulsar de tamanho na cara.
-    const sizeA = Math.abs(sample.w - tr.smooth.w) < 0.01 ? 0.06 : 0.16;
-    const clampStep = (cur, target) => cur + clampNum(target - cur, -cur * 0.07, cur * 0.07);
+    // Tamanho: muda devagar, teto de 4% por amostra (sem pulsar).
+    const sizeA = 1 - Math.exp(-dt / 240);
+    const clampStep = (cur, target) => cur + clampNum(target - cur, -cur * 0.04, cur * 0.04);
     tr.smooth.w = clampStep(tr.smooth.w, tr.smooth.w + (sample.w - tr.smooth.w) * sizeA);
     tr.smooth.h = clampStep(tr.smooth.h, tr.smooth.h + (sample.h - tr.smooth.h) * sizeA);
     let da = (sample.angle || 0) - tr.smooth.angle;
     while (da > Math.PI) da -= Math.PI * 2;
     while (da < -Math.PI) da += Math.PI * 2;
-    tr.smooth.angle += da * (Math.abs(da) < 0.03 ? 0.12 : 0.35);
+    if (Math.abs(da) > 0.018) tr.smooth.angle += da * (1 - Math.exp(-dt / 160));
+    // Pontos do rosto (olhos/nariz/boca) suavizados junto: sao a
+    // ancora fina do focinho, das manchinhas e da caveira.
+    if (sample.landmarks) {
+      if (!tr.smooth.lm) tr.smooth.lm = sample.landmarks;
+      else {
+        for (const k of ['eyeL', 'eyeR', 'nose', 'mouth']) {
+          const from = tr.smooth.lm[k], to = sample.landmarks[k];
+          if (from && to) { from.x += (to.x - from.x) * a; from.y += (to.y - from.y) * a; }
+          else if (to) tr.smooth.lm[k] = { x: to.x, y: to.y };
+        }
+      }
+    }
   }
   tr.face = sample;
   tr.lastSeen = now;
@@ -10255,10 +10283,15 @@ function detectFaceMp(video, tr, vw, vh) {
       angle = clampNum(angle, -0.6, 0.6);
       if (Math.abs(angle) < 0.03) angle = 0;
     }
+    // Pontos do rosto do BlazeFace: 0/1 olhos, 2 nariz, 3 boca.
+    const pt = (i) => (kp[i] && isFinite(kp[i].x) && isFinite(kp[i].y))
+      ? { x: kp[i].x, y: kp[i].y } : null;
+    const landmarks = (pt(0) && pt(1))
+      ? { eyeR: pt(0), eyeL: pt(1), nose: pt(2), mouth: pt(3) } : null;
     acceptFaceSample(tr, {
       x: bb.originX / vw, y: bb.originY / vh,
       w: bb.width / vw, h: bb.height / vh,
-      angle, confidence: 0.95, source: 'mediapipe',
+      angle, confidence: 0.95, source: 'mediapipe', landmarks,
     }, performance.now());
     return true;
   } catch {
@@ -10334,37 +10367,39 @@ function maybeDetectFace(video) {
 function currentFaceGeometry(video, cw, ch, mirrored) {
   if (!video || !cw || !ch) return null;
   const tr = faceTrackers.get(video);
-  if (!tr || !tr.smooth) return null;
+  if (!tr || !tr.smooth) return null; // nunca viu: fallback central
   const now = performance.now();
   const age = now - tr.lastSeen;
-  if (age > 3200) return null;
   const vw = video.videoWidth || cw, vh = video.videoHeight || ch;
   const scale = Math.max(cw / vw, ch / vh); // object-fit: cover
   const dw = vw * scale, dh = vh * scale;
   const ox = (cw - dw) / 2, oy = (ch - dh) / 2;
-  // Projeta o movimento por até 120ms pra não "arrastar" atrás.
-  const ahead = Math.min(age, 70);
+  const ahead = Math.min(age, 60);
   let cx = ox + (tr.smooth.cx + tr.vel.x * ahead) * dw;
   const cy = oy + (tr.smooth.cy + tr.vel.y * ahead) * dh;
   let angle = tr.smooth.angle;
   if (mirrored) { cx = cw - cx; angle = -angle; }
   const geo = {
-    // Centro sempre dentro da tela e tamanho com teto: detecção
-    // errada não joga o efeito pra fora nem maior que a tela.
-    cx: clampNum(cx, cw * 0.08, cw * 0.92),
-    cy: clampNum(cy, ch * 0.08, ch * 0.92),
-    w: clampNum(tr.smooth.w * dw, 24, cw * 0.78),
-    h: clampNum(tr.smooth.h * dh, 30, ch * 0.78),
+    cx: clampNum(cx, cw * 0.06, cw * 0.94),
+    cy: clampNum(cy, ch * 0.06, ch * 0.94),
+    w: clampNum(tr.smooth.w * dw, 24, cw * 0.72),
+    h: clampNum(tr.smooth.h * dh, 30, ch * 0.72),
     angle, confidence: tr.face ? tr.face.confidence : 0.5, fallback: false,
+    // Perdeu o rosto: segura a ultima posicao ~0,9s e some com
+    // elegancia (fade) em vez de pular pro centro ou vagar.
+    alpha: age <= 900 ? 1 : Math.max(0, 1 - (age - 900) / 1300),
   };
-  if (age > 1800) { // perdeu de vez: só então desliza pro centro
-    const k = Math.min(1, (age - 1800) / 1400);
-    const d = defaultFaceGeometry(cw, ch);
-    geo.cx += (d.cx - geo.cx) * k;
-    geo.cy += (d.cy - geo.cy) * k;
-    geo.w += (d.w - geo.w) * k;
-    geo.h += (d.h - geo.h) * k;
-    geo.angle *= 1 - k;
+  if (tr.smooth.lm) {
+    const conv = (p) => {
+      if (!p) return null;
+      let x = ox + p.x * dw;
+      if (mirrored) x = cw - x;
+      return { x, y: oy + p.y * dh };
+    };
+    geo.landmarks = {
+      eyeL: conv(tr.smooth.lm.eyeL), eyeR: conv(tr.smooth.lm.eyeR),
+      nose: conv(tr.smooth.lm.nose), mouth: conv(tr.smooth.lm.mouth),
+    };
   }
   return geo;
 }
@@ -10955,7 +10990,12 @@ function drawPhotoEffect(ctx, w, h, effectId, opts = {}) {
   // (editor/publicação) o desenho é o de sempre, paradinho.
   const phase = typeof opts.phase === 'number' ? opts.phase : 0;
   const t = phase * Math.PI * 2;
+  // Rosto perdido ha tempo: efeito de rosto some (fade), nao pula
+  // pro centro nem fica vagando onde a pessoa nao esta.
+  if (opts.face && opts.face.alpha === 0 && isFaceEffect(effectId)) return;
   ctx.save();
+  if (opts.face && typeof opts.face.alpha === 'number' && opts.face.alpha < 1
+      && isFaceEffect(effectId)) ctx.globalAlpha *= opts.face.alpha;
   try {
     if (effectId === 'moldura') {
       const grad = ctx.createLinearGradient(0, 0, w, h);
@@ -11141,7 +11181,7 @@ function drawPhotoEffect(ctx, w, h, effectId, opts = {}) {
       ctx.strokeStyle = 'rgba(255,255,255,.9)';
       roundRectPath(ctx, u * 0.068, u * 0.068, w - u * 0.136, h - u * 0.136, u * 0.04);
       ctx.stroke();
-      const cx = face.cx, cy = face.cy - face.h * 0.62, s = face.w * 0.15;
+      const cx = face.cx, cy = face.cy - face.h * 0.56, s = face.w * 0.13;
       ctx.save(); ctx.translate(cx, cy); ctx.rotate(face.angle); ctx.translate(-cx, -cy);
       ctx.fillStyle = grad;
       ctx.strokeStyle = gold ? '#7a4d00' : '#0288d1';
@@ -11201,7 +11241,7 @@ function drawPhotoEffect(ctx, w, h, effectId, opts = {}) {
       const bands = ['#ff1744', '#ff9100', '#ffea00', '#00c853', '#00b0ff', '#7c4dff'];
       // Arco sobre a cabeça, acompanhando o rosto (wilton, 2026-12-11).
       const cx = face.cx, cy = face.cy - face.h * 0.32;
-      const R = face.w * 0.88;
+      const R = face.w * 0.8;
       ctx.save(); ctx.translate(cx, cy); ctx.rotate(face.angle); ctx.translate(-cx, -cy);
       ctx.lineCap = 'round';
       bands.forEach((color, i) => {
@@ -11385,14 +11425,14 @@ function drawPhotoEffect(ctx, w, h, effectId, opts = {}) {
       const flap = Math.sin(t * 2.2) * 0.07;
       // Asas atrás dos ombros e auréola sobre a cabeça, no rosto.
       ctx.save(); ctx.translate(face.cx, face.cy); ctx.rotate(face.angle); ctx.translate(-face.cx, -face.cy);
-      drawWing(ctx, face.cx - face.w * 0.34, face.cy + face.h * 0.02, face.w * 1.05, -1, flap);
-      drawWing(ctx, face.cx + face.w * 0.34, face.cy + face.h * 0.02, face.w * 1.05, 1, flap);
+      drawWing(ctx, face.cx - face.w * 0.34, face.cy + face.h * 0.02, face.w * 0.95, -1, flap);
+      drawWing(ctx, face.cx + face.w * 0.34, face.cy + face.h * 0.02, face.w * 0.95, 1, flap);
       ctx.strokeStyle = 'rgba(255,213,79,.95)';
       ctx.lineWidth = Math.max(2.5, u * 0.014);
       ctx.shadowColor = 'rgba(255,213,79,.95)';
       ctx.shadowBlur = u * 0.03;
       ctx.beginPath();
-      ctx.ellipse(face.cx, face.cy - face.h * 0.66,
+      ctx.ellipse(face.cx, face.cy - face.h * 0.6,
         face.w * 0.23, face.w * 0.066, -0.06, 0, Math.PI * 2);
       ctx.stroke();
       ctx.shadowBlur = 0;
@@ -11572,7 +11612,7 @@ function drawPhotoEffect(ctx, w, h, effectId, opts = {}) {
         snow(28);
         // Gorro GRUDADO na cabeça (wilton, 2026-12-11): barra na
         // testa, tamanho proporcional ao rosto, acompanha inclinação.
-        const s = face.w * 0.56;
+        const s = face.w * 0.52;
         const cx = face.cx, cy = face.cy - face.h * 0.44 - s * 0.18;
         ctx.save(); ctx.translate(cx, cy); ctx.rotate(face.angle - 0.16);
         const g = ctx.createLinearGradient(-s, -s, s, s * 0.4);
@@ -11781,7 +11821,7 @@ function drawPhotoEffect(ctx, w, h, effectId, opts = {}) {
         ctx.save();
         ctx.translate(face.cx, face.cy - face.h * 0.62);
         ctx.rotate(face.angle);
-        gem(0, 0, face.w * 0.16, '#0277bd', '#e1f5fe');
+        gem(0, 0, face.w * 0.14, '#0277bd', '#e1f5fe');
         ctx.restore();
         sparkles(20, '#e1f5fe');
       } else if (effectId === 'premium-fogo-realista') {
@@ -11856,7 +11896,7 @@ function drawPhotoEffect(ctx, w, h, effectId, opts = {}) {
           // largura da tela pro fallback também não estourar.
           const cropW = img.naturalWidth * 0.85;
           const cropH = img.naturalHeight * 0.85;
-          const ow = Math.min(face.w * 1.7, w * 0.96);
+          const ow = Math.min(face.w * 1.6, w * 0.94);
           const oh = ow * (cropH / cropW);
           const ovalCx = (img.naturalWidth * 0.433) / cropW;
           const ovalCy = (img.naturalHeight * 0.52) / cropH;
@@ -11891,8 +11931,8 @@ function drawPhotoEffect(ctx, w, h, effectId, opts = {}) {
         }
       } else if (effectId === 'premium-coroa-ouro') {
         frame('#8a5a00', '#ffe082', 'rgba(255,200,0,.85)', 0.02);
-        ctx.save(); ctx.translate(face.cx, face.cy - face.h * 0.58); ctx.rotate(face.angle);
-        crown(0, 0, face.w * 0.3);
+        ctx.save(); ctx.translate(face.cx, face.cy - face.h * 0.54); ctx.rotate(face.angle);
+        crown(0, 0, face.w * 0.27);
         ctx.restore();
         sparkles(20, '#ffe082');
       } else if (effectId === 'premium-neon-cyber') {
@@ -11963,7 +12003,7 @@ function drawPhotoEffect(ctx, w, h, effectId, opts = {}) {
         roundRectPath(ctx, u * 0.066, u * 0.066, w - u * 0.132, h - u * 0.132, u * 0.04);
         ctx.stroke();
         // losango + circulo azul estrelado no topo (cores do Brasil, desenho nosso)
-        const cx = face.cx, cy = face.cy - face.h * 0.64, s = face.w * 0.23;
+        const cx = face.cx, cy = face.cy - face.h * 0.58, s = face.w * 0.2;
         ctx.save(); ctx.translate(cx, cy); ctx.rotate(face.angle); ctx.translate(-cx, -cy);
         ctx.fillStyle = '#ffea00'; ctx.strokeStyle = '#c8a900';
         ctx.lineWidth = Math.max(1.4, u * 0.006);
@@ -12166,123 +12206,173 @@ function drawPhotoEffect(ctx, w, h, effectId, opts = {}) {
 // detectado e acompanhando o movimento/inclinação. Sem rosto
 // detectado, face é o fallback central e o desenho é o de sempre.
 function drawAnimalEffect(ctx, w, h, kind, _u, t, rnd, face) {
-  const u = face.w / 0.62; // unidade antiga, agora nasce do rosto
-  const bob = 0; // firme no rosto, sem balançar solto
-  const cx = face.cx;
-  const earY = face.cy - face.h * 0.47 + bob;
-  const earX = face.w * 0.5;
+  // Proporcao REAL do rosto (Efeitos Inteligentes, 2026-12-22):
+  // antes a unidade era face.w/0.62 (1,6x o rosto) e a orelha do
+  // cachorro saia com 60% da altura da cara, oval gigante ao lado
+  // da cabeca (print do wilton). Agora tudo nasce de fw/fh: orelha
+  // no topo/lateral da cabeca em tamanho crivel, focinho sobre
+  // nariz+boca (ancorado nos pontos do detector quando existem).
+  const fw = face.w, fh = face.h, cx = face.cx, cy = face.cy;
+  const u = fw; // unidade = largura do rosto
+  const lm = face.landmarks || null;
+  const eyeY = lm && lm.eyeL && lm.eyeR ? (lm.eyeL.y + lm.eyeR.y) / 2 : cy - fh * 0.08;
+  const topY = Math.min(cy - fh * 0.5, eyeY - fh * 0.34);
   ctx.save();
-  ctx.translate(cx, face.cy); ctx.rotate(face.angle); ctx.translate(-cx, -face.cy);
+  ctx.translate(cx, cy); ctx.rotate(face.angle || 0); ctx.translate(-cx, -cy);
   const ear = (x, y, rx, ry, color, inner, angle = 0) => {
     ctx.fillStyle = color;
     ctx.beginPath(); ctx.ellipse(x, y, rx, ry, angle, 0, Math.PI * 2); ctx.fill();
     if (inner) {
       ctx.fillStyle = inner;
-      ctx.beginPath(); ctx.ellipse(x, y + ry * 0.12, rx * 0.55, ry * 0.58, angle, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(x, y + ry * 0.14, rx * 0.52, ry * 0.55, angle, 0, Math.PI * 2); ctx.fill();
     }
   };
-  const muzzle = (color, noseColor, noseW = 0.075) => {
-    const my = face.cy + face.h * 0.34 + bob; // focinho na boca
+  const triEar = (x, y, s2, color, inner, flip) => {
     ctx.fillStyle = color;
-    ctx.beginPath(); ctx.ellipse(cx, my, u * 0.17, u * 0.11, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(x - s2 * 0.55 * flip, y + s2 * 0.42);
+    ctx.lineTo(x + s2 * 0.05 * flip, y - s2 * 0.78);
+    ctx.lineTo(x + s2 * 0.62 * flip, y + s2 * 0.34);
+    ctx.closePath(); ctx.fill();
+    if (inner) {
+      ctx.fillStyle = inner;
+      ctx.beginPath();
+      ctx.moveTo(x - s2 * 0.26 * flip, y + s2 * 0.28);
+      ctx.lineTo(x + s2 * 0.05 * flip, y - s2 * 0.4);
+      ctx.lineTo(x + s2 * 0.36 * flip, y + s2 * 0.22);
+      ctx.closePath(); ctx.fill();
+    }
+  };
+  const muzzle = (color, noseColor, noseW = 0.062) => {
+    // Centro entre nariz e boca (pontos reais) ou proporcao fixa.
+    let mx = cx, my = cy + fh * 0.27;
+    if (lm && lm.nose && lm.mouth) {
+      mx = (lm.nose.x + lm.mouth.x) / 2;
+      my = lm.nose.y + (lm.mouth.y - lm.nose.y) * 0.62;
+    } else if (lm && lm.mouth) { mx = lm.mouth.x; my = lm.mouth.y - fh * 0.03; }
+    ctx.fillStyle = color;
+    ctx.beginPath(); ctx.ellipse(mx, my, fw * 0.2, fh * 0.105, 0, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = noseColor;
-    ctx.beginPath(); ctx.ellipse(cx, my - u * 0.045, u * noseW, u * 0.05, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = 'rgba(60,40,30,.75)'; ctx.lineWidth = Math.max(1.6, u * 0.008);
+    ctx.beginPath();
+    ctx.ellipse(mx, my - fh * 0.045, fw * noseW, fh * 0.032, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(60,40,30,.75)';
+    ctx.lineWidth = Math.max(1.4, fw * 0.008);
     ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(cx, my + u * 0.005); ctx.lineTo(cx, my + u * 0.045); ctx.stroke();
-    ctx.beginPath(); ctx.arc(cx - u * 0.045, my + u * 0.035, u * 0.045, 0.15, Math.PI * 0.85); ctx.stroke();
-    ctx.beginPath(); ctx.arc(cx + u * 0.045, my + u * 0.035, u * 0.045, Math.PI * 0.15, Math.PI * 0.85, true); ctx.stroke();
-    return my;
+    ctx.beginPath(); ctx.moveTo(mx, my - fh * 0.012); ctx.lineTo(mx, my + fh * 0.035); ctx.stroke();
+    ctx.beginPath(); ctx.arc(mx - fw * 0.04, my + fh * 0.028, fw * 0.04, 0.15, Math.PI * 0.85); ctx.stroke();
+    ctx.beginPath(); ctx.arc(mx + fw * 0.04, my + fh * 0.028, fw * 0.04, Math.PI * 0.15, Math.PI * 0.85, true); ctx.stroke();
+    return { mx, my };
+  };
+  const whiskers = (color = 'rgba(255,255,255,.92)') => {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = Math.max(1.3, fw * 0.007);
+    ctx.lineCap = 'round';
+    const wy = lm && lm.mouth ? lm.mouth.y - fh * 0.04 : cy + fh * 0.22;
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 3; i++) {
+        const y = wy + (i - 1) * fh * 0.04;
+        ctx.beginPath();
+        ctx.moveTo(cx + side * fw * 0.13, y);
+        ctx.quadraticCurveTo(cx + side * fw * 0.32, y - fh * 0.02,
+          cx + side * fw * 0.52, y + (i - 1) * fh * 0.045);
+        ctx.stroke();
+      }
+    }
   };
   if (kind === 'cachorro') {
-    ear(cx - earX, earY + u * 0.1, u * 0.11, u * 0.24, '#8d5a2b', '#c68b4e', 0.35);
-    ear(cx + earX, earY + u * 0.1, u * 0.11, u * 0.24, '#8d5a2b', '#c68b4e', -0.35);
-    const my = muzzle('#f3e2c7', '#3e2723', 0.085);
+    // Orelhas caidas nas laterais da cabeca, tamanho crivel.
+    ear(cx - fw * 0.47, topY + fh * 0.24, fw * 0.125, fh * 0.2, '#8d5a2b', '#c68b4e', 0.22);
+    ear(cx + fw * 0.47, topY + fh * 0.24, fw * 0.125, fh * 0.2, '#8d5a2b', '#c68b4e', -0.22);
+    const { mx, my } = muzzle('#f3e2c7', '#3e2723', 0.07);
     ctx.fillStyle = '#ff8fab'; // linguinha
-    ctx.beginPath(); ctx.ellipse(cx, my + u * 0.13, u * 0.055, u * 0.085, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = 'rgba(194,24,91,.6)'; ctx.lineWidth = Math.max(1.2, u * 0.005);
-    ctx.beginPath(); ctx.moveTo(cx, my + u * 0.07); ctx.lineTo(cx, my + u * 0.19); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(mx, my + fh * 0.11, fw * 0.045, fh * 0.06, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(194,24,91,.6)'; ctx.lineWidth = Math.max(1.1, fw * 0.005);
+    ctx.beginPath(); ctx.moveTo(mx, my + fh * 0.06); ctx.lineTo(mx, my + fh * 0.155); ctx.stroke();
   } else if (kind === 'gato') {
-    triEar(cx - earX, earY, u * 0.17, '#616161', '#f8bbd0', 1);
-    triEar(cx + earX, earY, u * 0.17, '#616161', '#f8bbd0', -1);
-    muzzle('rgba(255,255,255,.92)', '#ff5c8a', 0.05);
+    triEar(cx - fw * 0.36, topY + fh * 0.06, fw * 0.3, '#616161', '#f8bbd0', 1);
+    triEar(cx + fw * 0.36, topY + fh * 0.06, fw * 0.3, '#616161', '#f8bbd0', -1);
+    muzzle('rgba(255,255,255,.92)', '#ff5c8a', 0.042);
     whiskers();
   } else if (kind === 'coelho') {
-    ear(cx - earX * 0.72, earY - u * 0.1, u * 0.085, u * 0.3, '#f5f5f5', '#f8bbd0', -0.14);
-    ear(cx + earX * 0.72, earY - u * 0.1, u * 0.085, u * 0.3, '#f5f5f5', '#f8bbd0', 0.14);
-    const my = muzzle('rgba(255,255,255,.95)', '#ff8fab', 0.045);
+    ear(cx - fw * 0.27, topY - fh * 0.16, fw * 0.085, fh * 0.27, '#f5f5f5', '#f8bbd0', -0.12);
+    ear(cx + fw * 0.27, topY - fh * 0.16, fw * 0.085, fh * 0.27, '#f5f5f5', '#f8bbd0', 0.12);
+    const { mx, my } = muzzle('rgba(255,255,255,.95)', '#ff8fab', 0.038);
     ctx.fillStyle = '#fff'; ctx.strokeStyle = 'rgba(120,120,120,.7)';
-    ctx.lineWidth = Math.max(1.2, u * 0.005);
-    for (const dx of [-0.032, 0.032]) {
-      ctx.beginPath(); ctx.rect(cx + u * dx - u * 0.028, my + u * 0.07, u * 0.056, u * 0.085);
+    ctx.lineWidth = Math.max(1.1, fw * 0.005);
+    for (const dx of [-0.026, 0.026]) {
+      ctx.beginPath(); ctx.rect(mx + fw * dx - fw * 0.023, my + fh * 0.055, fw * 0.046, fh * 0.065);
       ctx.fill(); ctx.stroke();
     }
-    whiskers('rgba(200,200,200,.95)');
+    whiskers('rgba(220,220,220,.95)');
   } else if (kind === 'urso') {
-    ear(cx - earX, earY, u * 0.13, u * 0.13, '#6d4c41', '#d7a679');
-    ear(cx + earX, earY, u * 0.13, u * 0.13, '#6d4c41', '#d7a679');
-    muzzle('#d7a679', '#3e2723', 0.09);
+    ear(cx - fw * 0.4, topY + fh * 0.05, fw * 0.14, fw * 0.14, '#6d4c41', '#d7a679');
+    ear(cx + fw * 0.4, topY + fh * 0.05, fw * 0.14, fw * 0.14, '#6d4c41', '#d7a679');
+    muzzle('#d7a679', '#3e2723', 0.075);
   } else if (kind === 'raposa') {
-    triEar(cx - earX, earY, u * 0.19, '#e65100', '#fff3e0', 1);
-    triEar(cx + earX, earY, u * 0.19, '#e65100', '#fff3e0', -1);
-    muzzle('#fff3e0', '#263238', 0.065);
-    ctx.fillStyle = 'rgba(230,81,0,.85)'; // bochechas laranja
+    triEar(cx - fw * 0.38, topY + fh * 0.05, fw * 0.34, '#e65100', '#fff3e0', 1);
+    triEar(cx + fw * 0.38, topY + fh * 0.05, fw * 0.34, '#e65100', '#fff3e0', -1);
+    muzzle('#fff3e0', '#263238', 0.055);
+    ctx.fillStyle = 'rgba(230,81,0,.8)'; // bochechas laranja
     for (const side of [-1, 1]) {
       ctx.beginPath();
-      ctx.ellipse(cx + side * face.w * 0.42, face.cy + face.h * 0.2 + bob, u * 0.1, u * 0.16, side * 0.5, 0, Math.PI * 2);
+      ctx.ellipse(cx + side * fw * 0.4, cy + fh * 0.18, fw * 0.09, fh * 0.13, side * 0.45, 0, Math.PI * 2);
       ctx.fill();
     }
   } else if (kind === 'leao') {
-    // Juba em volta do topo/laterais, orelhinhas e focinho.
+    // Juba em volta da cabeca, sem engolir o rosto.
     for (let i = 0; i < 26; i++) {
       const a = Math.PI * (0.95 + (1.1 * i) / 25);
-      const x = cx + Math.cos(a) * face.w * 0.68;
-      const y = face.cy + Math.sin(a) * face.h * 0.64 + bob;
+      const x = cx + Math.cos(a) * fw * 0.57;
+      const y = cy + Math.sin(a) * fh * 0.55;
       ctx.fillStyle = i % 2 ? '#e65100' : '#fb8c00';
       ctx.beginPath();
-      ctx.ellipse(x, y, u * 0.13, u * 0.19, a + Math.PI / 2, 0, Math.PI * 2);
+      ctx.ellipse(x, y, fw * 0.105, fh * 0.13, a + Math.PI / 2, 0, Math.PI * 2);
       ctx.fill();
     }
-    ear(cx - earX, earY + u * 0.04, u * 0.1, u * 0.1, '#f9a825', '#ffe082');
-    ear(cx + earX, earY + u * 0.04, u * 0.1, u * 0.1, '#f9a825', '#ffe082');
-    muzzle('#ffe0b2', '#6d4c41', 0.08);
+    ear(cx - fw * 0.4, topY + fh * 0.08, fw * 0.1, fw * 0.1, '#f9a825', '#ffe082');
+    ear(cx + fw * 0.4, topY + fh * 0.08, fw * 0.1, fw * 0.1, '#f9a825', '#ffe082');
+    muzzle('#ffe0b2', '#6d4c41', 0.068);
   } else if (kind === 'sapo') {
-    for (const side of [-1, 1]) { // olhinhos saltados
-      const x = cx + side * earX * 0.8, y = earY + bob;
+    for (const side of [-1, 1]) { // olhinhos saltados no topo
+      const x = cx + side * fw * 0.29, y = topY + fh * 0.04;
       ctx.fillStyle = '#43a047';
-      ctx.beginPath(); ctx.arc(x, y, u * 0.11, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(x, y, fw * 0.105, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#fff';
-      ctx.beginPath(); ctx.arc(x, y - u * 0.015, u * 0.075, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(x, y - fh * 0.012, fw * 0.072, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#212121';
-      ctx.beginPath(); ctx.arc(x + Math.sin(t * 1.5) * u * 0.018, y - u * 0.015, u * 0.038, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(x + Math.sin(t * 1.5) * fw * 0.016, y - fh * 0.012, fw * 0.036, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#fff';
-      ctx.beginPath(); ctx.arc(x - u * 0.014, y - u * 0.04, u * 0.013, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(x - fw * 0.013, y - fh * 0.032, fw * 0.012, 0, Math.PI * 2); ctx.fill();
     }
-    ctx.fillStyle = 'rgba(129,199,132,.9)'; // bochechas verdes
+    ctx.fillStyle = 'rgba(129,199,132,.85)'; // bochechas verdes
     for (const side of [-1, 1]) {
       ctx.beginPath();
-      ctx.ellipse(cx + side * face.w * 0.44, face.cy + face.h * 0.23 + bob, u * 0.11, u * 0.075, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx + side * fw * 0.41, cy + fh * 0.2, fw * 0.09, fh * 0.06, 0, 0, Math.PI * 2);
       ctx.fill();
     }
-    ctx.strokeStyle = '#2e7d32'; ctx.lineWidth = Math.max(2.5, u * 0.014); ctx.lineCap = 'round';
-    ctx.beginPath(); // sorrisão de sapo
-    ctx.arc(cx, face.cy + face.h * 0.14 + bob, face.w * 0.34, Math.PI * 0.18, Math.PI * 0.82);
+    ctx.strokeStyle = '#2e7d32'; ctx.lineWidth = Math.max(2.2, fw * 0.013); ctx.lineCap = 'round';
+    const smileY = lm && lm.mouth ? lm.mouth.y - fh * 0.16 : cy + fh * 0.1;
+    ctx.beginPath(); // sorrisao de sapo sobre a boca
+    ctx.arc(cx, smileY, fw * 0.3, Math.PI * 0.18, Math.PI * 0.82);
     ctx.stroke();
   } else if (kind === 'panda') {
-    ear(cx - earX, earY, u * 0.14, u * 0.14, '#212121', '#424242');
-    ear(cx + earX, earY, u * 0.14, u * 0.14, '#212121', '#424242');
-    ctx.fillStyle = 'rgba(33,33,33,.92)'; // manchinhas dos olhos
+    ear(cx - fw * 0.41, topY + fh * 0.04, fw * 0.15, fw * 0.15, '#212121', '#424242');
+    ear(cx + fw * 0.41, topY + fh * 0.04, fw * 0.15, fw * 0.15, '#212121', '#424242');
+    ctx.fillStyle = 'rgba(33,33,33,.92)'; // manchinhas sobre os olhos
     for (const side of [-1, 1]) {
+      const ex = lm ? (side < 0 ? (lm.eyeL || {}).x : (lm.eyeR || {}).x) : null;
       ctx.beginPath();
-      ctx.ellipse(cx + side * face.w * 0.27, face.cy - face.h * 0.07 + bob, face.w * 0.14, face.h * 0.17, side * -0.35, 0, Math.PI * 2);
+      ctx.ellipse(typeof ex === 'number' ? ex : cx + side * fw * 0.2,
+        eyeY, fw * 0.125, fh * 0.105, side * -0.3, 0, Math.PI * 2);
       ctx.fill();
     }
-    muzzle('rgba(255,255,255,.95)', '#212121', 0.07);
+    muzzle('rgba(255,255,255,.95)', '#212121', 0.06);
   }
   ctx.restore();
   for (let i = 0; i < 8; i++) {
     drawSparkle(ctx, rnd() * w, rnd() * h * 0.7,
-      u * (0.012 + rnd() * 0.022) * (1 + Math.sin(t * 2 + i * 2.1) * 0.3),
+      fw * (0.02 + rnd() * 0.035) * (1 + Math.sin(t * 2 + i * 2.1) * 0.3),
       '#ffffff', 0.8);
   }
 }
@@ -12296,9 +12386,12 @@ function drawAnimalEffect(ctx, w, h, kind, _u, t, rnd, face) {
 function drawFaceFolderEffect(ctx, w, h, effectId, u, t, rnd, face) {
   const fw = face.w, fh = face.h, cx = face.cx, cy = face.cy;
   const bob = 0; // firme no rosto, sem balançar solto
-  const eyeY = cy - fh * 0.07 + bob;
-  const eyeX = fw * 0.27;
-  const mouthY = cy + fh * 0.34 + bob;
+  const lm = face.landmarks || null;
+  const eyeY = (lm && lm.eyeL && lm.eyeR
+    ? (lm.eyeL.y + lm.eyeR.y) / 2 : cy - fh * 0.08) + bob;
+  const eyeX = lm && lm.eyeL && lm.eyeR
+    ? Math.abs(lm.eyeL.x - lm.eyeR.x) / 2 : fw * 0.2;
+  const mouthY = (lm && lm.mouth ? lm.mouth.y : cy + fh * 0.28) + bob;
   const topY = cy - fh * 0.5 + bob;
   const isAngel = effectId.startsWith('rosto-anjo');
   // Ambiente: anjo = luz suave; Halloween = noite roxa + lua.
@@ -12395,10 +12488,10 @@ function drawFaceFolderEffect(ctx, w, h, effectId, u, t, rnd, face) {
     };
     const flap = Math.sin(t * 2.2) * 0.08;
     // Asas atrás dos ombros, abrindo dos dois lados do rosto.
-    drawWing(ctx, cx - fw * 0.36, cy + fh * 0.04 + bob, fw * 1.12, -1, flap, palettes[effectId]);
-    drawWing(ctx, cx + fw * 0.36, cy + fh * 0.04 + bob, fw * 1.12, 1, flap, palettes[effectId]);
+    drawWing(ctx, cx - fw * 0.36, cy + fh * 0.04 + bob, fw * 1.0, -1, flap, palettes[effectId]);
+    drawWing(ctx, cx + fw * 0.36, cy + fh * 0.04 + bob, fw * 1.0, 1, flap, palettes[effectId]);
     // Auréola flutuando sobre a cabeça, acompanhando o rosto.
-    const haloY = topY - fh * 0.17;
+    const haloY = topY - fh * 0.14;
     const haloColor = effectId === 'rosto-anjo-celeste' ? '#bae6fd' : '#ffd54f';
     ctx.save();
     ctx.strokeStyle = haloColor;
@@ -12406,7 +12499,7 @@ function drawFaceFolderEffect(ctx, w, h, effectId, u, t, rnd, face) {
     ctx.shadowColor = haloColor;
     ctx.shadowBlur = fw * 0.09;
     ctx.beginPath();
-    ctx.ellipse(cx, haloY, fw * 0.27, fw * 0.078, -0.05, 0, Math.PI * 2);
+    ctx.ellipse(cx, haloY, fw * 0.25, fw * 0.072, -0.05, 0, Math.PI * 2);
     ctx.stroke();
     if (effectId === 'rosto-anjo-dourado') { // segunda auréola, luxo
       ctx.lineWidth = Math.max(2, fw * 0.018);
@@ -12444,12 +12537,12 @@ function drawFaceFolderEffect(ctx, w, h, effectId, u, t, rnd, face) {
     g.addColorStop(1, 'rgba(205,205,205,.94)');
     ctx.fillStyle = g;
     ctx.beginPath();
-    ctx.ellipse(cx, cy + bob, fw * 0.5, fh * 0.52, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, cy + bob, fw * 0.48, fh * 0.5, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.globalCompositeOperation = 'destination-out';
     for (const side of [-1, 1]) {
       ctx.beginPath();
-      ctx.ellipse(cx + side * eyeX, eyeY, fw * 0.145, fh * 0.115, side * -0.18, 0, Math.PI * 2);
+      ctx.ellipse(cx + side * eyeX, eyeY, fw * 0.125, fh * 0.1, side * -0.18, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.beginPath(); // boca aberta entre os dentes
