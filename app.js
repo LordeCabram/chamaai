@@ -53,7 +53,7 @@ const state = {
     list: [], gifts: [], current: null, role: null, // 'host' | 'viewer'
     stream: null, peers: new Map(), pendingIceViewer: [],
     comments: [], starting: false, joining: false, seq: 0,
-    effect: 'none', effectRaf: 0, effectStarted: 0, effectsOpen: false, // efeito do anfitrião (seletor completo)
+    effect: 'none', effectRaf: 0, effectStarted: 0, effectsOpen: false, giftsOpen: false, // efeito do anfitrião (seletor completo)
   },
   pendingAvatar: null,
   contacts: [],          // contatos aceitos (para abrir conversa por mensagem)
@@ -14466,7 +14466,7 @@ function renderLiveStage() {
   if (!live) return;
   const host = live.host || {};
   $('live-stage-host').innerHTML =
-    `<span class="avatar ${levelClass(host)}">${avatarHtml(host)}</span><span>${nameHtml(host)}${live.ownerLive ? ' <span class="live-chip gold">👑 Dono</span>' : ''}</span>`;
+    `<span class="avatar live-host-avatar ${levelClass(host)}">${avatarHtml(host)}</span><span class="live-host-name">${nameHtml(host)}${live.ownerLive ? ' <span class="live-chip gold">👑 Dono</span>' : ''}<span class="live-pill live-pill-mini"><span class="live-dot" aria-hidden="true"></span> AO VIVO</span></span>`;
   $('live-stage-title').textContent = live.title || '';
   renderLiveCounts();
   const isHost = state.live.role === 'host';
@@ -14490,13 +14490,20 @@ function renderLiveStage() {
 function renderLiveCounts() {
   const live = state.live.current;
   if (!live) return;
+  const heartCount = $('live-heart-count');
+  if (heartCount) heartCount.textContent = String(live.giftsTotal || 0);
   $('live-stage-counts').textContent =
-    `👥 ${live.viewerCount || 0} assistindo · 🎁 ${live.giftsTotal || 0} presentes · 🔥 ${live.giftFlames || 0}`;
+    `👁 ${live.viewerCount || 0} assistindo · 🎁 ${live.giftsTotal || 0} presentes · 🔥 ${live.giftFlames || 0}`;
 }
 function renderLiveGifts() {
   const box = $('live-gifts');
   const note = $('live-gift-note');
   if (!box || !note) return;
+  const giftsShow = !!state.live.current && state.live.giftsOpen;
+  box.classList.toggle('hidden', !giftsShow);
+  note.classList.toggle('hidden', !giftsShow);
+  const giftsToggle = $('btn-live-gifts-toggle');
+  if (giftsToggle) giftsToggle.setAttribute('aria-pressed', giftsShow ? 'true' : 'false');
   const live = state.live.current;
   const isHost = state.live.role === 'host';
   const balance = myFlameBalance();
@@ -14567,12 +14574,14 @@ function updateLiveToggleButtons() {
   const camBtn = $('btn-live-camera');
   if (muteBtn) {
     const muted = !audio || !audio.enabled;
-    muteBtn.textContent = muted ? '🔊 Ativar som' : '🔇 Silenciar';
+    muteBtn.textContent = muted ? '🔊' : '🔇';
+    muteBtn.setAttribute('aria-label', muted ? 'Ativar som' : 'Silenciar microfone');
     muteBtn.setAttribute('aria-pressed', muted ? 'true' : 'false');
   }
   if (camBtn) {
     const off = !video || !video.enabled;
-    camBtn.textContent = off ? '📷 Ligar câmera' : '📷 Desligar câmera';
+    camBtn.textContent = off ? '🚫' : '📷';
+    camBtn.setAttribute('aria-label', off ? 'Ligar câmera' : 'Desligar câmera');
     camBtn.setAttribute('aria-pressed', off ? 'true' : 'false');
   }
 }
@@ -14594,6 +14603,7 @@ function teardownLiveLocal(message) {
   stopLiveEffectLoop();
   state.live.effect = 'none';
   state.live.effectsOpen = false;
+  state.live.giftsOpen = false;
   const lv = $('live-video'); if (lv) lv.style.filter = '';
   resetFaceTracker($('live-video'));
   state.live.seq += 1;
@@ -14979,7 +14989,7 @@ function setLiveEffect(effectId) {
 $('btn-live-effects').addEventListener('click', () => {
   if (!state.live.current || state.live.role !== 'host') return;
   state.live.effectsOpen = !state.live.effectsOpen;
-  if (state.live.effectsOpen) loadMissions(); // progresso dos bichos em dia
+  if (state.live.effectsOpen) { state.live.giftsOpen = false; loadMissions(); } // progresso dos bichos em dia
   renderLiveStage();
 });
 $('live-effects').addEventListener('click', (e) => {
@@ -15007,6 +15017,24 @@ $('live-comment-form').addEventListener('submit', (e) => {
   }
   sendWs({ type: 'live:comment', liveId: state.live.current.id, text });
   input.value = '';
+});
+$('btn-live-heart').addEventListener('click', () => {
+  const live = state.live.current;
+  if (!live) return;
+  if (state.live.role === 'host') {
+    toast(`🎁 ${live.giftsTotal || 0} presentes · 🔥 ${live.giftFlames || 0} chamas na sua live.`);
+    return;
+  }
+  // Coração do espectador = presente Fogo grátis já existente
+  // (1 chama/dia/pessoa pro anfitrião; repetir não credita de novo).
+  burstLiveGift('❤️');
+  sendWs({ type: 'live:gift', liveId: live.id, giftId: 'fogo' });
+});
+$('btn-live-gifts-toggle').addEventListener('click', () => {
+  if (!state.live.current) return;
+  state.live.giftsOpen = !state.live.giftsOpen;
+  if (state.live.giftsOpen) state.live.effectsOpen = false;
+  renderLiveStage();
 });
 $('btn-live-end').addEventListener('click', async () => {
   const live = state.live.current;

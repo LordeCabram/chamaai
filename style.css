@@ -6973,3 +6973,191 @@ button.dm-nowplaying.listenable:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   .tutorial-slide-next #tutorial-img, .tutorial-slide-prev #tutorial-img { animation: none; }
 }
+
+/* Live igual à amostra aprovada 📺 (wilton, 2026-12-22): pum, abriu
+   a live já é a tela toda — vídeo de ponta a ponta, fotozinha com
+   borda brilhante + nome + AO VIVO em cima, número de quem assiste
+   embaixo do nome, X grande pra sair, coraçãozinho pra curtir no
+   lado direito, comentários sobre a imagem e barra de comentar no
+   rodapé com 🎁 e ✨ Efeitos. Fundo nunca branco. */
+body:has(#live-stage:not(.hidden)) #main-tabs {
+  transform: translate(-50%, 130%); pointer-events: none;
+}
+#live-stage:not(.hidden) {
+  position: fixed; inset: 0; z-index: 45;
+  width: 100vw; height: 100dvh; margin: 0; padding: 0;
+  display: block; background: #02181c; color: #fff; overflow: hidden;
+}
+#live-stage:not(.hidden) .live-video-wrap {
+  position: absolute; inset: 0; z-index: 0;
+  width: 100%; height: 100%; max-height: none; aspect-ratio: auto;
+  border: none; border-radius: 0; box-shadow: none; background: #02181c;
+}
+#live-stage:not(.hidden) #live-video { object-fit: cover; }
+#live-stage:not(.hidden)::before {
+  top: 0; height: 170px; z-index: 1;
+  background: linear-gradient(180deg, rgba(1, 14, 18, .78), transparent);
+}
+#live-stage:not(.hidden)::after {
+  bottom: 0; height: 52%; z-index: 1;
+  background: linear-gradient(0deg, rgba(1, 14, 18, .82), transparent);
+}
+#live-stage:not(.hidden) .live-top {
+  position: absolute; z-index: 4;
+  top: calc(10px + env(safe-area-inset-top)); left: 12px; right: 12px;
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;
+}
+#live-stage:not(.hidden) .live-top-host {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 3px;
+  min-width: 0; text-shadow: 0 2px 8px rgba(0, 0, 0, .75);
+}
+#live-stage:not(.hidden) .live-stage-host {
+  display: inline-flex; align-items: center; gap: 9px; min-width: 0;
+}
+#live-stage:not(.hidden) .live-host-avatar {
+  width: 46px; height: 46px; font-size: 23px; flex: none;
+  border-radius: 50%; overflow: hidden;
+  border: 2.5px solid transparent;
+  background: linear-gradient(#02181c, #02181c) padding-box,
+    linear-gradient(135deg, #f97316, #db2777, #7c3aed, #22c55e) border-box;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, .35), 0 0 16px rgba(219, 39, 119, .75);
+}
+#live-stage:not(.hidden) .live-host-name {
+  display: inline-flex; align-items: center; flex-wrap: wrap; gap: 7px;
+  font-size: 17px; font-weight: 900; color: #fff;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 58vw;
+}
+#live-stage:not(.hidden) .live-pill-mini {
+  padding: 3px 10px; font-size: 11px; letter-spacing: .04em;
+  background: linear-gradient(92deg, #e11d48, #ff2d55); color: #fff;
+  border: 1px solid rgba(255, 255, 255, .5); border-radius: 999px;
+  display: inline-flex; align-items: center; gap: 5px; font-weight: 900;
+}
+#live-stage:not(.hidden) .live-stage-counts {
+  margin: 0 0 0 55px; padding: 3px 10px; border-radius: 999px;
+  font-size: 12.5px; font-weight: 850; color: #fef9c3; white-space: nowrap;
+  background: rgba(1, 14, 18, .6); border: 1px solid rgba(255, 255, 255, .22);
+  -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
+}
+#live-stage:not(.hidden) .live-stage-title {
+  position: static; margin: 1px 0 0 55px; padding: 0;
+  font-size: 13px; font-weight: 800; color: rgba(255, 255, 255, .92);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 62vw;
+}
+#live-stage:not(.hidden) .live-top-actions {
+  display: flex; align-items: center; gap: 8px; flex: none;
+}
+#live-stage:not(.hidden) .live-icon-btn,
+#live-stage:not(.hidden) .live-x-btn {
+  width: 42px; height: 42px; border-radius: 50%; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 19px; line-height: 1; color: #fff; font-family: inherit;
+  background: rgba(1, 14, 18, .62); border: 1px solid rgba(255, 255, 255, .32);
+  -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
+  -webkit-tap-highlight-color: transparent;
+}
+#live-stage:not(.hidden) .live-x-btn { font-size: 21px; font-weight: 900; }
+#live-stage:not(.hidden) .live-icon-btn:active,
+#live-stage:not(.hidden) .live-x-btn:active { transform: scale(.93); }
+#live-stage:not(.hidden) .live-rail {
+  position: absolute; z-index: 4; right: 12px;
+  bottom: calc(118px + env(safe-area-inset-bottom));
+  display: flex; flex-direction: column; align-items: center; gap: 14px;
+}
+#live-stage:not(.hidden) .live-heart-btn {
+  display: flex; flex-direction: column; align-items: center; gap: 1px;
+  background: none; border: none; cursor: pointer; font-family: inherit;
+  color: #fff; padding: 0; -webkit-tap-highlight-color: transparent;
+}
+#live-stage:not(.hidden) .live-heart-icon {
+  font-size: 40px; line-height: 1.05;
+  filter: drop-shadow(0 3px 10px rgba(225, 29, 72, .85));
+}
+#live-stage:not(.hidden) .live-heart-btn:active .live-heart-icon { transform: scale(1.25); }
+#live-stage:not(.hidden) .live-heart-count {
+  font-size: 13px; font-weight: 900; text-shadow: 0 2px 7px rgba(0, 0, 0, .8);
+}
+#live-stage:not(.hidden) .live-rail-btn {
+  width: 40px; height: 40px; border-radius: 50%; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 17px; color: #fff; font-family: inherit;
+  background: rgba(1, 14, 18, .55); border: 1px solid rgba(255, 255, 255, .28);
+  -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
+}
+#live-stage:not(.hidden) .live-bottom {
+  position: absolute; z-index: 4; left: 0; right: 0; bottom: 0;
+  display: flex; flex-direction: column; justify-content: flex-end;
+  padding: 0 12px calc(12px + env(safe-area-inset-bottom));
+}
+#live-stage:not(.hidden) #live-comments {
+  position: static; width: min(76%, 420px); max-height: 26dvh;
+  margin: 0 0 8px; padding: 0; overflow-y: auto; scrollbar-width: none;
+  display: flex; flex-direction: column; gap: 6px;
+}
+#live-stage:not(.hidden) #live-comments::-webkit-scrollbar { display: none; }
+#live-stage:not(.hidden) .live-comment {
+  padding: 6px 11px 6px 6px; font-size: 13.5px; border-radius: 15px;
+  background: rgba(1, 14, 18, .58); border: 1px solid rgba(255, 255, 255, .16);
+  -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
+}
+#live-stage:not(.hidden) .live-comment .avatar { width: 27px; height: 27px; font-size: 14px; }
+#live-stage:not(.hidden) #live-effects {
+  position: static; margin: 0 0 8px; max-height: 96px;
+  background: rgba(1, 14, 18, .55); border-radius: 18px; padding: 6px 4px;
+  -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px);
+}
+#live-stage:not(.hidden) .live-gifts {
+  position: static; display: flex; gap: 6px; overflow-x: auto;
+  padding: 6px; margin: 0 0 6px; scrollbar-width: none;
+  background: rgba(1, 14, 18, .55); border-radius: 18px;
+  -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px);
+}
+#live-stage:not(.hidden) .live-gifts.hidden,
+#live-stage:not(.hidden) #live-gift-note.hidden { display: none; }
+#live-stage:not(.hidden) .live-gifts::-webkit-scrollbar { display: none; }
+#live-stage:not(.hidden) .live-gift-btn {
+  flex: 1 0 auto; min-width: 58px; padding: 5px 7px; border-radius: 14px; color: #fff;
+  background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .24);
+}
+#live-stage:not(.hidden) .live-gift-btn .gift-icon { font-size: 21px; }
+#live-stage:not(.hidden) .live-gift-btn .gift-label { font-size: 11.5px; }
+#live-stage:not(.hidden) .live-gift-btn .gift-cost { font-size: 10.5px; }
+#live-stage:not(.hidden) #live-gift-note {
+  display: block; margin: 0 2px 8px; font-size: 12px; color: rgba(255, 255, 255, .88);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, .75);
+}
+#live-stage:not(.hidden) #live-comment-form {
+  position: static; margin: 0; padding: 0; gap: 8px;
+  display: flex; align-items: center;
+}
+#live-stage:not(.hidden) #live-comment-input {
+  flex: 1; min-width: 0; padding: 13px 17px; border-radius: 999px;
+  color: #fff; font-size: 15px;
+  background: rgba(1, 14, 18, .66); border: 1px solid rgba(255, 255, 255, .32);
+  -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px);
+}
+#live-stage:not(.hidden) #live-comment-input::placeholder { color: rgba(255, 255, 255, .78); }
+#live-stage:not(.hidden) .live-send-btn,
+#live-stage:not(.hidden) .live-foot-btn {
+  width: 48px; height: 48px; flex: none; border-radius: 50%; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 21px; color: #fff; font-family: inherit;
+  background: rgba(1, 14, 18, .66); border: 1px solid rgba(255, 255, 255, .32);
+  -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px);
+  -webkit-tap-highlight-color: transparent;
+}
+#live-stage:not(.hidden) .live-send-btn {
+  background: linear-gradient(92deg, #7c3aed, #db2777 52%, #f97316);
+  border-color: rgba(255, 255, 255, .4); font-size: 19px; font-weight: 900;
+}
+#live-stage:not(.hidden) .live-effects-btn {
+  flex: none; padding: 13px 17px; border-radius: 999px; cursor: pointer;
+  font-size: 14.5px; font-weight: 900; color: #fff; font-family: inherit;
+  background: rgba(1, 14, 18, .66); border: 1.5px solid rgba(192, 132, 252, .85);
+  box-shadow: 0 0 14px rgba(168, 85, 247, .55);
+  -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px);
+  -webkit-tap-highlight-color: transparent;
+}
+#live-stage:not(.hidden) .live-send-btn:active,
+#live-stage:not(.hidden) .live-foot-btn:active,
+#live-stage:not(.hidden) .live-effects-btn:active { transform: scale(.94); }

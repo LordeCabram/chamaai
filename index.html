@@ -831,38 +831,51 @@
       <p class="muted">Sua câmera e microfone abrem só na live e fecham ao encerrar. Sem gravar: acabou a live, sumiu tudo. 🔴</p>
     </section>
 
-    <!-- Palco: quem transmite e quem assiste veem a mesma tela -->
+    <!-- Palco: live igual à amostra aprovada (wilton, 2026-12-22):
+         vídeo na tela toda, foto+nome+AO VIVO em cima, X pra sair,
+         coração pra curtir, comentários sobre a imagem e barra de
+         comentar no rodapé. Sem gravar. -->
     <section id="live-stage" class="hidden" aria-label="Live acontecendo">
-      <div class="live-stage-head">
-        <span class="live-pill"><span class="live-dot" aria-hidden="true"></span> AO VIVO</span>
-        <span id="live-stage-host" class="live-stage-host"></span>
-        <span id="live-stage-counts" class="live-stage-counts"></span>
-      </div>
-      <p id="live-stage-title" class="live-stage-title"></p>
       <div class="live-video-wrap">
         <video id="live-video" autoplay playsinline></video>
         <canvas id="live-effect-overlay" class="hidden" aria-hidden="true"></canvas>
         <div id="live-video-placeholder">📣 Conectando a live…</div>
         <div id="live-gift-burst" aria-hidden="true"></div>
       </div>
-      <div class="row wrap live-stage-actions">
-        <button id="btn-live-mute" class="btn hidden" type="button" aria-pressed="false">🔇 Silenciar</button>
-        <button id="btn-live-camera" class="btn hidden" type="button" aria-pressed="false">📷 Desligar câmera</button>
-        <button id="btn-live-effects" class="btn hidden" type="button" aria-pressed="false" aria-haspopup="true">✨ Efeitos</button>
-        <button id="btn-live-report" class="btn hidden" type="button">🚩 Denunciar</button>
-        <button id="btn-live-block" class="btn danger hidden" type="button">⛔ Bloquear</button>
-        <button id="btn-live-leave" class="btn hidden" type="button">⬅️ Sair da live</button>
-        <button id="btn-live-end" class="btn danger end-call hidden" type="button">📴 Encerrar live</button>
+      <div class="live-top">
+        <div class="live-top-host">
+          <span id="live-stage-host" class="live-stage-host"></span>
+          <span id="live-stage-counts" class="live-stage-counts"></span>
+          <p id="live-stage-title" class="live-stage-title"></p>
+        </div>
+        <div class="live-top-actions">
+          <button id="btn-live-mute" class="live-icon-btn hidden" type="button" aria-pressed="false" aria-label="Silenciar microfone" title="Silenciar">🔇</button>
+          <button id="btn-live-camera" class="live-icon-btn hidden" type="button" aria-pressed="false" aria-label="Desligar câmera" title="Câmera">📷</button>
+          <button id="btn-live-leave" class="live-x-btn hidden" type="button" aria-label="Sair da live" title="Sair">✕</button>
+          <button id="btn-live-end" class="live-x-btn hidden" type="button" aria-label="Encerrar live" title="Encerrar live">✕</button>
+        </div>
       </div>
-      <div id="live-effects" class="camera-effects hidden" aria-label="Efeitos da live"></div>
-      <div id="live-gifts" class="live-gifts" role="group" aria-label="Presentes de fogos"></div>
-      <p id="live-gift-note" class="muted"></p>
-      <div id="live-comments" aria-live="polite" aria-label="Comentários da live"></div>
-      <form id="live-comment-form" class="row">
-        <input id="live-comment-input" type="text" maxlength="200" autocomplete="off"
-          placeholder="Comenta aí… 💬" aria-label="Comentar na live">
-        <button class="btn primary" type="submit">Enviar</button>
-      </form>
+      <div class="live-rail">
+        <button id="btn-live-heart" class="live-heart-btn" type="button" aria-label="Curtir a live">
+          <span class="live-heart-icon" aria-hidden="true">❤️</span>
+          <span id="live-heart-count" class="live-heart-count">0</span>
+        </button>
+        <button id="btn-live-report" class="live-rail-btn hidden" type="button" aria-label="Denunciar" title="Denunciar">🚩</button>
+        <button id="btn-live-block" class="live-rail-btn hidden" type="button" aria-label="Bloquear" title="Bloquear">⛔</button>
+      </div>
+      <div class="live-bottom">
+        <div id="live-comments" aria-live="polite" aria-label="Comentários da live"></div>
+        <div id="live-effects" class="camera-effects hidden" aria-label="Efeitos da live"></div>
+        <div id="live-gifts" class="live-gifts hidden" role="group" aria-label="Presentes de fogos"></div>
+        <p id="live-gift-note" class="muted hidden"></p>
+        <form id="live-comment-form" class="row">
+          <input id="live-comment-input" type="text" maxlength="200" autocomplete="off"
+            placeholder="Comentar…" aria-label="Comentar na live">
+          <button class="live-send-btn" type="submit" aria-label="Enviar comentário">➤</button>
+          <button id="btn-live-gifts-toggle" class="live-foot-btn" type="button" aria-label="Presentes" aria-pressed="false" title="Presentes">🎁</button>
+          <button id="btn-live-effects" class="live-effects-btn hidden" type="button" aria-pressed="false" aria-haspopup="true">✨ Efeitos</button>
+        </form>
+      </div>
     </section>
 
     <!-- Lista de lives agora (dono/VIP em destaque no topo) -->
