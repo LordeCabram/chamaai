@@ -5204,7 +5204,7 @@ function drawCameraEffectOverlay(now) {
     face = currentFaceGeometry(video, cw, ch, cameraState.facing === 'user');
   }
   drawPhotoEffect(ctx, cw, ch, cameraState.effect,
-    { phase, megaphoneImg: megaphoneStickerImg, face });
+    { phase, megaphoneImg: megaphoneStickerImg, face, mouth: voiceMouthOpen(cameraState.stream) });
 }
 function stopCameraEffectLoop() {
   if (cameraState.effectRaf) cancelAnimationFrame(cameraState.effectRaf);
@@ -10466,15 +10466,15 @@ function loadDragonEffect() {
 // 2026-12-22: "cada bicho pisca os olhos... ar mais de
 // realidade").
 const REAL_FACE_ART = {
-  cachorro: { file: 'efeito-rosto-cachorro.webp', eye: 0.34, scale: 1.85, blink: { dx: 0.166, dy: -0.038, r: 0.036, lid: '#c98a3d', line: '#8a5a24' } },
-  gato: { file: 'efeito-rosto-gato.webp', eye: 0.42, scale: 1.85, blink: { dx: 0.161, dy: 0.044, r: 0.05, lid: '#7a6a55', line: '#4c4033' } },
-  dragao: { file: 'efeito-rosto-dragao.webp', eye: 0.4, scale: 1.9, blink: { dx: 0.175, dy: 0.08, r: 0.03, lid: '#3a1c12', line: '#1c0d08' } },
-  sapo: { file: 'efeito-rosto-sapo.webp', eye: 0.3, scale: 1.8, blink: { dx: 0.312, dy: -0.048, r: 0.058, ry: 0.095, lid: '#6f9a33', line: '#3c541a' } }, // olhos saltados laterais medidos (x 0,188/0,812; y 0,24 da arte)
-  raposa: { file: 'efeito-rosto-raposa.webp', eye: 0.66, scale: 1.95, blink: { dx: 0.147, dy: -0.104, r: 0.04, lid: '#d96a1e', line: '#9c4a12' } },
-  urso: { file: 'efeito-rosto-urso.webp', eye: 0.55, scale: 1.9, blink: { dx: 0.153, dy: -0.1, r: 0.032, lid: '#5a3a22', line: '#38220f' } },
-  panda: { file: 'efeito-rosto-panda.webp', eye: 0.44, scale: 1.75, blink: { dx: 0.16, dy: 0.092, r: 0.037, lid: '#26221f', line: '#100e0c' } },
-  leao: { file: 'efeito-rosto-leao.webp', eye: 0.44, scale: 2.05, blink: { dx: 0.14, dy: -0.016, r: 0.034, lid: '#b57a2e', line: '#7d521c' } },
-  coelho: { file: 'efeito-rosto-coelho.webp', eye: 0.6, scale: 1.75, blink: { dx: 0.224, dy: 0.01, r: 0.03, ry: 0.06, lid: '#e8e2dc', line: '#b8aca2' } },
+  cachorro: { file: 'efeito-rosto-cachorro.webp', eye: 0.34, scale: 1.85, blink: { dx: 0.166, dy: -0.038, r: 0.036, lid: '#c98a3d', line: '#8a5a24' }, mouth: { dy: 0.277, hw: 0.13, open: 0.1, tongue: '#e58aa5', teeth: true }, gaze: { pw: 0.022, ph: 0.026, iris: '#5a3a1a' } },
+  gato: { file: 'efeito-rosto-gato.webp', eye: 0.42, scale: 1.85, blink: { dx: 0.161, dy: 0.044, r: 0.05, lid: '#7a6a55', line: '#4c4033' }, mouth: { dy: 0.225, hw: 0.07, open: 0.055, tongue: '#d97b8f' }, gaze: { pw: 0.026, ph: 0.034, iris: '#c47b12' } },
+  dragao: { file: 'efeito-rosto-dragao.webp', eye: 0.4, scale: 1.9, blink: { dx: 0.175, dy: 0.08, r: 0.03, lid: '#3a1c12', line: '#1c0d08' }, mouth: { dy: 0.32, hw: 0.11, open: 0.09, tongue: '#7a1f16', teeth: true, glow: true }, gaze: { pw: 0.02, ph: 0.024, iris: '#e06a00' } },
+  sapo: { file: 'efeito-rosto-sapo.webp', eye: 0.3, scale: 1.8, blink: { dx: 0.312, dy: -0.048, r: 0.058, ry: 0.095, lid: '#6f9a33', line: '#3c541a' }, mouth: { dy: 0.304, hw: 0.3, open: 0.07, tongue: '#c96a7a' }, gaze: { pw: 0.046, ph: 0.03, iris: '#8a6a1a', ampX: 0.024, ampY: 0.013 } }, // olhos saltados laterais medidos (x 0,188/0,812; y 0,24 da arte)
+  raposa: { file: 'efeito-rosto-raposa.webp', eye: 0.66, scale: 1.95, blink: { dx: 0.147, dy: -0.104, r: 0.04, lid: '#d96a1e', line: '#9c4a12' }, mouth: { dy: 0.135, hw: 0.08, open: 0.07, tongue: '#d97b8f', teeth: true }, gaze: { pw: 0.024, ph: 0.028, iris: '#a85a10' } },
+  urso: { file: 'efeito-rosto-urso.webp', eye: 0.55, scale: 1.9, blink: { dx: 0.153, dy: -0.1, r: 0.032, lid: '#5a3a22', line: '#38220f' }, mouth: { dy: 0.164, hw: 0.11, open: 0.08, tongue: '#b85a6a', teeth: true }, gaze: { pw: 0.02, ph: 0.024, iris: '#3a2412' } },
+  panda: { file: 'efeito-rosto-panda.webp', eye: 0.44, scale: 1.75, blink: { dx: 0.16, dy: 0.092, r: 0.037, lid: '#26221f', line: '#100e0c' }, mouth: { dy: 0.38, hw: 0.09, open: 0.055, tongue: '#d97b8f' }, gaze: { pw: 0.022, ph: 0.026, iris: '#2a1a10' } },
+  leao: { file: 'efeito-rosto-leao.webp', eye: 0.44, scale: 2.05, blink: { dx: 0.14, dy: -0.016, r: 0.034, lid: '#b57a2e', line: '#7d521c' }, mouth: { dy: 0.3, hw: 0.11, open: 0.08, tongue: '#c96a7a', teeth: true }, gaze: { pw: 0.02, ph: 0.024, iris: '#a86a14' } },
+  coelho: { file: 'efeito-rosto-coelho.webp', eye: 0.6, scale: 1.75, blink: { dx: 0.224, dy: 0.01, r: 0.03, ry: 0.06, lid: '#e8e2dc', line: '#b8aca2' }, mouth: { dy: 0.351, hw: 0.06, open: 0.05, tongue: '#e58aa5', teeth: true }, gaze: { pw: 0.026, ph: 0.034, iris: '#1c1410' } },
   // Halloween aterrorizante (wilton, 2026-12-22): caveira tenebrosa
   // de olhos vermelhos pra dar medo/zoar, nada bobinha.
   halloween: { file: 'efeito-rosto-halloween.webp', eye: 0.42, scale: 1.8 },
@@ -10497,7 +10497,7 @@ function loadRealFace(kind) {
 // Desenha a cabeca realista ancorada: linha dos olhos da arte na
 // linha dos olhos da pessoa, largura proporcional ao rosto,
 // inclinacao acompanhando a cabeca. Retorna false sem arte (fallback).
-function drawRealFace(ctx, w, h, kind, face) {
+function drawRealFace(ctx, w, h, kind, face, mouthOpen) {
   const cfg = REAL_FACE_ART[kind];
   if (!cfg) return false;
   const img = realFaceImgs[kind] || (loadRealFace(kind), null);
@@ -10528,23 +10528,23 @@ function drawRealFace(ctx, w, h, kind, face) {
       }
     }
   }
-  // Sapo olhando pros lados (wilton, 2026-12-22 04:46): a
-  // pupila/iris da arte se desloca dentro do olho saltado, como
-  // bicho olhando o cenario. Recorta o olho da propria arte e
-  // redesenha deslocado (textura dourada real, sem mancha),
-  // com fundo dourado cobrindo a borda que abre. A piscada
-  // corrigida continua por cima.
-  if (kind === 'sapo' && cfg.blink && !reducedMotion()) {
-    const gaze = frogGaze(performance.now());
+  // Bichos olhando pros lados (wilton, 2026-12-22 04:46 sapo;
+  // 04:59 todos os bichos, dragao incluido): a pupila/iris da
+  // arte se desloca dentro do olho, como bicho olhando o
+  // cenario. Cobre a pupila original com textura da propria
+  // iris e desenha a pupila nova deslocada, sem mancha. A
+  // piscada continua por cima. Caveira nao (orbita vazia).
+  if (kind !== 'halloween' && cfg.blink && cfg.gaze && !reducedMotion()) {
+    const gaze = animalGaze(kind, performance.now());
     if (Math.abs(gaze.x) > 0.01 || Math.abs(gaze.y) > 0.01) {
       const b = cfg.blink;
-      const gx = gaze.x * ow * 0.024;
-      const gy = gaze.y * ow * 0.013;
+      const gx = gaze.x * ow * (cfg.gaze.ampX || 0.014);
+      const gy = gaze.y * ow * (cfg.gaze.ampY || 0.008);
       for (const side of [-1, 1]) {
         const ex = side * ow * b.dx;
         const ey = ow * (b.dy || 0);
-        const rx = ow * 0.078;
-        const ry = ow * (b.ry || 0.095);
+        const rx = ow * (b.r * 1.9);
+        const ry = ow * (b.ry || b.r * 1.7);
         ctx.save();
         ctx.beginPath();
         ctx.ellipse(ex, ey, rx, ry, 0, 0, Math.PI * 2);
@@ -10552,8 +10552,8 @@ function drawRealFace(ctx, w, h, kind, face) {
         // Cobre a pupila original com textura dourada da propria
         // iris (regiao abaixo da pupila) e desenha a pupila nova
         // deslocada: so a pupila mexe, o olho continua o da arte.
-        const pw = ow * 0.046; // meia-largura da pupila
-        const ph = ow * 0.03; // meia-altura da pupila
+        const pw = ow * cfg.gaze.pw; // meia-largura da pupila
+        const ph = ow * cfg.gaze.ph; // meia-altura da pupila
         ctx.save();
         ctx.beginPath();
         ctx.ellipse(ex, ey, pw * 1.18, ph * 1.35, 0, 0, Math.PI * 2);
@@ -10579,6 +10579,69 @@ function drawRealFace(ctx, w, h, kind, face) {
         ctx.restore();
       }
     }
+  }
+  // Boca mexendo com a voz (wilton, 2026-12-22 04:58): falou,
+  // a boca do bicho abre no ritmo/volume da voz; parou, fecha e
+  // fica a arte original. mouthOpen 0..1 vem do nivel do
+  // microfone/stream (voiceMouthOpen). Fechada = nada desenhado.
+  if (kind !== 'halloween' && cfg.mouth && mouthOpen > 0.04) {
+    const m = cfg.mouth;
+    const open = Math.min(1, mouthOpen);
+    const mw = ow * m.hw * (0.82 + 0.18 * open); // meia-largura
+    const mh = ow * m.open * open; // altura da abertura
+    const my = ow * m.dy;
+    ctx.save();
+    // Interior escuro da boca, descendo da linha da boca da arte.
+    const grad = ctx.createLinearGradient(0, my, 0, my + mh);
+    grad.addColorStop(0, m.glow ? '#3d0d04' : '#2a0f12');
+    grad.addColorStop(0.55, m.glow ? '#6e1a05' : '#47161c');
+    grad.addColorStop(1, m.glow ? '#93300a' : '#5c1f24');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(-mw, my);
+    ctx.quadraticCurveTo(0, my - mh * 0.22, mw, my);
+    ctx.quadraticCurveTo(mw * 0.72, my + mh, 0, my + mh);
+    ctx.quadraticCurveTo(-mw * 0.72, my + mh, -mw, my);
+    ctx.closePath();
+    ctx.fill();
+    ctx.clip();
+    // Lingua no fundo da boca.
+    ctx.fillStyle = m.tongue;
+    ctx.beginPath();
+    ctx.ellipse(0, my + mh * 1.02, mw * 0.52, mh * 0.52, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.18)';
+    ctx.beginPath();
+    ctx.ellipse(-mw * 0.14, my + mh * 0.82, mw * 0.2, mh * 0.16, -0.4, 0, Math.PI * 2);
+    ctx.fill();
+    // Dentes de cima (presas nos cantos) conforme o bicho.
+    if (m.teeth && open > 0.25) {
+      ctx.fillStyle = '#f5eedd';
+      const tw = mw * 0.16, th = mh * 0.42;
+      for (const side of [-1, 1]) {
+        ctx.beginPath();
+        ctx.moveTo(side * mw * 0.78 - tw / 2, my - mh * 0.05);
+        ctx.lineTo(side * mw * 0.78 + tw / 2, my - mh * 0.05);
+        ctx.lineTo(side * mw * 0.78, my + th);
+        ctx.closePath();
+        ctx.fill();
+      }
+      // Fileira de dentinhos no meio quando abre bem.
+      if (open > 0.55) {
+        const n = 5;
+        for (let i = 0; i < n; i++) {
+          const tx = -mw * 0.45 + (i / (n - 1)) * mw * 0.9;
+          ctx.fillRect(tx - mw * 0.045, my - mh * 0.06, mw * 0.09, mh * 0.2);
+        }
+      }
+    }
+    ctx.restore();
+    // Sombra suave da mandibula descendo.
+    ctx.strokeStyle = 'rgba(0,0,0,.28)';
+    ctx.lineWidth = Math.max(1, ow * 0.008);
+    ctx.beginPath();
+    ctx.ellipse(0, my + mh * 0.45, mw * 0.92, mh * 0.62, 0, 0.12 * Math.PI, 0.88 * Math.PI);
+    ctx.stroke();
   }
   if (kind !== 'halloween' && cfg.blink && !reducedMotion()) {
     const closure = blinkClosure(kind, performance.now());
@@ -10640,9 +10703,14 @@ function blinkClosure(kind, now) {
 // Olhar do sapo: escolhe uma direcao (esquerda, centro,
 // direita, leve cima/baixo), desliza suave ate la e pausa
 // olhando, com tempos sorteados — nada robotico.
-const frogGazeState = { x: 0, y: 0, fromX: 0, fromY: 0, toX: 0, toY: 0, start: 0, moveMs: 260, holdUntil: 0 };
-function frogGaze(now) {
-  const st = frogGazeState;
+const animalGazeStates = {};
+function animalGaze(kind, now) {
+  let st = animalGazeStates[kind];
+  if (!st) {
+    let hash = 0;
+    for (let i = 0; i < kind.length; i++) hash = (hash * 37 + kind.charCodeAt(i)) % 997;
+    st = animalGazeStates[kind] = { x: 0, y: 0, fromX: 0, fromY: 0, toX: 0, toY: 0, start: 0, moveMs: 260, holdUntil: now + 500 + hash * 1.7 };
+  }
   if (!st.holdUntil) st.holdUntil = now + 700;
   if (now >= st.holdUntil) {
     const spots = [[-1, 0], [1, 0], [0, 0], [-0.85, -0.45], [0.85, -0.45], [-0.7, 0.4], [0.7, 0.4], [0, -0.55]];
@@ -10659,6 +10727,56 @@ function frogGaze(now) {
   st.x = st.fromX + (st.toX - st.fromX) * e;
   st.y = st.fromY + (st.toY - st.fromY) * e;
   return st;
+}
+
+// Boca com a voz (wilton, 2026-12-22 04:58): mede so o VOLUME
+// do stream no aparelho (AnalyserNode), sem gravar nem enviar
+// audio novo. Host/chamada/camara = stream local; espectador da
+// live e outro lado da chamada = stream remoto recebido, entao
+// quem assiste ve a boca mexer com a voz de quem fala. Ataque
+// rapido, queda suave, limiar de silencio: parou de falar, a
+// boca fecha totalmente. Mic mudo/desligado = boca fechada.
+const voiceAnalysers = new WeakMap();
+function voiceMouthOpen(stream) {
+  try {
+    if (!stream || !stream.getAudioTracks) return 0;
+    const track = stream.getAudioTracks()[0];
+    if (!track) return 0;
+    let entry = voiceAnalysers.get(stream);
+    if (!entry) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return 0;
+      audioCtx = audioCtx || new AC();
+      const source = audioCtx.createMediaStreamSource(stream);
+      const analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 512;
+      analyser.smoothingTimeConstant = 0.35;
+      source.connect(analyser); // so mede; nao liga na saida
+      entry = { analyser, data: new Uint8Array(analyser.fftSize), level: 0 };
+      voiceAnalysers.set(stream, entry);
+    }
+    if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+    let target = 0;
+    if (track.enabled && !track.muted && track.readyState === 'live') {
+      entry.analyser.getByteTimeDomainData(entry.data);
+      let sum = 0;
+      for (let i = 0; i < entry.data.length; i++) {
+        const v = (entry.data[i] - 128) / 128;
+        sum += v * v;
+      }
+      const rms = Math.sqrt(sum / entry.data.length);
+      // Limiar de silencio + abertura proporcional (fala baixa
+      // abre pouco, grito abre mais), curva suave sem tremer.
+      target = Math.min(1, Math.max(0, (rms - 0.014) / 0.15));
+      target = Math.sqrt(target);
+    }
+    // Ataque rapido, queda suave: acompanha a fala sem tremedeira
+    // e fecha de vez na pausa.
+    const k = target > entry.level ? 0.55 : 0.16;
+    entry.level += (target - entry.level) * k;
+    if (entry.level < 0.02) entry.level = 0;
+    return entry.level;
+  } catch { return 0; }
 }
 // Dragao SEM fogo na tela (wilton, 2026-12-22 04:43):
 // "aquela labareda la do chifre dele saindo, tira aquilo de la.
@@ -12159,7 +12277,7 @@ function drawPhotoEffect(ctx, w, h, effectId, opts = {}) {
         vig.addColorStop(0, 'rgba(255,90,0,0)'); vig.addColorStop(1, 'rgba(60,8,0,.5)');
         ctx.fillStyle = vig; ctx.fillRect(0, 0, w, h);
         const img = dragonEffectImg || (loadDragonEffect(), null);
-        if (drawRealFace(ctx, w, h, 'dragao', face)) {
+        if (drawRealFace(ctx, w, h, 'dragao', face, opts.mouth || 0)) {
           // cabeca do dragao de verdade (rostos de verdade)
         } else if (img && img.naturalWidth) {
           // Cara de dragão COLADA no rosto (wilton, 2026-12-20):
@@ -12453,7 +12571,7 @@ function drawPhotoEffect(ctx, w, h, effectId, opts = {}) {
         });
       }
     } else if (effectId.startsWith('animal-')) {
-      drawAnimalEffect(ctx, w, h, effectId.slice(7), u, t, rnd, face);
+      drawAnimalEffect(ctx, w, h, effectId.slice(7), u, t, rnd, face, opts.mouth || 0);
     } else if (effectId.startsWith('rosto-')) {
       drawFaceFolderEffect(ctx, w, h, effectId, u, t, rnd, face);
     }
@@ -12468,8 +12586,8 @@ function drawPhotoEffect(ctx, w, h, effectId, opts = {}) {
 // na boca e detalhe de cada bicho, tudo proporcional ao rosto
 // detectado e acompanhando o movimento/inclinação. Sem rosto
 // detectado, face é o fallback central e o desenho é o de sempre.
-function drawAnimalEffect(ctx, w, h, kind, _u, t, rnd, face) {
-  if (drawRealFace(ctx, w, h, kind, face)) return;
+function drawAnimalEffect(ctx, w, h, kind, _u, t, rnd, face, mouthOpen) {
+  if (drawRealFace(ctx, w, h, kind, face, mouthOpen || 0)) return;
   // Proporcao REAL do rosto (Efeitos Inteligentes, 2026-12-22):
   // antes a unidade era face.w/0.62 (1,6x o rosto) e a orelha do
   // cachorro saia com 60% da altura da cara, oval gigante ao lado
@@ -15292,7 +15410,7 @@ function drawLiveEffectOverlay(now) {
     // Prévia do anfitrião é espelhada; espectador vê normal.
     face = currentFaceGeometry(video, cw, ch, state.live.role === 'host');
   }
-  drawPhotoEffect(ctx, cw, ch, effect.draw, { phase, face });
+  drawPhotoEffect(ctx, cw, ch, effect.draw, { phase, face, mouth: voiceMouthOpen(video.srcObject) });
 }
 function stopLiveEffectLoop() {
   if (state.live.effectRaf) cancelAnimationFrame(state.live.effectRaf);
@@ -16048,7 +16166,7 @@ function drawCallEffectOverlay(canvas, video, effectId, phase) {
     maybeDetectFace(video);
     face = currentFaceGeometry(video, cw, ch, false);
   }
-  drawPhotoEffect(ctx, cw, ch, effect.draw, { phase, face });
+  drawPhotoEffect(ctx, cw, ch, effect.draw, { phase, face, mouth: voiceMouthOpen(video.srcObject) });
 }
 function drawCallEffectOverlays(now) {
   const phase = (((now || performance.now()) - state.callEffectStarted) / 2400) % 1;
