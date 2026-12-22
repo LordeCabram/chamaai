@@ -10466,15 +10466,15 @@ function loadDragonEffect() {
 // 2026-12-22: "cada bicho pisca os olhos... ar mais de
 // realidade").
 const REAL_FACE_ART = {
-  cachorro: { file: 'efeito-rosto-cachorro.webp', eye: 0.34, scale: 1.85, blink: { dx: 0.17, r: 0.036, lid: '#c98a3d', line: '#8a5a24' } },
-  gato: { file: 'efeito-rosto-gato.webp', eye: 0.42, scale: 1.85, blink: { dx: 0.17, r: 0.05, lid: '#7a6a55', line: '#4c4033' } },
-  dragao: { file: 'efeito-rosto-dragao.webp', eye: 0.4, scale: 1.9, blink: { dx: 0.16, r: 0.03, lid: '#3a1c12', line: '#1c0d08' } },
-  sapo: { file: 'efeito-rosto-sapo.webp', eye: 0.3, scale: 1.8, blink: { dx: 0.35, r: 0.058, ry: 0.095, lid: '#6f9a33', line: '#3c541a' } }, // olhos saltados nas laterais (x ~0,15/0,85 da arte), nao na linha central
-  raposa: { file: 'efeito-rosto-raposa.webp', eye: 0.66, scale: 1.95, blink: { dx: 0.18, r: 0.04, lid: '#d96a1e', line: '#9c4a12' } },
-  urso: { file: 'efeito-rosto-urso.webp', eye: 0.55, scale: 1.9, blink: { dx: 0.19, r: 0.032, lid: '#5a3a22', line: '#38220f' } },
-  panda: { file: 'efeito-rosto-panda.webp', eye: 0.44, scale: 1.75, blink: { dx: 0.18, r: 0.037, lid: '#26221f', line: '#100e0c' } },
-  leao: { file: 'efeito-rosto-leao.webp', eye: 0.44, scale: 2.05, blink: { dx: 0.14, r: 0.034, lid: '#b57a2e', line: '#7d521c' } },
-  coelho: { file: 'efeito-rosto-coelho.webp', eye: 0.6, scale: 1.75, blink: { dx: 0.2, r: 0.037, lid: '#e8e2dc', line: '#b8aca2' } },
+  cachorro: { file: 'efeito-rosto-cachorro.webp', eye: 0.34, scale: 1.85, blink: { dx: 0.166, dy: -0.038, r: 0.036, lid: '#c98a3d', line: '#8a5a24' } },
+  gato: { file: 'efeito-rosto-gato.webp', eye: 0.42, scale: 1.85, blink: { dx: 0.161, dy: 0.044, r: 0.05, lid: '#7a6a55', line: '#4c4033' } },
+  dragao: { file: 'efeito-rosto-dragao.webp', eye: 0.4, scale: 1.9, blink: { dx: 0.175, dy: 0.08, r: 0.03, lid: '#3a1c12', line: '#1c0d08' } },
+  sapo: { file: 'efeito-rosto-sapo.webp', eye: 0.3, scale: 1.8, blink: { dx: 0.312, dy: -0.048, r: 0.058, ry: 0.095, lid: '#6f9a33', line: '#3c541a' } }, // olhos saltados laterais medidos (x 0,188/0,812; y 0,24 da arte)
+  raposa: { file: 'efeito-rosto-raposa.webp', eye: 0.66, scale: 1.95, blink: { dx: 0.147, dy: -0.104, r: 0.04, lid: '#d96a1e', line: '#9c4a12' } },
+  urso: { file: 'efeito-rosto-urso.webp', eye: 0.55, scale: 1.9, blink: { dx: 0.153, dy: -0.1, r: 0.032, lid: '#5a3a22', line: '#38220f' } },
+  panda: { file: 'efeito-rosto-panda.webp', eye: 0.44, scale: 1.75, blink: { dx: 0.16, dy: 0.092, r: 0.037, lid: '#26221f', line: '#100e0c' } },
+  leao: { file: 'efeito-rosto-leao.webp', eye: 0.44, scale: 2.05, blink: { dx: 0.14, dy: -0.016, r: 0.034, lid: '#b57a2e', line: '#7d521c' } },
+  coelho: { file: 'efeito-rosto-coelho.webp', eye: 0.6, scale: 1.75, blink: { dx: 0.224, dy: 0.01, r: 0.03, ry: 0.06, lid: '#e8e2dc', line: '#b8aca2' } },
   // Halloween aterrorizante (wilton, 2026-12-22): caveira tenebrosa
   // de olhos vermelhos pra dar medo/zoar, nada bobinha.
   halloween: { file: 'efeito-rosto-halloween.webp', eye: 0.42, scale: 1.8 },
@@ -10527,30 +10527,84 @@ function drawRealFace(ctx, w, h, kind, face) {
         ctx.fill();
       }
     }
-  } else if (cfg.blink && !reducedMotion()) {
+  }
+  // Sapo olhando pros lados (wilton, 2026-12-22 04:46): a
+  // pupila/iris da arte se desloca dentro do olho saltado, como
+  // bicho olhando o cenario. Recorta o olho da propria arte e
+  // redesenha deslocado (textura dourada real, sem mancha),
+  // com fundo dourado cobrindo a borda que abre. A piscada
+  // corrigida continua por cima.
+  if (kind === 'sapo' && cfg.blink && !reducedMotion()) {
+    const gaze = frogGaze(performance.now());
+    if (Math.abs(gaze.x) > 0.01 || Math.abs(gaze.y) > 0.01) {
+      const b = cfg.blink;
+      const gx = gaze.x * ow * 0.024;
+      const gy = gaze.y * ow * 0.013;
+      for (const side of [-1, 1]) {
+        const ex = side * ow * b.dx;
+        const ey = ow * (b.dy || 0);
+        const rx = ow * 0.078;
+        const ry = ow * (b.ry || 0.095);
+        ctx.save();
+        ctx.beginPath();
+        ctx.ellipse(ex, ey, rx, ry, 0, 0, Math.PI * 2);
+        ctx.clip();
+        // Cobre a pupila original com textura dourada da propria
+        // iris (regiao abaixo da pupila) e desenha a pupila nova
+        // deslocada: so a pupila mexe, o olho continua o da arte.
+        const pw = ow * 0.046; // meia-largura da pupila
+        const ph = ow * 0.03; // meia-altura da pupila
+        ctx.save();
+        ctx.beginPath();
+        ctx.ellipse(ex, ey, pw * 1.18, ph * 1.35, 0, 0, Math.PI * 2);
+        ctx.clip();
+        const tsw = (pw * 2.4 / ow) * img.naturalWidth;
+        const tsh = (ph * 2.8 / ow) * img.naturalWidth;
+        const tsx = (0.5 + side * b.dx) * img.naturalWidth - tsw / 2;
+        const tsy = (cfg.eye + (b.dy || 0) * (img.naturalWidth / img.naturalHeight)) * img.naturalHeight + tsh * 0.55;
+        ctx.drawImage(img, tsx, tsy, tsw, tsh, ex - pw * 1.2, ey - ph * 1.4, pw * 2.4, ph * 2.8);
+        ctx.restore();
+        const pgrad = ctx.createRadialGradient(ex + gx - pw * 0.3, ey + gy - ph * 0.4, pw * 0.15, ex + gx, ey + gy, pw * 1.15);
+        pgrad.addColorStop(0, '#2a2f33');
+        pgrad.addColorStop(0.55, '#05070a');
+        pgrad.addColorStop(1, '#000');
+        ctx.fillStyle = pgrad;
+        ctx.beginPath();
+        ctx.ellipse(ex + gx, ey + gy, pw, ph, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,.6)';
+        ctx.beginPath();
+        ctx.ellipse(ex + gx - pw * 0.35, ey + gy - ph * 0.45, pw * 0.2, ph * 0.24, -0.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+  }
+  if (kind !== 'halloween' && cfg.blink && !reducedMotion()) {
     const closure = blinkClosure(kind, performance.now());
     if (closure > 0.02) {
       const b = cfg.blink;
       for (const side of [-1, 1]) {
         const ex = side * ow * b.dx;
+        const ey = ow * (b.dy || 0); // olho real da arte x linha dos olhos (auditoria 2026-12-22)
         const rx = ow * b.r * 1.3;
-        const ry = ow * (b.ry || b.r * 1.15); // ry proprio p/ olho alto (sapo saltado)
+        const ry = ow * (b.ry || b.r * 1.15); // ry proprio p/ olho alto (sapo/coelho)
         ctx.save();
         ctx.beginPath();
-        ctx.ellipse(ex, 0, rx, ry, 0, 0, Math.PI * 2);
+        ctx.ellipse(ex, ey, rx, ry, 0, 0, Math.PI * 2);
         ctx.clip();
         const lidH = ry * 2 * closure;
-        const grad = ctx.createLinearGradient(0, -ry, 0, -ry + lidH);
+        const grad = ctx.createLinearGradient(0, ey - ry, 0, ey - ry + lidH);
         grad.addColorStop(0, b.line);
         grad.addColorStop(0.35, b.lid);
         grad.addColorStop(1, b.lid);
         ctx.fillStyle = grad;
-        ctx.fillRect(ex - rx, -ry, rx * 2, lidH);
+        ctx.fillRect(ex - rx, ey - ry, rx * 2, lidH);
         // Linha dos cilios na borda da palpebra.
         ctx.strokeStyle = b.line;
         ctx.lineWidth = Math.max(1, ow * 0.006);
         ctx.beginPath();
-        ctx.ellipse(ex, -ry + lidH - ry * 0.55, rx, ry * 0.55, 0, 0.15 * Math.PI, 0.85 * Math.PI);
+        ctx.ellipse(ex, ey - ry + lidH - ry * 0.55, rx, ry * 0.55, 0, 0.15 * Math.PI, 0.85 * Math.PI);
         ctx.stroke();
         ctx.restore();
       }
@@ -10582,6 +10636,29 @@ function blinkClosure(kind, now) {
   if (p >= 1) { st.start = -1; return 0; }
   // Fecha rapido, abre um tiquinho mais devagar.
   return Math.sin(Math.pow(p, 0.85) * Math.PI);
+}
+// Olhar do sapo: escolhe uma direcao (esquerda, centro,
+// direita, leve cima/baixo), desliza suave ate la e pausa
+// olhando, com tempos sorteados — nada robotico.
+const frogGazeState = { x: 0, y: 0, fromX: 0, fromY: 0, toX: 0, toY: 0, start: 0, moveMs: 260, holdUntil: 0 };
+function frogGaze(now) {
+  const st = frogGazeState;
+  if (!st.holdUntil) st.holdUntil = now + 700;
+  if (now >= st.holdUntil) {
+    const spots = [[-1, 0], [1, 0], [0, 0], [-0.85, -0.45], [0.85, -0.45], [-0.7, 0.4], [0.7, 0.4], [0, -0.55]];
+    let spot = spots[Math.floor(Math.random() * spots.length)];
+    if (spot[0] === st.toX && spot[1] === st.toY) spot = [0, 0];
+    st.fromX = st.x; st.fromY = st.y;
+    st.toX = spot[0]; st.toY = spot[1];
+    st.start = now;
+    st.moveMs = 190 + Math.random() * 170;
+    st.holdUntil = now + st.moveMs + 850 + Math.random() * 1500;
+  }
+  const p = Math.min(1, Math.max(0, (now - st.start) / st.moveMs));
+  const e = p * p * (3 - 2 * p); // smoothstep
+  st.x = st.fromX + (st.toX - st.fromX) * e;
+  st.y = st.fromY + (st.toY - st.fromY) * e;
+  return st;
 }
 // Dragao SEM fogo na tela (wilton, 2026-12-22 04:43):
 // "aquela labareda la do chifre dele saindo, tira aquilo de la.
@@ -11736,7 +11813,7 @@ function drawPhotoEffect(ctx, w, h, effectId, opts = {}) {
           ctx.moveTo(-tw / 2, ty); ctx.lineTo(0, ty - s * 0.42); ctx.lineTo(tw / 2, ty);
           ctx.quadraticCurveTo(0, ty + s * 0.07, -tw / 2, ty);
           ctx.fill();
-          ctx.fillStyle = 'rgba(255,255,255,.85)';
+          ctx.fillStyle = 'rgba(255,255,255,.6)';
           ctx.beginPath();
           ctx.ellipse(0, ty - s * 0.3, tw * 0.18, s * 0.035, 0, 0, Math.PI * 2); ctx.fill();
         }
