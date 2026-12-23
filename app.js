@@ -11380,9 +11380,11 @@ function drawGalaxyReal(ctx, w, h, u, t, rnd, variant) {
   // Lua de verdade (canto superior esquerdo, como na amostra),
   // com brilho único que vai e volta: o halo sobe e desce suave.
   const moon = galaxyRealImgs.lua || (loadGalaxyRealArt('lua'), null);
-  const moonD = isPremium ? u * 0.47 : u * 0.34;
-  const moonX = isPremium ? w * 0.2 : w * 0.82;
-  const moonY = isPremium ? h * 0.155 : h * 0.13;
+  // Lua menor e com respiro (leão, 2026-12-23): estava grande
+  // e colada em Saturno; diminuiu um pouquinho e afastou dele.
+  const moonD = isPremium ? u * 0.37 : u * 0.28;
+  const moonX = isPremium ? w * 0.16 : w * 0.85;
+  const moonY = isPremium ? h * 0.135 : h * 0.115;
   // Premium: brilho firme e elegante. Real: brilho único que
   // vai e volta / sobe e desce (pulso suave do leão).
   const pulse = still ? 0.55
