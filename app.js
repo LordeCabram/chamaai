@@ -747,7 +747,14 @@ const CALL_EFFECTS = [
   { id: 'premium-ouro-luxo', label: 'Ouro luxo Premium', short: 'Ouro luxo', icon: '🪙', draw: 'premium-ouro-luxo', group: 'premium', price: 'R$ 4,99' },
   { id: 'premium-diamante-azul', label: 'Diamante azul Premium', short: 'Diamante azul', icon: '💠', draw: 'premium-diamante-azul', group: 'premium', price: 'R$ 4,99' },
   { id: 'premium-fogo-realista', label: 'Fogo realista Premium', short: 'Fogo real', icon: '🔥', draw: 'premium-fogo-realista', group: 'premium', price: 'R$ 4,99' },
-  { id: 'premium-galaxia', label: 'Galáxia Premium', short: 'Galáxia+', icon: '🌌', draw: 'premium-galaxia', group: 'premium', price: 'R$ 4,99' },
+  // Galáxia+ (leão, 2026-12-23): mesmo efeito de sempre, mas o
+  // desenho feio saiu — lua e Saturno reais igual à amostra.
+  // Regra: dentro do Pacote Galáxia Premium (packOnly).
+  { id: 'premium-galaxia', label: 'Galáxia Premium', short: 'Galáxia+', icon: '🌌', draw: 'premium-galaxia', group: 'galaxia-pack' },
+  // Galáxia Real 🌠 (leão, 2026-12-23): efeito NOVO dentro do
+  // Pacote Galáxia Premium (packOnly, não vende avulso); o
+  // Galáxia+ antigo continua exatamente como está.
+  { id: 'premium-galaxia-real', label: 'Galáxia Real', short: 'Galáxia Real', icon: '🌠', draw: 'premium-galaxia-real', group: 'galaxia-pack' },
   { id: 'premium-coroa-ouro', label: 'Coroa de ouro Premium', short: 'Coroa ouro', icon: '👑', draw: 'premium-coroa-ouro', group: 'premium', price: 'R$ 4,99' },
   { id: 'premium-neon-cyber', label: 'Neon cyber Premium', short: 'Neon cyber', icon: '🤖', draw: 'premium-neon-cyber', group: 'premium', price: 'R$ 4,99' },
   { id: 'premium-cristal-gelo', label: 'Cristal gelo Premium', short: 'Cristal', icon: '🧊', draw: 'premium-cristal-gelo', group: 'premium', price: 'R$ 4,99' },
@@ -768,6 +775,13 @@ function animalEffectInfo(id) {
 }
 function canUseCallEffect(effect) {
   if (!effect) return false;
+  if (effect.group === 'galaxia-pack') {
+    // Só dentro do Pacote Galáxia Premium: leão/Ana/VIPs ou
+    // pacote comprado (efeito gravado em ownedPhotoEffects).
+    if (hasFullAccess()) return true;
+    const ownedPack = (state.me && state.me.ownedPhotoEffects) || [];
+    return ownedPack.includes(effect.id);
+  }
   if (effect.group === 'face-folder' || effect.group === 'premium') {
     // Pasta paga de rosto: wilton/Ana/VIPs liberados; os demais só
     // com a pasta comprada (efeitos gravados em ownedPhotoEffects).
@@ -792,6 +806,9 @@ function canUseCallEffect(effect) {
 // título e aviso ao tocar no bloqueado.
 function callEffectLock(effect) {
   if (!effect || canUseCallEffect(effect)) return null;
+  if (effect.group === 'galaxia-pack') return {
+    suffix: ' 👑', title: 'Só no Pacote Galáxia Premium completo',
+    toast: `🔒 ${effect.icon} ${effect.label} só vem no 🌌 Pacote Galáxia Premium completo (tema + borda + barra + capa + efeito), na 🛒 Loja. Não vende separado!` };
   if (effect.group === 'premium') return {
     suffix: ' 👑', title: `${effect.label} ${effect.price} na Loja`,
     toast: `🔒 ${effect.icon} ${effect.label} é premium (${effect.price} na 🛒 Loja). Carrinho, Pix e recibo pro dono aprovar.` };
@@ -7013,7 +7030,7 @@ function shopPreviewItemMeta(key) {
   if (kind === 'premium') { const e = premiumEmojiById(id); return e && { label: `Emoji Premium ${e.label}`, price: e.price }; }
   if (kind === 'wink') { const k = WINK_KITS.find((x) => x.id === id); return k && { label: `Pasta de winks ${k.label}`, price: k.price }; }
   if (kind === 'borda') { const b = PAID_BORDERS.find((x) => x.id === id); return b && { label: `Borda ${b.label}`, price: b.packOnly ? null : b.price }; }
-  if (kind === 'efeito') { const e = photoEffectById(id); return e && { label: `Efeito ${e.label}`, price: e.price }; }
+  if (kind === 'efeito') { const e = photoEffectById(id); return e && { label: `Efeito ${e.label}`, price: e.packOnly ? null : e.price }; }
   return null;
 }
 function shopPreviewHead(title, sub, badgeHtml) {
@@ -7507,17 +7524,27 @@ function shopPreviewHtml(key) {
     }
     if (e.premium) {
       const owned = ownedEffects.includes(e.id);
-      const liberado = effectsUnlocked || owned;
+      const liberado = (e.packOnly ? hasFullAccess() : effectsUnlocked) || owned;
       return shopPreviewHead(`${e.icon} ${e.label}`,
-        'Efeito Premium de câmera · vendido por unidade · foto, câmera e chamada',
+        e.packOnly
+          ? (e.id === 'premium-galaxia-real'
+            ? 'Efeito do 🌌 Pacote Galáxia Premium · lua pulsando, Saturno girando + chuva de meteoros · foto, câmera, chamada e live'
+            : 'Efeito do 🌌 Pacote Galáxia Premium · lua e Saturno reais, brilhos finos · foto, câmera, chamada e live')
+          : 'Efeito Premium de câmera · vendido por unidade · foto, câmera e chamada',
         liberado && !owned
           ? '<span class="shop-badge liberado">✅ Liberado</span>'
           : owned ? '<span class="shop-badge comprado">✅ Comprado</span>'
+          : e.packOnly ? shopPackOnlyBadge()
           : `<span class="shop-badge preco">🔒 👑 ${esc(e.price)}</span>`)
         + `<div class="shop-preview-stage">${canvas(e.id)}</div>
-          <p class="muted">É assim que o efeito fica por cima da foto, se mexendo de leve. ✨</p>`
+          <p class="muted">${e.packOnly
+            ? (e.id === 'premium-galaxia-real'
+              ? 'Lua de verdade com brilho que vai e volta, Saturno girando devagar e, de vez em quando, chuva de meteoros. Só vem no pacote completo — não vende separado. 🌠'
+              : 'Lua de verdade com crateras e Saturno real com anéis de gelo girando devagar, igual à amostra. Só vem no pacote completo — não vende separado. 🌌')
+            : 'É assim que o efeito fica por cima da foto, se mexendo de leve. ✨'}</p>`
         + (liberado
           ? '<button type="button" class="btn primary shop-buy" data-shop-photos="1">📷 Usar em Fotos</button>'
+          : e.packOnly ? shopPackOnlyBuyButton()
           : shopBuyButton(`efeito:${e.id}`, `efeito ${e.label}`, e.price));
     }
     const locked = !effectsUnlocked && myLevel < (e.minLevel || 1);
@@ -7959,11 +7986,15 @@ function renderShop() {
       const owned = ownedEffects.includes(e.id);
       // Pasta de rosto: só wilton/Ana/VIPs (fullAccess) ou quem
       // comprou a pasta — liberação antiga de efeitos não cobre.
-      const liberado = (e.faceFolder ? hasFullAccess() : effectsUnlocked) || owned;
+      const liberado = (e.faceFolder || e.packOnly ? hasFullAccess() : effectsUnlocked) || owned;
       return `<article class="shop-card" data-shop-preview="efeito:${e.id}" tabindex="0" role="button" aria-label="Ver prévia do efeito ${esc(e.label)}">
       <div class="shop-big-icon" aria-hidden="true">${e.icon}</div>
       <div class="shop-name">${esc(e.label)}</div>
-      <span class="shop-sub">${e.callLiveOnly
+      <span class="shop-sub">${e.packOnly
+        ? (e.id === 'premium-galaxia-real'
+          ? '🌌 Pacote Galáxia Premium · lua pulsando, Saturno girando + chuva de meteoros'
+          : '🌌 Pacote Galáxia Premium · lua e Saturno reais, brilhos finos')
+        : e.callLiveOnly
         ? '🐉 Cara de dragão colada no rosto · só videochamada e live'
         : e.faceFolder
         ? `${esc(e.folderLabel)} · efeito grudado no rosto, chamada e foto`
@@ -7972,14 +8003,18 @@ function renderShop() {
         ? '<span class="shop-badge liberado">✅ Liberado</span>'
         : (owned
           ? '<span class="shop-badge comprado">✅ Comprado</span>'
-          : `<span class="shop-badge preco">🔒 👑 ${esc(e.faceFolder ? e.folderPrice : e.price)}</span>`)}
+          : (e.packOnly
+            ? shopPackOnlyBadge()
+            : `<span class="shop-badge preco">🔒 👑 ${esc(e.faceFolder ? e.folderPrice : e.price)}</span>`))}
       ${liberado
         ? (e.callLiveOnly
           ? '<button type="button" class="btn primary shop-buy" disabled>🎥 Usar na chamada/live</button>'
           : `<button type="button" class="btn primary shop-buy" data-shop-photos="1">📷 Usar em Fotos</button>`)
-        : (e.faceFolder
-          ? shopBuyButton(`pacote:${e.faceFolder}`, e.folderLabel, e.folderPrice)
-          : shopBuyButton(`efeito:${e.id}`, `efeito ${e.label}`, e.price))}
+        : (e.packOnly
+          ? shopPackOnlyBuyButton()
+          : (e.faceFolder
+            ? shopBuyButton(`pacote:${e.faceFolder}`, e.folderLabel, e.folderPrice)
+            : shopBuyButton(`efeito:${e.id}`, `efeito ${e.label}`, e.price)))}
     </article>`;
     }
     const locked = !effectsUnlocked && myLevel < (e.minLevel || 1) && !(e.primavera && primaveraUnlocked());
@@ -9650,7 +9685,10 @@ const PHOTO_EFFECTS = [
   { id: 'premium-ouro-luxo', label: 'Ouro luxo Premium', short: 'Ouro luxo', icon: '🪙', premium: true, price: 'R$ 4,99' },
   { id: 'premium-diamante-azul', label: 'Diamante azul Premium', short: 'Diamante azul', icon: '💠', premium: true, price: 'R$ 4,99' },
   { id: 'premium-fogo-realista', label: 'Fogo realista Premium', short: 'Fogo real', icon: '🔥', premium: true, price: 'R$ 4,99' },
-  { id: 'premium-galaxia', label: 'Galáxia Premium', short: 'Galáxia+', icon: '🌌', premium: true, price: 'R$ 4,99' },
+  { id: 'premium-galaxia', label: 'Galáxia Premium', short: 'Galáxia+', icon: '🌌', premium: true, packOnly: true },
+  // Galáxia Real 🌠 (leão, 2026-12-23): NOVO no Pacote Galáxia
+  // Premium, packOnly sem varejo; lua/Saturno reais + meteoros.
+  { id: 'premium-galaxia-real', label: 'Galáxia Real', short: 'Galáxia Real', icon: '🌠', premium: true, packOnly: true },
   // Dragão: fica no catálogo só pra Loja vender; callLiveOnly tira
   // da câmera/foto (wilton, 2026-12-20: só videochamada e live).
   { id: 'premium-dragao', label: 'Dragão Premium', short: 'Dragão', icon: '🐉', premium: true, price: 'R$ 4,99', callLiveOnly: true },
@@ -9734,6 +9772,7 @@ const PHOTO_EFFECT_BASE = {
   'premium-diamante-azul': 'saturate(1.2) brightness(1.1) contrast(1.1) hue-rotate(10deg)',
   'premium-fogo-realista': 'sepia(0.3) saturate(1.55) contrast(1.18) brightness(1.0)',
   'premium-galaxia': 'saturate(1.5) contrast(1.2) brightness(0.92) hue-rotate(-16deg)',
+  'premium-galaxia-real': 'saturate(1.35) contrast(1.18) brightness(0.9) hue-rotate(-14deg)',
   'premium-dragao': 'saturate(1.4) contrast(1.14) brightness(1.02) hue-rotate(-8deg)',
   'premium-mascara': 'grayscale(0.85) contrast(1.22) brightness(0.98)',
   'premium-coroa-ouro': 'sepia(0.26) saturate(1.4) brightness(1.07)',
@@ -11275,6 +11314,207 @@ function drawFlowerBackgroundComposite(ctx, w, h, source, sw, sh, mask, opts = {
 // opts: { now: Date, megaphoneImg: Image|null, phase, face }
 // opts.face: rosto detectado (currentFaceGeometry) pros efeitos de
 // rosto grudarem nele; sem rosto, fallback central proporcional.
+
+// Galáxia Real 🌠 (leão, 2026-12-23): efeito NOVO dentro do
+// Pacote Galáxia Premium — o Galáxia+ antigo fica como está.
+// Lua fotográfica com crateras e brilho único que vai e volta
+// (sobe e desce suave), Saturno fotográfico com faixas e anéis
+// de gelo girando devagar na rotação dele, estrelas finas
+// cintilando e, de vez em quando, chuva de meteoros 🌠.
+// Artes WebP com alpha geradas pra amostra aprovada; sem arte
+// carregada, só nebulosa/estrelas (nunca desenho bobinho).
+const GALAXY_REAL_ART = {
+  lua: { file: 'efeito-galaxia-lua.webp' },
+  saturno: { file: 'efeito-galaxia-saturno.webp' },
+};
+const galaxyRealImgs = {};
+const galaxyRealLoading = {};
+function loadGalaxyRealArt(kind) {
+  const cfg = GALAXY_REAL_ART[kind];
+  if (!cfg) return Promise.resolve(null);
+  if (galaxyRealImgs[kind]) return Promise.resolve(galaxyRealImgs[kind]);
+  if (galaxyRealLoading[kind]) return galaxyRealLoading[kind];
+  galaxyRealLoading[kind] = new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => { galaxyRealImgs[kind] = img; resolve(img); };
+    img.onerror = () => { galaxyRealLoading[kind] = null; resolve(null); };
+    img.src = assetUrl(cfg.file);
+  });
+  return galaxyRealLoading[kind];
+}
+function drawGalaxyReal(ctx, w, h, u, t, rnd, variant) {
+  const still = reducedMotion();
+  const now = still ? 0 : performance.now() / 1000;
+  // 'premium' = Galáxia+ refeito igual à amostra (lua grande na
+  // esquerda, Saturno na direita, sem meteoros). 'real' = efeito
+  // novo diferenciado (Saturno à esquerda, lua menor à direita
+  // com brilho pulsando e chuva de meteoros de vez em quando).
+  const isPremium = variant === 'premium';
+  // Nebulosa suave nas bordas, igual à amostra (roxo/rosa/azul).
+  const blobs = [['rgba(124,77,255,.42)', 0.18, 0.16], ['rgba(255,64,180,.30)', 0.85, 0.28],
+    ['rgba(0,150,255,.26)', 0.78, 0.86], ['rgba(94,53,177,.42)', 0.12, 0.9]];
+  blobs.forEach(([c, fx, fy], i) => {
+    const bx = w * fx + (still ? 0 : Math.sin(now * 0.25 + i * 2) * u * 0.02), by = h * fy;
+    const g = ctx.createRadialGradient(bx, by, 0, bx, by, u * 0.46);
+    g.addColorStop(0, c); g.addColorStop(1, 'rgba(8,0,36,0)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+  });
+  const vig = ctx.createRadialGradient(w / 2, h / 2, u * 0.3, w / 2, h / 2, Math.max(w, h) * 0.78);
+  vig.addColorStop(0, 'rgba(10,0,40,0)'); vig.addColorStop(1, 'rgba(6,0,32,.5)');
+  ctx.fillStyle = vig; ctx.fillRect(0, 0, w, h);
+  // Estrelas finas cintilando (brilhos continuam, sem bolão).
+  for (let i = 0; i < 150; i++) {
+    const tw = still ? 0.75 : 0.3 + Math.abs(Math.sin(now * 1.4 + i * 2.7)) * 0.7;
+    ctx.globalAlpha = tw;
+    ctx.fillStyle = i % 5 === 0 ? '#cdb4f6' : i % 7 === 0 ? '#ffe9b8' : '#ffffff';
+    ctx.beginPath();
+    ctx.arc(rnd() * w, rnd() * h, u * (0.0018 + rnd() * 0.0038), 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  for (let i = 0; i < 7; i++) {
+    drawSparkle(ctx, rnd() * w, rnd() * h * 0.85,
+      u * (0.01 + rnd() * 0.018) * (still ? 1 : 1 + Math.sin(now * 2 + i * 2.1) * 0.3),
+      '#e6dcff', 0.75);
+  }
+  // Lua de verdade (canto superior esquerdo, como na amostra),
+  // com brilho único que vai e volta: o halo sobe e desce suave.
+  const moon = galaxyRealImgs.lua || (loadGalaxyRealArt('lua'), null);
+  const moonD = isPremium ? u * 0.47 : u * 0.34;
+  const moonX = isPremium ? w * 0.2 : w * 0.82;
+  const moonY = isPremium ? h * 0.155 : h * 0.13;
+  // Premium: brilho firme e elegante. Real: brilho único que
+  // vai e volta / sobe e desce (pulso suave do leão).
+  const pulse = still ? 0.55
+    : isPremium ? 0.55 + 0.12 * Math.sin(now * 0.7)
+    : 0.5 + 0.5 * Math.sin(now * 1.15);
+  const haloR = moonD * (0.85 + pulse * 0.45);
+  const halo = ctx.createRadialGradient(moonX, moonY, moonD * 0.3, moonX, moonY, haloR);
+  halo.addColorStop(0, `rgba(235,240,255,${(0.16 + pulse * 0.22).toFixed(3)})`);
+  halo.addColorStop(0.55, `rgba(190,200,255,${(0.05 + pulse * 0.09).toFixed(3)})`);
+  halo.addColorStop(1, 'rgba(160,170,255,0)');
+  ctx.fillStyle = halo;
+  ctx.fillRect(moonX - haloR, moonY - haloR, haloR * 2, haloR * 2);
+  if (moon && moon.naturalWidth) {
+    const mh = moonD * (moon.naturalHeight / moon.naturalWidth);
+    ctx.save();
+    ctx.shadowColor = `rgba(220,230,255,${(0.35 + pulse * 0.4).toFixed(3)})`;
+    ctx.shadowBlur = u * (0.02 + pulse * 0.035);
+    ctx.drawImage(moon, moonX - moonD / 2, moonY - mh / 2, moonD, mh);
+    ctx.restore();
+  }
+  // Saturno de verdade (canto superior direito), anéis girando
+  // devagarzinho na rotação dele: brilho viajando pelos anéis e
+  // faixas do planeta deslizando de leve, sem tortar a arte.
+  const sat = galaxyRealImgs.saturno || (loadGalaxyRealArt('saturno'), null);
+  if (sat && sat.naturalWidth) {
+    const sw = isPremium ? u * 0.74 : u * 0.8;
+    const sh = sw * (sat.naturalHeight / sat.naturalWidth);
+    const sx = isPremium ? w - u * 0.31 : u * 0.34;
+    const sy = (isPremium ? h * 0.175 : h * 0.19) + (still ? 0 : Math.sin(now * 0.6) * u * 0.008);
+    ctx.save();
+    ctx.translate(sx, sy);
+    ctx.rotate(-0.045 + (still ? 0 : Math.sin(now * 0.22) * 0.012));
+    ctx.shadowColor = 'rgba(255,220,170,.35)';
+    ctx.shadowBlur = u * 0.025;
+    ctx.drawImage(sat, -sw / 2, -sh / 2, sw, sh);
+    ctx.shadowBlur = 0;
+    if (!still) {
+      // Disco do planeta medido na arte: centro (0,457; 0,485).
+      const pcx = (0.457 - 0.5) * sw, pcy = (0.485 - 0.5) * sh;
+      const prx = sw * 0.2, pry = sh * 0.4;
+      ctx.save();
+      ctx.beginPath();
+      ctx.ellipse(pcx, pcy, prx, pry, 0, 0, Math.PI * 2);
+      ctx.clip();
+      // Faixas deslizando na rotação: véus claros/escuros finos
+      // atravessando o disco devagar e voltando pelo outro lado.
+      const drift = (now * 0.016) % 1;
+      for (let i = 0; i < 5; i++) {
+        const fx = ((i / 5 + drift) % 1) * 2 - 1; // -1..1
+        const bx = pcx + fx * prx * 1.15;
+        const bw = prx * 0.34;
+        const bg = ctx.createLinearGradient(bx - bw, 0, bx + bw, 0);
+        const warm = i % 2 === 0;
+        bg.addColorStop(0, 'rgba(255,240,210,0)');
+        bg.addColorStop(0.5, warm ? 'rgba(255,238,200,.14)' : 'rgba(120,85,45,.12)');
+        bg.addColorStop(1, 'rgba(255,240,210,0)');
+        ctx.fillStyle = bg;
+        ctx.fillRect(bx - bw, pcy - pry, bw * 2, pry * 2);
+      }
+      ctx.restore();
+      // Brilho viajando pelos anéis de gelo (rotação dos anéis).
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 3; i++) {
+        const a = now * 0.55 + i * (Math.PI * 2 / 3);
+        const gx = pcx + Math.cos(a) * sw * 0.42;
+        const gy = pcy + Math.sin(a) * sh * 0.3;
+        const gr = u * 0.035;
+        const gg = ctx.createRadialGradient(gx, gy, 0, gx, gy, gr);
+        gg.addColorStop(0, 'rgba(255,248,225,.5)');
+        gg.addColorStop(1, 'rgba(255,248,225,0)');
+        ctx.fillStyle = gg;
+        ctx.beginPath(); ctx.arc(gx, gy, gr, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+  // Chuva de meteoros 🌠 de vez em quando (não o tempo todo):
+  // ciclo de ~9s, rajada de ~1,6s com 5 estrelas cadentes
+  // rasgando o céu na diagonal, com rastro luminoso.
+  if (!still && !isPremium) {
+    const cycle = now % 9;
+    if (cycle < 1.7) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.lineCap = 'round';
+      for (let i = 0; i < 5; i++) {
+        const start = i * 0.22;
+        const p = (cycle - start) / 0.85;
+        if (p < 0 || p > 1) continue;
+        const ease = p * p * (3 - 2 * p);
+        const x0 = w * (0.15 + i * 0.17), y0 = h * (0.04 + (i % 3) * 0.05);
+        const hx = x0 + ease * w * 0.42;
+        const hy = y0 + ease * h * 0.3;
+        const tail = u * (0.16 + (i % 3) * 0.05);
+        const fade = Math.sin(Math.min(1, p) * Math.PI);
+        const tg = ctx.createLinearGradient(hx, hy, hx - tail, hy - tail * 0.72);
+        tg.addColorStop(0, `rgba(255,255,255,${(0.95 * fade).toFixed(3)})`);
+        tg.addColorStop(0.35, `rgba(190,215,255,${(0.55 * fade).toFixed(3)})`);
+        tg.addColorStop(1, 'rgba(150,180,255,0)');
+        ctx.strokeStyle = tg;
+        ctx.lineWidth = Math.max(1.6, u * 0.0045);
+        ctx.shadowColor = 'rgba(190,215,255,.9)';
+        ctx.shadowBlur = u * 0.014;
+        ctx.beginPath();
+        ctx.moveTo(hx, hy);
+        ctx.lineTo(hx - tail, hy - tail * 0.72);
+        ctx.stroke();
+        ctx.fillStyle = `rgba(255,255,255,${(0.95 * fade).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(hx, hy, Math.max(1.8, u * 0.005), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  } else if (!isPremium) {
+    // Foto parada (reduced-motion/editor): uma cadente congelada.
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.lineCap = 'round';
+    const hx = w * 0.62, hy = h * 0.3, tail = u * 0.2;
+    const tg = ctx.createLinearGradient(hx, hy, hx - tail, hy - tail * 0.72);
+    tg.addColorStop(0, 'rgba(255,255,255,.9)');
+    tg.addColorStop(1, 'rgba(150,180,255,0)');
+    ctx.strokeStyle = tg;
+    ctx.lineWidth = Math.max(1.6, u * 0.0045);
+    ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(hx - tail, hy - tail * 0.72); ctx.stroke();
+    ctx.restore();
+  }
+}
+
 function drawPhotoEffect(ctx, w, h, effectId, opts = {}) {
   const u = Math.min(w, h); // unidade proporcional ao tamanho da foto
   const face = opts.face || defaultFaceGeometry(w, h);
@@ -12141,33 +12381,12 @@ function drawPhotoEffect(ctx, w, h, effectId, opts = {}) {
         }
         ctx.globalAlpha = 1; ctx.shadowBlur = 0;
       } else if (effectId === 'premium-galaxia') {
-        const blobs = [['rgba(124,77,255,.5)', 0.2, 0.18], ['rgba(255,64,180,.38)', 0.82, 0.3],
-          ['rgba(0,176,255,.36)', 0.75, 0.85], ['rgba(94,53,177,.5)', 0.15, 0.88]];
-        blobs.forEach(([c, fx, fy], i) => {
-          const bx = w * fx + Math.sin(t * 0.7 + i * 2) * u * 0.02, by = h * fy;
-          const g = ctx.createRadialGradient(bx, by, 0, bx, by, u * 0.42);
-          g.addColorStop(0, c); g.addColorStop(1, 'rgba(10,0,40,0)');
-          ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
-        });
-        for (let i = 0; i < 130; i++) {
-          ctx.globalAlpha = 0.3 + Math.abs(Math.sin(t * 1.6 + i * 2.7)) * 0.7;
-          ctx.fillStyle = i % 4 ? '#ffffff' : '#cdb4f6';
-          ctx.beginPath(); ctx.arc(rnd() * w, rnd() * h, u * (0.0025 + rnd() * 0.005), 0, Math.PI * 2); ctx.fill();
-        }
-        ctx.globalAlpha = 1;
-        const px = w * 0.84, py = h * 0.14 + Math.sin(t) * u * 0.012, pr = u * 0.075;
-        const planet = ctx.createRadialGradient(px - pr * 0.4, py - pr * 0.4, pr * 0.15, px, py, pr);
-        planet.addColorStop(0, '#f8bbd0'); planet.addColorStop(0.55, '#ab47bc'); planet.addColorStop(1, '#4a148c');
-        ctx.fillStyle = planet; ctx.beginPath(); ctx.arc(px, py, pr, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = 'rgba(255,213,79,.95)'; ctx.lineWidth = u * 0.014;
-        ctx.beginPath(); ctx.ellipse(px, py, pr * 1.8, pr * 0.45, -0.35, 0, Math.PI * 2); ctx.stroke();
-        const mx = w * 0.13, my = h * 0.12, mr = u * 0.04; // lua
-        ctx.fillStyle = '#eceff1'; ctx.beginPath(); ctx.arc(mx, my, mr, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = 'rgba(120,130,150,.5)';
-        [[-0.3, -0.2, 0.22], [0.25, 0.3, 0.16], [0.1, -0.45, 0.13]].forEach(([dx, dy, r]) => {
-          ctx.beginPath(); ctx.arc(mx + dx * mr, my + dy * mr, r * mr, 0, Math.PI * 2); ctx.fill();
-        });
-        sparkles(12, '#e1bee7');
+        // Galáxia+ refeito (leão, 2026-12-23): saiu a lua cinza
+        // chapada e a bola roxa com anel amarelo — lua e Saturno
+        // reais igual à amostra aprovada, brilhos finos.
+        drawGalaxyReal(ctx, w, h, u, t, rnd, 'premium');
+      } else if (effectId === 'premium-galaxia-real') {
+        drawGalaxyReal(ctx, w, h, u, t, rnd);
       } else if (effectId === 'premium-dragao') {
         // Dragão de lava realista (amostra aprovada 2026-12-14):
         // arte detalhada ancorada no rosto — chifres grandes, escamas
@@ -12945,12 +13164,14 @@ function photoEffectsHtml(level, selectedId, unlockedAll = false, attr = 'data-e
     return btn(e.id, e.icon, compact ? (e.short || e.label) : e.label, locked,
       win
         ? `Efeito de época: libera dia ${win.opensLabel} (grátis de ${win.seasonLabel})`
-        : (e.faceFolder
+        : (e.packOnly
+          ? 'Só no 🌌 Pacote Galáxia Premium completo (na Loja, pelo carrinho) 👑'
+          : (e.faceFolder
           ? `${e.folderLabel}: ${e.folderPrice} na Loja, pasta completa (na Loja, pelo carrinho) 👑`
           : (e.premium
             ? `Efeito Premium: ${e.price} na Loja, por unidade (na Loja, pelo carrinho) 👑`
-            : `Desbloqueia no nível ${e.minLevel || 1} (${names[e.minLevel || 1]}) fazendo missões 🎯`)),
-      win ? ` 🔒 ${win.shortLabel}` : (e.faceFolder ? ` 🔒 👑 ${e.folderPrice}` : (e.premium ? ` 🔒 👑 ${e.price}` : ` 🔒 Nv ${e.minLevel || 1}${compact ? '' : ' ' + names[e.minLevel || 1]}`)));
+            : `Desbloqueia no nível ${e.minLevel || 1} (${names[e.minLevel || 1]}) fazendo missões 🎯`))),
+      win ? ` 🔒 ${win.shortLabel}` : (e.packOnly ? ' 🔒 👑 Pacote' : (e.faceFolder ? ` 🔒 👑 ${e.folderPrice}` : (e.premium ? ` 🔒 👑 ${e.price}` : ` 🔒 Nv ${e.minLevel || 1}${compact ? '' : ' ' + names[e.minLevel || 1]}`))));
   }).join('');
 }
 function canUsePhotoEffect(level, effectId, unlockedAll = false, ownedEffects = [], fullAccess = false) {
@@ -12959,7 +13180,9 @@ function canUsePhotoEffect(level, effectId, unlockedAll = false, ownedEffects = 
   if (e.callLiveOnly) return false; // dragão: só videochamada e live
   // Pasta paga de rosto (2026-12-11): só wilton/Ana/VIPs ou pasta
   // comprada — a liberação antiga de efeitos de foto não cobre.
-  if (e.faceFolder || e.fullAccessOnly) {
+  if (e.faceFolder || e.fullAccessOnly || e.packOnly) {
+    // packOnly (Galáxia Real): só pacote completo ou liberação
+    // total — liberação antiga de efeitos de foto não cobre.
     return !!fullAccess || (Array.isArray(ownedEffects) && ownedEffects.includes(e.id));
   }
   if (unlockedAll) return true; // dono/Ana/Jo: sazonal sempre aberto
@@ -13018,13 +13241,15 @@ function photoEffectLockedMessage(e) {
   if (!e) return '';
   return e.seasonal
     ? seasonalPhotoEffectLockedNote(e)
-    : (e.faceFolder
+    : (e.packOnly
+      ? `O efeito ${e.label} só vem no 🌌 Pacote Galáxia Premium completo (tema + borda + barra + capa + efeito). Na Loja: carrinho, Pix e recibo pro dono aprovar. Não vende separado! 🛒`
+      : (e.faceFolder
       ? `O efeito ${e.label} é da ${e.folderLabel} (${e.folderPrice} na Loja, pasta completa). Na Loja: carrinho, Pix e recibo pro dono aprovar. 🛒`
       : (e.premium
         ? `O efeito ${e.label} é Premium (${e.price} na Loja, por unidade). Na Loja: carrinho, Pix e recibo pro dono aprovar. 🛒`
         : e.primavera
         ? `O efeito ${e.label} desbloqueia no nível ${e.minLevel} (${LEVEL_NAMES[e.minLevel]}) ou no Pacote Primavera 🌸🦋, só por missão: ${PRIMAVERA_MISSION_TEXT} (${primaveraProgressText()}). Não vende!`
-        : `O efeito ${e.label} desbloqueia no nível ${e.minLevel} (${LEVEL_NAMES[e.minLevel]}). Faça missões pra subir! 🎯`));
+        : `O efeito ${e.label} desbloqueia no nível ${e.minLevel} (${LEVEL_NAMES[e.minLevel]}). Faça missões pra subir! 🎯`)));
 }
 async function loadPhotoEffectAssets(effectId) {
   if (effectId === 'megafone') await loadMegaphoneSticker();
@@ -13032,6 +13257,7 @@ async function loadPhotoEffectAssets(effectId) {
   if (effectId.startsWith('animal-')) await loadRealFace(effectId.slice(7));
   if (effectId === 'rosto-caveira') await loadRealFace('halloween');
   if (effectId === 'premium-mascara') await loadRealFace('mascara');
+  if (effectId === 'premium-galaxia' || effectId === 'premium-galaxia-real') { await loadGalaxyRealArt('lua'); await loadGalaxyRealArt('saturno'); }
   if (effectId === 'flores') await loadFlowerPetals();
   if (effectId === 'borboleta') await loadButterflies();
   if (effectId === 'coroa-flores') {
