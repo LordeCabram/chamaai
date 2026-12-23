@@ -805,6 +805,8 @@ const CALL_EFFECTS = [
   { id: 'rosto-caveira', kind: 'face-folder', folder: 'halloween-rosto' },
   // Dragão 🐉 (wilton, 2026-12-20): só videochamada e live.
   { id: 'premium-dragao', kind: 'premium', label: 'Dragão Premium', icon: '🐉' },
+  // Máscara 🎭 (wilton, 2026-12-23): premium R$ 4,99 varejo.
+  { id: 'premium-mascara', kind: 'premium', label: 'Máscara Premium', icon: '🎭' },
   // Todos os efeitos da foto também na chamada/live (2026-12-20):
   // kind 'photo' valida pela MESMA regra da foto (canUsePhotoEffect).
   { id: 'megafone', kind: 'photo' }, { id: 'retro', kind: 'photo' },
@@ -1012,6 +1014,7 @@ const PHOTO_EFFECTS = [
   { id: 'premium-galaxia', label: 'Galáxia Premium', premium: true, price: 'R$ 4,99' },
   // Dragão: catálogo só pra Loja; uso só videochamada/live.
   { id: 'premium-dragao', label: 'Dragão Premium', premium: true, price: 'R$ 4,99', callLiveOnly: true },
+  { id: 'premium-mascara', label: 'Máscara Premium', premium: true, price: 'R$ 4,99', fullAccessOnly: true },
   { id: 'premium-coroa-ouro', label: 'Coroa de ouro Premium', premium: true, price: 'R$ 4,99' },
   { id: 'premium-neon-cyber', label: 'Neon cyber Premium', premium: true, price: 'R$ 4,99' },
   { id: 'premium-cristal-gelo', label: 'Cristal gelo Premium', premium: true, price: 'R$ 4,99' },
@@ -1249,7 +1252,7 @@ function canUsePhotoEffect(user, effect) {
   if (effect.callLiveOnly) return false; // dragão: só videochamada e live, nunca foto
   // Pasta paga de rosto (2026-12-11): só wilton/Ana/VIPs ou pasta
   // comprada — a liberação antiga de efeitos (Jó) não cobre o novo.
-  if (effect.faceFolder) {
+  if (effect.faceFolder || effect.fullAccessOnly) {
     return hasFullAccess(user) || ownedPhotoEffectsOf(user).includes(effect.id);
   }
   if (hasAllPhotoEffects(user)) return true; // dono, Ana e Jó: tudo liberado, sempre
@@ -4771,7 +4774,7 @@ function frontendVersion() {
   // (antes relia e hasheava tudo a cada abertura/checagem).
   if (frontendVersionCache) return frontendVersionCache;
   const hash = crypto.createHash('sha256');
-  for (const file of ['index.html', 'app.js', 'style.css', 'splash.webp', 'tutorial-passo-1.webp', 'tutorial-passo-2.webp', 'tutorial-passo-3.webp', 'tutorial-passo-4.webp', 'tutorial-passo-5.webp', 'tutorial-passo-6.webp', 'fundo-carro-premium.webp', 'carro-neon-arte.webp', 'fundo-halloween.webp', 'borda-halloween.webp', 'barra-halloween.webp', 'fundo-natal.webp', 'borda-natal.webp', 'barra-natal.webp', 'fundo-ano-novo.webp', 'borda-ano-novo.webp', 'barra-ano-novo.webp', 'borda-galaxia.webp', 'barra-galaxia.webp', 'capa-galaxia.webp', 'borda-primavera.webp', 'barra-primavera.webp', 'fundo-primavera.webp', 'musica-primavera-missao.webp', 'efeito-dragao-premium.webp', 'efeito-rosto-cachorro.webp', 'efeito-rosto-gato.webp', 'efeito-rosto-dragao.webp', 'efeito-rosto-sapo.webp', 'efeito-rosto-raposa.webp', 'efeito-rosto-urso.webp', 'efeito-rosto-panda.webp', 'efeito-rosto-leao.webp', 'efeito-rosto-coelho.webp', 'efeito-rosto-halloween.webp', 'chama-real.webp', 'chama-curva.webp', 'efeito-flores-fundo.webp', 'efeito-flores-petalas.webp', 'efeito-flores-raras.webp', 'efeito-borboletas-reais.webp', 'final-video-chamaai.webp', 'musica-vinil-detalhado.webp', 'musica-pagina-design.webp', 'musica-ondas-neon-detalhado.webp', 'musica-fita-cassete-detalhado.webp', 'musica-palco-show-detalhado.webp', 'musica-equalizador-fogo-detalhado.webp', 'musica-galaxia-premium.webp', 'musica-dragao-missao.webp', 'musica-brasil-missao.webp', 'musica-carro-neon-missao.webp', 'sw.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', ...STICKERS.map((s) => s.file), ...PREMIUM_EMOJIS.map((e) => e.file)]) {
+  for (const file of ['index.html', 'app.js', 'style.css', 'splash.webp', 'tutorial-passo-1.webp', 'tutorial-passo-2.webp', 'tutorial-passo-3.webp', 'tutorial-passo-4.webp', 'tutorial-passo-5.webp', 'tutorial-passo-6.webp', 'fundo-carro-premium.webp', 'carro-neon-arte.webp', 'fundo-halloween.webp', 'borda-halloween.webp', 'barra-halloween.webp', 'fundo-natal.webp', 'borda-natal.webp', 'barra-natal.webp', 'fundo-ano-novo.webp', 'borda-ano-novo.webp', 'barra-ano-novo.webp', 'borda-galaxia.webp', 'barra-galaxia.webp', 'capa-galaxia.webp', 'borda-primavera.webp', 'barra-primavera.webp', 'fundo-primavera.webp', 'musica-primavera-missao.webp', 'efeito-dragao-premium.webp', 'efeito-rosto-cachorro.webp', 'efeito-rosto-gato.webp', 'efeito-rosto-dragao.webp', 'efeito-rosto-sapo.webp', 'efeito-rosto-raposa.webp', 'efeito-rosto-urso.webp', 'efeito-rosto-panda.webp', 'efeito-rosto-leao.webp', 'efeito-rosto-coelho.webp', 'efeito-rosto-halloween.webp', 'efeito-rosto-mascara.webp', 'chama-real.webp', 'chama-curva.webp', 'efeito-flores-fundo.webp', 'efeito-flores-petalas.webp', 'efeito-flores-raras.webp', 'efeito-borboletas-reais.webp', 'final-video-chamaai.webp', 'musica-vinil-detalhado.webp', 'musica-pagina-design.webp', 'musica-ondas-neon-detalhado.webp', 'musica-fita-cassete-detalhado.webp', 'musica-palco-show-detalhado.webp', 'musica-equalizador-fogo-detalhado.webp', 'musica-galaxia-premium.webp', 'musica-dragao-missao.webp', 'musica-brasil-missao.webp', 'musica-carro-neon-missao.webp', 'sw.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', ...STICKERS.map((s) => s.file), ...PREMIUM_EMOJIS.map((e) => e.file)]) {
     try { hash.update(fs.readFileSync(path.join(__dirname, file))); } catch { /* arquivo ausente */ }
   }
   frontendVersionCache = hash.digest('hex').slice(0, 12);
@@ -4885,6 +4888,7 @@ app.get('/efeito-rosto-panda.webp', (req, res) => sendCached(req, res, 'efeito-r
 app.get('/efeito-rosto-leao.webp', (req, res) => sendCached(req, res, 'efeito-rosto-leao.webp')); // rosto de verdade leao (2026-12-22)
 app.get('/efeito-rosto-coelho.webp', (req, res) => sendCached(req, res, 'efeito-rosto-coelho.webp')); // rosto de verdade coelho (2026-12-22)
 app.get('/efeito-rosto-halloween.webp', (req, res) => sendCached(req, res, 'efeito-rosto-halloween.webp')); // caveira aterrorizante Halloween (2026-12-22)
+app.get('/efeito-rosto-mascara.webp', (req, res) => sendCached(req, res, 'efeito-rosto-mascara.webp')); // máscara preta/dourada + chapéu (2026-12-23)
 app.get('/chama-real.webp', (req, res) => sendCached(req, res, 'chama-real.webp')); // fogo real do dragao (2026-12-22)
 app.get('/chama-curva.webp', (req, res) => sendCached(req, res, 'chama-curva.webp')); // chama curvada dos chifres (2026-12-22)
 app.get('/efeito-flores-fundo.webp', (req, res) => sendCached(req, res, 'efeito-flores-fundo.webp')); // fundo 🌸 do efeito Fundo de flores (sem arco)

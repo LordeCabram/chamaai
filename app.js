@@ -718,6 +718,10 @@ const CALL_EFFECTS = [
   // da foto/câmera do álbum. Cara de dragão colada no rosto,
   // estilo TikTok (sensor inteligente no aparelho).
   { id: 'premium-dragao', label: 'Dragão Premium', short: 'Dragão', icon: '🐉', draw: 'premium-dragao', group: 'premium', price: 'R$ 4,99' },
+  // Máscara 🎭 (wilton, 2026-12-23): preta brilhante com dourado
+  // + chapéu de aba larga, igual à amostra aprovada. Premium
+  // R$ 4,99 varejo; wilton/Ana/VIPs liberados.
+  { id: 'premium-mascara', label: 'Máscara Premium', short: 'Máscara', icon: '🎭', draw: 'premium-mascara', group: 'premium', price: 'R$ 4,99' },
   // TODOS os efeitos da foto também na videochamada e na live
   // (wilton, 2026-12-20: "tem que ter os efeitos pra colocar na
   // live e botar na chamada, não é só o dragão"). Mesma regra da
@@ -9650,6 +9654,7 @@ const PHOTO_EFFECTS = [
   // Dragão: fica no catálogo só pra Loja vender; callLiveOnly tira
   // da câmera/foto (wilton, 2026-12-20: só videochamada e live).
   { id: 'premium-dragao', label: 'Dragão Premium', short: 'Dragão', icon: '🐉', premium: true, price: 'R$ 4,99', callLiveOnly: true },
+  { id: 'premium-mascara', label: 'Máscara Premium', short: 'Máscara', icon: '🎭', premium: true, price: 'R$ 4,99', fullAccessOnly: true },
   { id: 'premium-coroa-ouro', label: 'Coroa de ouro Premium', short: 'Coroa ouro', icon: '👑', premium: true, price: 'R$ 4,99' },
   { id: 'premium-neon-cyber', label: 'Neon cyber Premium', short: 'Neon cyber', icon: '🤖', premium: true, price: 'R$ 4,99' },
   { id: 'premium-cristal-gelo', label: 'Cristal gelo Premium', short: 'Cristal', icon: '🧊', premium: true, price: 'R$ 4,99' },
@@ -9730,6 +9735,7 @@ const PHOTO_EFFECT_BASE = {
   'premium-fogo-realista': 'sepia(0.3) saturate(1.55) contrast(1.18) brightness(1.0)',
   'premium-galaxia': 'saturate(1.5) contrast(1.2) brightness(0.92) hue-rotate(-16deg)',
   'premium-dragao': 'saturate(1.4) contrast(1.14) brightness(1.02) hue-rotate(-8deg)',
+  'premium-mascara': 'grayscale(0.85) contrast(1.22) brightness(0.98)',
   'premium-coroa-ouro': 'sepia(0.26) saturate(1.4) brightness(1.07)',
   'premium-neon-cyber': 'saturate(1.75) contrast(1.28) brightness(0.96) hue-rotate(-10deg)',
   'premium-cristal-gelo': 'saturate(0.9) hue-rotate(16deg) brightness(1.14) contrast(1.04)',
@@ -9967,7 +9973,7 @@ function roundRectPath(ctx, x, y, w, h, r) {
 const FACE_EFFECT_IDS = new Set([
   'natal-gorro', 'asas', 'arco-iris', 'ouro', 'diamante',
   'premium-coroa-ouro', 'premium-brasil-luxo',
-  'premium-diamante-azul', 'premium-dragao', 'borboleta',
+  'premium-diamante-azul', 'premium-dragao', 'premium-mascara', 'borboleta',
   // Pastas pagas de rosto (wilton, 2026-12-11): anjo + Halloween.
   'rosto-anjo', 'rosto-anjo-dourado', 'rosto-anjo-celeste',
   'rosto-caveira',
@@ -10480,6 +10486,9 @@ const REAL_FACE_ART = {
   // Halloween aterrorizante (wilton, 2026-12-22): caveira tenebrosa
   // de olhos vermelhos pra dar medo/zoar, nada bobinha.
   halloween: { file: 'efeito-rosto-halloween.webp', eye: 0.42, scale: 1.8 },
+  // Máscara preta/dourada + chapéu (wilton, 2026-12-23): arte
+  // larga (aba do chapéu), escala maior pra máscara cobrir a cara.
+  mascara: { file: 'efeito-rosto-mascara.webp', eye: 0.5, scale: 2.3 },
 };
 const realFaceImgs = {};
 const realFaceLoading = {};
@@ -12200,6 +12209,13 @@ function drawPhotoEffect(ctx, w, h, effectId, opts = {}) {
         // fogo — laterais e chao subindo, brasas e chama nos
         // chifres, igual a amostra aprovada.
         drawDragonFire(ctx, w, h, u, face, t, phase, rnd);
+      } else if (effectId === 'premium-mascara') {
+        // Máscara igual à amostra (wilton, 2026-12-23): clima
+        // preto e branco urbano + arte realista colada no rosto.
+        const vig = ctx.createRadialGradient(face.cx, face.cy, face.w * 0.4, face.cx, face.cy, Math.max(w, h) * 0.8);
+        vig.addColorStop(0, 'rgba(0,0,0,0)'); vig.addColorStop(1, 'rgba(0,0,0,.55)');
+        ctx.fillStyle = vig; ctx.fillRect(0, 0, w, h);
+        drawRealFace(ctx, w, h, 'mascara', face);
       } else if (effectId === 'premium-coroa-ouro') {
         frame('#8a5a00', '#ffe082', 'rgba(255,200,0,.85)', 0.02);
         ctx.save(); ctx.translate(face.cx, face.cy - face.h * 0.54); ctx.rotate(face.angle);
@@ -12943,7 +12959,7 @@ function canUsePhotoEffect(level, effectId, unlockedAll = false, ownedEffects = 
   if (e.callLiveOnly) return false; // dragão: só videochamada e live
   // Pasta paga de rosto (2026-12-11): só wilton/Ana/VIPs ou pasta
   // comprada — a liberação antiga de efeitos de foto não cobre.
-  if (e.faceFolder) {
+  if (e.faceFolder || e.fullAccessOnly) {
     return !!fullAccess || (Array.isArray(ownedEffects) && ownedEffects.includes(e.id));
   }
   if (unlockedAll) return true; // dono/Ana/Jo: sazonal sempre aberto
@@ -13015,6 +13031,7 @@ async function loadPhotoEffectAssets(effectId) {
   if (effectId === 'premium-dragao') await loadDragonEffect();
   if (effectId.startsWith('animal-')) await loadRealFace(effectId.slice(7));
   if (effectId === 'rosto-caveira') await loadRealFace('halloween');
+  if (effectId === 'premium-mascara') await loadRealFace('mascara');
   if (effectId === 'flores') await loadFlowerPetals();
   if (effectId === 'borboleta') await loadButterflies();
   if (effectId === 'coroa-flores') {
