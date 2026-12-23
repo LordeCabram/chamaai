@@ -5269,6 +5269,7 @@ async function setCameraEffect(effectId) {
     ? '' : photoBaseFilter('normal', cameraState.effect);
   if (cameraState.effect === 'megafone') await loadMegaphoneSticker();
   if (cameraState.effect === 'flores' || cameraState.effect === 'anime') loadFlowerPetals();
+  if (cameraState.effect === 'anime') loadSakuraBranch();
   if (cameraState.effect === 'borboleta') loadButterflies();
   if (cameraState.effect === 'coroa-flores') {
     loadFlowerEffect();
@@ -5457,6 +5458,7 @@ async function snapCameraPhoto() {
   const ctx = canvas.getContext('2d');
   let composited = false;
   if (effect === 'flores' || effect === 'anime') await loadFlowerPetals();
+  if (effect === 'anime') await loadSakuraBranch();
   if (effect === 'borboleta') await loadButterflies();
   if (effect === 'coroa-flores') {
     // Fundo todo de flores + pessoa na frente + pétalas, sem arco.
@@ -11525,11 +11527,71 @@ function drawGalaxyReal(ctx, w, h, u, t, rnd, variant) {
   }
 }
 
+// Árvore de sakura 🌸 (leão, 2026-12-23): galho grande em
+// estilo anime entrando pelo canto superior, cheio de flores
+// rosa, BALANÇANDO com o vento e com as pétalas caindo dele —
+// igual à amostra aprovada. Arte WebP com alpha gerada pra
+// amostra; é arte animada POR CIMA, sem mexer no fundo todo e
+// sem transformar pessoa/fundo em desenho. Sem arte carregada,
+// o Anime segue só com cor/pétalas/brilhos (nunca desenho bobo
+// de reserva).
+let sakuraBranchImg = null;
+let sakuraBranchLoading = null;
+let sakuraBranchFailed = false;
+function loadSakuraBranch() {
+  if (sakuraBranchImg) return Promise.resolve(sakuraBranchImg);
+  if (sakuraBranchFailed) return Promise.resolve(null);
+  if (sakuraBranchLoading) return sakuraBranchLoading;
+  sakuraBranchLoading = new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      sakuraBranchImg = img; resolve(img);
+      try { if (state.photoEffect === 'anime') renderPhotoPreview(); } catch { /* ok */ }
+      try {
+        const c = document.querySelector('#shop-preview-body canvas[data-shop-fx="anime"]');
+        if (c) paintShopPreviewFx();
+      } catch { /* ok */ }
+    };
+    img.onerror = () => {
+      sakuraBranchLoading = null; sakuraBranchFailed = true;
+      reportBug('imagem', 'Sakura do Anime não carregou', 'camera/anime');
+      resolve(null);
+    };
+    img.src = assetUrl('efeito-anime-sakura.webp');
+  });
+  return sakuraBranchLoading;
+}
+// Galho de sakura no canto superior balançando com o vento:
+// gira de leve a partir do canto (onde o tronco entra na tela)
+// e deriva um pouquinho, como vento de verdade — movimento
+// suave e contínuo, igual ao Saturno girando. Leve: 1 drawImage.
+function drawSakuraBranch(ctx, w, h, u, still) {
+  const img = sakuraBranchImg || (loadSakuraBranch(), null);
+  if (!img || !img.naturalWidth) return false;
+  const now = still ? 0 : performance.now() / 1000;
+  const bw = Math.min(w * 0.96, h * 0.78);
+  const bh = bw * (img.naturalHeight / img.naturalWidth);
+  const sway = still ? 0 : Math.sin(now * 0.55) * 0.013 + Math.sin(now * 1.13 + 1.7) * 0.005;
+  const driftX = still ? 0 : Math.sin(now * 0.42 + 0.6) * u * 0.008;
+  const driftY = still ? 0 : Math.sin(now * 0.68 + 2.1) * u * 0.005;
+  ctx.save();
+  ctx.translate(-w * 0.07 + driftX, -h * 0.045 + driftY);
+  ctx.rotate(sway);
+  ctx.shadowColor = 'rgba(255,120,180,.45)';
+  ctx.shadowBlur = u * 0.015;
+  ctx.drawImage(img, 0, 0, bw, bh);
+  ctx.restore();
+  ctx.shadowBlur = 0;
+  return true;
+}
+
 // Anime FORTE 🎌🌸 (leão, 2026-12-23): antes era só uns
 // brilhinhos e cor fraca, quase invisível. Agora é filtro de
 // desenho japonês de verdade, igual à amostra aprovada: banho
 // de cor azul no topo e rosa embaixo, brilho rosado nas bordas,
-// pétalas de sakura caindo e brilhinhos delicados — por cima da
+// galho de sakura balançando no canto superior com pétalas
+// caindo dele (relevo: maiores na frente, menores atrás) e
+// brilhinhos delicados — por cima da
 // base saturada (PHOTO_EFFECT_BASE.anime) e da posterização na
 // foto. LEVE de propósito (pedido do leão: não prejudicar os
 // aparelhos de quem assiste): só gradientes + ~20 pétalas +
@@ -11554,9 +11616,14 @@ function drawAnimeEffect(ctx, w, h, u, phase, t, rnd) {
   edge.addColorStop(1, 'rgba(255,45,150,.30)');
   ctx.fillStyle = edge;
   ctx.fillRect(0, 0, w, h);
-  // Pétalas de sakura caindo (arte real já usada no Flores);
+  // Árvore de sakura no canto superior balançando com o vento
+  // (amostra aprovada pelo leão, 2026-12-23).
+  drawSakuraBranch(ctx, w, h, u, still);
+  // Pétalas de sakura caindo dele pela tela, com relevo (arte
+  // real já usada no Flores: depth dá tamanho/transparência —
+  // maiores e vivas na frente, menores e suaves atrás);
   // desenho simples de reserva enquanto a arte não chega.
-  if (!drawRealPetals(ctx, w, h, u, rnd, ph, tt, 20, false)) {
+  if (!drawRealPetals(ctx, w, h, u, rnd, ph, tt, 22, false)) {
     const shades = ['#ffb7d5', '#ff8fab', '#ffc2d4', '#fff0f3', '#ff7096'];
     for (let i = 0; i < 18; i++) {
       const depth = rnd();
@@ -13341,6 +13408,7 @@ async function loadPhotoEffectAssets(effectId) {
   if (effectId === 'premium-mascara') await loadRealFace('mascara');
   if (effectId === 'premium-galaxia' || effectId === 'premium-galaxia-real') { await loadGalaxyRealArt('lua'); await loadGalaxyRealArt('saturno'); }
   if (effectId === 'flores' || effectId === 'anime') await loadFlowerPetals();
+  if (effectId === 'anime') await loadSakuraBranch();
   if (effectId === 'borboleta') await loadButterflies();
   if (effectId === 'coroa-flores') {
     await loadFlowerEffect();
@@ -13451,6 +13519,7 @@ $('photo-effects').addEventListener('click', async (e) => {
   renderPhotoEffects();
   if (state.photoEffect === 'megafone') await loadMegaphoneSticker();
   if (state.photoEffect === 'flores' || state.photoEffect === 'anime') loadFlowerPetals();
+  if (state.photoEffect === 'anime') loadSakuraBranch();
   if (state.photoEffect === 'borboleta') loadButterflies();
   if (state.photoEffect === 'coroa-flores') {
     loadFlowerEffect();
