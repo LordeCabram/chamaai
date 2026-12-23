@@ -5268,7 +5268,7 @@ async function setCameraEffect(effectId) {
   if (video) video.style.filter = cameraState.effect === 'none'
     ? '' : photoBaseFilter('normal', cameraState.effect);
   if (cameraState.effect === 'megafone') await loadMegaphoneSticker();
-  if (cameraState.effect === 'flores') loadFlowerPetals();
+  if (cameraState.effect === 'flores' || cameraState.effect === 'anime') loadFlowerPetals();
   if (cameraState.effect === 'borboleta') loadButterflies();
   if (cameraState.effect === 'coroa-flores') {
     loadFlowerEffect();
@@ -5456,7 +5456,7 @@ async function snapCameraPhoto() {
   canvas.height = raw.height;
   const ctx = canvas.getContext('2d');
   let composited = false;
-  if (effect === 'flores') await loadFlowerPetals();
+  if (effect === 'flores' || effect === 'anime') await loadFlowerPetals();
   if (effect === 'borboleta') await loadButterflies();
   if (effect === 'coroa-flores') {
     // Fundo todo de flores + pessoa na frente + pétalas, sem arco.
@@ -9751,7 +9751,10 @@ function photoEffectById(id) { return PHOTO_EFFECTS.find((e) => e.id === id) || 
 // com o filtro escolhido; os outros são camada desenhada por cima.
 const PHOTO_EFFECT_BASE = {
   retro: 'sepia(0.55) saturate(1.25) contrast(1.05) brightness(1.03)',
-  anime: 'saturate(1.9) contrast(1.25) brightness(1.06)',
+  // Anime FORTE (leão, 2026-12-23): cor viva de desenho japonês,
+  // bem visível na live/chamada/foto — filtro leve (CSS), sem
+  // transformar a pessoa em desenho nem pesar no aparelho.
+  anime: 'saturate(2.2) contrast(1.34) brightness(1.08)',
   neon: 'saturate(1.6) contrast(1.2) brightness(0.98)',
   pb: 'grayscale(1) contrast(1.12)',
   gelo: 'saturate(0.85) hue-rotate(18deg) brightness(1.12) contrast(1.02)',
@@ -10817,11 +10820,11 @@ function loadFlowerPetals() {
     img.onload = () => {
       flowerPetalsImg = img; resolve(img);
       try {
-        if (state.photoEffect === 'flores') renderPhotoPreview();
+        if (state.photoEffect === 'flores' || state.photoEffect === 'anime') renderPhotoPreview();
       } catch { /* ok */ }
       try {
         const c = document.querySelector('#shop-preview-body canvas[data-shop-fx]');
-        if (c && c.dataset.shopFx === 'flores') paintShopPreviewFx();
+        if (c && (c.dataset.shopFx === 'flores' || c.dataset.shopFx === 'anime')) paintShopPreviewFx();
       } catch { /* ok */ }
     };
     img.onerror = () => {
@@ -11522,6 +11525,80 @@ function drawGalaxyReal(ctx, w, h, u, t, rnd, variant) {
   }
 }
 
+// Anime FORTE 🎌🌸 (leão, 2026-12-23): antes era só uns
+// brilhinhos e cor fraca, quase invisível. Agora é filtro de
+// desenho japonês de verdade, igual à amostra aprovada: banho
+// de cor azul no topo e rosa embaixo, brilho rosado nas bordas,
+// pétalas de sakura caindo e brilhinhos delicados — por cima da
+// base saturada (PHOTO_EFFECT_BASE.anime) e da posterização na
+// foto. LEVE de propósito (pedido do leão: não prejudicar os
+// aparelhos de quem assiste): só gradientes + ~20 pétalas +
+// brilhos, nenhum processamento de pixel ao vivo. NÃO transforma
+// a pessoa em desenho — é filtro, a pessoa continua ela mesma.
+function drawAnimeEffect(ctx, w, h, u, phase, t, rnd) {
+  const still = reducedMotion();
+  const ph = still ? 0 : phase;
+  const tt = still ? 0 : t;
+  // Banho de cor de anime: céu azul em cima, rosa embaixo.
+  const wash = ctx.createLinearGradient(0, 0, 0, h);
+  wash.addColorStop(0, 'rgba(25,105,255,.20)');
+  wash.addColorStop(0.42, 'rgba(90,160,255,.05)');
+  wash.addColorStop(0.72, 'rgba(255,120,190,.07)');
+  wash.addColorStop(1, 'rgba(255,70,160,.18)');
+  ctx.fillStyle = wash;
+  ctx.fillRect(0, 0, w, h);
+  // Brilho rosado nas bordas, centro livre pra pessoa.
+  const edge = ctx.createRadialGradient(w / 2, h / 2, u * 0.34, w / 2, h / 2, Math.max(w, h) * 0.74);
+  edge.addColorStop(0, 'rgba(255,45,150,0)');
+  edge.addColorStop(0.78, 'rgba(255,45,150,.10)');
+  edge.addColorStop(1, 'rgba(255,45,150,.30)');
+  ctx.fillStyle = edge;
+  ctx.fillRect(0, 0, w, h);
+  // Pétalas de sakura caindo (arte real já usada no Flores);
+  // desenho simples de reserva enquanto a arte não chega.
+  if (!drawRealPetals(ctx, w, h, u, rnd, ph, tt, 20, false)) {
+    const shades = ['#ffb7d5', '#ff8fab', '#ffc2d4', '#fff0f3', '#ff7096'];
+    for (let i = 0; i < 18; i++) {
+      const depth = rnd();
+      const fall = (rnd() + ph * (0.10 + depth * 0.16)) % 1;
+      const size = u * (0.022 + depth * 0.038);
+      const x = rnd() * w + Math.sin(tt * 1.1 + i * 2.17) * u * 0.025;
+      const y = -size + fall * (h + size * 2);
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(rnd() * Math.PI * 2 + Math.sin(tt * 0.9 + i * 1.63) * 0.6);
+      ctx.globalAlpha = 0.55 + depth * 0.4;
+      ctx.fillStyle = shades[i % shades.length];
+      ctx.beginPath();
+      ctx.ellipse(0, 0, size, size * 0.55, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.globalAlpha = 1;
+  }
+  // Brilhinhos delicados cintilando + pontinhos de luz.
+  for (let i = 0; i < 16; i++) {
+    drawSparkle(ctx, rnd() * w, rnd() * h,
+      u * (0.013 + rnd() * 0.027) * (1 + Math.sin(tt * 2.2 + i * 2.1) * 0.3),
+      i % 3 ? '#ffffff' : '#ffd6ec', 0.75);
+  }
+  ctx.fillStyle = '#ffe3f1';
+  for (let i = 0; i < 24; i++) {
+    ctx.globalAlpha = 0.3 + rnd() * 0.55;
+    ctx.beginPath();
+    ctx.arc(rnd() * w, rnd() * h, u * (0.0025 + rnd() * 0.0045), 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  // Fio de luz rosa em volta, igual ao brilho da amostra.
+  ctx.strokeStyle = 'rgba(255,120,190,.55)';
+  ctx.lineWidth = Math.max(2, u * 0.011);
+  ctx.shadowColor = 'rgba(255,70,170,.8)';
+  ctx.shadowBlur = u * 0.02;
+  roundRectPath(ctx, u * 0.022, u * 0.022, w - u * 0.044, h - u * 0.044, u * 0.045);
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+}
 function drawPhotoEffect(ctx, w, h, effectId, opts = {}) {
   const u = Math.min(w, h); // unidade proporcional ao tamanho da foto
   const face = opts.face || defaultFaceGeometry(w, h);
@@ -11621,12 +11698,10 @@ function drawPhotoEffect(ctx, w, h, effectId, opts = {}) {
       ctx.fillText(stamp, w - u * 0.04, h - u * 0.04);
       ctx.shadowBlur = 0;
     } else if (effectId === 'anime') {
-      // Posterização (cores chapadas de desenho) é feita na base; aqui vão
-      // brilhos de anime por cima.
-      for (let i = 0; i < 12; i++) {
-        drawSparkle(ctx, rnd() * w, rnd() * h * 0.7, u * (0.015 + rnd() * 0.03), '#ffffff', 0.8);
-      }
-      drawHeart(ctx, w * 0.88, h * 0.06, u * 0.07, '#ff5c8a', 0.9);
+      // Anime FORTE (leão, 2026-12-23): banho azul/rosa, pétalas
+      // de sakura e brilhos — ver drawAnimeEffect. Na foto, a
+      // posterização achata as cores em faixas de desenho.
+      drawAnimeEffect(ctx, w, h, u, phase, t, rnd);
     } else if (effectId === 'borboleta') {
       // Borboletas reais da amostra aprovada, ao redor do rosto;
       // desenho antigo só de reserva enquanto a arte não chega.
@@ -13265,7 +13340,7 @@ async function loadPhotoEffectAssets(effectId) {
   if (effectId === 'rosto-caveira') await loadRealFace('halloween');
   if (effectId === 'premium-mascara') await loadRealFace('mascara');
   if (effectId === 'premium-galaxia' || effectId === 'premium-galaxia-real') { await loadGalaxyRealArt('lua'); await loadGalaxyRealArt('saturno'); }
-  if (effectId === 'flores') await loadFlowerPetals();
+  if (effectId === 'flores' || effectId === 'anime') await loadFlowerPetals();
   if (effectId === 'borboleta') await loadButterflies();
   if (effectId === 'coroa-flores') {
     await loadFlowerEffect();
@@ -13375,7 +13450,7 @@ $('photo-effects').addEventListener('click', async (e) => {
   state.photoEffect = btn.dataset.effect;
   renderPhotoEffects();
   if (state.photoEffect === 'megafone') await loadMegaphoneSticker();
-  if (state.photoEffect === 'flores') loadFlowerPetals();
+  if (state.photoEffect === 'flores' || state.photoEffect === 'anime') loadFlowerPetals();
   if (state.photoEffect === 'borboleta') loadButterflies();
   if (state.photoEffect === 'coroa-flores') {
     loadFlowerEffect();
