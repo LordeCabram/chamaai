@@ -894,6 +894,12 @@ const BACKGROUNDS = [
   // Primavera 🌸🦋 (wilton, 2026-12-14): jardim aprovado igual,
   // SÓ por missão (Pacote Primavera) — não vende.
   { id: 'primavera', label: 'Primavera', icon: '🌸', premium: true, missionOnly: true },
+  // Pacote Anime 🎌 (leão, 2026-12-23): artes aprovadas iguais,
+  // escuras; avulso R$ 4,99 ou dentro do pacote completo R$ 14,99.
+  { id: 'anime-noite-sakura', label: 'Anime Noite Sakura', icon: '🌸', premium: true, price: 'R$ 4,99', pack: '🎌 Pacote Anime' },
+  { id: 'anime-toquio-neon', label: 'Anime Tóquio Neon', icon: '🏮', premium: true, price: 'R$ 4,99', pack: '🎌 Pacote Anime' },
+  { id: 'anime-onda', label: 'Anime Onda Grande', icon: '🌊', premium: true, price: 'R$ 4,99', pack: '🎌 Pacote Anime' },
+  { id: 'anime-templo', label: 'Anime Templo Entardecer', icon: '⛩️', premium: true, price: 'R$ 4,99', pack: '🎌 Pacote Anime' },
   // Signos do zodíaco ♈–♓ (premium, pedido do wilton 2026-12-10)
   { id: 'signo-aries', label: 'Áries', icon: '♈', premium: true, price: 'R$ 4,99', signo: true },
   { id: 'signo-touro', label: 'Touro', icon: '♉', premium: true, price: 'R$ 4,99', signo: true },
@@ -1001,7 +1007,13 @@ const COVER_ART = [
   { id: 'capa-real-ouro', label: 'Ouro realista', icon: '👑', category: 'realista', minLevel: 6 },
   { id: 'capa-real-dragao', label: 'Dragão realista', icon: '🐲', category: 'realista', minLevel: 6 },
   { id: 'capa-real-ninja', label: 'Ninja realista', icon: '🥷', category: 'realista', minLevel: 6 },
-  { id: 'capa-galaxia-premium', label: 'Galáxia Premium', icon: '🌌', category: 'premium', premium: true, price: 'R$ 9,99', packOnly: true },
+  { id: 'capa-galaxia-premium', label: 'Galáxia Premium', icon: '🌌', category: 'premium', premium: true, price: 'R$ 9,99', packOnly: true, art: 'capa-galaxia.webp' },
+  // Pacote Anime 🎌 (leão, 2026-12-23): capas aprovadas iguais;
+  // avulsa R$ 4,99 ou dentro do pacote completo R$ 14,99.
+  { id: 'capa-anime-toquio', label: 'Anime Rua de Tóquio', icon: '🏮', category: 'premium', premium: true, price: 'R$ 4,99', pack: '🎌 Pacote Anime', art: 'capa-anime-toquio.webp' },
+  { id: 'capa-anime-fuji', label: 'Anime Monte Fuji', icon: '🗻', category: 'premium', premium: true, price: 'R$ 4,99', pack: '🎌 Pacote Anime', art: 'capa-anime-fuji.webp' },
+  { id: 'capa-anime-templo', label: 'Anime Templo Sakura', icon: '⛩️', category: 'premium', premium: true, price: 'R$ 4,99', pack: '🎌 Pacote Anime', art: 'capa-anime-templo.webp' },
+  { id: 'capa-anime-onda', label: 'Anime Onda Grande', icon: '🌊', category: 'premium', premium: true, price: 'R$ 4,99', pack: '🎌 Pacote Anime', art: 'capa-anime-onda.webp' },
 ];
 const COVER_LEVEL_NAMES = { 1: 'Iniciante', 2: 'Bronze', 3: 'Prata', 4: 'Ouro', 5: 'Diamante', 6: 'Lenda' };
 function coverArtById(id) { return COVER_ART.find((c) => c.id === id) || null; }
@@ -1050,7 +1062,7 @@ function canUseCoverBackground(bg) {
 function coverRequirementText(bg) {
   if (bg && bg.missionOnly) return `🌸 Missão Primavera: ${PRIMAVERA_MISSION_TEXT} (${primaveraProgressText()})`;
   if (bg && bg.packOnly) return '🌌 Só no Pacote Galáxia Premium completo';
-  if (bg && bg.premium) return `🛒 Loja · ${bg.price}`;
+  if (bg && bg.premium) return bg.pack ? `🛒 Loja · ${bg.price} ou ${bg.pack}` : `🛒 Loja · ${bg.price}`;
   if (bg && bg.minLevel) return `🎯 Nível ${bg.minLevel} · ${COVER_LEVEL_NAMES[bg.minLevel]}`;
   return `🔁 Trocar por ${coverBackgroundFlames(bg)} 🔥`;
 }
@@ -1263,6 +1275,12 @@ const NAME_BARS = [
   // Primavera 🌸🦋 (wilton, 2026-12-14): imagem aprovada igual, SÓ
   // por missão (postar 15 fotos) — não vende.
   { id: 'primavera', label: 'Primavera', icon: '🌸', premium: true, invites: 0, shopOnly: true, missionOnly: true },
+  // Pacote Anime 🎌 (leão, 2026-12-23): arte aprovada nas pontas,
+  // apelido da pessoa no centro; avulsa R$ 4,99 ou no pacote.
+  { id: 'anime-sakura', label: 'Anime Sakura', icon: '🌸', premium: true, price: 'R$ 4,99', invites: 0, shopOnly: true, pack: '🎌 Pacote Anime', art: 'barra-anime-sakura.webp' },
+  { id: 'anime-neon', label: 'Anime Neon Tóquio', icon: '🏮', premium: true, price: 'R$ 4,99', invites: 0, shopOnly: true, pack: '🎌 Pacote Anime', art: 'barra-anime-neon.webp' },
+  { id: 'anime-samurai', label: 'Anime Samurai', icon: '⚔️', premium: true, price: 'R$ 4,99', invites: 0, shopOnly: true, pack: '🎌 Pacote Anime', art: 'barra-anime-samurai.webp' },
+  { id: 'anime-fuji', label: 'Anime Monte Fuji', icon: '🗻', premium: true, price: 'R$ 4,99', invites: 0, shopOnly: true, pack: '🎌 Pacote Anime', art: 'barra-anime-fuji.webp' },
 ];
 function cardFrameById(id) { return CARD_FRAMES.find((f) => f.id === id) || null; }
 function nameBarById(id) { return NAME_BARS.find((f) => f.id === id) || null; }
@@ -1332,7 +1350,7 @@ function barSub(bar, unlocked) {
   }
   if (bar.missionOnly) return `🔒 Missão Primavera: ${PRIMAVERA_MISSION_TEXT} (${primaveraProgressText()}) 🌸`;
   if (bar.packOnly) return '🔒 Só no Pacote Galáxia Premium completo 🌌';
-  return bar.shopOnly ? `🔒 Loja ${bar.price} ou 🎃 Pasta Halloween` : `🔒 ${bar.invites} convidados ou ${bar.price}`;
+  return bar.shopOnly ? `🔒 Loja ${bar.price} ou ${bar.pack || '🎃 Pasta Halloween'}` : `🔒 ${bar.invites} convidados ou ${bar.price}`;
 }
 function renderCardFramePicker() {
   const box = $('card-frame-picker');
@@ -1403,7 +1421,7 @@ async function chooseNameBar(bar) {
       : bar.packOnly
       ? `🔒 Barra ${bar.label} só vem no 🌌 Pacote Galáxia Premium completo (tema + borda + barra + capa), na 🛒 Loja. Não vende separada!`
       : bar.shopOnly
-      ? `🔒 Barra ${bar.label}: é da 🛒 Loja por ${bar.price} ou vem na 🎃 Pasta Halloween. Coloque no carrinho da Loja e pague no Pix!`
+      ? `🔒 Barra ${bar.label}: é da 🛒 Loja por ${bar.price} ou vem no ${bar.pack || '🎃 Pasta Halloween'}. Coloque no carrinho da Loja e pague no Pix!`
       : `🔒 Barra ${bar.label}: destrava com ${bar.invites} convidados pelo seu link 🎁 (você tem ${myInvitedCount()}) ou na 🛒 Loja por ${bar.price}. Coloque no carrinho da Loja e pague no Pix!`);
     return false;
   }
@@ -1447,7 +1465,7 @@ function ownProfilePaletteHtml() {
     `${frame.followers} seguidores 👥 ou ${frame.price} na Loja`)).join('');
   const barDots = NAME_BARS.map((bar) => paletteDot('bar', bar,
     currentNameBar().id, !canUseNameBar(bar),
-    bar.packOnly ? 'só no Pacote Galáxia Premium completo 🌌' : seasonalInfo(bar) ? `Loja ${bar.price} ou ${seasonalInfo(bar).pack} · ${seasonalInfo(bar).short}` : bar.shopOnly ? `Loja ${bar.price} ou 🎃 Pasta Halloween` : `${bar.invites} convidados 🎁 ou ${bar.price} na Loja`)).join('');
+    bar.packOnly ? 'só no Pacote Galáxia Premium completo 🌌' : seasonalInfo(bar) ? `Loja ${bar.price} ou ${seasonalInfo(bar).pack} · ${seasonalInfo(bar).short}` : bar.shopOnly ? `Loja ${bar.price} ou ${bar.pack || '🎃 Pasta Halloween'}` : `${bar.invites} convidados 🎁 ou ${bar.price} na Loja`)).join('');
   return `<div class="profile-palette${open ? '' : ' closed'}">
     <button type="button" class="palette-toggle" data-palette-toggle
       aria-expanded="${open}" title="Listinha de molduras e barras"
@@ -1579,6 +1597,9 @@ const STICKER_KITS = [
   { id: 'ano-novo', label: '🥂 Ano Novo', minLevel: 1, seasonal: { start: [12, 31], end: [1, 2], seasonLabel: '31 de dezembro a 2 de janeiro', shortLabel: '31 dez–2 jan', opensLabel: '31 de dezembro' } },
   { id: 'herois', label: '🦸 Heróis', minLevel: 1, paid: true, price: 'R$ 4,99', animated: true },
   { id: 'carros', label: '🏎️ Carros Neon', minLevel: 1, paid: true, price: 'R$ 7,99', animated: true },
+  // Pacote Anime 🎌 (leão, 2026-12-23): 36 figurinhas aprovadas;
+  // pasta avulsa R$ 4,99 ou dentro do pacote completo R$ 14,99.
+  { id: 'anime', label: '🎌 Anime', minLevel: 1, paid: true, price: 'R$ 4,99' },
   { id: 'meus-signos', label: '✨ Meus signos', minLevel: 1, signos: true },
 ];
 const STICKERS = [
@@ -1898,6 +1919,43 @@ const STICKERS = [
   { id: 'signos-capricornio', label: '♑ Capricórnio', file: 'sticker-signo-capricornio.webp', kit: 'meus-signos', signo: 'capricornio', minLevel: 1, paid: true, price: 'R$ 1,99' },
   { id: 'signos-aquario', label: '♒ Aquário', file: 'sticker-signo-aquario.webp', kit: 'meus-signos', signo: 'aquario', minLevel: 1, paid: true, price: 'R$ 1,99' },
   { id: 'signos-peixes', label: '♓ Peixes', file: 'sticker-signo-peixes.webp', kit: 'meus-signos', signo: 'peixes', minLevel: 1, paid: true, price: 'R$ 1,99' },
+  // 🎌 Anime: 36 figurinhas das 3 folhas aprovadas (leão, 2026-12-23).
+  { id: 'anime-01', label: 'Gatinho sakura', file: 'sticker-anime-01.webp', kit: 'anime', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'anime-02', label: 'Menina kimono', file: 'sticker-anime-02.webp', kit: 'anime', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'anime-03', label: 'Samurai positivo', file: 'sticker-anime-03.webp', kit: 'anime', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'anime-04', label: 'Panda ramen', file: 'sticker-anime-04.webp', kit: 'anime', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'anime-05', label: 'Raposa rindo', file: 'sticker-anime-05.webp', kit: 'anime', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'anime-06', label: 'Susto!', file: 'sticker-anime-06.webp', kit: 'anime', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'anime-07', label: 'Sakura feliz', file: 'sticker-anime-07.webp', kit: 'anime', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'anime-08', label: 'Torii feliz', file: 'sticker-anime-08.webp', kit: 'anime', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'anime-09', label: 'Onda brava', file: 'sticker-anime-09.webp', kit: 'anime', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'anime-10', label: 'Lanterna feliz', file: 'sticker-anime-10.webp', kit: 'anime', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'anime-11', label: 'Dragão apaixonado', file: 'sticker-anime-11.webp', kit: 'anime', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'anime-12', label: 'Gatinho dormindo', file: 'sticker-anime-12.webp', kit: 'anime', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'anime-13', label: 'Coelhinha cenoura', file: 'sticker-anime-13.webp', kit: 'anime', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'anime-14', label: 'Beijinho', file: 'sticker-anime-14.webp', kit: 'anime', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'anime-15', label: 'Ninja coração', file: 'sticker-anime-15.webp', kit: 'anime', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'anime-16', label: 'Ursinho oi', file: 'sticker-anime-16.webp', kit: 'anime', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'anime-17', label: 'Sapinho chuva', file: 'sticker-anime-17.webp', kit: 'anime', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'anime-18', label: 'Rindo chorando', file: 'sticker-anime-18.webp', kit: 'anime', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'anime-19', label: 'Fuji feliz', file: 'sticker-anime-19.webp', kit: 'anime', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'anime-20', label: 'Pagode sakura', file: 'sticker-anime-20.webp', kit: 'anime', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'anime-21', label: 'Ramen feliz', file: 'sticker-anime-21.webp', kit: 'anime', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'anime-22', label: 'Carpa', file: 'sticker-anime-22.webp', kit: 'anime', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'anime-23', label: 'Gato estiloso', file: 'sticker-anime-23.webp', kit: 'anime', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'anime-24', label: 'Raposa dormindo', file: 'sticker-anime-24.webp', kit: 'anime', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'anime-25', label: 'Shiba feliz', file: 'sticker-anime-25.webp', kit: 'anime', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'anime-26', label: 'Chuva', file: 'sticker-anime-26.webp', kit: 'anime', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'anime-27', label: 'Samurai', file: 'sticker-anime-27.webp', kit: 'anime', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'anime-28', label: 'Panda oi', file: 'sticker-anime-28.webp', kit: 'anime', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'anime-29', label: 'Coruja leitura', file: 'sticker-anime-29.webp', kit: 'anime', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'anime-30', label: 'Paz!', file: 'sticker-anime-30.webp', kit: 'anime', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'anime-31', label: 'Sakura coração', file: 'sticker-anime-31.webp', kit: 'anime', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'anime-32', label: 'Sino dourado', file: 'sticker-anime-32.webp', kit: 'anime', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'anime-33', label: 'Sushi feliz', file: 'sticker-anime-33.webp', kit: 'anime', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'anime-34', label: 'Carpa vermelha', file: 'sticker-anime-34.webp', kit: 'anime', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'anime-35', label: 'Gato ninja', file: 'sticker-anime-35.webp', kit: 'anime', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'anime-36', label: 'Dragão dormindo', file: 'sticker-anime-36.webp', kit: 'anime', minLevel: 1, paid: true, price: 'R$ 4,99' },
 ];
 function stickerById(id) { return STICKERS.find((s) => s.id === id) || null; }
 // Carrão de verdade 🏎️👑 (wilton, 2026-12-12: a figurinha em
@@ -3678,6 +3736,12 @@ function avatarHtml(user) {
     return `<img loading="lazy" decoding="async" class="galaxia-frame" src="${assetUrl('borda-galaxia.webp')}" alt="" aria-hidden="true" onerror="avatarImgRetry(this)">`
       + `<span class="galaxia-photo">${inner}</span>`;
   }
+  // Bordas Anime 🎌: moldura aprovada atrás da foto (sem fundo).
+  const animeBorder = pb ? PAID_BORDERS.find((b) => b.id === pb && b.art) : null;
+  if (animeBorder) {
+    return `<img loading="lazy" decoding="async" class="anime-frame" src="${assetUrl(animeBorder.art)}" alt="" aria-hidden="true" onerror="avatarImgRetry(this)">`
+      + `<span class="anime-photo">${inner}</span>`;
+  }
   if (pb === 'primavera') {
     return `<img loading="lazy" decoding="async" class="primavera-frame" src="${assetUrl('borda-primavera.webp')}" alt="" aria-hidden="true" onerror="avatarImgRetry(this)">`
       + `<span class="primavera-photo">${inner}</span>`;
@@ -4588,12 +4652,12 @@ function renderBorderPicker() {
           ? `${seasonalInfo(b).icon} Sua · libera ${seasonalInfo(b).short}`
           : b.missionOnly ? `missão Primavera: ${PRIMAVERA_MISSION_TEXT} (${primaveraProgressText()}) 🌸`
           : b.packOnly ? 'só no Pacote Galáxia Premium completo 🌌'
-          : `Premium · ${esc(b.price)} · ${seasonalInfo(b) ? `${seasonalInfo(b).pack} · ${seasonalInfo(b).short}` : b.id === 'halloween' ? 'Pasta Halloween 🎃' : 'pacote Carros 🏎️'}`)
+          : `Premium · ${esc(b.price)} · ${seasonalInfo(b) ? `${seasonalInfo(b).pack} · ${seasonalInfo(b).short}` : b.pack ? b.pack : b.id === 'halloween' ? 'Pasta Halloween 🎃' : 'pacote Carros 🏎️'}`)
         : (premiumInUse === b.id ? `em uso ${b.icon}👑` : `desbloqueada ${b.icon}👑`)}</span>
     </button>`;
   }).join('');
   const pickerHtml = auto + options +
-    '<p class="muted border-picker-note">👑 Bordas Premium: a do carro de corrida frenético 🏎️ (Pacote Carros: wink + fundo + borda), a Halloween 🎃 (Pasta Halloween: borda + fundo + barra do nome + caveira), a Natal 🎄 (Pacote Natal: borda + fundo + barra do nome, uso de 24 a 28 de dezembro) e a Ano Novo 🎆 (Pacote Ano Novo: borda + fundo + barra do nome, uso de 31 de dezembro a 2 de janeiro) — ou avulsas na Loja. A Galáxia Premium 🌌 é só no pacote completo (tema + borda + barra + capa), não vende separada. A Primavera 🌸🦋 é só por missão (postar 15 fotos: borda + barra + fundo + tema de mídia + efeitos Flores, Fundo de flores e Borboletas), não vende. Dono, Ana e VIPs já têm liberadas sempre!</p>' +
+    '<p class="muted border-picker-note">👑 Bordas Premium: a do carro de corrida frenético 🏎️ (Pacote Carros: wink + fundo + borda), a Halloween 🎃 (Pasta Halloween: borda + fundo + barra do nome + caveira), a Natal 🎄 (Pacote Natal: borda + fundo + barra do nome, uso de 24 a 28 de dezembro) e a Ano Novo 🎆 (Pacote Ano Novo: borda + fundo + barra do nome, uso de 31 de dezembro a 2 de janeiro) — ou avulsas na Loja. As Anime 🎌 (Sakura, Neon Tóquio, Samurai e Monte Fuji) vêm no Pacote Anime completo ou avulsas. A Galáxia Premium 🌌 é só no pacote completo (tema + borda + barra + capa), não vende separada. A Primavera 🌸🦋 é só por missão (postar 15 fotos: borda + barra + fundo + tema de mídia + efeitos Flores, Fundo de flores e Borboletas), não vende. Dono, Ana e VIPs já têm liberadas sempre!</p>' +
     premiumOptions +
     '<p class="muted border-picker-note">👑✨ Bordas de influencer: linha única só pros VIPs, coroa em relevo bem brilhosa. Nível por nível divulgando — 10, 25, 50, 100, 250 e 500 convidados pelo seu link. Sem mole: tem que suar! 📣</p>' +
     infOptions +
@@ -6722,6 +6786,12 @@ const PAID_BORDERS = [
   { id: 'ano-novo', label: '🎆 Ano Novo', icon: '🎆', price: 'R$ 4,99', seasonal: 'ano-novo' },
   { id: 'galaxia', label: '🌌 Galáxia Premium', icon: '🌌', price: 'R$ 4,99', packOnly: true },
   { id: 'primavera', label: '🌸 Primavera', icon: '🌸', missionOnly: true },
+  // Pacote Anime 🎌 (leão, 2026-12-23): moldura aprovada ao redor
+  // da foto, sem fundo; avulsa R$ 4,99 ou no pacote completo.
+  { id: 'anime-sakura', label: '🎌 Anime Sakura', icon: '🌸', price: 'R$ 4,99', pack: '🎌 Pacote Anime', art: 'borda-anime-sakura.webp' },
+  { id: 'anime-neon-toquio', label: '🎌 Anime Neon Tóquio', icon: '🏮', price: 'R$ 4,99', pack: '🎌 Pacote Anime', art: 'borda-anime-neon-toquio.webp' },
+  { id: 'anime-samurai', label: '🎌 Anime Samurai', icon: '⚔️', price: 'R$ 4,99', pack: '🎌 Pacote Anime', art: 'borda-anime-samurai.webp' },
+  { id: 'anime-fuji', label: '🎌 Anime Monte Fuji', icon: '🗻', price: 'R$ 4,99', pack: '🎌 Pacote Anime', art: 'borda-anime-fuji.webp' },
 ]; // bordas pagas: pacote/pasta ou avulsas — Galáxia só no pacote completo
 const PAID_PHOTO_EFFECTS = []; // premium de verdade vive em PHOTO_EFFECTS (premium: true)
 function shopBadge(owned, price, unlocked = false) {
@@ -6976,7 +7046,7 @@ function shopPreviewMini(key) {
     const s = signoStickers().find((x) => x.signo === id);
     return s ? artImg(s.file, s.label, 'shop-preview-mini-img') : '✨';
   }
-  if (kind === 'capa' && id === 'capa-galaxia-premium') return artImg('capa-galaxia.webp', 'Capa Galáxia Premium', 'shop-preview-mini-cover');
+  if (kind === 'capa') { const c = coverArtById(id); if (c && c.art) return artImg(c.art, `Capa ${c.label}`, 'shop-preview-mini-cover'); }
   if (kind === 'capa') return `<span class="bg-swatch shop-preview-mini-swatch bg-${id}" aria-hidden="true"></span>`;
   if (kind === 'fundo') return `<span class="bg-swatch shop-preview-mini-swatch bg-${id}" aria-hidden="true"></span>`;
   if (kind === 'premium') {
@@ -7135,13 +7205,13 @@ function shopPreviewHtml(key) {
     return shopPreviewHead(`${c.icon} Capa ${c.label}`,
       c.packOnly
         ? 'Capa do perfil · só vem no 🌌 Pacote Galáxia Premium completo (tema + borda + barra + capa)'
-        : 'Capa do perfil Premium',
+        : `Capa do perfil Premium${c.pack ? ` · avulsa ou no ${c.pack}` : ''}`,
       liberado ? '<span class="shop-badge liberado">✅ Liberada</span>'
         : c.packOnly ? shopPackOnlyBadge() : shopBadge(owned, c.price))
-      + (c.id === 'capa-galaxia-premium'
-        ? `<div class="shop-preview-bg shop-preview-cover-stage">${artImg('capa-galaxia.webp', 'Capa Galáxia Premium aprovada', 'shop-preview-cover-art')}</div>`
+      + (c.art
+        ? `<div class="shop-preview-bg shop-preview-cover-stage">${artImg(c.art, `Capa ${c.label} aprovada`, 'shop-preview-cover-art')}</div>`
         : `<div class="bg-swatch shop-preview-bg bg-${c.id}" aria-hidden="true"></div>`)
-      + `<p class="muted">É assim que a capa do seu perfil fica: a arte Galáxia aprovada, igualzinha, atrás da sua foto. 🌌</p>`
+      + `<p class="muted">É assim que a capa do seu perfil fica: a arte aprovada, igualzinha, atrás da sua foto. ${c.icon}</p>`
       + (liberado
         ? `<button type="button" class="btn${emUso ? '' : ' primary'} shop-buy" data-shop-cover="${c.id}" ${emUso ? 'disabled' : ''}>${emUso ? '✅ Capa em uso' : '🖼️ Usar capa'}</button>`
         : c.packOnly ? shopPackOnlyBuyButton()
@@ -7156,7 +7226,7 @@ function shopPreviewHtml(key) {
     const emUso = (backgroundById(me.background) ? me.background : 'azul-classico') === bg.id;
     return shopPreviewHead(`${bg.icon} ${bg.label}`,
       bg.missionOnly ? `Plano de fundo do app inteiro · Pacote Primavera 🌸🦋 só por missão: ${PRIMAVERA_MISSION_TEXT} (${primaveraProgressText()}) — não vende`
-        : `${bg.signo ? 'Signo do zodíaco · ' : ''}Plano de fundo Premium do app inteiro${seasonalInfo(bg) ? ` · varejo ou ${seasonalInfo(bg).pack} · uso ${seasonalInfo(bg).short}` : ''}`,
+        : `${bg.signo ? 'Signo do zodíaco · ' : ''}Plano de fundo Premium do app inteiro${seasonalInfo(bg) ? ` · varejo ou ${seasonalInfo(bg).pack} · uso ${seasonalInfo(bg).short}` : bg.pack ? ` · avulso ou no ${bg.pack}` : ''}`,
       bg.missionOnly ? (liberado ? '<span class="shop-badge liberado">✅ Missão completa</span>' : '<span class="shop-badge preco">🎯 Missão Primavera</span>') : shopBadge(owned, bg.price))
       + `<div class="bg-swatch shop-preview-bg bg-${bg.id}" aria-hidden="true">
           <span class="shop-preview-phone">
@@ -7273,7 +7343,7 @@ function shopPreviewHtml(key) {
         : bar.packOnly
         ? ' · só vem no 🌌 Pacote Galáxia Premium completo (tema + borda + barra + capa)'
         : bar.shopOnly
-        ? ' · varejo na Loja ou dentro da 🎃 Pasta Halloween'
+        ? ` · varejo na Loja ou dentro do ${bar.pack || '🎃 Pasta Halloween'}`
         : bar.premium
         ? ` · destrava com ${bar.invites} convidados 🎁 (você tem ${myInvitedCount()}) ou comprando`
         : ' · padrão grátis'}`,
@@ -7288,6 +7358,8 @@ function shopPreviewHtml(key) {
         ? `<div class="shop-preview-stage">${artImg('barra-galaxia.webp', 'Barra Galáxia Premium aprovada', 'shop-preview-stage-art')}</div>`
         : bar.id === 'primavera'
         ? `<div class="shop-preview-stage">${artImg('barra-primavera.webp', 'Barra Primavera aprovada', 'shop-preview-stage-art')}</div>`
+        : bar.art
+        ? `<div class="shop-preview-stage">${artImg(bar.art, `Barra ${bar.label} aprovada`, 'shop-preview-stage-art')}</div>`
         : '')
       + `<div class="shop-preview-stage shop-preview-bar-stage">${barHtml}</div>
         <div class="shop-preview-contexts">
@@ -7304,6 +7376,8 @@ function shopPreviewHtml(key) {
           ? 'A arte Ano Novo aprovada, igualzinha: Ano Novo ChamaAí dourado, ' +
             'taça, fogos e relógio da meia-noite — uso sazonal de 31 de dezembro ' +
             'a 2 de janeiro, wilton/Ana/VIPs sempre. 🎆👑 '
+          : bar.pack
+          ? 'A arte Anime aprovada, igualzinha nas pontas, com o seu apelido no centro. 🎌 '
           : ''}Aparece atrás do seu nome no cartão, nos contatos, na conversa e no grupo, brilhando. 🏷️</p>`
       + (liberado
         ? `<button type="button" class="btn${emUso ? '' : ' primary'} shop-buy" data-shop-name-bar="${bar.id}" ${emUso ? 'disabled' : ''}>${emUso ? '✅ Barra em uso' : '🏷️ Usar barra'}</button>`
@@ -7441,6 +7515,8 @@ function shopPreviewHtml(key) {
         ? 'Borda Premium 🎃👑 · vem na Pasta Halloween (borda + fundo + barra do nome + caveira) ou avulsa'
         : b.packOnly
         ? 'Borda Premium 🌌👑 · só vem no Pacote Galáxia Premium completo (tema + borda + barra + capa)'
+        : b.pack
+        ? `Borda Premium 🎌👑 · vem no ${b.pack} completo ou avulsa`
         : 'Borda Premium 🏎️👑 · vem no Pacote Carros Premium (wink + fundo + borda) ou avulsa',
       b.missionOnly ? (liberado ? '<span class="shop-badge liberado">✅ Missão completa</span>' : '<span class="shop-badge preco">🎯 Missão Primavera</span>') : b.packOnly && !liberado ? shopPackOnlyBadge() : shopBadge(owned, b.price, liberado && !owned))
       + `<div class="shop-preview-stage"><span class="avatar shop-preview-border ${levelClass(fake)}">${avatarHtml(fake)}</span>
@@ -7455,8 +7531,10 @@ function shopPreviewHtml(key) {
           ? 'A imagem aprovada, igualzinha: guirlanda de flores rosas, margaridas, lavanda, hortênsias, borboletas e laço em volta da sua foto — '
           : b.packOnly
           ? 'A imagem aprovada, igualzinha: anel de nebulosa roxa, azul e rosa com estrelas e planeta em volta da sua foto — '
+          : b.pack
+          ? 'A moldura Anime aprovada, igualzinha, ao redor da sua foto — sem fundo, só a arte abraçando a foto. 🎌 '
           : 'Igual à amostra: anel de carbono preto com fogo laranja, xadrez de corrida, velocímetro, chamas, fumaça e o carrão soltando poeira embaixo com o ChamaAí — '}`
-      + `é assim que todo mundo te vê, em todo lugar onde seu apelido aparece. ${season ? season.icon : halloween ? '🎃' : b.missionOnly ? '🌸🦋' : b.packOnly ? '🌌' : '🏎️💨'}</p>`
+      + `é assim que todo mundo te vê, em todo lugar onde seu apelido aparece. ${season ? season.icon : halloween ? '🎃' : b.missionOnly ? '🌸🦋' : b.packOnly ? '🌌' : b.pack ? '🎌' : '🏎️💨'}</p>`
       + (liberado
         ? `<button type="button" class="btn${emUso ? '' : ' primary'} shop-buy" data-shop-premium-border="${b.id}" ${emUso ? 'disabled' : ''}>${emUso ? '✅ Borda em uso' : `${b.icon} Usar esta borda`}</button>`
         : b.missionOnly
@@ -7770,6 +7848,26 @@ function renderShop() {
     </article>`;
   }).join('');
 
+  // 🖼️ Capas Premium avulsas (Anime 🎌): arte aprovada igual;
+  // liberada aplica no toque, senão carrinho/Pix como o resto.
+  const coversBox = $('shop-covers');
+  if (coversBox) {
+    coversBox.innerHTML = COVER_ART.filter((c) => c.premium && !c.packOnly).map((c) => {
+      const owned = myOwnedCovers().includes(c.id);
+      const liberado = canUseCoverBackground(c);
+      const emUso = !!(me && me.coverBackground === c.id);
+      return `<article class="shop-card" data-shop-preview="capa:${c.id}" tabindex="0" role="button" aria-label="Ver prévia da capa ${esc(c.label)}">
+        ${c.art ? artImg(c.art, `Capa ${c.label}`, 'shop-swatch shop-cover-swatch') : `<span class="bg-swatch shop-swatch bg-${c.id}" aria-hidden="true"></span>`}
+        <div class="shop-name">${c.icon} ${esc(c.label)}</div>
+        <span class="shop-sub">Capa do perfil${c.pack ? ` · avulsa ou no ${c.pack}` : ''}</span>
+        ${shopBadge(owned, c.price)}
+        ${liberado
+          ? `<button type="button" class="btn${emUso ? '' : ' primary'} shop-buy" data-shop-cover="${c.id}" ${emUso ? 'disabled' : ''}>${emUso ? '✅ Capa em uso' : '🖼️ Usar capa'}</button>`
+          : shopBuyButton(`capa:${c.id}`, `capa ${c.label}`, c.price)}
+      </article>`;
+    }).join('');
+  }
+
   // 🎵 Temas de música: vinil é base grátis; os outros 4 são premium.
   const musicThemesBox = $('shop-music-themes');
   if (musicThemesBox) {
@@ -7845,7 +7943,7 @@ function renderShop() {
       return `<article class="shop-card" data-shop-preview="barra-nome:${bar.id}" tabindex="0" role="button" aria-label="Ver prévia da barra ${esc(bar.label)}">
         <span class="name-bar-preview shop-name-bar-preview"><span class="nick name-bar name-bar-${bar.id} lvl-${levelOf(me)}">${esc(nick)}</span></span>
         <div class="shop-name">${bar.icon} ${esc(bar.label)}</div>
-        <span class="shop-sub">Barra atrás do nome${seasonalInfo(bar) ? ` · ou no ${seasonalInfo(bar).pack} · ${seasonalInfo(bar).short}` : bar.shopOnly ? ' · ou na 🎃 Pasta Halloween' : bar.premium ? ` · ou ${bar.invites} convidados 🎁` : ' · padrão grátis'}</span>
+        <span class="shop-sub">Barra atrás do nome${seasonalInfo(bar) ? ` · ou no ${seasonalInfo(bar).pack} · ${seasonalInfo(bar).short}` : bar.shopOnly ? ` · ou no ${bar.pack || '🎃 Pasta Halloween'}` : bar.premium ? ` · ou ${bar.invites} convidados 🎁` : ' · padrão grátis'}</span>
         ${bar.premium ? shopBadge(owned, bar.price, liberado) : '<span class="shop-badge liberado">✅ Grátis</span>'}
         ${liberado
           ? `<button type="button" class="btn${emUso ? '' : ' primary'} shop-buy" data-shop-name-bar="${bar.id}" ${emUso ? 'disabled' : ''}>${emUso ? '✅ Barra em uso' : '🏷️ Usar barra'}</button>`
@@ -7953,7 +8051,7 @@ function renderShop() {
     return `<article class="shop-card" data-shop-preview="borda:${b.id}" tabindex="0" role="button" aria-label="Ver prévia da borda ${esc(b.label)}">
       <span class="avatar border-preview shop-border-preview ${levelClass(fake)}">${avatarHtml(fake)}</span>
       <div class="shop-name">${esc(b.label)}</div>
-      <span class="shop-sub">Borda Premium ${b.icon}👑 · ${seasonalInfo(b) ? `${seasonalInfo(b).pack} · ${seasonalInfo(b).short}` : b.id === 'halloween' ? 'Pasta Halloween' : 'pacote Carros'} ou avulsa</span>
+      <span class="shop-sub">Borda Premium ${b.icon}👑 · ${seasonalInfo(b) ? `${seasonalInfo(b).pack} · ${seasonalInfo(b).short}` : b.pack ? b.pack : b.id === 'halloween' ? 'Pasta Halloween' : 'pacote Carros'} ou avulsa</span>
       ${shopBadge(owned, b.price, liberado && !owned)}
       ${liberado
         ? `<button type="button" class="btn${emUso ? '' : ' primary'} shop-buy" data-shop-premium-border="${b.id}" ${emUso ? 'disabled' : ''}>${emUso ? '✅ Borda em uso' : `${b.icon} Usar esta borda`}</button>`
@@ -14099,7 +14197,7 @@ function coverOptionsHtml() {
     <div class="background-picker cover-bg-picker">${desenhoOptions}</div>
     <p class="cover-section-title">📸 Realistas <span>prêmio por nível 🎯</span></p>
     <div class="background-picker cover-bg-picker">${realistaOptions}</div>
-    <p class="cover-section-title">🌌 Premium <span>só no pacote completo</span></p>
+    <p class="cover-section-title">👑 Premium <span>Loja · avulsa ou no pacote</span></p>
     <div class="background-picker cover-bg-picker">${premiumOptions}</div>
     <p class="cover-section-title">🌈 Fundinhos basiquinhos <span>troca por chamas 🔁</span></p>
     <div class="background-picker cover-bg-picker">${basicOptions}</div>
@@ -14148,7 +14246,7 @@ async function chooseCoverBackground(bg) {
   }
   if (!canUseCoverBackground(bg)) {
     if (bg.missionOnly) { toast(`🔒 Capa ${bg.label} é do Pacote Primavera 🌸🦋, só por missão: ${PRIMAVERA_MISSION_TEXT} (${primaveraProgressText()}). Não vende nem troca por chamas!`); return; }
-    if (bg.premium) { toast(bg.packOnly ? `🔒 Capa ${bg.label} só vem no 🌌 Pacote Galáxia Premium completo (tema + borda + barra + capa), na 🛒 Loja. Não vende separada!` : `🔒 Capa ${bg.label}: ${bg.price} na Loja 🌌`); return; }
+    if (bg.premium) { toast(bg.packOnly ? `🔒 Capa ${bg.label} só vem no 🌌 Pacote Galáxia Premium completo (tema + borda + barra + capa), na 🛒 Loja. Não vende separada!` : `🔒 Capa ${bg.label}: ${bg.price} na Loja${bg.pack ? ` ou no ${bg.pack} completo` : ''} 🎌`); return; }
     if (bg.minLevel) {
       toast(`🔒 A capa ${bg.label} é prêmio do nível ${bg.minLevel} (${COVER_LEVEL_NAMES[bg.minLevel]}) 🎯 (você está no nível ${myLevel()}). Faça missões pra subir e liberar — não precisa comprar!`);
       return;

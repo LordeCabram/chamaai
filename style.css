@@ -7161,3 +7161,131 @@ body:has(#live-stage:not(.hidden)) #main-tabs {
 #live-stage:not(.hidden) .live-send-btn:active,
 #live-stage:not(.hidden) .live-foot-btn:active,
 #live-stage:not(.hidden) .live-effects-btn:active { transform: scale(.94); }
+
+/* ---------- Pacote Anime 🎌 (leão, 2026-12-23) ----------
+   Artes aprovadas iguais (só otimização/recorte): 4 bordas sem
+   fundo ao redor da foto, 4 capas, 4 fundos escuros, 4 barras com
+   a arte nas pontas e o apelido no centro, 36 figurinhas.
+   Avulso R$ 4,99 · pacote completo R$ 14,99 · leão/Ana/VIPs livres. */
+/* Fundos do app inteiro (escuros, véu leve pra leitura). */
+body[data-background="anime-noite-sakura"],
+body[data-background="anime-toquio-neon"],
+body[data-background="anime-onda"],
+body[data-background="anime-templo"] { background-color: #0d0620; }
+body[data-background="anime-noite-sakura"]::before,
+body[data-background="anime-toquio-neon"]::before,
+body[data-background="anime-onda"]::before,
+body[data-background="anime-templo"]::before {
+  content: ""; position: fixed; inset: 0; z-index: 0;
+  pointer-events: none; background-color: #0d0620;
+  background-size: cover; background-position: center 42%;
+  background-repeat: no-repeat;
+}
+body[data-background="anime-noite-sakura"]::before {
+  background-image: linear-gradient(180deg, rgba(13,6,32,.46), rgba(13,6,32,.18) 38%, rgba(13,6,32,.34) 68%, rgba(13,6,32,.62)), url("fundo-anime-noite-sakura.webp");
+}
+body[data-background="anime-toquio-neon"]::before {
+  background-image: linear-gradient(180deg, rgba(10,4,28,.46), rgba(10,4,28,.18) 38%, rgba(10,4,28,.34) 68%, rgba(10,4,28,.62)), url("fundo-anime-toquio-neon.webp");
+}
+body[data-background="anime-onda"]::before {
+  background-image: linear-gradient(180deg, rgba(3,10,32,.44), rgba(3,10,32,.16) 38%, rgba(3,10,32,.32) 68%, rgba(3,10,32,.6)), url("fundo-anime-onda.webp");
+}
+body[data-background="anime-templo"]::before {
+  background-image: linear-gradient(180deg, rgba(24,6,24,.44), rgba(24,6,24,.16) 38%, rgba(24,6,24,.32) 68%, rgba(24,6,24,.6)), url("fundo-anime-templo.webp");
+}
+body[data-background="anime-noite-sakura"] #app,
+body[data-background="anime-toquio-neon"] #app,
+body[data-background="anime-onda"] #app,
+body[data-background="anime-templo"] #app { position: relative; z-index: 1; }
+.bg-swatch.bg-anime-noite-sakura,
+.bg-swatch.bg-anime-toquio-neon,
+.bg-swatch.bg-anime-onda,
+.bg-swatch.bg-anime-templo {
+  position: relative; overflow: hidden; background-color: #0d0620;
+  background-size: cover; background-position: center 42%; background-repeat: no-repeat;
+}
+.bg-swatch.bg-anime-noite-sakura { background-image: linear-gradient(180deg, rgba(13,6,32,.08), rgba(13,6,32,.3)), url("fundo-anime-noite-sakura.webp"); }
+.bg-swatch.bg-anime-toquio-neon { background-image: linear-gradient(180deg, rgba(10,4,28,.08), rgba(10,4,28,.3)), url("fundo-anime-toquio-neon.webp"); }
+.bg-swatch.bg-anime-onda { background-image: linear-gradient(180deg, rgba(3,10,32,.08), rgba(3,10,32,.3)), url("fundo-anime-onda.webp"); }
+.bg-swatch.bg-anime-templo { background-image: linear-gradient(180deg, rgba(24,6,24,.08), rgba(24,6,24,.3)), url("fundo-anime-templo.webp"); }
+.bg-swatch.bg-anime-noite-sakura::after,
+.bg-swatch.bg-anime-toquio-neon::after,
+.bg-swatch.bg-anime-onda::after,
+.bg-swatch.bg-anime-templo::after { content: none; }
+/* Capas do perfil (arte aprovada igual). */
+.bg-swatch.bg-capa-anime-toquio,
+.bg-swatch.bg-capa-anime-fuji,
+.bg-swatch.bg-capa-anime-templo,
+.bg-swatch.bg-capa-anime-onda {
+  background-size: cover !important; background-position: center !important;
+  background-repeat: no-repeat !important;
+}
+.bg-swatch.bg-capa-anime-toquio { background-image: url("capa-anime-toquio.webp") !important; }
+.bg-swatch.bg-capa-anime-fuji { background-image: url("capa-anime-fuji.webp") !important; }
+.bg-swatch.bg-capa-anime-templo { background-image: url("capa-anime-templo.webp") !important; }
+.bg-swatch.bg-capa-anime-onda { background-image: url("capa-anime-onda.webp") !important; }
+.shop-cover-swatch { width: 100%; height: 92px; object-fit: cover; border-radius: 12px; }
+/* Bordas: moldura aprovada atrás da foto, sem fundo. */
+.avatar.pb-anime-sakura, .avatar.pb-anime-neon-toquio,
+.avatar.pb-anime-samurai, .avatar.pb-anime-fuji {
+  border: none !important; background: transparent !important;
+  box-shadow: none !important; overflow: visible !important;
+}
+.avatar img.anime-frame {
+  position: absolute !important; left: 50% !important; top: 50% !important;
+  width: 174% !important; height: 174% !important; max-width: none !important;
+  transform: translate(-50%, -50%) !important;
+  object-fit: contain !important; border-radius: 0 !important;
+  z-index: 0 !important; pointer-events: none;
+  filter: drop-shadow(0 4px 10px rgba(0,0,0,.55)) drop-shadow(0 0 12px rgba(236,72,153,.45));
+}
+.avatar .anime-photo {
+  position: absolute !important; inset: 0 !important;
+  width: 100% !important; height: 100% !important; z-index: 1 !important;
+  border-radius: 50%; overflow: hidden;
+  display: flex; align-items: center; justify-content: center;
+}
+.avatar .anime-photo img {
+  position: absolute !important; inset: 0 !important;
+  width: 100% !important; height: 100% !important;
+  object-fit: cover !important; border-radius: 50% !important;
+}
+.person .avatar.pb-anime-sakura, .person .avatar.pb-anime-neon-toquio,
+.person .avatar.pb-anime-samurai, .person .avatar.pb-anime-fuji { margin-left: 20px !important; margin-right: 8px !important; }
+#me-avatar.pb-anime-sakura, #me-avatar.pb-anime-neon-toquio,
+#me-avatar.pb-anime-samurai, #me-avatar.pb-anime-fuji { margin-left: 18px !important; }
+.avatar.big.pb-anime-sakura, .avatar.big.pb-anime-neon-toquio,
+.avatar.big.pb-anime-samurai, .avatar.big.pb-anime-fuji { margin-top: 54px; margin-bottom: 50px; }
+.border-option .avatar.border-preview.pb-anime-sakura,
+.border-option .avatar.border-preview.pb-anime-neon-toquio,
+.border-option .avatar.border-preview.pb-anime-samurai,
+.border-option .avatar.border-preview.pb-anime-fuji { margin-top: 30px; margin-bottom: 26px; }
+.avatar.shop-preview-border.pb-anime-sakura,
+.avatar.shop-preview-border.pb-anime-neon-toquio,
+.avatar.shop-preview-border.pb-anime-samurai,
+.avatar.shop-preview-border.pb-anime-fuji { margin: 110px 0 100px; }
+/* Barras de nome: arte aprovada nas pontas, apelido no centro. */
+.name-bar-anime-sakura { --b1: #ec4899; --b2: #7c3aed; --b3: #f9a8d4; --bglow: rgba(236,72,153,.8); }
+.name-bar-anime-neon { --b1: #ec4899; --b2: #2563eb; --b3: #22d3ee; --bglow: rgba(37,99,235,.8); }
+.name-bar-anime-samurai { --b1: #dc2626; --b2: #b45309; --b3: #f59e0b; --bglow: rgba(220,38,38,.8); }
+.name-bar-anime-fuji { --b1: #a855f7; --b2: #ec4899; --b3: #f9a8d4; --bglow: rgba(168,85,247,.8); }
+.nick.name-bar-anime-sakura {
+  background: linear-gradient(rgba(20,4,24,.42), rgba(20,4,24,.52)) padding-box, url('barra-anime-sakura.webp') center 50%/cover no-repeat padding-box, linear-gradient(120deg,#ec4899,#7c3aed,#f9a8d4,#7c3aed,#ec4899) border-box;
+  text-shadow: 0 1px 3px #000, 0 0 9px rgba(0,0,0,.9);
+}
+.nick.name-bar-anime-neon {
+  background: linear-gradient(rgba(8,4,28,.42), rgba(8,4,28,.52)) padding-box, url('barra-anime-neon.webp') center 50%/cover no-repeat padding-box, linear-gradient(120deg,#ec4899,#2563eb,#22d3ee,#2563eb,#ec4899) border-box;
+  text-shadow: 0 1px 3px #000, 0 0 9px rgba(0,0,0,.9);
+}
+.nick.name-bar-anime-samurai {
+  background: linear-gradient(rgba(24,6,6,.4), rgba(24,6,6,.5)) padding-box, url('barra-anime-samurai.webp') center 50%/cover no-repeat padding-box, linear-gradient(120deg,#dc2626,#b45309,#f59e0b,#b45309,#dc2626) border-box;
+  text-shadow: 0 1px 3px #000, 0 0 9px rgba(0,0,0,.9);
+}
+.nick.name-bar-anime-fuji {
+  background: linear-gradient(rgba(18,6,32,.4), rgba(18,6,32,.5)) padding-box, url('barra-anime-fuji.webp') center 50%/cover no-repeat padding-box, linear-gradient(120deg,#a855f7,#ec4899,#f9a8d4,#ec4899,#a855f7) border-box;
+  text-shadow: 0 1px 3px #000, 0 0 9px rgba(0,0,0,.9);
+}
+.palette-dot.name-bar-anime-sakura { background: url('barra-anime-sakura.webp') center 50%/cover no-repeat padding-box, linear-gradient(130deg,#ec4899,#7c3aed) border-box; }
+.palette-dot.name-bar-anime-neon { background: url('barra-anime-neon.webp') center 50%/cover no-repeat padding-box, linear-gradient(130deg,#ec4899,#2563eb) border-box; }
+.palette-dot.name-bar-anime-samurai { background: url('barra-anime-samurai.webp') center 50%/cover no-repeat padding-box, linear-gradient(130deg,#dc2626,#b45309) border-box; }
+.palette-dot.name-bar-anime-fuji { background: url('barra-anime-fuji.webp') center 50%/cover no-repeat padding-box, linear-gradient(130deg,#a855f7,#ec4899) border-box; }

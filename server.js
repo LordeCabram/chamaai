@@ -566,9 +566,46 @@ const STICKERS = [
   { id: 'signos-capricornio', label: '♑ Capricórnio', file: 'sticker-signo-capricornio.webp', kit: 'meus-signos', signo: 'capricornio', minLevel: 1, paid: true, price: 'R$ 1,99' },
   { id: 'signos-aquario', label: '♒ Aquário', file: 'sticker-signo-aquario.webp', kit: 'meus-signos', signo: 'aquario', minLevel: 1, paid: true, price: 'R$ 1,99' },
   { id: 'signos-peixes', label: '♓ Peixes', file: 'sticker-signo-peixes.webp', kit: 'meus-signos', signo: 'peixes', minLevel: 1, paid: true, price: 'R$ 1,99' },
+  // 🎌 Anime: 36 figurinhas aprovadas (leão, 2026-12-23).
+  { id: 'anime-01', label: 'Gatinho sakura', file: 'sticker-anime-01.webp', kit: 'anime', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'anime-02', label: 'Menina kimono', file: 'sticker-anime-02.webp', kit: 'anime', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'anime-03', label: 'Samurai positivo', file: 'sticker-anime-03.webp', kit: 'anime', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'anime-04', label: 'Panda ramen', file: 'sticker-anime-04.webp', kit: 'anime', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'anime-05', label: 'Raposa rindo', file: 'sticker-anime-05.webp', kit: 'anime', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'anime-06', label: 'Susto!', file: 'sticker-anime-06.webp', kit: 'anime', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'anime-07', label: 'Sakura feliz', file: 'sticker-anime-07.webp', kit: 'anime', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'anime-08', label: 'Torii feliz', file: 'sticker-anime-08.webp', kit: 'anime', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'anime-09', label: 'Onda brava', file: 'sticker-anime-09.webp', kit: 'anime', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'anime-10', label: 'Lanterna feliz', file: 'sticker-anime-10.webp', kit: 'anime', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'anime-11', label: 'Dragão apaixonado', file: 'sticker-anime-11.webp', kit: 'anime', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'anime-12', label: 'Gatinho dormindo', file: 'sticker-anime-12.webp', kit: 'anime', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'anime-13', label: 'Coelhinha cenoura', file: 'sticker-anime-13.webp', kit: 'anime', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'anime-14', label: 'Beijinho', file: 'sticker-anime-14.webp', kit: 'anime', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'anime-15', label: 'Ninja coração', file: 'sticker-anime-15.webp', kit: 'anime', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'anime-16', label: 'Ursinho oi', file: 'sticker-anime-16.webp', kit: 'anime', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'anime-17', label: 'Sapinho chuva', file: 'sticker-anime-17.webp', kit: 'anime', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'anime-18', label: 'Rindo chorando', file: 'sticker-anime-18.webp', kit: 'anime', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'anime-19', label: 'Fuji feliz', file: 'sticker-anime-19.webp', kit: 'anime', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'anime-20', label: 'Pagode sakura', file: 'sticker-anime-20.webp', kit: 'anime', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'anime-21', label: 'Ramen feliz', file: 'sticker-anime-21.webp', kit: 'anime', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'anime-22', label: 'Carpa', file: 'sticker-anime-22.webp', kit: 'anime', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'anime-23', label: 'Gato estiloso', file: 'sticker-anime-23.webp', kit: 'anime', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'anime-24', label: 'Raposa dormindo', file: 'sticker-anime-24.webp', kit: 'anime', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'anime-25', label: 'Shiba feliz', file: 'sticker-anime-25.webp', kit: 'anime', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'anime-26', label: 'Chuva', file: 'sticker-anime-26.webp', kit: 'anime', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'anime-27', label: 'Samurai', file: 'sticker-anime-27.webp', kit: 'anime', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'anime-28', label: 'Panda oi', file: 'sticker-anime-28.webp', kit: 'anime', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'anime-29', label: 'Coruja leitura', file: 'sticker-anime-29.webp', kit: 'anime', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'anime-30', label: 'Paz!', file: 'sticker-anime-30.webp', kit: 'anime', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'anime-31', label: 'Sakura coração', file: 'sticker-anime-31.webp', kit: 'anime', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'anime-32', label: 'Sino dourado', file: 'sticker-anime-32.webp', kit: 'anime', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'anime-33', label: 'Sushi feliz', file: 'sticker-anime-33.webp', kit: 'anime', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'anime-34', label: 'Carpa vermelha', file: 'sticker-anime-34.webp', kit: 'anime', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'anime-35', label: 'Gato ninja', file: 'sticker-anime-35.webp', kit: 'anime', minLevel: 1, paid: true, price: 'R$ 4,99' },
+  { id: 'anime-36', label: 'Dragão dormindo', file: 'sticker-anime-36.webp', kit: 'anime', minLevel: 1, paid: true, price: 'R$ 4,99' },
 ];
 function stickerById(id) { return STICKERS.find((s) => s.id === id) || null; }
-const PAID_STICKER_KITS = ['japao', 'tailandia', 'vietna', 'filipinas', 'coreia', 'china', 'indonesia', 'brasil', 'mexico', 'eua', 'mongolia', 'chile', 'brasil-menino', 'japao-menino', 'tailandia-menino', 'vietna-menino', 'coreia-menino', 'china-menino', 'israel', 'israel-menino', 'herois', 'carros'];
+const PAID_STICKER_KITS = ['japao', 'tailandia', 'vietna', 'filipinas', 'coreia', 'china', 'indonesia', 'brasil', 'mexico', 'eua', 'mongolia', 'chile', 'brasil-menino', 'japao-menino', 'tailandia-menino', 'vietna-menino', 'coreia-menino', 'china-menino', 'israel', 'israel-menino', 'herois', 'carros', 'anime'];
 function ownedStickerKitsOf(u) {
   if (!u || !Array.isArray(u.ownedStickerKits)) return [];
   return u.ownedStickerKits.filter((id) => PAID_STICKER_KITS.includes(id));
@@ -1336,6 +1373,11 @@ const BACKGROUNDS = [
   // Primavera 🌸🦋 (wilton, 2026-12-14): jardim aprovado igual,
   // SÓ por missão (Pacote Primavera) — não vende.
   { id: 'primavera', label: 'Primavera', premium: true, missionOnly: true },
+  // Pacote Anime 🎌 (leão, 2026-12-23): avulso ou no pacote.
+  { id: 'anime-noite-sakura', label: 'Anime Noite Sakura', premium: true, price: 'R$ 4,99', pack: '🎌 Pacote Anime' },
+  { id: 'anime-toquio-neon', label: 'Anime Tóquio Neon', premium: true, price: 'R$ 4,99', pack: '🎌 Pacote Anime' },
+  { id: 'anime-onda', label: 'Anime Onda Grande', premium: true, price: 'R$ 4,99', pack: '🎌 Pacote Anime' },
+  { id: 'anime-templo', label: 'Anime Templo Entardecer', premium: true, price: 'R$ 4,99', pack: '🎌 Pacote Anime' },
   // Signos do zodíaco (premium, pedido do wilton 2026-12-10)
   { id: 'signo-aries', label: 'Áries', premium: true, price: 'R$ 4,99' },
   { id: 'signo-touro', label: 'Touro', premium: true, price: 'R$ 4,99' },
@@ -1428,6 +1470,11 @@ const COVER_ART = [
   { id: 'capa-real-dragao', label: 'Dragão realista', category: 'realista', minLevel: 6 },
   { id: 'capa-real-ninja', label: 'Ninja realista', category: 'realista', minLevel: 6 },
   { id: 'capa-galaxia-premium', label: '🌌 Galáxia Premium', category: 'premium', premium: true, price: 'R$ 9,99', packOnly: true },
+  // Pacote Anime 🎌 (leão, 2026-12-23): avulsa ou no pacote.
+  { id: 'capa-anime-toquio', label: 'Anime Rua de Tóquio', category: 'premium', premium: true, price: 'R$ 4,99', pack: '🎌 Pacote Anime' },
+  { id: 'capa-anime-fuji', label: 'Anime Monte Fuji', category: 'premium', premium: true, price: 'R$ 4,99', pack: '🎌 Pacote Anime' },
+  { id: 'capa-anime-templo', label: 'Anime Templo Sakura', category: 'premium', premium: true, price: 'R$ 4,99', pack: '🎌 Pacote Anime' },
+  { id: 'capa-anime-onda', label: 'Anime Onda Grande', category: 'premium', premium: true, price: 'R$ 4,99', pack: '🎌 Pacote Anime' },
 ];
 function coverArtById(id) {
   return typeof id === 'string' ? (COVER_ART.find((c) => c.id === id) || null) : null;
@@ -1466,7 +1513,7 @@ function ownedCoversOf(u) {
 function ensureOwnedCoverInUse(u) {
   if (!u || hasFullAccess(u)) return;
   const bg = coverById(u.coverBackground);
-  if (!bg || bg.minLevel) return;
+  if (!bg || bg.minLevel || bg.premium) return; // premium só comprando 🎌
   if (!Array.isArray(u.ownedCovers)) u.ownedCovers = [];
   if (!u.ownedCovers.includes(bg.id)) u.ownedCovers.push(bg.id);
 }
@@ -1627,6 +1674,11 @@ const NAME_BARS = [
   { id: 'galaxia', label: '🌌 Galáxia Premium', premium: true, price: 'R$ 4,99', invites: 0, shopOnly: true, packOnly: true },
   // Primavera 🌸🦋: imagem aprovada igual, SÓ por missão (não vende).
   { id: 'primavera', label: '🌸 Primavera', icon: '🌸', premium: true, invites: 0, shopOnly: true, missionOnly: true },
+  // Pacote Anime 🎌 (leão, 2026-12-23): avulsa ou no pacote.
+  { id: 'anime-sakura', label: '🌸 Anime Sakura', premium: true, price: 'R$ 4,99', invites: 0, shopOnly: true, pack: '🎌 Pacote Anime' },
+  { id: 'anime-neon', label: '🏮 Anime Neon Tóquio', premium: true, price: 'R$ 4,99', invites: 0, shopOnly: true, pack: '🎌 Pacote Anime' },
+  { id: 'anime-samurai', label: '⚔️ Anime Samurai', premium: true, price: 'R$ 4,99', invites: 0, shopOnly: true, pack: '🎌 Pacote Anime' },
+  { id: 'anime-fuji', label: '🗻 Anime Monte Fuji', premium: true, price: 'R$ 4,99', invites: 0, shopOnly: true, pack: '🎌 Pacote Anime' },
 ];
 const DEFAULT_CARD_FRAME = 'padrao';
 const DEFAULT_NAME_BAR = 'padrao';
@@ -1702,6 +1754,11 @@ const PREMIUM_BORDERS = [
   { id: 'galaxia', label: '🌌 Galáxia Premium', icon: '🌌', price: 'R$ 4,99', packOnly: true },
   // Primavera 🌸🦋: imagem aprovada igual, SÓ por missão (não vende).
   { id: 'primavera', label: '🌸 Primavera', icon: '🌸', missionOnly: true },
+  // Pacote Anime 🎌 (leão, 2026-12-23): avulsa ou no pacote.
+  { id: 'anime-sakura', label: '🎌 Anime Sakura', icon: '🌸', price: 'R$ 4,99', pack: '🎌 Pacote Anime' },
+  { id: 'anime-neon-toquio', label: '🎌 Anime Neon Tóquio', icon: '🏮', price: 'R$ 4,99', pack: '🎌 Pacote Anime' },
+  { id: 'anime-samurai', label: '🎌 Anime Samurai', icon: '⚔️', price: 'R$ 4,99', pack: '🎌 Pacote Anime' },
+  { id: 'anime-fuji', label: '🎌 Anime Monte Fuji', icon: '🗻', price: 'R$ 4,99', pack: '🎌 Pacote Anime' },
 ];
 function premiumBorderById(id) {
   return typeof id === 'string' ? (PREMIUM_BORDERS.find((b) => b.id === id) || null) : null;
@@ -1743,7 +1800,7 @@ const SHOP_KIT_LABELS = {
   'tailandia-menino': '🇹🇭 Tailândia 🧢', 'vietna-menino': '🇻🇳 Vietnã 🧢',
   'coreia-menino': '🇰🇷 Coreia 🧢', 'china-menino': '🇨🇳 China 🧢',
   israel: '🇮🇱 Israel', 'israel-menino': '🇮🇱 Israel 🧢',
-  herois: '🦸 Heróis', carros: '🏎️ Carros Neon',
+  herois: '🦸 Heróis', carros: '🏎️ Carros Neon', anime: '🎌 Anime',
 };
 // Preço por pasta: comum R$ 4,99; carros é a pasta média (R$ 7,99).
 const SHOP_KIT_PRICES = { carros: 'R$ 7,99' };
@@ -1793,6 +1850,20 @@ const SHOP_PACKS = [
   { id: 'ano-novo', label: '🎆 Pacote Ano Novo', icon: '🎆',
     priceCents: 1499,
     items: ['borda:ano-novo', 'fundo:ano-novo', 'barra-nome:ano-novo'] },
+  // Pacote Anime 🎌 (leão, 2026-12-23): 4 bordas + 4 capas +
+  // 4 fundos + 4 barras + pasta com 36 figurinhas. Cada item
+  // avulso R$ 4,99; pacote completo R$ 14,99 (regra dele: pacote
+  // mais barato que a soma). O efeito Anime da live/chamada/foto
+  // NÃO entra como item pago: continua como já era (grátis no
+  // grupo desenho da live/chamada, nível 5 na foto) — ninguém
+  // perde o que já usa.
+  { id: 'anime', label: '🎌 Pacote Anime', icon: '🎌',
+    priceCents: 1499,
+    items: ['borda:anime-sakura', 'borda:anime-neon-toquio', 'borda:anime-samurai', 'borda:anime-fuji',
+      'capa:capa-anime-toquio', 'capa:capa-anime-fuji', 'capa:capa-anime-templo', 'capa:capa-anime-onda',
+      'fundo:anime-noite-sakura', 'fundo:anime-toquio-neon', 'fundo:anime-onda', 'fundo:anime-templo',
+      'barra-nome:anime-sakura', 'barra-nome:anime-neon', 'barra-nome:anime-samurai', 'barra-nome:anime-fuji',
+      'figurinhas:anime'] },
   // Galáxia Premium (wilton, 2026-12-13): SÓ pacote completo —
   // tema + borda + barra + capa NÃO vendem no varejo (packOnly).
   { id: 'galaxia-premium', label: '🌌 Pacote Galáxia Premium', icon: '🌌',
@@ -4796,7 +4867,7 @@ function frontendVersion() {
   // (antes relia e hasheava tudo a cada abertura/checagem).
   if (frontendVersionCache) return frontendVersionCache;
   const hash = crypto.createHash('sha256');
-  for (const file of ['index.html', 'app.js', 'style.css', 'splash.webp', 'tutorial-passo-1.webp', 'tutorial-passo-2.webp', 'tutorial-passo-3.webp', 'tutorial-passo-4.webp', 'tutorial-passo-5.webp', 'tutorial-passo-6.webp', 'fundo-carro-premium.webp', 'carro-neon-arte.webp', 'fundo-halloween.webp', 'borda-halloween.webp', 'barra-halloween.webp', 'fundo-natal.webp', 'borda-natal.webp', 'barra-natal.webp', 'fundo-ano-novo.webp', 'borda-ano-novo.webp', 'barra-ano-novo.webp', 'borda-galaxia.webp', 'barra-galaxia.webp', 'capa-galaxia.webp', 'borda-primavera.webp', 'barra-primavera.webp', 'fundo-primavera.webp', 'musica-primavera-missao.webp', 'efeito-dragao-premium.webp', 'efeito-rosto-cachorro.webp', 'efeito-rosto-gato.webp', 'efeito-rosto-dragao.webp', 'efeito-rosto-sapo.webp', 'efeito-rosto-raposa.webp', 'efeito-rosto-urso.webp', 'efeito-rosto-panda.webp', 'efeito-rosto-leao.webp', 'efeito-rosto-coelho.webp', 'efeito-rosto-halloween.webp', 'efeito-rosto-mascara.webp', 'efeito-galaxia-lua.webp', 'efeito-galaxia-saturno.webp', 'efeito-anime-sakura.webp', 'chama-real.webp', 'chama-curva.webp', 'efeito-flores-fundo.webp', 'efeito-flores-petalas.webp', 'efeito-flores-raras.webp', 'efeito-borboletas-reais.webp', 'final-video-chamaai.webp', 'musica-vinil-detalhado.webp', 'musica-pagina-design.webp', 'musica-ondas-neon-detalhado.webp', 'musica-fita-cassete-detalhado.webp', 'musica-palco-show-detalhado.webp', 'musica-equalizador-fogo-detalhado.webp', 'musica-galaxia-premium.webp', 'musica-dragao-missao.webp', 'musica-brasil-missao.webp', 'musica-carro-neon-missao.webp', 'sw.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', ...STICKERS.map((s) => s.file), ...PREMIUM_EMOJIS.map((e) => e.file)]) {
+  for (const file of ['index.html', 'app.js', 'style.css', 'splash.webp', 'tutorial-passo-1.webp', 'tutorial-passo-2.webp', 'tutorial-passo-3.webp', 'tutorial-passo-4.webp', 'tutorial-passo-5.webp', 'tutorial-passo-6.webp', 'fundo-carro-premium.webp', 'carro-neon-arte.webp', 'fundo-halloween.webp', 'borda-halloween.webp', 'barra-halloween.webp', 'fundo-natal.webp', 'borda-natal.webp', 'barra-natal.webp', 'fundo-ano-novo.webp', 'borda-ano-novo.webp', 'barra-ano-novo.webp', 'borda-galaxia.webp', 'barra-galaxia.webp', 'capa-galaxia.webp', 'borda-primavera.webp', 'barra-primavera.webp', 'fundo-primavera.webp', 'musica-primavera-missao.webp', 'efeito-dragao-premium.webp', 'efeito-rosto-cachorro.webp', 'efeito-rosto-gato.webp', 'efeito-rosto-dragao.webp', 'efeito-rosto-sapo.webp', 'efeito-rosto-raposa.webp', 'efeito-rosto-urso.webp', 'efeito-rosto-panda.webp', 'efeito-rosto-leao.webp', 'efeito-rosto-coelho.webp', 'efeito-rosto-halloween.webp', 'efeito-rosto-mascara.webp', 'efeito-galaxia-lua.webp', 'efeito-galaxia-saturno.webp', 'efeito-anime-sakura.webp', 'borda-anime-sakura.webp', 'borda-anime-neon-toquio.webp', 'borda-anime-samurai.webp', 'borda-anime-fuji.webp', 'capa-anime-toquio.webp', 'capa-anime-fuji.webp', 'capa-anime-templo.webp', 'capa-anime-onda.webp', 'fundo-anime-noite-sakura.webp', 'fundo-anime-toquio-neon.webp', 'fundo-anime-onda.webp', 'fundo-anime-templo.webp', 'barra-anime-sakura.webp', 'barra-anime-neon.webp', 'barra-anime-samurai.webp', 'barra-anime-fuji.webp', 'chama-real.webp', 'chama-curva.webp', 'efeito-flores-fundo.webp', 'efeito-flores-petalas.webp', 'efeito-flores-raras.webp', 'efeito-borboletas-reais.webp', 'final-video-chamaai.webp', 'musica-vinil-detalhado.webp', 'musica-pagina-design.webp', 'musica-ondas-neon-detalhado.webp', 'musica-fita-cassete-detalhado.webp', 'musica-palco-show-detalhado.webp', 'musica-equalizador-fogo-detalhado.webp', 'musica-galaxia-premium.webp', 'musica-dragao-missao.webp', 'musica-brasil-missao.webp', 'musica-carro-neon-missao.webp', 'sw.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', ...STICKERS.map((s) => s.file), ...PREMIUM_EMOJIS.map((e) => e.file)]) {
     try { hash.update(fs.readFileSync(path.join(__dirname, file))); } catch { /* arquivo ausente */ }
   }
   frontendVersionCache = hash.digest('hex').slice(0, 12);
@@ -4914,6 +4985,22 @@ app.get('/efeito-rosto-mascara.webp', (req, res) => sendCached(req, res, 'efeito
 app.get('/efeito-galaxia-lua.webp', (req, res) => sendCached(req, res, 'efeito-galaxia-lua.webp')); // lua real da Galáxia Real 🌠 (2026-12-23)
 app.get('/efeito-galaxia-saturno.webp', (req, res) => sendCached(req, res, 'efeito-galaxia-saturno.webp')); // Saturno real da Galáxia Real 🌠 (2026-12-23)
 app.get('/efeito-anime-sakura.webp', (req, res) => sendCached(req, res, 'efeito-anime-sakura.webp')); // galho de sakura do Anime 🌸 (2026-12-23)
+app.get('/borda-anime-sakura.webp', (req, res) => sendCached(req, res, 'borda-anime-sakura.webp')); // Pacote Anime 🎌 (leão, 2026-12-23)
+app.get('/borda-anime-neon-toquio.webp', (req, res) => sendCached(req, res, 'borda-anime-neon-toquio.webp')); // Pacote Anime 🎌 (leão, 2026-12-23)
+app.get('/borda-anime-samurai.webp', (req, res) => sendCached(req, res, 'borda-anime-samurai.webp')); // Pacote Anime 🎌 (leão, 2026-12-23)
+app.get('/borda-anime-fuji.webp', (req, res) => sendCached(req, res, 'borda-anime-fuji.webp')); // Pacote Anime 🎌 (leão, 2026-12-23)
+app.get('/capa-anime-toquio.webp', (req, res) => sendCached(req, res, 'capa-anime-toquio.webp')); // Pacote Anime 🎌 (leão, 2026-12-23)
+app.get('/capa-anime-fuji.webp', (req, res) => sendCached(req, res, 'capa-anime-fuji.webp')); // Pacote Anime 🎌 (leão, 2026-12-23)
+app.get('/capa-anime-templo.webp', (req, res) => sendCached(req, res, 'capa-anime-templo.webp')); // Pacote Anime 🎌 (leão, 2026-12-23)
+app.get('/capa-anime-onda.webp', (req, res) => sendCached(req, res, 'capa-anime-onda.webp')); // Pacote Anime 🎌 (leão, 2026-12-23)
+app.get('/fundo-anime-noite-sakura.webp', (req, res) => sendCached(req, res, 'fundo-anime-noite-sakura.webp')); // Pacote Anime 🎌 (leão, 2026-12-23)
+app.get('/fundo-anime-toquio-neon.webp', (req, res) => sendCached(req, res, 'fundo-anime-toquio-neon.webp')); // Pacote Anime 🎌 (leão, 2026-12-23)
+app.get('/fundo-anime-onda.webp', (req, res) => sendCached(req, res, 'fundo-anime-onda.webp')); // Pacote Anime 🎌 (leão, 2026-12-23)
+app.get('/fundo-anime-templo.webp', (req, res) => sendCached(req, res, 'fundo-anime-templo.webp')); // Pacote Anime 🎌 (leão, 2026-12-23)
+app.get('/barra-anime-sakura.webp', (req, res) => sendCached(req, res, 'barra-anime-sakura.webp')); // Pacote Anime 🎌 (leão, 2026-12-23)
+app.get('/barra-anime-neon.webp', (req, res) => sendCached(req, res, 'barra-anime-neon.webp')); // Pacote Anime 🎌 (leão, 2026-12-23)
+app.get('/barra-anime-samurai.webp', (req, res) => sendCached(req, res, 'barra-anime-samurai.webp')); // Pacote Anime 🎌 (leão, 2026-12-23)
+app.get('/barra-anime-fuji.webp', (req, res) => sendCached(req, res, 'barra-anime-fuji.webp')); // Pacote Anime 🎌 (leão, 2026-12-23)
 app.get('/chama-real.webp', (req, res) => sendCached(req, res, 'chama-real.webp')); // fogo real do dragao (2026-12-22)
 app.get('/chama-curva.webp', (req, res) => sendCached(req, res, 'chama-curva.webp')); // chama curvada dos chifres (2026-12-22)
 app.get('/efeito-flores-fundo.webp', (req, res) => sendCached(req, res, 'efeito-flores-fundo.webp')); // fundo 🌸 do efeito Fundo de flores (sem arco)
@@ -5703,7 +5790,7 @@ app.patch('/api/me', auth, (req, res) => {
           : bar.missionOnly
           ? `A barra ${bar.label} é do Pacote Primavera 🌸🦋, só por missão: ${PRIMAVERA_MISSION.mission} (${primaveraProgress(u)}/${PRIMAVERA_MISSION.goal}). Não vende. 🔒`
           : bar.shopOnly
-          ? `A barra ${bar.label} é da 🛒 Loja por ${bar.price} ou vem na 🎃 Pasta Halloween. 🔒`
+          ? `A barra ${bar.label} é da 🛒 Loja por ${bar.price} ou vem no ${bar.pack || '🎃 Pasta Halloween'}. 🔒`
           : `A barra ${bar.label} destrava com ${bar.invites} convidados pelo seu link 🎁 (você tem ${invitedCountOf(u.id)}) ou na Loja por ${bar.price}. 🔒`,
       });
     }
@@ -5747,7 +5834,9 @@ app.patch('/api/me', auth, (req, res) => {
           });
         }
         return res.status(403).json({
-          error: bg.minLevel
+          error: bg.premium
+            ? `A capa ${bg.label} é da 🛒 Loja por ${bg.price}${bg.pack ? ` ou vem no ${bg.pack} completo` : ''}. 🔒`
+            : bg.minLevel
             ? `A capa ${bg.label} é prêmio do nível ${bg.minLevel} (${LEVELS[bg.minLevel - 1].name}) 🎯 (você está no nível ${levelForPoints(u.points).level}). Faça missões pra subir e liberar — não precisa comprar!`
             : balance >= price
               ? `A capa ${bg.label} é troca: ${price} chamas 🔥 (seu saldo trocável é ${balance}). Toque nela e confirme a troca — ela fica sua pra sempre! 🔁`
