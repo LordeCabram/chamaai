@@ -10519,7 +10519,12 @@ const REAL_FACE_ART = {
   sapo: { file: 'efeito-rosto-sapo.webp', eye: 0.3, scale: 1.8, blink: { dx: 0.312, dy: -0.048, r: 0.058, ry: 0.095, lid: '#6f9a33', line: '#3c541a' }, gaze: { pw: 0.046, ph: 0.03, iris: '#8a6a1a', ampX: 0.024, ampY: 0.013 } }, // olhos saltados laterais medidos (x 0,188/0,812; y 0,24 da arte)
   raposa: { file: 'efeito-rosto-raposa.webp', eye: 0.66, scale: 1.95, blink: { dx: 0.147, dy: -0.104, r: 0.04, lid: '#d96a1e', line: '#9c4a12' }, gaze: { pw: 0.024, ph: 0.028, iris: '#a85a10' } },
   urso: { file: 'efeito-rosto-urso.webp', eye: 0.55, scale: 1.9, blink: { dx: 0.153, dy: -0.1, r: 0.032, lid: '#5a3a22', line: '#38220f' }, gaze: { pw: 0.02, ph: 0.024, iris: '#3a2412' } },
-  panda: { file: 'efeito-rosto-panda.webp', eye: 0.44, scale: 1.75, blink: { dx: 0.16, dy: 0.092, r: 0.037, lid: '#26221f', line: '#100e0c' }, gaze: { pw: 0.022, ph: 0.026, iris: '#2a1a10' } },
+  // Panda ajeitado (leão, 2026-12-23): arte nova com as duas
+  // orelhas pretas bem visíveis (a antiga quase não tinha orelha)
+  // e escala menor/proporcional, sem tampar a cara toda nem
+  // desconectar do pescoço. Olhos medidos na arte nova:
+  // x 0,335/0,665, y 0,51.
+  panda: { file: 'efeito-rosto-panda.webp', eye: 0.51, scale: 1.55, blink: { dx: 0.165, dy: 0, r: 0.032, lid: '#26221f', line: '#100e0c' }, gaze: { pw: 0.02, ph: 0.024, iris: '#4a2a12' } },
   leao: { file: 'efeito-rosto-leao.webp', eye: 0.44, scale: 2.05, blink: { dx: 0.14, dy: -0.016, r: 0.034, lid: '#b57a2e', line: '#7d521c' }, gaze: { pw: 0.02, ph: 0.024, iris: '#a86a14' } },
   coelho: { file: 'efeito-rosto-coelho.webp', eye: 0.6, scale: 1.75, blink: { dx: 0.224, dy: 0.01, r: 0.03, ry: 0.06, lid: '#e8e2dc', line: '#b8aca2' }, gaze: { pw: 0.026, ph: 0.034, iris: '#1c1410' } },
   // Halloween aterrorizante (wilton, 2026-12-22): caveira tenebrosa
