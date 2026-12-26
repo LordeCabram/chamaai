@@ -4360,6 +4360,7 @@ const LIVE_GIFTS = [
   { id: 'diamante', icon: '💎', label: 'Diamante', flames: 25, credit: 25 },
   { id: 'coroa', icon: '👑', label: 'Coroa', flames: 50, credit: 50 },
 ];
+const LIVE_SOUND_IDS = new Set(['bateria','risada','aplauso','buzina','suspense','coracao','apito','campainha','explosao','moeda','trombeta','sirene']); // Sons da live 🔊
 const MAX_LIVE_VIEWERS = 25; // mesh WebRTC: o aparelho de quem transmite segura as conexões
 const LIVE_COMMENT_MAX = 200;
 const lives = new Map();       // liveId -> sala (só memória, sem gravar)
@@ -7551,6 +7552,7 @@ app.post('/api/lives', auth, (req, res) => {
     giftFlames: 0,
     lastCommentAt: new Map(),
     lastGiftAt: new Map(),
+    lastSoundAt: 0,
     effect: 'none', // efeito do anfitrião (dragão), desenhado local em cada tela
   };
   lives.set(live.id, live);
@@ -7725,6 +7727,17 @@ function handleLiveWs(me, ws, msg) {
     }
     live.effect = effectId;
     broadcastLive(live, { type: 'live:effect', liveId: live.id, effect: effectId });
+    return;
+  }
+  if (type === 'live:sound') {
+    // Sons da live 🔊 (leão, 2026-12-26): só o anfitrião dispara,
+    // só o id viaja e cada aparelho sintetiza local. Anti-spam leve.
+    if (!isHost) return;
+    const soundId = clean(msg.soundId, 30);
+    if (!LIVE_SOUND_IDS.has(soundId)) return;
+    if (Date.now() - (live.lastSoundAt || 0) < 400) return;
+    live.lastSoundAt = Date.now();
+    broadcastLive(live, { type: 'live:sound', liveId: live.id, soundId }, me.id);
     return;
   }
   if (type === 'live:comment') {

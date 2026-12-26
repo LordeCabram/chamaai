@@ -53,7 +53,7 @@ const state = {
     list: [], gifts: [], current: null, role: null, // 'host' | 'viewer'
     stream: null, peers: new Map(), pendingIceViewer: [],
     comments: [], starting: false, joining: false, seq: 0,
-    effect: 'none', effectRaf: 0, effectStarted: 0, effectsOpen: false, giftsOpen: false, // efeito do anfitrião (seletor completo)
+    effect: 'none', effectRaf: 0, effectStarted: 0, effectsOpen: false, giftsOpen: false, soundsOpen: false, lastSoundAt: 0, activeSounds: 0, // efeito do anfitrião (seletor completo) + painel de sons
   },
   pendingAvatar: null,
   contacts: [],          // contatos aceitos (para abrir conversa por mensagem)
@@ -15517,6 +15517,12 @@ function renderLiveStage() {
     fxBtn.setAttribute('aria-pressed', state.live.effectsOpen ? 'true' : 'false');
   }
   renderLiveEffects();
+  const sndBtn = $('btn-live-sounds');
+  if (sndBtn) {
+    sndBtn.classList.toggle('hidden', !isHost);
+    sndBtn.setAttribute('aria-pressed', state.live.soundsOpen ? 'true' : 'false');
+  }
+  renderLiveSounds();
   $('btn-live-camera').classList.toggle('hidden', !isHost);
   $('btn-live-end').classList.toggle('hidden', !isHost);
   $('btn-live-leave').classList.toggle('hidden', isHost);
@@ -15642,6 +15648,7 @@ function teardownLiveLocal(message) {
   state.live.effect = 'none';
   state.live.effectsOpen = false;
   state.live.giftsOpen = false;
+  state.live.soundsOpen = false;
   const lv = $('live-video'); if (lv) lv.style.filter = '';
   resetFaceTracker($('live-video'));
   state.live.seq += 1;
@@ -15895,6 +15902,11 @@ function handleLiveWs(msg) {
         startLiveEffectLoop();
       }
       break;
+    case 'live:sound':
+      if (live && msg.liveId === live.id && state.live.role !== 'host') {
+        playLiveSound(msg.soundId, true);
+      }
+      break;
     case 'live:comment':
       if (live && msg.liveId === live.id && msg.comment) {
         pushLiveEntry({ kind: 'comment', ...msg.comment });
@@ -16029,12 +16041,122 @@ function setLiveEffect(effectId) {
 $('btn-live-effects').addEventListener('click', () => {
   if (!state.live.current || state.live.role !== 'host') return;
   state.live.effectsOpen = !state.live.effectsOpen;
-  if (state.live.effectsOpen) { state.live.giftsOpen = false; loadMissions(); } // progresso dos bichos em dia
+  if (state.live.effectsOpen) { state.live.giftsOpen = false; state.live.soundsOpen = false; loadMissions(); } // progresso dos bichos em dia
   renderLiveStage();
 });
 $('live-effects').addEventListener('click', (e) => {
   const btn = e.target.closest('[data-live-effect]');
   if (btn) setLiveEffect(btn.dataset.liveEffect);
+});
+
+// Painel Sons da live 🔊 (leão, 2026-12-26; amostra aprovada):
+// anfitrião toca, só o id viaja e cada aparelho sintetiza o som
+// local via WebAudio — sons próprios, nada copiado de fora.
+const LIVE_SOUNDS = [
+  { id: 'bateria', label: 'Bateria', icon: '🥁', c1: '#fb923c', c2: '#dc2626', dur: 1400 },
+  { id: 'risada', label: 'Risada', icon: '😂', c1: '#facc15', c2: '#f59e0b', dur: 1500 },
+  { id: 'aplauso', label: 'Aplauso', icon: '👏', c1: '#4ade80', c2: '#16a34a', dur: 1600 },
+  { id: 'buzina', label: 'Buzina', icon: '📣', c1: '#f87171', c2: '#dc2626', dur: 900 },
+  { id: 'suspense', label: 'Suspense', icon: '❓', c1: '#a78bfa', c2: '#7c3aed', dur: 1800 },
+  { id: 'coracao', label: 'Coração', icon: '❤️', c1: '#fb7185', c2: '#e11d48', dur: 1700 },
+  { id: 'apito', label: 'Apito', icon: '🪈', c1: '#38bdf8', c2: '#2563eb', dur: 1000 },
+  { id: 'campainha', label: 'Campainha', icon: '🔔', c1: '#fbbf24', c2: '#d97706', dur: 1400 },
+  { id: 'explosao', label: 'Explosão', icon: '💥', c1: '#f97316', c2: '#b91c1c', dur: 1500 },
+  { id: 'moeda', label: 'Moeda', icon: '🪙', c1: '#fde047', c2: '#ca8a04', dur: 1100 },
+  { id: 'trombeta', label: 'Trombeta', icon: '🎺', c1: '#e879f9', c2: '#9333ea', dur: 1500 },
+  { id: 'sirene', label: 'Sirene', icon: '🚨', c1: '#f87171', c2: '#991b1b', dur: 1700 },
+];
+function liveSoundById(id) { return LIVE_SOUNDS.find((x) => x.id === id) || null; }
+function synthLiveSound(id) {
+  const kick = (t) => { toneSlide(150, 48, t, .22, 'sine', .3); };
+  const snare = (t) => { noiseBurst(t, .14, 1800, 900, .16); tone(190, t, .08, 'triangle', .08); };
+  const hat = (t) => noiseBurst(t, .05, 7000, 5000, .05);
+  switch (id) {
+    case 'bateria':
+      [0, .42, .84].forEach(kick); [.21, .63, 1.05].forEach(snare);
+      for (let i = 0; i < 8; i++) hat(i * .16); kick(1.26); snare(1.26); break;
+    case 'risada':
+      [0, .22, .44, .68].forEach((t, i) => {
+        toneSlide(620 - i * 55, 380 - i * 35, t, .17, 'sawtooth', .045);
+        toneSlide(930 - i * 70, 620 - i * 45, t, .17, 'square', .02);
+      }); break;
+    case 'aplauso':
+      for (let i = 0; i < 26; i++) noiseBurst(Math.random() * 1.25, .07, 1400 + Math.random() * 1200, 800, .07);
+      break;
+    case 'buzina':
+      [0, .38].forEach((t) => { tone(392, t, .3, 'sawtooth', .09); tone(494, t, .3, 'sawtooth', .09); });
+      break;
+    case 'suspense':
+      for (let i = 0; i < 18; i++) noiseBurst(i * .07, .06, 500, 300, .04 + i * .006);
+      tone(98, 1.32, .45, 'sine', .26); tone(147, 1.32, .45, 'triangle', .12); break;
+    case 'coracao':
+      [0, .55, 1.1].forEach((t) => { tone(58, t, .18, 'sine', .3); tone(52, t + .2, .22, 'sine', .24); });
+      break;
+    case 'apito':
+      for (let i = 0; i < 14; i++) tone(i % 2 ? 2637 : 2217, i * .06, .07, 'square', .04);
+      break;
+    case 'campainha':
+      [0, .45].forEach((t) => { tone(1568, t, .55, 'sine', .12); tone(2093, t, .4, 'sine', .06); tone(2637, t, .25, 'sine', .03); });
+      break;
+    case 'explosao':
+      noiseBurst(0, 1.3, 900, 60, .24); tone(42, 0, 1.3, 'sine', .3); toneSlide(300, 40, 0, .8, 'sawtooth', .07);
+      break;
+    case 'moeda':
+      [1319, 1568, 2093, 2637].forEach((f, i) => tone(f, i * .1, .35, 'square', .045));
+      tone(3136, .42, .5, 'sine', .07); break;
+    case 'trombeta':
+      [523, 523, 523, 784].forEach((f, i) => {
+        const t = i * .24; tone(f, t, i === 3 ? .55 : .2, 'sawtooth', .07); tone(f * 2, t, i === 3 ? .5 : .18, 'square', .025);
+      }); break;
+    case 'sirene':
+      toneSlide(700, 1400, 0, .55, 'sine', .1); toneSlide(1400, 700, .55, .55, 'sine', .1);
+      toneSlide(700, 1400, 1.1, .5, 'sine', .09); break;
+  }
+}
+function playLiveSound(soundId, fromHost) {
+  const snd = liveSoundById(soundId);
+  if (!snd || !state.live.current) return false;
+  const nowMs = Date.now();
+  if (nowMs - state.live.lastSoundAt < 350 || state.live.activeSounds >= 3) return false;
+  state.live.lastSoundAt = nowMs;
+  state.live.activeSounds += 1;
+  synthLiveSound(snd.id);
+  burstLiveGift(snd.icon);
+  setTimeout(() => { state.live.activeSounds = Math.max(0, state.live.activeSounds - 1); }, snd.dur);
+  return true;
+}
+function renderLiveSounds() {
+  const box = $('live-sounds');
+  if (!box) return;
+  const show = !!state.live.current && state.live.role === 'host' && state.live.soundsOpen;
+  box.classList.toggle('hidden', !show);
+  if (!show) return;
+  const grid = $('live-sounds-grid');
+  if (grid && !grid.children.length) {
+    grid.innerHTML = LIVE_SOUNDS.map((snd) =>
+      `<button type="button" class="live-sound-btn" data-live-sound="${snd.id}" aria-label="Tocar som ${snd.label}" style="--c1:${snd.c1};--c2:${snd.c2}"><span class="live-sound-ball" aria-hidden="true">${snd.icon}</span><span class="live-sound-label">${snd.label}</span></button>`).join('');
+  }
+}
+$('btn-live-sounds').addEventListener('click', () => {
+  if (!state.live.current || state.live.role !== 'host') return;
+  state.live.soundsOpen = !state.live.soundsOpen;
+  if (state.live.soundsOpen) { state.live.effectsOpen = false; state.live.giftsOpen = false; }
+  renderLiveStage();
+});
+$('btn-live-sounds-close').addEventListener('click', () => {
+  state.live.soundsOpen = false;
+  renderLiveStage();
+});
+$('live-sounds-grid').addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-live-sound]');
+  const live = state.live.current;
+  if (!btn || !live || state.live.role !== 'host') return;
+  if (!state.ws || state.ws.readyState !== WebSocket.OPEN) {
+    return toast('Sem conexão com o ChamaAí. Confira sua internet e tente de novo.');
+  }
+  if (!playLiveSound(btn.dataset.liveSound, false)) return; // anti-spam leve
+  btn.classList.remove('playing'); void btn.offsetWidth; btn.classList.add('playing');
+  sendWs({ type: 'live:sound', liveId: live.id, soundId: btn.dataset.liveSound });
 });
 $('btn-live-start').addEventListener('click', startLive);
 $('btn-live-refresh').addEventListener('click', loadLives);
@@ -16073,7 +16195,7 @@ $('btn-live-heart').addEventListener('click', () => {
 $('btn-live-gifts-toggle').addEventListener('click', () => {
   if (!state.live.current) return;
   state.live.giftsOpen = !state.live.giftsOpen;
-  if (state.live.giftsOpen) state.live.effectsOpen = false;
+  if (state.live.giftsOpen) { state.live.effectsOpen = false; state.live.soundsOpen = false; }
   renderLiveStage();
 });
 $('btn-live-end').addEventListener('click', async () => {

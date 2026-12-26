@@ -871,12 +871,21 @@
         <div id="live-comments" aria-live="polite" aria-label="Comentários da live"></div>
         <div id="live-effects" class="camera-effects hidden" aria-label="Efeitos da live"></div>
         <div id="live-gifts" class="live-gifts hidden" role="group" aria-label="Presentes de fogos"></div>
+        <div id="live-sounds" class="live-sounds hidden" role="group" aria-label="Sons da live">
+          <div class="live-sounds-head">
+            <span class="live-sounds-flame" aria-hidden="true">🔥</span>
+            <span class="live-sounds-titles"><strong>Sons da live</strong><small>Toque um som e agite a live</small></span>
+            <button id="btn-live-sounds-close" class="live-sounds-close" type="button" aria-label="Fechar sons da live">✕</button>
+          </div>
+          <div id="live-sounds-grid" class="live-sounds-grid"></div>
+        </div>
         <p id="live-gift-note" class="muted hidden"></p>
         <form id="live-comment-form" class="row">
           <input id="live-comment-input" type="text" maxlength="200" autocomplete="off"
             placeholder="Comentar…" aria-label="Comentar na live">
           <button class="live-send-btn" type="submit" aria-label="Enviar comentário">➤</button>
           <button id="btn-live-gifts-toggle" class="live-foot-btn" type="button" aria-label="Presentes" aria-pressed="false" title="Presentes">🎁</button>
+          <button id="btn-live-sounds" class="live-foot-btn hidden" type="button" aria-label="Sons da live" aria-pressed="false" aria-haspopup="true" title="Sons da live">🔊</button>
           <button id="btn-live-effects" class="live-effects-btn hidden" type="button" aria-pressed="false" aria-haspopup="true">✨ Efeitos</button>
         </form>
       </div>
