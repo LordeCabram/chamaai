@@ -15697,6 +15697,7 @@ async function startLive() {
     created = data.live;
     state.live.current = created;
     state.live.role = 'host';
+    preloadLiveSounds(); // sons reais prontos pra tocar na hora
     state.live.comments = [];
     if (Array.isArray(data.gifts) && data.gifts.length) state.live.gifts = data.gifts;
     const video = $('live-video');
@@ -15857,6 +15858,7 @@ function handleLiveWs(msg) {
       state.live.current = msg.live;
       state.live.effect = (msg.live && msg.live.effect) || 'none';
       state.live.role = 'viewer';
+      preloadLiveSounds(); // sons do anfitrião prontos no meu aparelho
       state.live.comments = (msg.comments || []).map((c) => ({ kind: 'comment', ...c }));
       switchTab('live');
       setLivePlaceholder('📣 Conectando o vídeo da live…');
@@ -16050,21 +16052,25 @@ $('live-effects').addEventListener('click', (e) => {
 });
 
 // Painel Sons da live 🔊 (leão, 2026-12-26; amostra aprovada):
-// anfitrião toca, só o id viaja e cada aparelho sintetiza o som
-// local via WebAudio — sons próprios, nada copiado de fora.
+// anfitrião toca, só o id viaja e cada aparelho toca o arquivo
+// local. Gravações REAIS de licença livre (CC0/domínio público;
+// risada CC BY 3.0 de Ch0cchi/Freesound, crédito no painel) —
+// fontes registradas em chamaai-sons-live-licencas.md. Coração
+// segue sintetizado (leão aprovou: "tá parecendo msm") e o
+// sintetizado é reserva se algum arquivo falhar.
 const LIVE_SOUNDS = [
-  { id: 'bateria', label: 'Bateria', icon: '🥁', c1: '#fb923c', c2: '#dc2626', dur: 1400 },
-  { id: 'risada', label: 'Risada', icon: '😂', c1: '#facc15', c2: '#f59e0b', dur: 1500 },
-  { id: 'aplauso', label: 'Aplauso', icon: '👏', c1: '#4ade80', c2: '#16a34a', dur: 1600 },
-  { id: 'buzina', label: 'Buzina', icon: '📣', c1: '#f87171', c2: '#dc2626', dur: 900 },
-  { id: 'suspense', label: 'Suspense', icon: '❓', c1: '#a78bfa', c2: '#7c3aed', dur: 1800 },
+  { id: 'bateria', label: 'Bateria', icon: '🥁', c1: '#fb923c', c2: '#dc2626', dur: 2300 },
+  { id: 'risada', label: 'Risada', icon: '😂', c1: '#facc15', c2: '#f59e0b', dur: 4000 },
+  { id: 'aplauso', label: 'Aplauso', icon: '👏', c1: '#4ade80', c2: '#16a34a', dur: 3600 },
+  { id: 'buzina', label: 'Buzina', icon: '📣', c1: '#f87171', c2: '#dc2626', dur: 1800 },
+  { id: 'suspense', label: 'Suspense', icon: '❓', c1: '#a78bfa', c2: '#7c3aed', dur: 3400 },
   { id: 'coracao', label: 'Coração', icon: '❤️', c1: '#fb7185', c2: '#e11d48', dur: 1700 },
-  { id: 'apito', label: 'Apito', icon: '🪈', c1: '#38bdf8', c2: '#2563eb', dur: 1000 },
-  { id: 'campainha', label: 'Campainha', icon: '🔔', c1: '#fbbf24', c2: '#d97706', dur: 1400 },
-  { id: 'explosao', label: 'Explosão', icon: '💥', c1: '#f97316', c2: '#b91c1c', dur: 1500 },
-  { id: 'moeda', label: 'Moeda', icon: '🪙', c1: '#fde047', c2: '#ca8a04', dur: 1100 },
-  { id: 'trombeta', label: 'Trombeta', icon: '🎺', c1: '#e879f9', c2: '#9333ea', dur: 1500 },
-  { id: 'sirene', label: 'Sirene', icon: '🚨', c1: '#f87171', c2: '#991b1b', dur: 1700 },
+  { id: 'apito', label: 'Apito', icon: '🪈', c1: '#38bdf8', c2: '#2563eb', dur: 1300 },
+  { id: 'campainha', label: 'Campainha', icon: '🔔', c1: '#fbbf24', c2: '#d97706', dur: 2300 },
+  { id: 'explosao', label: 'Explosão', icon: '💥', c1: '#f97316', c2: '#b91c1c', dur: 2700 },
+  { id: 'moeda', label: 'Moeda', icon: '🪙', c1: '#fde047', c2: '#ca8a04', dur: 2900 },
+  { id: 'trombeta', label: 'Trombeta', icon: '🎺', c1: '#e879f9', c2: '#9333ea', dur: 3700 },
+  { id: 'sirene', label: 'Sirene', icon: '🚨', c1: '#f87171', c2: '#991b1b', dur: 3600 },
 ];
 function liveSoundById(id) { return LIVE_SOUNDS.find((x) => x.id === id) || null; }
 function synthLiveSound(id) {
@@ -16113,6 +16119,27 @@ function synthLiveSound(id) {
       toneSlide(700, 1400, 1.1, .5, 'sine', .09); break;
   }
 }
+const liveSoundAudio = {};
+function preloadLiveSounds() {
+  for (const snd of LIVE_SOUNDS) {
+    if (snd.id === 'coracao' || liveSoundAudio[snd.id]) continue;
+    const a = new Audio(assetUrl('som-' + snd.id + '.mp3'));
+    a.preload = 'auto';
+    liveSoundAudio[snd.id] = a;
+  }
+}
+function playLiveSoundFile(snd) {
+  if (snd.id === 'coracao') { synthLiveSound(snd.id); return; }
+  preloadLiveSounds();
+  const base = liveSoundAudio[snd.id];
+  const a = base ? base.cloneNode() : new Audio(assetUrl('som-' + snd.id + '.mp3'));
+  a.volume = 0.9;
+  let fellBack = false;
+  const fallback = () => { if (!fellBack) { fellBack = true; synthLiveSound(snd.id); } };
+  a.addEventListener('error', fallback);
+  const p = a.play();
+  if (p && p.catch) p.catch(fallback);
+}
 function playLiveSound(soundId, fromHost) {
   const snd = liveSoundById(soundId);
   if (!snd || !state.live.current) return false;
@@ -16120,7 +16147,7 @@ function playLiveSound(soundId, fromHost) {
   if (nowMs - state.live.lastSoundAt < 350 || state.live.activeSounds >= 3) return false;
   state.live.lastSoundAt = nowMs;
   state.live.activeSounds += 1;
-  synthLiveSound(snd.id);
+  playLiveSoundFile(snd);
   burstLiveGift(snd.icon);
   setTimeout(() => { state.live.activeSounds = Math.max(0, state.live.activeSounds - 1); }, snd.dur);
   return true;
@@ -16140,7 +16167,7 @@ function renderLiveSounds() {
 $('btn-live-sounds').addEventListener('click', () => {
   if (!state.live.current || state.live.role !== 'host') return;
   state.live.soundsOpen = !state.live.soundsOpen;
-  if (state.live.soundsOpen) { state.live.effectsOpen = false; state.live.giftsOpen = false; }
+  if (state.live.soundsOpen) { state.live.effectsOpen = false; state.live.giftsOpen = false; preloadLiveSounds(); }
   renderLiveStage();
 });
 $('btn-live-sounds-close').addEventListener('click', () => {
