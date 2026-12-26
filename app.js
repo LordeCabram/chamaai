@@ -11256,7 +11256,12 @@ const REAL_FACE_ART = {
   coelho: { file: 'efeito-rosto-coelho.webp', eye: 0.6, scale: 1.75, blink: { dx: 0.224, dy: 0.01, r: 0.03, ry: 0.06, lid: '#e8e2dc', line: '#b8aca2' }, gaze: { pw: 0.026, ph: 0.034, iris: '#1c1410' } },
   // Halloween aterrorizante (wilton, 2026-12-22): caveira tenebrosa
   // de olhos vermelhos pra dar medo/zoar, nada bobinha.
-  halloween: { file: 'efeito-rosto-halloween.webp', eye: 0.42, scale: 1.8 },
+  // Arte refeita completa (leão, 2026-12-26: "tá tipo incompleta"):
+  // a antiga tinha a transparência comendo órbita direita, bochechas
+  // e mandíbula. Nova inteira, órbitas transparentes (olhos da
+  // pessoa vivos, brilho vermelho só na borda/pulso), encaixe
+  // medido olho a olho igual às máscaras.
+  halloween: { file: 'efeito-rosto-halloween.webp', eye: 0.461, scale: 1.04, cx: 0.506, eyeW: 2.31 }, // órbitas x 0,289/0,722 (dist 0,433), y 0,461
   // Máscara preta/dourada + chapéu (wilton, 2026-12-23): arte
   // larga (aba do chapéu), escala maior pra máscara cobrir a cara.
   mascara: { file: 'efeito-rosto-mascara.webp', eye: 0.522, scale: 2.76, eyeW: 6.13 }, // furos medidos x 0,423/0,578 (dist 0,155), y 0,522
