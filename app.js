@@ -7131,9 +7131,189 @@ function shopReceiptFileToDataUrl(file) {
 // aplicar são os mesmos da Loja, sem caminho paralelo de compra.
 let shopPreviewStack = []; // chaves abertas (pacote -> item -> ...)
 let shopPreviewFxRaf = 0;
+// Cards novos da Loja (leão, 2026-12-26): vitrine grande igual à
+// amostra aprovada — imagem detalhada do item no topo, brilho,
+// selo Premium/Novo, nome forte, preço visível e Adicionar.
+// Arte real do próprio item/app; onde só havia ícone/emoji, o
+// ícone entra grande sobre arte detalhada do app (composição).
+// Só visual: catálogo, preços, prévia, carrinho e Pix intactos.
+const SHOP_CARD_ART = {
+  'pacote:brasil-frenetico': 'musica-brasil-missao.webp',
+  'pacote:herois-premium': 'premium-megafone-ouro.webp',
+  'pacote:perfil-lenda': 'premium-coroa-dourada.webp',
+  'pacote:carros-premium': 'fundo-carro-premium.webp',
+  'pacote:anjo-angelical': 'efeito-anjo-angelical.webp',
+  'pacote:halloween-rosto': 'fundo-halloween.webp',
+  'pacote:natal': 'fundo-natal.webp',
+  'pacote:ano-novo': 'fundo-ano-novo.webp',
+  'pacote:anime': 'fundo-anime-noite-sakura.webp',
+  'pacote:galaxia-premium': 'capa-galaxia.webp',
+  'efeito:rosto-anjo': 'efeito-anjo-angelical.webp',
+  'efeito:rosto-anjo-dourado': 'efeito-anjo-dourado.webp',
+  'efeito:rosto-anjo-celeste': 'efeito-anjo-celeste.webp',
+  'efeito:rosto-caveira': 'efeito-rosto-halloween.webp',
+  'efeito:premium-mascara': 'efeito-rosto-mascara.webp',
+  'efeito:premium-dragao': 'efeito-dragao-premium.webp',
+  'efeito:premium-galaxia': 'efeito-galaxia-saturno.webp',
+  'efeito:premium-galaxia-real': 'capa-galaxia.webp',
+  'efeito:anime': 'efeito-anime-sakura.webp',
+  'efeito:flores': 'efeito-flores-fundo.webp',
+  'efeito:coroa-flores': 'efeito-flores-fundo.webp',
+  'efeito:borboleta': 'efeito-borboletas-reais.webp',
+  'efeito:asas': 'efeito-anjo-angelical.webp',
+  'efeito:natal-gorro': 'efeito-rosto-papai-noel.webp',
+  'efeito:natal-neve': 'fundo-natal.webp',
+  'efeito:natal-arvore': 'fundo-natal.webp',
+  'efeito:natal-luzinhas': 'fundo-natal.webp',
+  'efeito:ano-novo-fogos': 'fundo-ano-novo.webp',
+  'efeito:ano-novo-confete-dourado': 'fundo-ano-novo.webp',
+  'efeito:ano-novo-champanhe': 'fundo-ano-novo.webp',
+  'efeito:chamas': 'premium-chama-viva.webp',
+  'efeito:premium-fogo-realista': 'premium-chama-viva.webp',
+  'efeito:coracoes': 'premium-coracao-neon.webp',
+  'efeito:brilho-rosa': 'premium-coracao-neon.webp',
+  'efeito:estrela': 'premium-estrela-diamante.webp',
+  'efeito:estrelas-douradas': 'premium-estrela-diamante.webp',
+  'efeito:diamante': 'premium-estrela-diamante.webp',
+  'efeito:premium-diamante-azul': 'premium-estrela-diamante.webp',
+  'efeito:premium-cristal-gelo': 'efeito-galaxia-lua.webp',
+  'efeito:gelo': 'efeito-galaxia-lua.webp',
+  'efeito:megafone': 'premium-megafone-ouro.webp',
+  'efeito:ouro': 'premium-coroa-dourada.webp',
+  'efeito:premium-ouro-luxo': 'premium-coroa-dourada.webp',
+  'efeito:premium-coroa-ouro': 'premium-coroa-dourada.webp',
+  'efeito:galaxia': 'capa-galaxia.webp',
+  'efeito:premium-neon-cyber': 'fundo-anime-toquio-neon.webp',
+  'efeito:neon': 'fundo-anime-toquio-neon.webp',
+  'efeito:premium-brasil-luxo': 'musica-brasil-missao.webp',
+  'figurinhas:anime': 'fundo-anime-noite-sakura.webp',
+  'figurinhas:carros': 'fundo-carro-premium.webp',
+  'figurinhas:herois': 'premium-megafone-ouro.webp',
+  'figurinhas:brasil': 'musica-brasil-missao.webp',
+  'figurinhas:brasil-menino': 'musica-brasil-missao.webp',
+  'figurinhas:natal': 'fundo-natal.webp',
+  'figurinhas:ano-novo': 'fundo-ano-novo.webp',
+  'figurinhas:halloween': 'fundo-halloween.webp',
+  'wink:beijos-animados': 'premium-coracao-neon.webp',
+  'wink:convites-animados': 'premium-chama-viva.webp',
+  'wink:carros-premium': 'fundo-carro-premium.webp',
+  'tema-musica:vinil': 'musica-vinil-detalhado.webp',
+  'tema-musica:ondas-neon': 'musica-ondas-neon-detalhado.webp',
+  'tema-musica:fita-cassete': 'musica-fita-cassete-detalhado.webp',
+  'tema-musica:palco-show': 'musica-palco-show-detalhado.webp',
+  'tema-musica:equalizador-fogo': 'musica-equalizador-fogo-detalhado.webp',
+  'tema-musica:galaxia-premium': 'musica-galaxia-premium.webp',
+  'tema-musica:dragao-missao': 'musica-dragao-missao.webp',
+  'tema-musica:brasil-missao': 'musica-brasil-missao.webp',
+  'tema-musica:carro-neon-missao': 'musica-carro-neon-missao.webp',
+  'tema-musica:primavera-missao': 'musica-primavera-missao.webp',
+  'toque:chamaai': 'premium-megafone-ouro.webp',
+  'toque:chama-viva': 'premium-chama-viva.webp',
+  'toque:vinil': 'musica-vinil-detalhado.webp',
+  'toque:neon': 'musica-ondas-neon-detalhado.webp',
+  'toque:cassete': 'musica-fita-cassete-detalhado.webp',
+  'toque:palco': 'musica-palco-show-detalhado.webp',
+  'toque:equalizador': 'musica-equalizador-fogo-detalhado.webp',
+  'toque:corrida': 'fundo-carro-premium.webp',
+  'fundo:brasil': 'musica-brasil-missao.webp',
+  'fundo:futebol': 'premium-gol-chamas.webp',
+  'fundo:dragao': 'efeito-dragao-premium.webp',
+  'fundo:galaxia': 'capa-galaxia.webp',
+  'fundo:fogo': 'premium-chama-viva.webp',
+  'fundo:luxo': 'premium-coroa-dourada.webp',
+  'fundo:ouro-lenda': 'premium-coroa-dourada.webp',
+  'fundo:neon': 'fundo-anime-toquio-neon.webp',
+  'fundo:anime-rosa': 'fundo-anime-noite-sakura.webp',
+  'fundo:gelo': 'efeito-galaxia-lua.webp',
+};
+const SHOP_CARD_BACKDROPS = ['capa-galaxia.webp', 'fundo-anime-toquio-neon.webp',
+  'premium-chama-viva.webp', 'fundo-carro-premium.webp', 'fundo-anime-noite-sakura.webp'];
+const SHOP_CARD_NEW = new Set(['pacote:anime', 'pacote:anjo-angelical',
+  'efeito:rosto-anjo', 'efeito:rosto-anjo-dourado', 'efeito:rosto-anjo-celeste',
+  'efeito:premium-mascara', 'efeito:premium-galaxia-real', 'efeito:natal-gorro',
+  'figurinhas:anime']);
+function shopCardArtFile(key) {
+  if (SHOP_CARD_ART[key]) return SHOP_CARD_ART[key];
+  const [kind, id] = String(key || '').split(/:(.+)/);
+  if (kind === 'fundo' && ['halloween', 'natal', 'ano-novo', 'primavera', 'carro-premium',
+    'anime-noite-sakura', 'anime-toquio-neon', 'anime-onda', 'anime-templo'].includes(id)) {
+    return `fundo-${id}.webp`;
+  }
+  if (kind === 'capa') { const c = coverArtById(id); if (c && c.art) return c.art; }
+  if (kind === 'premium') { const e = premiumEmojiById(id); if (e) return e.file; }
+  if (kind === 'signo') {
+    const s = signoStickers().find((x) => x.signo === id);
+    if (s) return s.file;
+  }
+  if (kind === 'borda') {
+    const b = PAID_BORDERS.find((x) => x.id === id);
+    if (b && b.art) return b.art;
+    if (id === 'halloween') return 'fundo-halloween.webp';
+    if (id === 'natal') return 'fundo-natal.webp';
+    if (id === 'ano-novo') return 'fundo-ano-novo.webp';
+    if (id === 'primavera') return 'fundo-primavera.webp';
+    if (id === 'galaxia') return 'capa-galaxia.webp';
+    if (id === 'carro-premium') return 'fundo-carro-premium.webp';
+  }
+  if (kind === 'barra-nome') {
+    const b = NAME_BARS.find((x) => x.id === id);
+    if (b && b.art) return b.art;
+    if (['halloween', 'natal', 'ano-novo', 'galaxia', 'primavera'].includes(id)) return `barra-${id}.webp`;
+  }
+  const byId = {
+    fogo: 'premium-chama-viva.webp', gelo: 'efeito-galaxia-lua.webp',
+    raio: 'capa-galaxia.webp', ouro: 'premium-coroa-dourada.webp',
+    diamante: 'premium-estrela-diamante.webp', brasil: 'musica-brasil-missao.webp',
+  };
+  if ((kind === 'moldura' || kind === 'barra-nome') && byId[id]) return byId[id];
+  if (kind === 'borda-influencer' || kind === 'borda-nivel') return 'premium-coroa-dourada.webp';
+  if (kind === 'borda-estado') return 'musica-brasil-missao.webp';
+  let h = 0;
+  for (const ch of String(key)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return SHOP_CARD_BACKDROPS[h % SHOP_CARD_BACKDROPS.length];
+}
+function shopCardDecorate(card) {
+  if (!card || card.querySelector(':scope > .shop-card-art')) return;
+  const key = card.dataset.shopPreview || '';
+  const visual = card.querySelector(':scope > .shop-preview, :scope > img, ' +
+    ':scope > .shop-swatch, :scope > .shop-big-icon, :scope > .shop-border-preview, ' +
+    ':scope > .name-bar-preview, :scope > .art-fallback');
+  const art = document.createElement('div');
+  art.className = 'shop-card-art';
+  art.setAttribute('aria-hidden', 'true');
+  const file = shopCardArtFile(key);
+  if (file) {
+    const bg = document.createElement('img');
+    bg.className = 'shop-card-art-bg';
+    bg.loading = 'lazy';
+    bg.decoding = 'async';
+    bg.alt = '';
+    bg.draggable = false;
+    bg.src = assetUrl(file);
+    bg.onerror = () => bg.remove();
+    art.appendChild(bg);
+  }
+  if (visual) {
+    visual.classList.add('shop-card-art-fg');
+    art.appendChild(visual);
+  }
+  const seal = document.createElement('span');
+  const paid = key.startsWith('pacote:') || card.classList.contains('shop-card-premium')
+    || !!card.querySelector('.shop-badge.preco');
+  if (SHOP_CARD_NEW.has(key)) { seal.className = 'shop-card-seal novo'; seal.textContent = '✨ NOVO'; }
+  else if (paid) { seal.className = 'shop-card-seal premium'; seal.textContent = '👑 PREMIUM'; }
+  else if (card.querySelector('.shop-badge.liberado, .shop-badge.comprado')) {
+    seal.className = 'shop-card-seal liberado'; seal.textContent = '✅ LIBERADO';
+  } else { seal.className = 'shop-card-seal'; seal.textContent = '🔥 CHAMAAÍ'; }
+  art.appendChild(seal);
+  const off = card.querySelector(':scope > .shop-pack-off');
+  if (off) card.insertBefore(art, off.nextSibling);
+  else card.insertBefore(art, card.firstChild);
+}
 function shopPreviewEnhanceCards(root) {
   if (!root) return;
   root.querySelectorAll('.shop-card[data-shop-preview]').forEach((card) => {
+    shopCardDecorate(card);
     if (card.querySelector('[data-shop-preview-open-btn]')) return;
     const btn = document.createElement('button');
     btn.type = 'button';
