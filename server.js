@@ -1243,8 +1243,50 @@ function ensureFullAccess(u) {
   saveDb();
   return true;
 }
-function hasFullAccess(u) {
+// VIP pago mensal (leão, 2026-12-26): R$ 49,99 = 30 dias liberando
+// tudo, renovável. Fica em vipPaidUntil (data), NUNCA no
+// fullAccessUnlocked permanente: venceu sem renovar, volta ao
+// nível/itens comprados sem apagar nada. Permanentes de graça sem
+// prazo: dono, Ana e divulgadores (BielBTB, Matheus Kyller, Susu)
+// e quem o dono der VIP na Base. Jó não vira VIP por aqui.
+const VIP_MONTHLY_PRICE_CENTS = 4999;
+const VIP_MONTHLY_DAYS = 30;
+function vipPaidUntilOf(u) {
+  const t = u && typeof u.vipPaidUntil === 'string' ? Date.parse(u.vipPaidUntil) : NaN;
+  return Number.isFinite(t) ? t : null;
+}
+function vipPaidActive(u, at = Date.now()) {
+  const until = vipPaidUntilOf(u);
+  return until !== null && until > at;
+}
+function vipDaysLeft(u, at = Date.now()) {
+  const until = vipPaidUntilOf(u);
+  return until === null ? 0 : Math.max(0, Math.ceil((until - at) / 86400000));
+}
+function hasPermanentFullAccess(u) {
   return isOwnerAccount(u) || ensureFullAccess(u);
+}
+function hasFullAccess(u) {
+  return hasPermanentFullAccess(u) || vipPaidActive(u);
+}
+// Aviso de vencimento sem spam: um aviso quando faltam <=3 dias e
+// um quando vence, por ciclo (chave = vencimento). Renovou, o
+// vencimento muda e o ciclo novo avisa de novo na hora certa.
+function vipExpiryNotice(u) {
+  if (!u || hasPermanentFullAccess(u)) return;
+  const until = vipPaidUntilOf(u);
+  if (until === null) return;
+  const left = vipDaysLeft(u);
+  const stage = left <= 0 ? 'vencido' : (left <= 3 ? 'perto' : null);
+  if (!stage) return;
+  const key = `${u.vipPaidUntil}:${stage}`;
+  if (u.vipNoticeKey === key) return;
+  u.vipNoticeKey = key;
+  if (!Array.isArray(u.pendingToasts)) u.pendingToasts = [];
+  u.pendingToasts.push(stage === 'vencido'
+    ? { vipExpired: true }
+    : { vipExpiring: { daysLeft: left, until: u.vipPaidUntil } });
+  saveDb();
 }
 // Carta VIP 👑 (wilton, 2026-12-10): quem tem liberação total —
 // dono, Ana e os divulgadores/influenciadores que ele mandar
@@ -1268,11 +1310,14 @@ function vipSourceOf(u) {
   if (isOwnerAccount(u)) return 'dono';
   if (fullAccessKeyOf(u) === 'ana') return 'protegido';
   if (u.ownerVip === true && u.ownerVipRevoked !== true) return 'manual';
-  if (isVipAccount(u)) return 'divulgador';
+  if (hasPermanentFullAccess(u)) return 'divulgador';
+  if (vipPaidActive(u)) return 'assinante';
   return null;
 }
 function vipRemovableOf(u) {
-  return !!u && isVipAccount(u) && !isOwnerAccount(u) && fullAccessKeyOf(u) !== 'ana';
+  // Só o VIP permanente sai na Base; o assinante pago fica até o
+  // vencimento dele (pagou, é dele).
+  return !!u && hasPermanentFullAccess(u) && !isOwnerAccount(u) && fullAccessKeyOf(u) !== 'ana';
 }
 // Aviso pra pessoa abençoada/VIP (wilton, 2026-12-11): online recebe
 // na hora pelo mesmo canal dos avisos de missão; offline fica
@@ -1956,6 +2001,10 @@ function shopCatalog() {
   // Efeito de pasta de rosto não vende solto: só dentro da pasta
   // — exceto pasta com varejo (Máscaras, retail): avulsa também.
   for (const e of PHOTO_EFFECTS) if (e.premium && (!e.faceFolder || e.retail) && !e.packOnly) add('efeito', e.id, `Efeito ${e.label}`, priceToCents(e.price));
+  // VIP mensal 👑 (leão, 2026-12-26): preço/prazo do servidor —
+  // cliente nunca manda preço nem inventa VIP.
+  add('vip', 'mensal', '👑 VIP ChamaAí — 30 dias liberando tudo', VIP_MONTHLY_PRICE_CENTS,
+    { icon: '👑', vipDays: VIP_MONTHLY_DAYS });
   for (const pack of SHOP_PACKS) {
     // Item de pasta de rosto não está no catálogo avulso: monta a
     // parte pela referência do efeito pra soma/desconto da pasta.
@@ -1983,6 +2032,9 @@ function shopItemOf(key) {
 // liberação total)? Então não vende de novo pra essa conta.
 function shopItemOwned(u, item) {
   if (!u || !item) return false;
+  // VIP mensal: permanente já tem (não vende); assinante ativo PODE
+  // comprar de novo pra renovar/somar prazo.
+  if (item.kind === 'vip') return hasPermanentFullAccess(u);
   if (hasFullAccess(u)) return true; // dono/Ana/VIPs: tudo liberado
   switch (item.kind) {
     case 'figurinhas': return hasAllPremiumStickers(u) || ownedStickerKitsOf(u).includes(item.id);
@@ -2049,6 +2101,12 @@ function grantShopItem(u, item) {
     case 'premium': push('ownedPremiumEmojis', item.id); break;
     case 'wink': push('ownedWinks', item.id); break;
     case 'efeito': push('ownedPhotoEffects', item.id); break;
+    case 'vip': {
+      // Renovar soma: parte do vencimento atual se ainda ativo.
+      const base = Math.max(Date.now(), vipPaidUntilOf(u) || 0);
+      u.vipPaidUntil = new Date(base + VIP_MONTHLY_DAYS * 86400000).toISOString();
+      break;
+    }
     case 'pacote':
       for (const k of item.items || []) {
         const part = shopItemOf(k) || shopPackPartOf(k);
@@ -2076,9 +2134,11 @@ const BLESS_KIND_LABELS = {
   'tema-musica': '🎵 Temas de música', toque: '🔔 Toques de chamada', pacote: '📦 Pacotes',
 };
 function blessCatalog() {
-  const items = [...shopCatalog().values()].map((item) => ({
-    key: item.key, kind: item.kind, label: item.label,
-  }));
+  const items = [...shopCatalog().values()]
+    .filter((item) => item.kind !== 'vip') // VIP de graça é o Dar VIP da Base
+    .map((item) => ({
+      key: item.key, kind: item.kind, label: item.label,
+    }));
   for (const c of COVER_ART) {
     if (c.minLevel || c.packOnly) continue; // nível/pacote completo, não bênção avulsa
     items.push({ key: `capa:${c.id}`, kind: 'capa', label: `Capa ${c.label}` });
@@ -2093,7 +2153,8 @@ function blessItemOf(key) {
     return null;
   }
   const item = shopItemOf(key);
-  return item ? { key: item.key, kind: item.kind, id: item.id, label: item.label } : null;
+  if (!item || item.kind === 'vip') return null;
+  return { key: item.key, kind: item.kind, id: item.id, label: item.label };
 }
 function grantBlessItem(u, item) {
   if (!u || !item) return;
@@ -2209,7 +2270,8 @@ function restorePointsBeforeVip(u) {
 // Volta ao perfil normal: sem VIP, sem liberação total/parcial e
 // sem bênçãos. Dono/Ana nunca chegam aqui (rota barra antes).
 function resetOwnerGifts(u) {
-  const wasVip = isVipAccount(u);
+  // VIP pago não sai no puxão de tapete: pagou, fica até vencer.
+  const wasVip = hasPermanentFullAccess(u);
   const hadPartial = u.photoEffectsUnlocked === true
     || u.premiumStickersUnlocked === true;
   const removedKeys = removableGiftKeysOf(u);
@@ -2318,6 +2380,19 @@ function shopPayload(u) {
     orders,
     pixConfigured: shopPixConfig().configured,
     isOwner: isOwnerAccount(u),
+    vip: {
+      key: 'vip:mensal',
+      priceCents: VIP_MONTHLY_PRICE_CENTS,
+      price: formatBRL(VIP_MONTHLY_PRICE_CENTS),
+      days: VIP_MONTHLY_DAYS,
+      permanent: hasPermanentFullAccess(u),
+      active: vipPaidActive(u),
+      until: vipPaidActive(u) ? u.vipPaidUntil : null,
+      daysLeft: vipDaysLeft(u),
+      pendingOrder: shopOrdersOf(u.id).some((o) => o
+        && (o.status === 'aguardando-pagamento' || o.status === 'recibo-enviado')
+        && (o.items || []).some((i) => i && i.key === 'vip:mensal')),
+    },
   };
 }
 
@@ -2944,7 +3019,9 @@ function isOwnerAccount(u) {
 function ensureOwnerLevel(u) {
   if (!u) return false;
   if (typeof u.points !== 'number' || u.points < 0) u.points = 0;
-  if (hasFullAccess(u) && u.points < OWNER_MIN_POINTS) {
+  // Só VIP permanente vira Lenda nos pontos; assinante pago libera
+  // tudo sem inflar ponto (venceu, volta ao nível dele).
+  if (hasPermanentFullAccess(u) && u.points < OWNER_MIN_POINTS) {
     u.points = OWNER_MIN_POINTS;
     saveDb();
     return true;
@@ -3345,7 +3422,10 @@ function missionsPayload(u) {
     unlockedNameBars: unlockedNameBars(u),
     nameBarsUnlocked: hasFullAccess(u),
     fullAccessUnlocked: hasFullAccess(u),
-    vip: isVipAccount(u), // 👑 carta VIP (divulgador com liberação total)
+    vip: isVipAccount(u), // 👑 carta VIP (liberação total)
+    vipPermanent: hasPermanentFullAccess(u),
+    vipPaidUntil: vipPaidActive(u) ? u.vipPaidUntil : null,
+    vipDaysLeft: vipDaysLeft(u),
     invite: invitePayload(u),
     animalEffects: animalEffectsPayload(u), // 🐾 progresso dos bichos
     primaveraMission: primaveraMissionPayload(u), // 🌸 pacote por missão, não vende
@@ -3810,6 +3890,9 @@ function ownProfile(u) {
     nameBarsUnlocked: hasFullAccess(u),
     // Cliente usa para não mostrar cadeado nenhum (dono e Ana).
     fullAccessUnlocked: hasFullAccess(u),
+    vipPermanent: hasPermanentFullAccess(u),
+    vipPaidUntil: vipPaidActive(u) ? u.vipPaidUntil : null,
+    vipDaysLeft: vipDaysLeft(u),
     // Base do dono 👑 (wilton, 2026-12-10): SÓ a conta do dono,
     // nem a Ana. Cliente só mostra a aba 👑 Base com isto true; o
     // servidor nega o endpoint pra qualquer outra conta.
@@ -5419,6 +5502,9 @@ app.get('/api/owner/profiles', auth, (req, res) => {
       // carta e se dá pra tirar (dono/Ana nunca), só pra Base dele.
       vipSource: vipSourceOf(u),
       vipRemovable: vipRemovableOf(u),
+      // Assinante pago: vencimento pra Base (sem dado pessoal).
+      vipPaidUntil: vipPaidActive(u) ? u.vipPaidUntil : null,
+      vipDaysLeft: vipDaysLeft(u),
       // Bênçãos que o "tirar tudo" remove (wilton, 2026-12-12).
       blessedCount: Array.isArray(u.ownerBlessedItems) ? u.ownerBlessedItems.length : 0,
       giftRemovableCount: removableGiftKeysOf(u).length,
@@ -5486,6 +5572,8 @@ app.get('/api/owner/profiles', auth, (req, res) => {
     vip: true,
     vipSource: p.vipSource,
     vipRemovable: p.vipRemovable,
+    vipPaidUntil: p.vipPaidUntil || null,
+    vipDaysLeft: p.vipDaysLeft || 0,
     isSelf: p.isSelf,
     isContact: p.isContact,
     contactStatus: p.contactStatus,
@@ -5523,7 +5611,7 @@ app.post('/api/owner/vip', auth, (req, res) => {
     return res.status(400).json({ error: 'Informe se é pra dar ou tirar o VIP.' });
   }
   if (grant) {
-    const already = isVipAccount(target);
+    const already = hasPermanentFullAccess(target);
     if (!already && typeof target.pointsBeforeVip !== 'number') {
       target.pointsBeforeVip = typeof target.points === 'number' ? target.points : 0;
     }
@@ -5541,14 +5629,16 @@ app.post('/api/owner/vip', auth, (req, res) => {
   if (isOwnerAccount(target) || fullAccessKeyOf(target) === 'ana') {
     return res.status(400).json({ error: 'O VIP do dono e da Ana não tira. 👑' });
   }
-  const was = isVipAccount(target);
+  const was = hasPermanentFullAccess(target);
   target.ownerVip = false;
   target.ownerVipRevoked = true;
   target.fullAccessUnlocked = false;
   restorePointsBeforeVip(target);
-  if (was) notifyOwnerGift(target, { vipRemoved: true });
+  // Assinante pago continua VIP até vencer, mesmo tirando o permanente.
+  if (was && !isVipAccount(target)) notifyOwnerGift(target, { vipRemoved: true });
   saveDb();
-  return res.json({ ok: true, already: !was, vip: false, vipSource: null, vipRemovable: false });
+  return res.json({ ok: true, already: !was, vip: isVipAccount(target),
+    vipSource: vipSourceOf(target), vipRemovable: vipRemovableOf(target) });
 });
 
 // Abençoar 🙏 da Base (wilton, 2026-12-11): escolher a pessoa e
@@ -5628,6 +5718,7 @@ app.post('/api/owner/reset', auth, (req, res) => {
 // de missão completada / subida de nível enquanto a pessoa estava offline.
 app.get('/api/missions', auth, (req, res) => {
   touchLogin(req.user);
+  vipExpiryNotice(req.user);
   const pendingToasts = Array.isArray(req.user.pendingToasts) ? req.user.pendingToasts : [];
   req.user.pendingToasts = [];
   if (pendingToasts.length) saveDb();
@@ -7545,6 +7636,9 @@ app.post('/api/owner/shop/orders/:orderId/decide', auth, (req, res) => {
     order.status = 'aprovado';
     if (!Array.isArray(buyer.pendingToasts)) buyer.pendingToasts = [];
     buyer.pendingToasts.push({ shopApproved: { code: order.code } });
+    if ((order.items || []).some((i) => i && i.key === 'vip:mensal')) {
+      buyer.pendingToasts.push({ vipApproved: { until: buyer.vipPaidUntil || null } });
+    }
   } else {
     order.status = 'recusado';
     if (!Array.isArray(buyer.pendingToasts)) buyer.pendingToasts = [];

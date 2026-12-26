@@ -4041,7 +4041,9 @@ function ownerVipRowHtml(p) {
     <span class="owner-profile-main clickable"${ownerProfileOpenAttrs(p)}>
       <strong>${esc(p && p.nickname ? p.nickname : '(sem apelido)')}${vipBadgeHtml(p)}</strong>
       <span class="muted">Nv ${Number(p && p.level) || 1} ${esc(p && p.levelName ? p.levelName : '')} · 👥 ${Number(p && p.followersCount) || 0} seguidores · 🎁 ${invited} ${invited === 1 ? 'convidado' : 'convidados'}</span>
-      <span class="muted">Carta VIP desde a criação da conta · ${esc(ownerProfileDateLabel(p && p.createdAt))}</span>
+      <span class="muted">${p && p.vipSource === 'assinante'
+        ? `👑 VIP assinante pago · vence em ${esc(vipDateLabel(p.vipPaidUntil))} (${Number(p.vipDaysLeft) || 0} dias)`
+        : `Carta VIP desde a criação da conta · ${esc(ownerProfileDateLabel(p && p.createdAt))}`}</span>
     </span>
     <span class="owner-actions">
       <span class="owner-online ${online ? 'on' : 'off'}">${online ? '🟢 online' : '⚪ offline'}</span>
@@ -4059,7 +4061,14 @@ const OWNER_VIP_SOURCE_LABEL = {
   dono: 'é você, dono 👑', protegido: 'VIP protegido (Ana) 👑',
   manual: 'VIP dado por você aqui na Base 👑',
   divulgador: 'VIP divulgador 👑',
+  assinante: 'VIP assinante pago 👑 (vence no prazo dele)',
 };
+function vipDateLabel(iso) {
+  const t = Date.parse(iso || '');
+  return Number.isFinite(t)
+    ? new Date(t).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' })
+    : '';
+}
 function ownerGiftPerson() {
   const profiles = ownerBaseData && Array.isArray(ownerBaseData.profiles)
     ? ownerBaseData.profiles : [];
@@ -5709,6 +5718,16 @@ function missionNoticeToasts(notice) {
     notifyIfBackground('ChamaAí 📣', '👑 Você ganhou a carta VIP! Tudo liberado pra você.',
       { tag: 'chamaai-vip', data: { kind: 'mission' } });
   }
+  if (notice.vipApproved) {
+    queueToast('👑 VIP liberado! Tudo aberto pra você por 30 dias — efeitos, pastas, pacotes e a Loja dourada.');
+    sounds.wink();
+  }
+  if (notice.vipExpiring) {
+    queueToast(`👑 Seu VIP vence em ${notice.vipExpiring.daysLeft} ${notice.vipExpiring.daysLeft === 1 ? 'dia' : 'dias'} — renove na Loja pra não perder a liberação.`);
+  }
+  if (notice.vipExpired) {
+    queueToast('👑 Seu VIP venceu. Item comprado continua seu — renove na Loja quando quiser voltar a liberar tudo.');
+  }
   if (notice.vipRemoved) {
     queueToast('Sua carta VIP foi encerrada. Item comprado ou abençoado continua seu. 📣');
   }
@@ -5822,6 +5841,10 @@ async function loadMissions() {
     if (Array.isArray(data.ownedBackgrounds)) state.me.ownedBackgrounds = data.ownedBackgrounds;
     state.me.backgroundsUnlocked = !!data.backgroundsUnlocked;
     state.me.fullAccessUnlocked = !!data.fullAccessUnlocked;
+    if (data.vip !== undefined) state.me.vip = !!data.vip;
+    if (data.vipPermanent !== undefined) state.me.vipPermanent = !!data.vipPermanent;
+    if (data.vipPaidUntil !== undefined) state.me.vipPaidUntil = data.vipPaidUntil;
+    if (data.vipDaysLeft !== undefined) state.me.vipDaysLeft = data.vipDaysLeft;
     if (Array.isArray(data.ownedPremiumEmojis)) state.me.ownedPremiumEmojis = data.ownedPremiumEmojis;
     if (Array.isArray(data.ownedWinks)) state.me.ownedWinks = data.ownedWinks;
     state.me.winksUnlocked = !!data.winksUnlocked;
@@ -7045,8 +7068,50 @@ function applyShopSearch() {
     card.classList.toggle('hidden', !!q && !card.textContent.toLowerCase().includes(q));
   });
 }
+// Oferta VIP mensal 👑 (leão, 2026-12-26): cartão dourado no topo
+// da Loja igual à amostra aprovada — libera tudo por 30 dias,
+// R$ 49,99/mês, Pix manual e libera após o dono aprovar o recibo
+// (nada de acesso imediato). Permanente vê liberado; assinante vê
+// vencimento e renovar; pedido pendente aponta pros pedidos.
+function renderShopVipOffer() {
+  const box = $('shop-vip-offer');
+  if (!box) return;
+  const vip = (shopState && shopState.vip) || null;
+  if (!vip) { box.innerHTML = ''; return; }
+  const inCart = shopInCart(vip.key);
+  let action;
+  if (vip.permanent) {
+    action = '<button type="button" class="btn shop-vip-btn" disabled>👑 VIP liberado pra você</button>'
+      + '<small>Você já tem tudo liberado, sem prazo.</small>';
+  } else if (vip.pendingOrder) {
+    action = '<button type="button" class="btn shop-vip-btn" data-shop-cat="shop-sec-orders">🧾 Ver meu pedido VIP</button>'
+      + '<small>Pedido em andamento — pague o Pix, envie o recibo e o dono libera após aprovar.</small>';
+  } else if (vip.active) {
+    action = `<button type="button" class="btn shop-vip-btn" data-shop-buy="${vip.key}" ${inCart ? 'disabled' : ''}>${inCart ? '✅ Renovação no carrinho' : '👑 Renovar +30 dias'}</button>`
+      + `<small>VIP ativo até ${esc(vipDateLabel(vip.until))} · faltam ${vip.daysLeft} ${vip.daysLeft === 1 ? 'dia' : 'dias'}. Renovar soma no prazo.</small>`;
+  } else {
+    action = `<button type="button" class="btn shop-vip-btn" data-shop-buy="${vip.key}" ${inCart ? 'disabled' : ''}>${inCart ? '✅ VIP no carrinho' : '👑 Quero ser VIP'}</button>`
+      + '<small>Pagamento no Pix · libera após o dono aprovar o recibo.</small>';
+  }
+  box.innerHTML = `<section class="shop-vip-card" aria-label="VIP ChamaAí mensal">
+    <span class="shop-vip-tag">👑 MAIS EXCLUSIVO</span>
+    <div class="shop-vip-main">
+      <div class="shop-vip-info">
+        <strong>VIP <span>ChamaAí</span></strong>
+        <em>libera tudo por 30 dias</em>
+        <ul>
+          <li>✨ Efeitos exclusivos</li><li>📁 Pastas e pacotes completos</li>
+          <li>🛍️ Loja dourada automática</li><li>👑 Selo VIP no perfil</li>
+        </ul>
+      </div>
+      <div class="shop-vip-price"><small>POR APENAS</small><strong>${esc(vip.price)}</strong><span>/mês</span></div>
+    </div>
+    ${action}
+  </section>`;
+}
 function renderShopTop() {
   applyShopTheme();
+  renderShopVipOffer();
   const packsBox = $('shop-packs');
   if (!packsBox || !shopState) return;
   const cartCount = $('shop-cart-count');
@@ -7415,6 +7480,7 @@ function shopPreviewItemMeta(key) {
   if (kind === 'wink') { const k = WINK_KITS.find((x) => x.id === id); return k && { label: `Pasta de winks ${k.label}`, price: k.price }; }
   if (kind === 'borda') { const b = PAID_BORDERS.find((x) => x.id === id); return b && { label: `Borda ${b.label}`, price: b.packOnly ? null : b.price }; }
   if (kind === 'efeito') { const e = photoEffectById(id); return e && { label: `Efeito ${e.label}`, price: e.packOnly ? null : e.price }; }
+  if (kind === 'vip') return { label: '👑 VIP ChamaAí — 30 dias', price: (shopState && shopState.vip && shopState.vip.price) || 'R$ 49,99' };
   return null;
 }
 function shopPreviewHead(title, sub, badgeHtml) {
@@ -7454,6 +7520,19 @@ function shopPreviewHtml(key) {
       + (pack.owned
         ? shopOwnedButton('✅ Já está na sua conta')
         : shopBuyButton(pack.key, pack.label, pack.price));
+  }
+
+  if (kind === 'vip') {
+    const vip = (shopState && shopState.vip) || {};
+    return shopPreviewHead('👑 VIP ChamaAí',
+      'Libera <strong>tudo por 30 dias</strong>: efeitos, pastas, pacotes, Loja dourada automática e selo 👑 VIP. Pagamento no Pix — libera após o dono aprovar o recibo. Venceu sem renovar, volta ao seu nível e o que você comprou continua seu.',
+      vip.permanent || vip.active
+        ? '<span class="shop-badge liberado">✅ VIP ativo</span>'
+        : `<span class="shop-badge preco">🔥 ${esc(vip.price || 'R$ 49,99')}/mês</span>`)
+      + '<div class="shop-preview-big-icon" aria-hidden="true">👑</div>'
+      + (vip.permanent
+        ? shopOwnedButton('👑 VIP liberado pra você, sem prazo')
+        : shopBuyButton('vip:mensal', 'VIP ChamaAí 30 dias', vip.price || 'R$ 49,99'));
   }
 
   if (kind === 'figurinhas') {

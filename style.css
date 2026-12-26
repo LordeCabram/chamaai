@@ -7522,3 +7522,23 @@ body[data-background="anime-templo"] #app { position: relative; z-index: 1; }
   font-size:56px; filter:drop-shadow(0 8px 16px rgba(0,0,0,.6));
 }
 #tab-shop .shop-card > .shop-buy + .shop-buy { margin-top:8px; }
+
+/* VIP mensal 👑 (leão, 2026-12-26): cartão dourado da amostra */
+.shop-vip-card { margin:12px 0; padding:16px; border-radius:24px; color:#fff7e0;
+  background:radial-gradient(120% 90% at 85% 0%,rgba(255,170,0,.45),transparent 55%),linear-gradient(155deg,#3a2700,#171002 70%);
+  border:1.5px solid rgba(255,205,60,.85); box-shadow:0 14px 34px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,240,190,.5); }
+.shop-vip-tag { display:inline-block; padding:3px 10px; border-radius:999px; font-size:11px; font-weight:900; letter-spacing:.06em;
+  color:#3a2700; background:linear-gradient(90deg,#ffe98a,#ffb300); }
+.shop-vip-main { display:flex; gap:14px; align-items:flex-start; justify-content:space-between; margin-top:10px; }
+.shop-vip-info strong { font-size:34px; line-height:1; color:#ffd54d; }
+.shop-vip-info strong span { color:#fff; font-style:italic; font-size:26px; }
+.shop-vip-info em { display:block; margin:4px 0 10px; font-style:normal; font-weight:800; color:#ffe9b0; }
+.shop-vip-info ul { margin:0; padding:0; list-style:none; display:grid; grid-template-columns:1fr 1fr; gap:5px 12px; font-size:12.5px; font-weight:700; color:#fff3d6; }
+.shop-vip-price { text-align:right; flex:none; }
+.shop-vip-price small { display:block; font-size:10px; font-weight:900; letter-spacing:.08em; color:#ffdf8a; }
+.shop-vip-price strong { font-size:34px; color:#ffd54d; line-height:1.05; }
+.shop-vip-price span { font-weight:800; color:#ffe9b0; }
+.shop-vip-btn { width:100%; margin-top:14px; padding:13px; border:none; border-radius:999px; font-size:17px; font-weight:900;
+  color:#3a2700; background:linear-gradient(90deg,#ffe98a,#ffb300); box-shadow:0 8px 20px rgba(255,170,0,.35); }
+.shop-vip-btn:disabled { opacity:.75; }
+.shop-vip-card>small { display:block; margin-top:8px; text-align:center; font-weight:700; color:#ffdf8a; }
