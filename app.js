@@ -10648,9 +10648,9 @@ const REAL_FACE_ART = {
   // laterais e centro totalmente transparente — pessoa/rosto
   // VIVO na frente, asa atras/lateral, sem veu nem sombra no
   // centro. Dourado: duas aureolas empilhadas + brilho radiante.
-  'anjo-angelical': { file: 'efeito-anjo-angelical.webp', eye: 0.5, scale: 3.6, noShadow: true },
-  'anjo-dourado': { file: 'efeito-anjo-dourado.webp', eye: 0.52, scale: 3.6, noShadow: true },
-  'anjo-celeste': { file: 'efeito-anjo-celeste.webp', eye: 0.5, scale: 3.6, noShadow: true },
+  'anjo-angelical': { file: 'efeito-anjo-angelical.webp', eye: 0.5, scale: 3.6, noShadow: true, wings: true },
+  'anjo-dourado': { file: 'efeito-anjo-dourado.webp', eye: 0.52, scale: 3.6, noShadow: true, wings: true },
+  'anjo-celeste': { file: 'efeito-anjo-celeste.webp', eye: 0.5, scale: 3.6, noShadow: true, wings: true },
 };
 const realFaceImgs = {};
 const realFaceLoading = {};
@@ -10666,6 +10666,49 @@ function loadRealFace(kind) {
     img.src = assetUrl(cfg.file);
   });
   return realFaceLoading[kind];
+}
+// Relevo das asas dos anjos (leão, 2026-12-26): camadas de
+// sombra e brilho mascaradas pelo alfa da propria asa, geradas
+// uma vez por anjo/lado e reaproveitadas — profundidade sem
+// pesar no aparelho. Sombra macia por copias deslocadas.
+const wingReliefCache = {};
+function wingRelief(kind, img, side) {
+  const key = `${kind}:${side}`;
+  if (wingReliefCache[key]) return wingReliefCache[key];
+  const cut = 0.3;
+  const sw = Math.round(img.naturalWidth * cut);
+  const sh = img.naturalHeight;
+  const sx = side < 0 ? 0 : img.naturalWidth - sw;
+  const mk = () => {
+    const c = document.createElement('canvas');
+    c.width = sw; c.height = sh;
+    return c;
+  };
+  const base = mk();
+  base.getContext('2d').drawImage(img, sx, 0, sw, sh, 0, 0, sw, sh);
+  const shadow = mk();
+  const sctx = shadow.getContext('2d');
+  sctx.globalAlpha = 0.16;
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    sctx.drawImage(base, Math.cos(a) * 4, Math.sin(a) * 4);
+  }
+  sctx.globalAlpha = 1;
+  sctx.globalCompositeOperation = 'source-in';
+  sctx.fillStyle = '#000';
+  sctx.fillRect(0, 0, sw, sh);
+  const light = mk();
+  const lctx = light.getContext('2d');
+  lctx.drawImage(base, 0, 0);
+  lctx.globalCompositeOperation = 'source-in';
+  const grad = lctx.createLinearGradient(0, 0, 0, sh);
+  grad.addColorStop(0, 'rgba(255,250,235,.30)');
+  grad.addColorStop(0.55, 'rgba(255,250,235,.10)');
+  grad.addColorStop(1, 'rgba(255,250,235,0)');
+  lctx.fillStyle = grad;
+  lctx.fillRect(0, 0, sw, sh);
+  wingReliefCache[key] = { shadow, light };
+  return wingReliefCache[key];
 }
 // Desenha a cabeca realista ancorada: linha dos olhos da arte na
 // linha dos olhos da pessoa, largura proporcional ao rosto,
@@ -10687,7 +10730,68 @@ function drawRealFace(ctx, w, h, kind, face) {
     ctx.shadowColor = 'rgba(0,0,0,.35)';
     ctx.shadowBlur = Math.max(6, face.w * 0.05);
   }
-  ctx.drawImage(img, -ow / 2, -oh * cfg.eye, ow, oh);
+  if (cfg.wings) {
+    // Asas mexendo (leão, 2026-12-26): a arte ja tem asa
+    // esquerda, aureola(s) e asa direita separadas pelo vao
+    // transparente central. Desenha em 3 fatias da MESMA arte:
+    // cada asa gira devagar ancorada na base (atras do ombro),
+    // abrindo/fechando leve; a fatia central com a(s) aureola(s)
+    // fica estavel acima da cabeca. Centro segue livre e o
+    // rosto na frente (correcao 75cddbe preservada).
+    // Reduced-motion: batida zero, arte parada como antes.
+    const still = reducedMotion();
+    const phase = still ? 0 : performance.now() / 650;
+    const top = -oh * cfg.eye;
+    const iw = img.naturalWidth, ih = img.naturalHeight;
+    const cut = 0.3; // fatias laterais 0-30% e 70-100% (vao livre no meio)
+    // Penas se movimentando (leão, 2026-12-26): cada asa em 3
+    // camadas da base pra ponta, amplitude crescente e atraso
+    // de fase — a ondulacao viaja pela asa na batida, parecer
+    // de verdade. Relevo: sombra macia atras/deslocada pra fora
+    // e brilho mascarado por cima, com a luz variando na batida.
+    const strips = [
+      { a: 0, b: 0.13, amp: 0.045, lag: 0 },
+      { a: 0.11, b: 0.23, amp: 0.06, lag: 0.35 },
+      { a: 0.21, b: 0.3, amp: 0.078, lag: 0.7 },
+    ];
+    for (const side of [-1, 1]) {
+      const dx = side < 0 ? -ow / 2 : ow * (0.5 - cut);
+      // Base da asa: borda interna, altura do ombro.
+      const pivotX = side * ow * 0.32;
+      const pivotY = top + oh * 0.62;
+      const relief = wingRelief(kind, img, side);
+      const drawWingLayer = (src, sx, sw, destX, destW, angle, alpha, offX, offY) => {
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.translate(pivotX, pivotY);
+        ctx.rotate(angle);
+        ctx.drawImage(src, sx, 0, sw, ih,
+          destX - pivotX + offX, top - pivotY + offY, destW, oh);
+        ctx.restore();
+      };
+      const midAngle = still ? 0 : -side * Math.sin(phase - 0.35) * 0.06;
+      // Sombra do relevo (asa inteira, atras e pra fora/baixo).
+      drawWingLayer(relief.shadow, 0, relief.shadow.width, dx, ow * cut,
+        midAngle, 0.5, side * ow * 0.012, ow * 0.014);
+      // Camadas de penas ondulando.
+      for (const strip of strips) {
+        const fa = side < 0 ? strip.a : 1 - strip.b;
+        const fb = side < 0 ? strip.b : 1 - strip.a;
+        const angle = still ? 0 : -side * Math.sin(phase - strip.lag) * strip.amp;
+        drawWingLayer(img, iw * fa, iw * (fb - fa),
+          -ow / 2 + ow * fa, ow * (fb - fa), angle, 1, 0, 0);
+      }
+      // Brilho do relevo por cima, luz acompanhando a batida.
+      const lightAlpha = still ? 0.7 : 0.65 + 0.35 * Math.sin(phase + 1.2);
+      drawWingLayer(relief.light, 0, relief.light.width, dx, ow * cut,
+        midAngle, lightAlpha, -side * ow * 0.003, -ow * 0.004);
+    }
+    // Aureola(s) + brilho radiante: fatia central parada.
+    ctx.drawImage(img, iw * cut, 0, iw * (1 - cut * 2), ih,
+      -ow * (0.5 - cut), top, ow * (1 - cut * 2), oh);
+  } else {
+    ctx.drawImage(img, -ow / 2, -oh * cfg.eye, ow, oh);
+  }
   ctx.shadowBlur = 0;
   // Bichos piscando: palpebra na cor do bicho descendo sobre o
   // olho da arte (linha dos olhos = y 0 neste transform). A
@@ -13183,7 +13287,9 @@ function drawFaceFolderEffect(ctx, w, h, effectId, u, t, rnd, face) {
     glow.addColorStop(1, 'rgba(255,248,225,0)');
     ctx.fillStyle = glow;
     ctx.fillRect(0, 0, w, h);
-  } else {
+  } else if (!isAngel) {
+    // Ambiente de Halloween (vinheta/lua/morcegos) so na caveira:
+    // anjo com arte real nao recebe veu nenhum sobre o rosto.
     const vig = ctx.createRadialGradient(w / 2, h / 2, u * 0.28, w / 2, h / 2, Math.max(w, h) * 0.76);
     vig.addColorStop(0, 'rgba(24,0,48,0)');
     vig.addColorStop(1, 'rgba(24,0,52,.58)');
