@@ -760,7 +760,7 @@ const CALL_EFFECTS = [
   { id: 'premium-cristal-gelo', label: 'Cristal gelo Premium', short: 'Cristal', icon: '🧊', draw: 'premium-cristal-gelo', group: 'premium', price: 'R$ 4,99' },
   { id: 'premium-brasil-luxo', label: 'Brasil luxo Premium', short: 'Brasil luxo', icon: '🇧🇷', draw: 'premium-brasil-luxo', group: 'premium', price: 'R$ 4,99' },
   { id: 'natal-arvore', label: 'Natal Árvore', short: 'Árvore', icon: '🎄', draw: 'natal-arvore', group: 'photo', minLevel: 1, seasonal: 'natal' },
-  { id: 'natal-gorro', label: 'Natal Gorro', short: 'Gorro', icon: '🎅', draw: 'natal-gorro', group: 'photo', minLevel: 1, seasonal: 'natal' },
+  { id: 'natal-gorro', label: 'Natal Papai Noel', short: 'Papai Noel', icon: '🎅', draw: 'natal-gorro', group: 'photo', minLevel: 1, seasonal: 'natal' },
   { id: 'natal-luzinhas', label: 'Natal Luzinhas', short: 'Luzinhas', icon: '🌟', draw: 'natal-luzinhas', group: 'photo', minLevel: 1, seasonal: 'natal' },
   { id: 'ano-novo-fogos', label: 'Ano Novo Fogos', short: 'Fogos', icon: '🎆', draw: 'ano-novo-fogos', group: 'photo', minLevel: 1, seasonal: 'ano-novo' },
   { id: 'ano-novo-confete-dourado', label: 'Ano Novo Confete dourado', short: 'Confete ouro', icon: '🎊', draw: 'ano-novo-confete-dourado', group: 'photo', minLevel: 1, seasonal: 'ano-novo' },
@@ -9816,7 +9816,7 @@ const PHOTO_EFFECTS = [
   // com a data. Dono/Ana/Jo: sempre aberto.
   { id: 'natal-neve', label: 'Natal Neve', short: 'Neve', icon: '❄️', minLevel: 1, seasonal: 'natal' },
   { id: 'natal-arvore', label: 'Natal Árvore', short: 'Árvore', icon: '🎄', minLevel: 1, seasonal: 'natal' },
-  { id: 'natal-gorro', label: 'Natal Gorro', short: 'Gorro', icon: '🎅', minLevel: 1, seasonal: 'natal' },
+  { id: 'natal-gorro', label: 'Natal Papai Noel', short: 'Papai Noel', icon: '🎅', minLevel: 1, seasonal: 'natal' },
   { id: 'natal-luzinhas', label: 'Natal Luzinhas', short: 'Luzinhas', icon: '🌟', minLevel: 1, seasonal: 'natal' },
   { id: 'ano-novo-fogos', label: 'Ano Novo Fogos', short: 'Fogos', icon: '🎆', minLevel: 1, seasonal: 'ano-novo' },
   { id: 'ano-novo-confete-dourado', label: 'Ano Novo Confete dourado', short: 'Confete ouro', icon: '🎊', minLevel: 1, seasonal: 'ano-novo' },
@@ -10636,6 +10636,11 @@ const REAL_FACE_ART = {
   // Máscara preta/dourada + chapéu (wilton, 2026-12-23): arte
   // larga (aba do chapéu), escala maior pra máscara cobrir a cara.
   mascara: { file: 'efeito-rosto-mascara.webp', eye: 0.5, scale: 2.3 },
+  // Papai Noel (leão, 2026-12-25): cara de verdade no lugar do
+  // gorro sozinho que caía na cara. Arte recortada da amostra
+  // aprovada: gorro em cima, barba/bigode/bochechas rosadas e
+  // abertura central pros olhos/nariz da pessoa seguirem vivos.
+  'papai-noel': { file: 'efeito-rosto-papai-noel.webp', eye: 0.4, scale: 1.9 },
 };
 const realFaceImgs = {};
 const realFaceLoading = {};
@@ -12390,8 +12395,13 @@ function drawPhotoEffect(ctx, w, h, effectId, opts = {}) {
       } else if (effectId === 'natal-gorro') {
         frame('#c62828', '#ffffff', 'rgba(255,120,120,.9)', 0.032);
         snow(28);
-        // Gorro GRUDADO na cabeça (wilton, 2026-12-11): barra na
-        // testa, tamanho proporcional ao rosto, acompanha inclinação.
+        // Cara do Papai Noel (leão, 2026-12-25): arte realista
+        // agarrada e proporcional no rosto, seguindo inclinação,
+        // olhos da pessoa vivos na abertura da arte. Se a arte
+        // ainda não carregou, vale o gorro desenhado de reserva.
+        if (!drawRealFace(ctx, w, h, 'papai-noel', face)) {
+        // Gorro de reserva GRUDADO na cabeça: barra na testa,
+        // tamanho proporcional ao rosto, acompanha inclinação.
         const s = face.w * 0.52;
         const cx = face.cx, cy = face.cy - face.h * 0.44 - s * 0.18;
         ctx.save(); ctx.translate(cx, cy); ctx.rotate(face.angle - 0.16);
@@ -12418,6 +12428,7 @@ function drawPhotoEffect(ctx, w, h, effectId, opts = {}) {
           ctx.fill();
         }
         ctx.restore();
+        }
         sparkles(12, '#fff3e0');
       } else if (effectId === 'natal-luzinhas') {
         const vig = ctx.createRadialGradient(w / 2, h / 2, u * 0.3, w / 2, h / 2, Math.max(w, h) * 0.74);
@@ -13504,6 +13515,7 @@ async function loadPhotoEffectAssets(effectId) {
   if (effectId.startsWith('animal-')) await loadRealFace(effectId.slice(7));
   if (effectId === 'rosto-caveira') await loadRealFace('halloween');
   if (effectId === 'premium-mascara') await loadRealFace('mascara');
+  if (effectId === 'natal-gorro') await loadRealFace('papai-noel');
   if (effectId === 'premium-galaxia' || effectId === 'premium-galaxia-real') { await loadGalaxyRealArt('lua'); await loadGalaxyRealArt('saturno'); }
   if (effectId === 'flores' || effectId === 'anime') await loadFlowerPetals();
   if (effectId === 'anime') await loadSakuraBranch();
