@@ -11259,7 +11259,7 @@ const REAL_FACE_ART = {
   halloween: { file: 'efeito-rosto-halloween.webp', eye: 0.42, scale: 1.8 },
   // Máscara preta/dourada + chapéu (wilton, 2026-12-23): arte
   // larga (aba do chapéu), escala maior pra máscara cobrir a cara.
-  mascara: { file: 'efeito-rosto-mascara.webp', eye: 0.522, scale: 1.95 },
+  mascara: { file: 'efeito-rosto-mascara.webp', eye: 0.522, scale: 2.76, eyeW: 6.13 }, // furos medidos x 0,423/0,578 (dist 0,155), y 0,522
   // Pasta Máscaras (leão, 2026-12-26): artes isoladas das amostras
   // aprovadas, fundo recortado e buracos dos olhos transparentes —
   // olhos da pessoa vivos, sem boca nova desenhada.
@@ -11267,16 +11267,16 @@ const REAL_FACE_ART = {
   // Veneziana com arte nova de penas inteiras (sem corte quadrado)
   // e mascara centrada; furos dos olhos transparentes na preta,
   // Caveira MX e Raposa; ancora/escala recalibradas olho a olho.
-  'mascara-veneziana': { file: 'efeito-mascara-veneziana.webp', eye: 0.72, scale: 1.42, cx: 0.475 },
-  'mascara-caveira-mexicana': { file: 'efeito-mascara-caveira-mexicana.webp', eye: 0.412, scale: 1.32 },
-  'mascara-raposa': { file: 'efeito-mascara-raposa.webp', eye: 0.623, scale: 1.45 },
-  'mascara-neon': { file: 'efeito-mascara-neon.webp', eye: 0.54, scale: 1.3 },
-  'mascara-leao-dourado': { file: 'efeito-mascara-leao-dourado.webp', eye: 0.539, scale: 1.65 },
+  'mascara-veneziana': { file: 'efeito-mascara-veneziana.webp', eye: 0.744, scale: 1.88, cx: 0.508, eyeW: 4.18 }, // furos x 0,389/0,628 (dist 0,239), y 0,744; preto das aberturas apagado
+  'mascara-caveira-mexicana': { file: 'efeito-mascara-caveira-mexicana.webp', eye: 0.459, scale: 1.13, eyeW: 2.52 }, // furos x 0,304/0,701 (dist 0,397), y 0,459
+  'mascara-raposa': { file: 'efeito-mascara-raposa.webp', eye: 0.633, scale: 1.62, eyeW: 3.61 }, // furos x 0,361/0,638 (dist 0,277), y 0,633
+  'mascara-neon': { file: 'efeito-mascara-neon.webp', eye: 0.551, scale: 1.18, eyeW: 2.63 }, // furos x 0,276/0,732 (dist 0,456), y 0,551; furos grandes, alvo 1,2x dist. dos olhos
+  'mascara-leao-dourado': { file: 'efeito-mascara-leao-dourado.webp', eye: 0.539, scale: 1.71, eyeW: 3.8 }, // furos x 0,372/0,635 (dist 0,263), y 0,539
   // Juba de Leão (leão, 2026-12-26): arte isolada da amostra
   // aprovada, oval central transparente pros olhos/rosto vivos,
   // focinho abaixo dos olhos, sem boca nova. Olhos ~0,37 da arte.
   // Arte nova com focinho perto do nariz (antes descia pra boca).
-  'juba-leao': { file: 'efeito-juba-leao.webp', eye: 0.4, scale: 1.6 },
+  'juba-leao': { file: 'efeito-juba-leao.webp', eye: 0.36, scale: 1.62, cx: 0.517, eyeW: 3.6 }, // focinho subido na arte (ponta y 0,485), oval x 0,317-0,715
   // Papai Noel (leão, 2026-12-25): cara de verdade no lugar do
   // gorro sozinho que caía na cara. Arte recortada da amostra
   // aprovada: gorro em cima, barba/bigode/bochechas rosadas e
@@ -11370,7 +11370,17 @@ function drawRealFace(ctx, w, h, kind, face) {
     const ratio = clampNum((face.eyeDist / 0.4) / face.w, 0.85, 1.18);
     faceW = face.w * (0.7 + 0.3 * ratio);
   }
-  const ow = Math.min(faceW * cfg.scale, w * 1.7);
+  // Encaixe medido (leao, 2026-12-26, 2a reclamacao): arte com
+  // eyeW dimensiona pela DISTANCIA REAL entre os olhos do foco
+  // da camera (ow = eyeDist x eyeW, eyeW = 1/distancia entre os
+  // furos medida em pixel na arte) — furo cai olho a olho perto
+  // ou longe, sem depender da caixa do detector. Trava de
+  // sanidade contra landmark ruim; sem olhos, vale scale.
+  let ow = faceW * cfg.scale;
+  if (cfg.eyeW && face.eyeDist) {
+    ow = clampNum(face.eyeDist * cfg.eyeW, ow * 0.8, ow * 1.3);
+  }
+  ow = Math.min(ow, w * 1.7);
   const oh = ow * (img.naturalHeight / img.naturalWidth);
   ctx.save();
   ctx.translate(face.cx + (0.5 - (cfg.cx || 0.5)) * ow, eyeY);
