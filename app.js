@@ -10641,6 +10641,13 @@ const REAL_FACE_ART = {
   // aprovada: gorro em cima, barba/bigode/bochechas rosadas e
   // abertura central pros olhos/nariz da pessoa seguirem vivos.
   'papai-noel': { file: 'efeito-rosto-papai-noel.webp', eye: 0.4, scale: 1.9 },
+  // Anjos de verdade (leão, 2026-12-25): asas grandes detalhadas
+  // atras dos ombros + aureola(s) em cima da cabeca, centro vazio
+  // pro rosto da pessoa seguir vivo. Dourado: duas aureolas
+  // empilhadas + brilho radiante na propria arte.
+  'anjo-angelical': { file: 'efeito-anjo-angelical.webp', eye: 0.5, scale: 2.65 },
+  'anjo-dourado': { file: 'efeito-anjo-dourado.webp', eye: 0.52, scale: 2.65 },
+  'anjo-celeste': { file: 'efeito-anjo-celeste.webp', eye: 0.5, scale: 2.65 },
 };
 const realFaceImgs = {};
 const realFaceLoading = {};
@@ -13201,6 +13208,10 @@ function drawFaceFolderEffect(ctx, w, h, effectId, u, t, rnd, face) {
   }
   const realSkull = effectId === 'rosto-caveira'
     && drawRealFace(ctx, w, h, 'halloween', face);
+  // Anjos de verdade (leão, 2026-12-25): arte de asas/aureola(s)
+  // agarrada no rosto; sem arte, vale o desenho antigo de reserva.
+  const ANGEL_ART = { 'rosto-anjo': 'anjo-angelical', 'rosto-anjo-dourado': 'anjo-dourado', 'rosto-anjo-celeste': 'anjo-celeste' };
+  const realAngel = isAngel && drawRealFace(ctx, w, h, ANGEL_ART[effectId], face);
   ctx.save();
   ctx.translate(cx, cy); ctx.rotate(face.angle); ctx.translate(-cx, -cy);
   const triEar = (x, y, s, color, inner, flip) => {
@@ -13247,7 +13258,7 @@ function drawFaceFolderEffect(ctx, w, h, effectId, u, t, rnd, face) {
       }
     }
   };
-  if (isAngel) {
+  if (isAngel && !realAngel) {
     const palettes = {
       'rosto-anjo': ['#ffffff', '#e3f2fd', '#bbdefb'],
       'rosto-anjo-dourado': ['#fff8e1', '#ffe082', '#ffb300'],
@@ -13294,6 +13305,10 @@ function drawFaceFolderEffect(ctx, w, h, effectId, u, t, rnd, face) {
       }
       ctx.restore();
     }
+  } else if (effectId === 'rosto-anjo-celeste' && realAngel) {
+    drawCloud(ctx, cx - fw * 0.62, cy + fh * 0.58 + bob, fw * 0.42, 0.92);
+    drawCloud(ctx, cx + fw * 0.62, cy + fh * 0.58 + bob, fw * 0.42, 0.92);
+    drawCloud(ctx, cx, cy + fh * 0.72 + bob, fw * 0.5, 0.88);
   } else if (effectId === 'rosto-caveira' && !realSkull) {
     // Máscara de caveira sobre o rosto, com os olhos aparecendo
     // pelos buracos (destination-out apaga só a camada do efeito).
@@ -13349,6 +13364,41 @@ function drawFaceFolderEffect(ctx, w, h, effectId, u, t, rnd, face) {
     eyeGlow('rgba(255,82,82,.85)', 0.075);
   }
   ctx.restore();
+  if (isAngel) {
+    // Penas caindo (leão, 2026-12-25): cada anjo com a pena da
+    // cor do seu efeito — branca, dourada ou azul/branco-azulada.
+    const featherColors = {
+      'rosto-anjo': ['#ffffff', '#e3f2fd'],
+      'rosto-anjo-dourado': ['#ffd54f', '#ffb300'],
+      'rosto-anjo-celeste': ['#bae6fd', '#93c5fd'],
+    }[effectId];
+    const ft = reducedMotion() ? 0 : t;
+    for (let i = 0; i < 14; i++) {
+      const seed = (i * 0.6180339887) % 1;
+      const seed2 = (i * 0.3819660113 + 0.17) % 1;
+      const fy = ((seed + ft * (0.028 + seed2 * 0.02)) % 1) * (h + u * 0.16) - u * 0.08;
+      const fx = seed2 * w + Math.sin(ft * 1.1 + i * 2.3) * u * 0.025;
+      const fs = u * (0.026 + seed * 0.02);
+      ctx.save();
+      ctx.translate(fx, fy);
+      ctx.rotate(Math.sin(ft * 1.6 + i * 1.7) * 0.7 + 0.5);
+      ctx.globalAlpha = 0.92;
+      ctx.fillStyle = featherColors[i % 2];
+      ctx.shadowColor = featherColors[0];
+      ctx.shadowBlur = fs * 0.35;
+      ctx.beginPath();
+      ctx.moveTo(0, -fs);
+      ctx.quadraticCurveTo(fs * 0.55, -fs * 0.25, fs * 0.16, fs * 0.75);
+      ctx.quadraticCurveTo(0, fs, -fs * 0.16, fs * 0.75);
+      ctx.quadraticCurveTo(-fs * 0.55, -fs * 0.25, 0, -fs);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = 'rgba(90,70,40,.45)';
+      ctx.lineWidth = Math.max(1, fs * 0.07);
+      ctx.beginPath(); ctx.moveTo(0, -fs * 0.92); ctx.lineTo(0, fs * 0.95); ctx.stroke();
+      ctx.restore();
+    }
+  }
   for (let i = 0; i < 12; i++) {
     drawSparkle(ctx, rnd() * w, rnd() * h * 0.82,
       u * (0.012 + rnd() * 0.026) * (1 + Math.sin(t * 2 + i * 2.2) * 0.3),
@@ -13516,6 +13566,9 @@ async function loadPhotoEffectAssets(effectId) {
   if (effectId === 'rosto-caveira') await loadRealFace('halloween');
   if (effectId === 'premium-mascara') await loadRealFace('mascara');
   if (effectId === 'natal-gorro') await loadRealFace('papai-noel');
+  if (effectId === 'rosto-anjo') await loadRealFace('anjo-angelical');
+  if (effectId === 'rosto-anjo-dourado') await loadRealFace('anjo-dourado');
+  if (effectId === 'rosto-anjo-celeste') await loadRealFace('anjo-celeste');
   if (effectId === 'premium-galaxia' || effectId === 'premium-galaxia-real') { await loadGalaxyRealArt('lua'); await loadGalaxyRealArt('saturno'); }
   if (effectId === 'flores' || effectId === 'anime') await loadFlowerPetals();
   if (effectId === 'anime') await loadSakuraBranch();
