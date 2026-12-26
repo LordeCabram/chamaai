@@ -731,6 +731,12 @@ const CALL_EFFECTS = [
   { id: 'mascara-raposa', label: 'Máscara Raposa', short: 'Raposa', icon: '🦊', draw: 'mascara-raposa', group: 'face-folder', folder: 'mascaras', folderLabel: '🎭 Pasta Máscaras', folderPrice: 'R$ 14,99', price: 'R$ 4,99' },
   { id: 'mascara-neon', label: 'Máscara Neon', short: 'Neon', icon: '💜', draw: 'mascara-neon', group: 'face-folder', folder: 'mascaras', folderLabel: '🎭 Pasta Máscaras', folderPrice: 'R$ 14,99', price: 'R$ 4,99' },
   { id: 'mascara-leao-dourado', label: 'Máscara Leão Dourado', short: 'Leão ouro', icon: '🦁', draw: 'mascara-leao-dourado', group: 'face-folder', folder: 'mascaras', folderLabel: '🎭 Pasta Máscaras', folderPrice: 'R$ 14,99', price: 'R$ 4,99' },
+  // Juba de Leão 🦁 (leão, 2026-12-26): juba enorme + orelhas +
+  // focinho da amostra aprovada, olhos vivos, sem boca nova.
+  // Premium R$ 4,99 live/videochamada/foto; leão/Ana/VIPs
+  // liberados, Jó fora. Distinto do bicho leão (missão) e da
+  // máscara Leão Dourado.
+  { id: 'premium-juba-leao', label: 'Juba de Leão', short: 'Juba', icon: '🦁', draw: 'premium-juba-leao', group: 'premium', price: 'R$ 4,99' },
   // TODOS os efeitos da foto também na videochamada e na live
   // (wilton, 2026-12-20: "tem que ter os efeitos pra colocar na
   // live e botar na chamada, não é só o dragão"). Mesma regra da
@@ -7338,6 +7344,7 @@ const SHOP_CARD_ART = {
   'efeito:mascara-raposa': 'efeito-mascara-raposa.webp',
   'efeito:mascara-neon': 'efeito-mascara-neon.webp',
   'efeito:mascara-leao-dourado': 'efeito-mascara-leao-dourado.webp',
+  'efeito:premium-juba-leao': 'capa-loja-juba-leao.webp',
   'efeito:premium-dragao': 'efeito-dragao-premium.webp',
   'efeito:premium-galaxia': 'efeito-galaxia-saturno.webp',
   'efeito:premium-galaxia-real': 'capa-galaxia.webp',
@@ -7444,7 +7451,7 @@ const SHOP_CARD_NEW = new Set(['pacote:anime', 'pacote:anjo-angelical', 'pacote:
   'efeito:mascara-veneziana', 'efeito:mascara-caveira-mexicana',
   'efeito:mascara-raposa', 'efeito:mascara-neon', 'efeito:mascara-leao-dourado',
   'efeito:rosto-anjo', 'efeito:rosto-anjo-dourado', 'efeito:rosto-anjo-celeste',
-  'efeito:premium-mascara', 'efeito:premium-galaxia-real', 'efeito:natal-gorro',
+  'efeito:premium-mascara', 'efeito:premium-galaxia-real', 'efeito:natal-gorro', 'efeito:premium-juba-leao',
   'figurinhas:anime']);
 function shopCardArtFile(key) {
   if (SHOP_CARD_ART[key]) return SHOP_CARD_ART[key];
@@ -8170,13 +8177,15 @@ function shopPreviewHtml(key) {
     }
     if (e.premium) {
       const owned = ownedEffects.includes(e.id);
-      const liberado = (e.packOnly ? hasFullAccess() : effectsUnlocked) || owned;
+      const liberado = ((e.packOnly || e.fullAccessOnly) ? hasFullAccess() : effectsUnlocked) || owned;
       return shopPreviewHead(`${e.icon} ${e.label}`,
         e.packOnly
           ? (e.id === 'premium-galaxia-real'
             ? 'Efeito do 🌌 Pacote Galáxia Premium · lua pulsando, Saturno girando + chuva de meteoros · foto, câmera, chamada e live'
             : 'Efeito do 🌌 Pacote Galáxia Premium · lua e Saturno reais, brilhos finos · foto, câmera, chamada e live')
-          : 'Efeito Premium de câmera · vendido por unidade · foto, câmera e chamada',
+          : e.id === 'premium-juba-leao'
+            ? 'Juba enorme de leão agarrada no rosto · live, videochamada e foto · vendido por unidade'
+            : 'Efeito Premium de câmera · vendido por unidade · foto, câmera e chamada',
         liberado && !owned
           ? '<span class="shop-badge liberado">✅ Liberado</span>'
           : owned ? '<span class="shop-badge comprado">✅ Comprado</span>'
@@ -8655,7 +8664,7 @@ function renderShop() {
       const owned = ownedEffects.includes(e.id);
       // Pasta de rosto: só wilton/Ana/VIPs (fullAccess) ou quem
       // comprou a pasta — liberação antiga de efeitos não cobre.
-      const liberado = (e.faceFolder || e.packOnly ? hasFullAccess() : effectsUnlocked) || owned;
+      const liberado = (e.faceFolder || e.packOnly || e.fullAccessOnly ? hasFullAccess() : effectsUnlocked) || owned;
       return `<article class="shop-card" data-shop-preview="efeito:${e.id}" tabindex="0" role="button" aria-label="Ver prévia do efeito ${esc(e.label)}">
       <div class="shop-big-icon" aria-hidden="true">${e.icon}</div>
       <div class="shop-name">${esc(e.label)}</div>
@@ -8669,6 +8678,8 @@ function renderShop() {
         ? (e.retail
           ? `${esc(e.folderLabel)} · avulsa ou pasta completa · live, chamada e foto`
           : `${esc(e.folderLabel)} · efeito grudado no rosto, chamada e foto`)
+        : e.id === 'premium-juba-leao'
+        ? '🦁 Juba enorme agarrada no rosto · live, chamada e foto'
         : 'Efeito Premium de câmera · unidade'}</span>
       ${liberado && !owned
         ? '<span class="shop-badge liberado">✅ Liberado</span>'
@@ -10376,6 +10387,10 @@ const PHOTO_EFFECTS = [
   { id: 'mascara-raposa', label: 'Máscara Raposa', short: 'Raposa', icon: '🦊', premium: true, price: 'R$ 4,99', faceFolder: 'mascaras', folderLabel: '🎭 Pasta Máscaras', folderPrice: 'R$ 14,99', retail: true },
   { id: 'mascara-neon', label: 'Máscara Neon', short: 'Neon', icon: '💜', premium: true, price: 'R$ 4,99', faceFolder: 'mascaras', folderLabel: '🎭 Pasta Máscaras', folderPrice: 'R$ 14,99', retail: true },
   { id: 'mascara-leao-dourado', label: 'Máscara Leão Dourado', short: 'Leão ouro', icon: '🦁', premium: true, price: 'R$ 4,99', faceFolder: 'mascaras', folderLabel: '🎭 Pasta Máscaras', folderPrice: 'R$ 14,99', retail: true },
+  // Juba de Leão 🦁 (leão, 2026-12-26): fullAccessOnly pra
+  // liberação antiga de foto (Jó) não cobrir — só leão/Ana/VIPs
+  // ou compra avulsa R$ 4,99.
+  { id: 'premium-juba-leao', label: 'Juba de Leão', short: 'Juba', icon: '🦁', premium: true, price: 'R$ 4,99', fullAccessOnly: true },
   { id: 'premium-coroa-ouro', label: 'Coroa de ouro Premium', short: 'Coroa ouro', icon: '👑', premium: true, price: 'R$ 4,99' },
   { id: 'premium-neon-cyber', label: 'Neon cyber Premium', short: 'Neon cyber', icon: '🤖', premium: true, price: 'R$ 4,99' },
   { id: 'premium-cristal-gelo', label: 'Cristal gelo Premium', short: 'Cristal', icon: '🧊', premium: true, price: 'R$ 4,99' },
@@ -10466,6 +10481,7 @@ const PHOTO_EFFECT_BASE = {
   'mascara-raposa': 'saturate(1.3) contrast(1.08) brightness(1.05)',
   'mascara-neon': 'saturate(1.45) contrast(1.2) brightness(0.98)',
   'mascara-leao-dourado': 'sepia(0.22) saturate(1.4) contrast(1.1) brightness(1.03)',
+  'premium-juba-leao': 'sepia(0.2) saturate(1.35) contrast(1.08) brightness(1.03)',
   'premium-coroa-ouro': 'sepia(0.26) saturate(1.4) brightness(1.07)',
   'premium-neon-cyber': 'saturate(1.75) contrast(1.28) brightness(0.96) hue-rotate(-10deg)',
   'premium-cristal-gelo': 'saturate(0.9) hue-rotate(16deg) brightness(1.14) contrast(1.04)',
@@ -10710,6 +10726,8 @@ const FACE_EFFECT_IDS = new Set([
   // Pasta Máscaras (leão, 2026-12-26).
   'mascara-veneziana', 'mascara-caveira-mexicana', 'mascara-raposa',
   'mascara-neon', 'mascara-leao-dourado',
+  // Juba de Leão (leão, 2026-12-26): agarra no rosto igual máscara.
+  'premium-juba-leao',
 ]);
 function isFaceEffect(effectId) {
   return !!effectId && (FACE_EFFECT_IDS.has(effectId) || effectId.startsWith('animal-'));
@@ -11235,6 +11253,10 @@ const REAL_FACE_ART = {
   'mascara-raposa': { file: 'efeito-mascara-raposa.webp', eye: 0.637, scale: 1.5 },
   'mascara-neon': { file: 'efeito-mascara-neon.webp', eye: 0.54, scale: 1.3 },
   'mascara-leao-dourado': { file: 'efeito-mascara-leao-dourado.webp', eye: 0.539, scale: 1.85 },
+  // Juba de Leão (leão, 2026-12-26): arte isolada da amostra
+  // aprovada, oval central transparente pros olhos/rosto vivos,
+  // focinho abaixo dos olhos, sem boca nova. Olhos ~0,37 da arte.
+  'juba-leao': { file: 'efeito-juba-leao.webp', eye: 0.37, scale: 2.1 },
   // Papai Noel (leão, 2026-12-25): cara de verdade no lugar do
   // gorro sozinho que caía na cara. Arte recortada da amostra
   // aprovada: gorro em cima, barba/bigode/bochechas rosadas e
@@ -13403,14 +13425,16 @@ function drawPhotoEffect(ctx, w, h, effectId, opts = {}) {
         // fogo — laterais e chao subindo, brasas e chama nos
         // chifres, igual a amostra aprovada.
         drawDragonFire(ctx, w, h, u, face, t, phase, rnd);
-      } else if (effectId === 'premium-mascara' || effectId.startsWith('mascara-')) {
+      } else if (effectId === 'premium-mascara' || effectId.startsWith('mascara-')
+        || effectId === 'premium-juba-leao') {
         // Pasta Máscaras (leão, 2026-12-26): vinheta leve + arte
         // realista agarrada/proporcional no rosto, olhos vivos
         // pelos buracos da arte. A preta mantém o clima urbano.
         const vig = ctx.createRadialGradient(face.cx, face.cy, face.w * 0.4, face.cx, face.cy, Math.max(w, h) * 0.8);
         vig.addColorStop(0, 'rgba(0,0,0,0)'); vig.addColorStop(1, 'rgba(0,0,0,.55)');
         ctx.fillStyle = vig; ctx.fillRect(0, 0, w, h);
-        drawRealFace(ctx, w, h, effectId === 'premium-mascara' ? 'mascara' : effectId, face);
+        drawRealFace(ctx, w, h, effectId === 'premium-mascara' ? 'mascara'
+          : effectId === 'premium-juba-leao' ? 'juba-leao' : effectId, face);
       } else if (effectId === 'premium-coroa-ouro') {
         frame('#8a5a00', '#ffe082', 'rgba(255,200,0,.85)', 0.02);
         ctx.save(); ctx.translate(face.cx, face.cy - face.h * 0.54); ctx.rotate(face.angle);
@@ -14282,6 +14306,7 @@ async function loadPhotoEffectAssets(effectId) {
   if (effectId === 'rosto-caveira') await loadRealFace('halloween');
   if (effectId === 'premium-mascara') await loadRealFace('mascara');
   if (effectId.startsWith('mascara-')) await loadRealFace(effectId);
+  if (effectId === 'premium-juba-leao') await loadRealFace('juba-leao');
   if (effectId === 'natal-gorro') await loadRealFace('papai-noel');
   if (effectId === 'rosto-anjo') await loadRealFace('anjo-angelical');
   if (effectId === 'rosto-anjo-dourado') await loadRealFace('anjo-dourado');
