@@ -11244,19 +11244,24 @@ const REAL_FACE_ART = {
   halloween: { file: 'efeito-rosto-halloween.webp', eye: 0.42, scale: 1.8 },
   // Máscara preta/dourada + chapéu (wilton, 2026-12-23): arte
   // larga (aba do chapéu), escala maior pra máscara cobrir a cara.
-  mascara: { file: 'efeito-rosto-mascara.webp', eye: 0.5, scale: 2.3 },
+  mascara: { file: 'efeito-rosto-mascara.webp', eye: 0.522, scale: 2.15 },
   // Pasta Máscaras (leão, 2026-12-26): artes isoladas das amostras
   // aprovadas, fundo recortado e buracos dos olhos transparentes —
   // olhos da pessoa vivos, sem boca nova desenhada.
-  'mascara-veneziana': { file: 'efeito-mascara-veneziana.webp', eye: 0.747, scale: 1.55 },
-  'mascara-caveira-mexicana': { file: 'efeito-mascara-caveira-mexicana.webp', eye: 0.486, scale: 1.18 },
-  'mascara-raposa': { file: 'efeito-mascara-raposa.webp', eye: 0.637, scale: 1.5 },
-  'mascara-neon': { file: 'efeito-mascara-neon.webp', eye: 0.54, scale: 1.3 },
-  'mascara-leao-dourado': { file: 'efeito-mascara-leao-dourado.webp', eye: 0.539, scale: 1.85 },
+  // Ajeite de todos os novos (leão, 2026-12-26, prints da live):
+  // Veneziana com arte nova de penas inteiras (sem corte quadrado)
+  // e mascara centrada; furos dos olhos transparentes na preta,
+  // Caveira MX e Raposa; ancora/escala recalibradas olho a olho.
+  'mascara-veneziana': { file: 'efeito-mascara-veneziana.webp', eye: 0.732, scale: 1.8 },
+  'mascara-caveira-mexicana': { file: 'efeito-mascara-caveira-mexicana.webp', eye: 0.412, scale: 1.32 },
+  'mascara-raposa': { file: 'efeito-mascara-raposa.webp', eye: 0.623, scale: 1.55 },
+  'mascara-neon': { file: 'efeito-mascara-neon.webp', eye: 0.54, scale: 1.35 },
+  'mascara-leao-dourado': { file: 'efeito-mascara-leao-dourado.webp', eye: 0.539, scale: 1.8 },
   // Juba de Leão (leão, 2026-12-26): arte isolada da amostra
   // aprovada, oval central transparente pros olhos/rosto vivos,
   // focinho abaixo dos olhos, sem boca nova. Olhos ~0,37 da arte.
-  'juba-leao': { file: 'efeito-juba-leao.webp', eye: 0.37, scale: 2.1 },
+  // Arte nova com focinho perto do nariz (antes descia pra boca).
+  'juba-leao': { file: 'efeito-juba-leao.webp', eye: 0.33, scale: 1.9 },
   // Papai Noel (leão, 2026-12-25): cara de verdade no lugar do
   // gorro sozinho que caía na cara. Arte recortada da amostra
   // aprovada: gorro em cima, barba/bigode/bochechas rosadas e
