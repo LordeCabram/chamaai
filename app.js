@@ -364,7 +364,9 @@ function navOpenLayerDom(id, snap) {
   const el = $(id);
   if (!el) return;
   if (id === 'camera-modal') {
-    if (cameraState.target || snap.cameraTarget) {
+    if (snap.cameraTarget === 'try' || cameraState.target === 'try') {
+      if (cameraState.tryEffect) openShopTryOn(cameraState.tryEffect);
+    } else if (cameraState.target || snap.cameraTarget) {
       openCamera(snap.cameraTarget || cameraState.target, cameraState.galleryInput);
     }
     return;
@@ -5222,6 +5224,7 @@ const CAMERA_TITLES = {
   cover: '📷 Foto da capa',
   post: '📷 Foto pro álbum',
   group: '📷 Foto do grupo',
+  try: '📷 Experimentar efeito',
 };
 const cameraState = {
   target: null,        // 'avatar' | 'cover' | 'post' | 'group'
@@ -5235,6 +5238,8 @@ const cameraState = {
   effect: 'none',      // efeito ao vivo da câmera do álbum (PHOTO_EFFECTS)
   effectRaf: 0,        // requestAnimationFrame da camada do efeito
   effectStarted: 0,    // início da animação do efeito (fase do desenho)
+  tryEffect: '',       // Experimentar da Loja: efeito em prévia privada
+  tryList: [],         // irmãos da pasta que dá pra trocar na prévia
 };
 // Efeitos na câmera do álbum 📷✨ (pedido do wilton, 2026-12-10):
 // carrossel de efeitos sobre a prévia ao vivo — os mesmos efeitos de
@@ -5250,9 +5255,22 @@ function cameraEffectsUnlocked() {
 function renderCameraEffects() {
   const box = $('camera-effects');
   if (!box) return;
-  const show = cameraState.target === 'post'
+  const show = (cameraState.target === 'post' || cameraState.target === 'try')
     && cameraState.mode !== 'shot' && cameraState.mode !== 'error';
   box.classList.toggle('hidden', !show);
+  if (cameraState.target === 'try') {
+    const ball = (id, icon, label) =>
+      `<button type="button" class="camera-effect-ball${cameraState.effect === id ? ' selected' : ''}" ` +
+      `data-camera-effect="${id}" aria-pressed="${cameraState.effect === id}" ` +
+      `aria-label="Experimentar ${label} na sua câmera, sem salvar nem publicar">` +
+      `<span class="ball-icon">${icon}</span><span class="ball-label">${label}</span></button>`;
+    box.innerHTML = cameraState.tryList.map((id) => {
+      const e = photoEffectById(id) || callEffectById(id);
+      return e ? ball(id, e.icon, e.short || e.label) : '';
+    }).join('');
+    const sel = box.querySelector('.camera-effect-ball.selected');
+    if (sel && sel.scrollIntoView) sel.scrollIntoView({ block: 'nearest', inline: 'center' });
+  }
   if (cameraState.target === 'post') {
     // Bolinhas de efeito embaixo da câmera tela cheia (design do
     // wilton): círculo com o ícone, nome curtinho embaixo, cadeado
@@ -5293,7 +5311,7 @@ function drawCameraEffectOverlay(now) {
   if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; }
   const ctx = canvas.getContext('2d');
   ctx.clearRect(0, 0, cw, ch);
-  if (cameraState.target !== 'post' || cameraState.effect === 'none'
+  if ((cameraState.target !== 'post' && cameraState.target !== 'try') || cameraState.effect === 'none'
       || cameraState.mode === 'shot' || cameraState.mode === 'error') return;
   const phase = (((now || performance.now()) - cameraState.effectStarted) / 2400) % 1;
   const video = $('camera-video');
@@ -5329,7 +5347,7 @@ function stopCameraEffectLoop() {
 }
 function startCameraEffectLoop() {
   stopCameraEffectLoop();
-  if (cameraState.target !== 'post' || cameraState.effect === 'none'
+  if ((cameraState.target !== 'post' && cameraState.target !== 'try') || cameraState.effect === 'none'
       || cameraState.mode === 'shot' || cameraState.mode === 'error'
       || $('camera-modal').classList.contains('hidden')) return;
   cameraState.effectStarted = performance.now();
@@ -5341,6 +5359,27 @@ function startCameraEffectLoop() {
   cameraState.effectRaf = requestAnimationFrame(tick);
 }
 async function setCameraEffect(effectId) {
+  if (cameraState.target === 'try') {
+    // Prévia privada da Loja: experimentar sem comprar, só aqui
+    // dentro. Não libera o efeito fora, não salva e não publica.
+    if (!cameraState.tryList.includes(effectId)) return;
+    cameraState.effect = effectId;
+    cameraState.tryEffect = effectId;
+    const e = photoEffectById(effectId) || callEffectById(effectId);
+    $('camera-title').textContent = `📷 Experimentar: ${e ? e.label : 'efeito'}`;
+    $('camera-hint').textContent = '🔒 Só você vê: nada é salvo nem publicado. Gostou, volta pra Loja e compra o combo.';
+    renderCameraEffects();
+    const video = $('camera-video');
+    if (video) video.style.filter = photoBaseFilter('normal', effectId);
+    if (effectId === 'megafone') await loadMegaphoneSticker();
+    if (effectId === 'flores' || effectId === 'anime') loadFlowerPetals();
+    if (effectId === 'anime') loadSakuraBranch();
+    if (effectId === 'borboleta') loadButterflies();
+    if (effectId === 'coroa-flores') loadFlowerEffect();
+    startCameraEffectLoop();
+    drawCameraEffectOverlay();
+    return;
+  }
   if (cameraState.target !== 'post') return;
   if (!canUsePhotoEffect(levelOf(state.me), effectId, cameraEffectsUnlocked(),
     (state.me && state.me.ownedPhotoEffects) || [], hasFullAccess())) {
@@ -5404,26 +5443,33 @@ function setCameraUi(mode, errorText) {
   // mode: 'starting' | 'live' | 'shot' | 'error'
   cameraState.mode = mode;
   const video = $('camera-video');
-  video.style.filter = (cameraState.target === 'post' && cameraState.effect !== 'none'
-    && mode !== 'shot' && mode !== 'error')
+  video.style.filter = ((cameraState.target === 'post' || cameraState.target === 'try')
+    && cameraState.effect !== 'none' && mode !== 'shot' && mode !== 'error')
     ? photoBaseFilter('normal', cameraState.effect) : '';
   const shot = $('camera-shot');
   const err = $('camera-error');
   video.classList.toggle('hidden', mode === 'shot' || mode === 'error');
   video.classList.toggle('camera-mirror', cameraState.facing === 'user');
   shot.classList.toggle('hidden', mode !== 'shot');
-  $('btn-camera-snap').classList.toggle('hidden', mode === 'shot');
-  $('btn-camera-snap').disabled = mode !== 'live';
+  const isTry = cameraState.target === 'try';
+  $('btn-camera-snap').classList.toggle('hidden', mode === 'shot' || isTry);
+  $('btn-camera-snap').disabled = mode !== 'live' || isTry;
   $('btn-camera-flip').classList.toggle('hidden', mode === 'shot');
   $('btn-camera-flip').disabled = mode !== 'live';
   $('btn-camera-use').classList.toggle('hidden', mode !== 'shot');
   $('btn-camera-retake').classList.toggle('hidden', mode !== 'shot');
   // Foto do álbum tirada: salvar no aparelho/compartilhar na hora,
   // com a marca discreta (divulgação). Perfil/capa/grupo não exportam.
-  const canExportShot = mode === 'shot' && cameraState.target === 'post';
+  const canExportShot = mode === 'shot' && cameraState.target === 'post' && !isTry;
   $('btn-camera-save').classList.toggle('hidden', !canExportShot);
   $('btn-camera-share').classList.toggle('hidden', !canExportShot);
-  $('btn-camera-gallery').classList.toggle('hidden', canExportShot);
+  $('btn-camera-gallery').classList.toggle('hidden', canExportShot || isTry);
+  if (isTry) {
+    $('btn-camera-use').classList.add('hidden');
+    $('btn-camera-retake').classList.add('hidden');
+    $('btn-camera-save').classList.add('hidden');
+    $('btn-camera-share').classList.add('hidden');
+  }
   $('camera-modal').classList.toggle('camera-shot-mode', mode === 'shot');
   err.textContent = errorText || '';
   err.classList.toggle('hidden', mode !== 'error');
@@ -5432,7 +5478,10 @@ function setCameraUi(mode, errorText) {
       ? 'Ficou boa? ✅ Usar foto, 💾 salvar no aparelho, 📲 compartilhar em outra rede, ou ↩️ Refazer.'
       : 'Ficou boa? Toque em ✅ Usar foto, ou ↩️ Refazer pra tirar outra.')
     : mode === 'error'
-      ? 'Sem câmera por aqui — a galeria resolve. 🖼️'
+      ? (isTry ? 'Sem câmera por aqui — volta pra Loja e vê a prévia na foto de exemplo. 👀'
+        : 'Sem câmera por aqui — a galeria resolve. 🖼️')
+      : isTry
+        ? '🔒 Só você vê: nada é salvo nem publicado. Gostou, volta pra Loja e compra o combo.'
       : cameraState.target === 'post'
         ? 'Escolha um efeito ✨, enquadre e aperte no fogo 🔥 pra tirar a foto.'
         : 'Enquadre e aperte no fogo 🔥 pra tirar a foto.';
@@ -5450,7 +5499,9 @@ async function startCamera() {
   if (cameraState.shotUrl) { URL.revokeObjectURL(cameraState.shotUrl); cameraState.shotUrl = ''; }
   setCameraUi('starting');
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    setCameraUi('error', 'Este navegador não abre a câmera por aqui. 📷 Toque em 🖼️ Galeria pra escolher uma foto pronta.');
+    setCameraUi('error', cameraState.target === 'try'
+      ? 'Este navegador não abre a câmera por aqui. 📷 Volta pra Loja e vê a prévia na foto de exemplo.'
+      : 'Este navegador não abre a câmera por aqui. 📷 Toque em 🖼️ Galeria pra escolher uma foto pronta.');
     return;
   }
   try {
@@ -5473,7 +5524,9 @@ async function startCamera() {
     setCameraUi('live');
   } catch (err) {
     if (seq !== cameraState.seq) return;
-    setCameraUi('error', cameraErrorText(err));
+    setCameraUi('error', cameraState.target === 'try'
+      ? 'Não consegui abrir a câmera pra experimentar. 📷 Permita a câmera nas configurações, ou volta pra Loja e vê a prévia na foto de exemplo.'
+      : cameraErrorText(err));
   }
 }
 function openCamera(target, galleryInput) {
@@ -5493,6 +5546,39 @@ function openCamera(target, galleryInput) {
   $('camera-modal').classList.toggle('camera-fullscreen', target === 'post');
   $('camera-modal').classList.remove('hidden');
   navPushSnapshot();
+  startCamera();
+}
+// Experimentar na câmera (leão, 2026-12-26): prévia privada do
+// efeito na cara da própria pessoa. Permissão só ao tocar no
+// botão; sem tirar foto, sem salvar, sem publicar, sem upload —
+// fechar apaga tudo e o efeito segue trancado fora daqui.
+function openShopTryOn(effectId) {
+  const e = photoEffectById(effectId) || callEffectById(effectId);
+  if (!e) return;
+  if (state.inCall) {
+    toast('Termine a chamada pra experimentar o efeito na câmera. 📷');
+    return;
+  }
+  const folder = e.faceFolder
+    ? PHOTO_EFFECTS.filter((x) => x.faceFolder === e.faceFolder).map((x) => x.id)
+    : [e.id];
+  cameraState.target = 'try';
+  cameraState.galleryInput = null;
+  cameraState.facing = 'user';
+  cameraState.effect = e.id;
+  cameraState.tryEffect = e.id;
+  cameraState.tryList = folder.length ? folder : [e.id];
+  cameraState.shotBlob = null;
+  if (cameraState.shotUrl) { URL.revokeObjectURL(cameraState.shotUrl); cameraState.shotUrl = ''; }
+  $('camera-title').textContent = `📷 Experimentar: ${e.label}`;
+  $('camera-modal').classList.add('camera-fullscreen');
+  $('camera-modal').classList.remove('hidden');
+  navPushSnapshot();
+  if (e.id === 'megafone') loadMegaphoneSticker();
+  if (e.id === 'flores' || e.id === 'anime') loadFlowerPetals();
+  if (e.id === 'anime') loadSakuraBranch();
+  if (e.id === 'borboleta') loadButterflies();
+  if (e.id === 'coroa-flores') loadFlowerEffect();
   startCamera();
 }
 function closeCamera() {
@@ -5530,6 +5616,7 @@ function playCameraSnapFx() {
   vibratePattern([45, 40, 70]);
 }
 async function snapCameraPhoto() {
+  if (cameraState.target === 'try') return; // experimentar não tira foto
   const video = $('camera-video');
   if (cameraState.snapping) return;
   if (!cameraState.stream || !video.videoWidth || !video.videoHeight) {
@@ -5609,6 +5696,7 @@ async function snapCameraPhoto() {
   }, 'image/jpeg', 0.9);
 }
 function useCameraPhoto() {
+  if (cameraState.target === 'try') return; // experimentar não usa/salva foto
   const blob = cameraState.shotBlob;
   const target = cameraState.target;
   const effect = target === 'post' ? cameraState.effect : 'none';
@@ -7218,10 +7306,10 @@ let shopPreviewFxRaf = 0;
 const SHOP_CARD_ART = {
   'pacote:brasil-frenetico': 'musica-brasil-missao.webp',
   'pacote:herois-premium': 'premium-megafone-ouro.webp',
-  'pacote:perfil-lenda': 'premium-coroa-dourada.webp',
-  'pacote:carros-premium': 'fundo-carro-premium.webp',
-  'pacote:anjo-angelical': 'efeito-anjo-angelical.webp',
-  'pacote:mascaras': 'efeito-mascara-leao-dourado.webp',
+  'pacote:perfil-lenda': 'capa-loja-perfil-lenda.webp',
+  'pacote:carros-premium': 'capa-loja-carros-premium.webp',
+  'pacote:anjo-angelical': 'capa-loja-anjo-angelical.webp',
+  'pacote:mascaras': 'capa-loja-mascaras.webp',
   'pacote:halloween-rosto': 'fundo-halloween.webp',
   'pacote:natal': 'fundo-natal.webp',
   'pacote:ano-novo': 'fundo-ano-novo.webp',
@@ -7241,6 +7329,33 @@ const SHOP_CARD_ART = {
   'efeito:premium-galaxia': 'efeito-galaxia-saturno.webp',
   'efeito:premium-galaxia-real': 'capa-galaxia.webp',
   'efeito:anime': 'efeito-anime-sakura.webp',
+  'efeito:animal-cachorro': 'efeito-rosto-cachorro.webp',
+  'efeito:animal-gato': 'efeito-rosto-gato.webp',
+  'efeito:animal-coelho': 'efeito-rosto-coelho.webp',
+  'efeito:animal-urso': 'efeito-rosto-urso.webp',
+  'efeito:animal-raposa': 'efeito-rosto-raposa.webp',
+  'efeito:animal-leao': 'efeito-rosto-leao.webp',
+  'efeito:animal-sapo': 'efeito-rosto-sapo.webp',
+  'efeito:animal-panda': 'efeito-rosto-panda.webp',
+  'efeito:desenho-anime': 'efeito-anime-sakura.webp',
+  'efeito:desenho-animado': 'fundo-anime-noite-sakura.webp',
+  'efeito:quadrinhos': 'premium-megafone-ouro.webp',
+  'efeito:aquarela': 'efeito-flores-fundo.webp',
+  'efeito:lapis': 'efeito-galaxia-lua.webp',
+  'efeito:pixel': 'fundo-anime-toquio-neon.webp',
+  'efeito:tinta': 'capa-galaxia.webp',
+  'efeito:neon-desenho': 'fundo-anime-toquio-neon.webp',
+  'efeito:moldura': 'musica-brasil-missao.webp',
+  'efeito:confete': 'fundo-ano-novo.webp',
+  'efeito:confete-colorido': 'fundo-ano-novo.webp',
+  'efeito:neve': 'fundo-natal.webp',
+  'efeito:brilho': 'premium-estrela-diamante.webp',
+  'efeito:raio': 'capa-galaxia.webp',
+  'efeito:arco-iris': 'efeito-borboletas-reais.webp',
+  'efeito:bolhas': 'efeito-galaxia-lua.webp',
+  'efeito:pb': 'efeito-rosto-mascara.webp',
+  'efeito:nuvem-fofa': 'efeito-anjo-celeste.webp',
+  'efeito:retro': 'musica-fita-cassete-detalhado.webp',
   'efeito:flores': 'efeito-flores-fundo.webp',
   'efeito:coroa-flores': 'efeito-flores-fundo.webp',
   'efeito:borboleta': 'efeito-borboletas-reais.webp',
@@ -7379,9 +7494,28 @@ function shopCardDecorate(card) {
     bg.onerror = () => bg.remove();
     art.appendChild(bg);
   }
+  // Capas reais sem emoji (leão, 2026-12-26, print dele): emoji
+  // grandão sobre a arte ficou bobo — sai. Na frente só fica arte
+  // de verdade: imagem do item, figurinhas, borda no avatar, barra
+  // do nome ou fundo/capa (gradiente/arte). Ícone solto é removido.
   if (visual) {
-    visual.classList.add('shop-card-art-fg');
-    art.appendChild(visual);
+    if (visual.classList.contains('shop-big-icon')) {
+      visual.remove();
+    } else {
+      visual.querySelectorAll('.shop-wink-preview').forEach((el) => el.remove());
+      if (visual.classList.contains('shop-swatch') && visual.tagName !== 'IMG') {
+        visual.textContent = '';
+      }
+      const keep = visual.tagName === 'IMG'
+        || visual.querySelector('img, svg')
+        || visual.classList.contains('shop-border-preview')
+        || visual.classList.contains('name-bar-preview')
+        || visual.classList.contains('shop-swatch');
+      if (keep) {
+        visual.classList.add('shop-card-art-fg');
+        art.appendChild(visual);
+      } else visual.remove();
+    }
   }
   const seal = document.createElement('span');
   const paid = key.startsWith('pacote:') || card.classList.contains('shop-card-premium')
@@ -7425,18 +7559,22 @@ function shopPreviewMini(key) {
   }
   if (kind === 'capa') { const c = coverArtById(id); if (c && c.art) return artImg(c.art, `Capa ${c.label}`, 'shop-preview-mini-cover'); }
   if (kind === 'capa') return `<span class="bg-swatch shop-preview-mini-swatch bg-${id}" aria-hidden="true"></span>`;
-  if (kind === 'fundo') return `<span class="bg-swatch shop-preview-mini-swatch bg-${id}" aria-hidden="true"></span>`;
+  if (kind === 'fundo') {
+    const f = shopCardArtFile(key);
+    if (f && SHOP_CARD_ART[key]) return artImg(f, 'Fundo', 'shop-preview-mini-cover');
+    return `<span class="bg-swatch shop-preview-mini-swatch bg-${id}" aria-hidden="true"></span>`;
+  }
   if (kind === 'premium') {
     const e = premiumEmojiById(id);
     return e ? artImg(e.file, e.label, `shop-preview-mini-img premium-anim-${e.animation}`) : '👑';
   }
   if (kind === 'efeito') {
-    const e = photoEffectById(id);
-    return `<span class="shop-preview-mini-icon" aria-hidden="true">${e ? e.icon : '✨'}</span>`;
+    const e = photoEffectById(id) || callEffectById(id);
+    return artImg(shopCardArtFile(key), e ? e.label : 'Efeito', 'shop-preview-mini-cover');
   }
   if (kind === 'moldura') {
     const f = cardFrameById(id);
-    return `<span class="frame-swatch shop-preview-mini-frame card-frame frame-${id} lvl-${levelOf(state.me)}" aria-hidden="true">${f ? f.icon : '🖼️'}</span>`;
+    return artImg(shopCardArtFile(key), f ? f.label : 'Moldura', 'shop-preview-mini-cover');
   }
   if (kind === 'barra-nome') {
     const nick = ((state.me && state.me.nickname) || 'seu apelido').slice(0, 18);
@@ -7444,21 +7582,20 @@ function shopPreviewMini(key) {
   }
   if (kind === 'tema-musica') {
     const t = musicThemeById(id);
-    return `<span class="music-swatch shop-preview-mini-swatch theme-${id}" aria-hidden="true">${t ? t.icon : '🎵'}</span>`;
+    return artImg(shopCardArtFile(key), t ? t.label : 'Tema', 'shop-preview-mini-cover');
   }
   if (kind === 'toque') {
     const t = ringtoneById(id);
-    return `<span class="shop-preview-mini-icon" aria-hidden="true">${t ? t.icon : '🔔'}</span>`;
+    return artImg(shopCardArtFile(key), t ? t.label : 'Toque', 'shop-preview-mini-cover');
   }
   if (kind === 'borda') {
     const fake = { ...(state.me || {}), stateBorder: null, influencerBorder: 0, premiumBorder: id };
     return `<span class="avatar border-preview shop-preview-mini-border ${levelClass(fake)}">${avatarHtml(fake)}</span>`;
   }
   if (kind === 'wink') {
-    return `<span class="shop-preview-mini-row">${WINKS.filter((w) => w.kit === id)
-      .map((w) => `<span aria-hidden="true">${w.icon}</span>`).join('')}</span>`;
+    return artImg(shopCardArtFile(key), 'Winks', 'shop-preview-mini-cover');
   }
-  return '<span class="shop-preview-mini-icon" aria-hidden="true">🎁</span>';
+  return artImg(shopCardArtFile(key), 'Item', 'shop-preview-mini-cover');
 }
 function shopPreviewItemMeta(key) {
   const [kind, id] = String(key || '').split(/:(.+)/);
@@ -7483,6 +7620,16 @@ function shopPreviewItemMeta(key) {
   if (kind === 'vip') return { label: '👑 VIP ChamaAí — 30 dias', price: (shopState && shopState.vip && shopState.vip.price) || 'R$ 49,99' };
   return null;
 }
+// Experimentar na câmera (leão, 2026-12-26): abre a câmera da
+// própria pessoa com o efeito, sem publicar e sem salvar nada.
+function shopTryButton(effectId, label) {
+  return `<button type="button" class="btn primary shop-buy shop-try-btn" data-shop-try="${esc(effectId)}"
+    aria-label="Experimentar ${esc(label || 'o efeito')} na sua câmera, sem salvar nem publicar">📷 Experimentar na minha câmera</button>
+    <p class="muted shop-try-note">🔒 Só você vê: nada é salvo nem publicado. Gostou, volta e compra o combo.</p>`;
+}
+function shopPreviewCover(key, label) {
+  return `<div class="shop-preview-cover">${artImg(shopCardArtFile(key), label || 'Capa do item', 'shop-preview-cover-img')}</div>`;
+}
 function shopPreviewHead(title, sub, badgeHtml) {
   return `<div class="shop-preview-stage-title">${esc(title)}</div>
     <p class="muted shop-preview-sub">${sub}</p>${badgeHtml || ''}`;
@@ -7499,12 +7646,16 @@ function shopPreviewHtml(key) {
     const items = (pack.items || []).map((itemKey, i) => {
       const meta = shopPreviewItemMeta(itemKey);
       const label = (pack.itemLabels && pack.itemLabels[i]) || (meta && meta.label) || itemKey;
-      return `<button type="button" class="shop-preview-item" data-shop-preview-open="${esc(itemKey)}"
+      const tryId = itemKey.startsWith('efeito:') ? itemKey.slice(7) : '';
+      return `<div class="shop-preview-item-wrap"><button type="button" class="shop-preview-item" data-shop-preview-open="${esc(itemKey)}"
         aria-label="Ver prévia de ${esc(label)}">
         <span class="shop-preview-item-art">${shopPreviewMini(itemKey)}</span>
         <span class="shop-preview-item-info"><strong>${esc(label)}</strong>
         <small>${meta && meta.price ? `Separado: ${esc(meta.price)} · ` : 'só no pacote completo · '}toque pra ver 👀</small></span>
-        <span aria-hidden="true">›</span></button>`;
+        <span aria-hidden="true">›</span></button>${tryId
+        ? `<button type="button" class="btn small shop-try-mini" data-shop-try="${esc(tryId)}"
+            aria-label="Experimentar ${esc(label)} na sua câmera, sem salvar nem publicar">📷 Experimentar</button>`
+        : ''}</div>`;
     }).join('');
     return shopPreviewHead(pack.label,
       pack.discountPercent
@@ -7513,8 +7664,8 @@ function shopPreviewHtml(key) {
       pack.owned
         ? '<span class="shop-badge liberado">✅ Liberado</span>'
         : `<span class="shop-badge preco">🔥 ${esc(pack.price)}</span>`)
-      + `<div class="shop-preview-big-icon" aria-hidden="true">${esc(pack.icon || '🎁')}</div>
-        <h3 class="shop-preview-inside">🎁 O que vem dentro</h3>
+      + shopPreviewCover(pack.key, pack.label)
+        + `<h3 class="shop-preview-inside">🎁 O que vem dentro</h3>
         <div class="shop-preview-items">${items}</div>
         <p class="muted">Comprando o pacote, todos os itens acima liberam na sua conta de uma vez. ✅</p>`
       + (pack.owned
@@ -7529,7 +7680,7 @@ function shopPreviewHtml(key) {
       vip.permanent || vip.active
         ? '<span class="shop-badge liberado">✅ VIP ativo</span>'
         : `<span class="shop-badge preco">🔥 ${esc(vip.price || 'R$ 49,99')}/mês</span>`)
-      + '<div class="shop-preview-big-icon" aria-hidden="true">👑</div>'
+      + shopPreviewCover('pacote:perfil-lenda', 'VIP ChamaAí')
       + (vip.permanent
         ? shopOwnedButton('👑 VIP liberado pra você, sem prazo')
         : shopBuyButton('vip:mensal', 'VIP ChamaAí 30 dias', vip.price || 'R$ 49,99'));
@@ -7685,8 +7836,8 @@ function shopPreviewHtml(key) {
     return shopPreviewHead(`${tone.icon} ${tone.label}`,
       `Toque de chamada próprio do ChamaAí${tone.premium ? '' : ' · grátis pra todo mundo'}`,
       tone.premium ? shopBadge(owned, tone.price) : '<span class="shop-badge liberado">✅ Grátis</span>')
-      + `<div class="shop-preview-stage"><span class="shop-preview-big-icon" aria-hidden="true">${tone.icon}</span></div>
-        <p class="muted">É esse som que toca quando alguém te liga — repete até 30 segundos ou até você atender. Ouça antes de comprar: ▶️</p>
+      + shopPreviewCover(`toque:${tone.id}`, tone.label)
+        + `<p class="muted">É esse som que toca quando alguém te liga — repete até 30 segundos ou até você atender. Ouça antes de comprar: ▶️</p>
         <button type="button" class="btn shop-buy" data-ringtone-preview="${tone.id}">▶️ Ouvir o toque</button>`
       + (liberado
         ? `<button type="button" class="btn${emUso ? '' : ' primary'} shop-buy" data-shop-ringtone="${tone.id}" ${emUso ? 'disabled' : ''}>${emUso ? '✅ Toque em uso' : '🔔 Usar este toque'}</button>`
@@ -7958,7 +8109,8 @@ function shopPreviewHtml(key) {
         ? '<button type="button" class="btn primary shop-buy" data-shop-photos="1">📷 Usar em Fotos</button>'
         : `<button type="button" class="btn shop-buy" disabled>🔒 ${esc(win.shortLabel)}</button>`;
       return shopPreviewHead(`${e.icon} ${e.label}`, sub, badge)
-        + `<div class="shop-preview-stage">${canvas(e.id)}</div><p class="muted">${note}</p>` + actions;
+        + `<div class="shop-preview-stage">${canvas(e.id)}</div><p class="muted">${note}</p>`
+        + shopTryButton(e.id, e.label) + actions;
     }
     if (e.premium && e.faceFolder) {
       const folder = PHOTO_EFFECTS.filter((x) => x.faceFolder === e.faceFolder);
@@ -7966,7 +8118,7 @@ function shopPreviewHtml(key) {
       const liberado = hasFullAccess() || owned;
       const grid = folder.map((x) => `<button type="button" class="shop-preview-sticker"
           data-shop-preview-effect="${esc(x.id)}" aria-label="Ver o efeito ${esc(x.label)}">
-          <span class="shop-preview-wink-icon" aria-hidden="true">${x.icon}</span>
+          ${artImg(shopCardArtFile(`efeito:${x.id}`), x.label, 'shop-preview-grid-img')}
           <small>${esc(x.label)}</small></button>`).join('');
       const halloweenFolder = e.faceFolder === 'halloween-rosto';
       return shopPreviewHead(e.folderLabel,
@@ -7987,7 +8139,10 @@ function shopPreviewHtml(key) {
             : e.retail
             ? 'Toque numa máscara da pasta pra ver ela na foto de exemplo. Os olhos da pessoa ficam vivos pelos buracos. 🎭</p>'
             : 'Toque num efeito da pasta pra ver ele na foto de exemplo. 👼</p>')
-          + `<h3 class="shop-preview-inside">🎁 O que vem na pasta</h3>
+          + `<button type="button" class="btn primary shop-buy shop-try-btn" data-shop-try-current="1"
+              aria-label="Experimentar o efeito escolhido na sua câmera, sem salvar nem publicar">📷 Experimentar na minha câmera</button>
+            <p class="muted shop-try-note">🔒 Só você vê: nada é salvo nem publicado. Gostou, volta e compra o combo.</p>
+            <h3 class="shop-preview-inside">🎁 O que vem na pasta</h3>
           <div class="shop-preview-grid">${halloweenFolder
             ? `<button type="button" class="shop-preview-sticker" data-shop-preview-open="borda:halloween" aria-label="Ver a borda Halloween">${shopPreviewMini('borda:halloween')}<small>🎃 Borda Halloween</small></button>`
               + `<button type="button" class="shop-preview-sticker" data-shop-preview-open="fundo:halloween" aria-label="Ver o fundo Halloween">${shopPreviewMini('fundo:halloween')}<small>🎃 Fundo Halloween</small></button>`
@@ -8020,6 +8175,7 @@ function shopPreviewHtml(key) {
               ? 'Lua de verdade com brilho que vai e volta, Saturno girando devagar e, de vez em quando, chuva de meteoros. Só vem no pacote completo — não vende separado. 🌠'
               : 'Lua de verdade com crateras e Saturno real com anéis de gelo girando devagar, igual à amostra. Só vem no pacote completo — não vende separado. 🌌')
             : 'É assim que o efeito fica por cima da foto, se mexendo de leve. ✨'}</p>`
+        + shopTryButton(e.id, e.label)
         + (liberado
           ? '<button type="button" class="btn primary shop-buy" data-shop-photos="1">📷 Usar em Fotos</button>'
           : e.packOnly ? shopPackOnlyBuyButton()
@@ -8035,6 +8191,7 @@ function shopPreviewHtml(key) {
         <p class="muted">${e.id === 'coroa-flores'
           ? 'Fundo todo de flores atrás de você, com chuva de pétalas raras na frente — sem arco. 🌸'
           : 'É assim que o efeito fica por cima da foto, se mexendo de leve. 📷'}</p>`
+      + shopTryButton(e.id, e.label)
       + (locked
         ? '<button type="button" class="btn shop-buy" data-shop-missions="1">🎯 Fazer missões</button>'
         : '<button type="button" class="btn primary shop-buy" data-shop-photos="1">📷 Usar em Fotos</button>');
@@ -8561,6 +8718,13 @@ $('tab-shop').addEventListener('click', (ev) => {
         if (card) card.scrollTop = 0;
       }
     } else openShopPreview(key);
+    return;
+  }
+  const tryBtn = ev.target.closest('[data-shop-try]');
+  if (tryBtn) { openShopTryOn(tryBtn.dataset.shopTry); return; }
+  if (ev.target.closest('[data-shop-try-current]')) {
+    const canvas = document.querySelector('#shop-preview-body canvas[data-shop-fx]');
+    if (canvas) openShopTryOn(canvas.dataset.shopFx);
     return;
   }
   const previewBtn = ev.target.closest('[data-shop-preview-open-btn]');

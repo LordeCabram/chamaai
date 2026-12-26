@@ -7542,3 +7542,17 @@ body[data-background="anime-templo"] #app { position: relative; z-index: 1; }
   color:#3a2700; background:linear-gradient(90deg,#ffe98a,#ffb300); box-shadow:0 8px 20px rgba(255,170,0,.35); }
 .shop-vip-btn:disabled { opacity:.75; }
 .shop-vip-card>small { display:block; margin-top:8px; text-align:center; font-weight:700; color:#ffdf8a; }
+
+/* Capas reais sem emoji + Experimentar (leão, 2026-12-26) */
+.shop-preview-cover { margin:10px 0; border-radius:18px; overflow:hidden;
+  border:1px solid rgba(255,190,40,.45); box-shadow:0 12px 28px rgba(0,0,0,.5); }
+.shop-preview-cover-img { width:100%; height:190px; object-fit:cover; display:block; }
+.shop-preview-grid-img { width:100%; height:72px; object-fit:cover; border-radius:12px; display:block; }
+.shop-preview-item-wrap { display:flex; gap:8px; align-items:stretch; }
+.shop-preview-item-wrap .shop-preview-item { flex:1; min-width:0; }
+.shop-try-mini { flex:none; align-self:center; border-radius:999px; font-weight:900;
+  background:linear-gradient(90deg,#ff7a00,#ff2e9a); color:#fff; border:none; padding:10px 12px; }
+.shop-try-btn { background:linear-gradient(90deg,#ff7a00,#ff2e9a,#b44dff) !important;
+  color:#fff !important; border:none !important; font-weight:900; }
+.shop-try-note { margin:6px 2px 0; font-size:12.5px; font-weight:700; }
+#tab-shop .shop-card-art > .shop-preview { justify-content:center; }
