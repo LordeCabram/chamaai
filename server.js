@@ -842,8 +842,15 @@ const CALL_EFFECTS = [
   { id: 'rosto-caveira', kind: 'face-folder', folder: 'halloween-rosto' },
   // Dragão 🐉 (wilton, 2026-12-20): só videochamada e live.
   { id: 'premium-dragao', kind: 'premium', label: 'Dragão Premium', icon: '🐉' },
-  // Máscara 🎭 (wilton, 2026-12-23): premium R$ 4,99 varejo.
-  { id: 'premium-mascara', kind: 'premium', label: 'Máscara Premium', icon: '🎭' },
+  // Pasta Máscaras 🎭 (leão, 2026-12-26): preta de 2026-12-23 +
+  // 5 novas; pasta R$ 14,99 ou avulsa R$ 4,99, leão/Ana/VIPs
+  // liberados, Jó fora. Valida igual aos anjos (owned/fullAccess).
+  { id: 'premium-mascara', kind: 'face-folder', folder: 'mascaras' },
+  { id: 'mascara-veneziana', kind: 'face-folder', folder: 'mascaras' },
+  { id: 'mascara-caveira-mexicana', kind: 'face-folder', folder: 'mascaras' },
+  { id: 'mascara-raposa', kind: 'face-folder', folder: 'mascaras' },
+  { id: 'mascara-neon', kind: 'face-folder', folder: 'mascaras' },
+  { id: 'mascara-leao-dourado', kind: 'face-folder', folder: 'mascaras' },
   // Todos os efeitos da foto também na chamada/live (2026-12-20):
   // kind 'photo' valida pela MESMA regra da foto (canUsePhotoEffect).
   { id: 'megafone', kind: 'photo' }, { id: 'retro', kind: 'photo' },
@@ -1058,7 +1065,12 @@ const PHOTO_EFFECTS = [
   { id: 'premium-galaxia-real', label: 'Galáxia Real', premium: true, packOnly: true },
   // Dragão: catálogo só pra Loja; uso só videochamada/live.
   { id: 'premium-dragao', label: 'Dragão Premium', premium: true, price: 'R$ 4,99', callLiveOnly: true },
-  { id: 'premium-mascara', label: 'Máscara Premium', premium: true, price: 'R$ 4,99', fullAccessOnly: true },
+  { id: 'premium-mascara', label: 'Máscara Premium', premium: true, price: 'R$ 4,99', faceFolder: 'mascaras', retail: true },
+  { id: 'mascara-veneziana', label: 'Máscara Veneziana', premium: true, price: 'R$ 4,99', faceFolder: 'mascaras', retail: true },
+  { id: 'mascara-caveira-mexicana', label: 'Máscara Caveira Mexicana', premium: true, price: 'R$ 4,99', faceFolder: 'mascaras', retail: true },
+  { id: 'mascara-raposa', label: 'Máscara Raposa', premium: true, price: 'R$ 4,99', faceFolder: 'mascaras', retail: true },
+  { id: 'mascara-neon', label: 'Máscara Neon', premium: true, price: 'R$ 4,99', faceFolder: 'mascaras', retail: true },
+  { id: 'mascara-leao-dourado', label: 'Máscara Leão Dourado', premium: true, price: 'R$ 4,99', faceFolder: 'mascaras', retail: true },
   { id: 'premium-coroa-ouro', label: 'Coroa de ouro Premium', premium: true, price: 'R$ 4,99' },
   { id: 'premium-neon-cyber', label: 'Neon cyber Premium', premium: true, price: 'R$ 4,99' },
   { id: 'premium-cristal-gelo', label: 'Cristal gelo Premium', premium: true, price: 'R$ 4,99' },
@@ -1829,6 +1841,15 @@ const SHOP_PACKS = [
   { id: 'anjo-angelical', label: '👼 Pasta Anjo Angelical', icon: '👼',
     priceCents: 1499,
     items: ['efeito:rosto-anjo', 'efeito:rosto-anjo-dourado', 'efeito:rosto-anjo-celeste'] },
+  // Pasta Máscaras 🎭 (leão, 2026-12-26): 6 máscaras, cada uma
+  // também avulsa R$ 4,99 (retail); pasta completa R$ 14,99.
+  // Quem já tinha a Máscara Premium mantém ela; a pasta libera
+  // todas. leão/Ana/VIPs liberados, Jó não entra.
+  { id: 'mascaras', label: '🎭 Pasta Máscaras', icon: '🎭',
+    priceCents: 1499,
+    items: ['efeito:premium-mascara', 'efeito:mascara-veneziana',
+      'efeito:mascara-caveira-mexicana', 'efeito:mascara-raposa',
+      'efeito:mascara-neon', 'efeito:mascara-leao-dourado'] },
   // Pasta Halloween 🎃👑 (wilton, 2026-12-12): a pasta ganhou a
   // borda, o fundo e a barra do nome das imagens aprovadas (iguais,
   // trava de qualidade) junto do efeito caveira que já tinha. Cada
@@ -1932,8 +1953,9 @@ function shopCatalog() {
   for (const c of COVER_ART) if (c.premium && !c.packOnly) add('capa', c.id, `Capa ${c.label}`, priceToCents(c.price));
   for (const e of PREMIUM_EMOJIS) add('premium', e.id, `Emoji Premium ${e.label}`, priceToCents(e.price));
   for (const k of WINK_KITS) add('wink', k.id, `Pasta de winks ${k.label}`, priceToCents(k.price));
-  // Efeito de pasta de rosto não vende solto: só dentro da pasta.
-  for (const e of PHOTO_EFFECTS) if (e.premium && !e.faceFolder && !e.packOnly) add('efeito', e.id, `Efeito ${e.label}`, priceToCents(e.price));
+  // Efeito de pasta de rosto não vende solto: só dentro da pasta
+  // — exceto pasta com varejo (Máscaras, retail): avulsa também.
+  for (const e of PHOTO_EFFECTS) if (e.premium && (!e.faceFolder || e.retail) && !e.packOnly) add('efeito', e.id, `Efeito ${e.label}`, priceToCents(e.price));
   for (const pack of SHOP_PACKS) {
     // Item de pasta de rosto não está no catálogo avulso: monta a
     // parte pela referência do efeito pra soma/desconto da pasta.
@@ -4868,7 +4890,7 @@ function frontendVersion() {
   // (antes relia e hasheava tudo a cada abertura/checagem).
   if (frontendVersionCache) return frontendVersionCache;
   const hash = crypto.createHash('sha256');
-  for (const file of ['index.html', 'app.js', 'style.css', 'splash.webp', 'tutorial-passo-1.webp', 'tutorial-passo-2.webp', 'tutorial-passo-3.webp', 'tutorial-passo-4.webp', 'tutorial-passo-5.webp', 'tutorial-passo-6.webp', 'fundo-carro-premium.webp', 'carro-neon-arte.webp', 'fundo-halloween.webp', 'borda-halloween.webp', 'barra-halloween.webp', 'fundo-natal.webp', 'borda-natal.webp', 'barra-natal.webp', 'fundo-ano-novo.webp', 'borda-ano-novo.webp', 'barra-ano-novo.webp', 'borda-galaxia.webp', 'barra-galaxia.webp', 'capa-galaxia.webp', 'borda-primavera.webp', 'barra-primavera.webp', 'fundo-primavera.webp', 'musica-primavera-missao.webp', 'efeito-dragao-premium.webp', 'efeito-rosto-cachorro.webp', 'efeito-rosto-gato.webp', 'efeito-rosto-dragao.webp', 'efeito-rosto-sapo.webp', 'efeito-rosto-raposa.webp', 'efeito-rosto-urso.webp', 'efeito-rosto-panda.webp', 'efeito-rosto-leao.webp', 'efeito-rosto-coelho.webp', 'efeito-rosto-halloween.webp', 'efeito-rosto-mascara.webp', 'efeito-rosto-papai-noel.webp', 'efeito-anjo-angelical.webp', 'efeito-anjo-dourado.webp', 'efeito-anjo-celeste.webp', 'som-bateria.mp3', 'som-risada.mp3', 'som-aplauso.mp3', 'som-buzina.mp3', 'som-suspense.mp3', 'som-apito.mp3', 'som-campainha.mp3', 'som-explosao.mp3', 'som-moeda.mp3', 'som-trombeta.mp3', 'som-sirene.mp3', 'efeito-galaxia-lua.webp', 'efeito-galaxia-saturno.webp', 'efeito-anime-sakura.webp', 'borda-anime-sakura.webp', 'borda-anime-neon-toquio.webp', 'borda-anime-samurai.webp', 'borda-anime-fuji.webp', 'capa-anime-toquio.webp', 'capa-anime-fuji.webp', 'capa-anime-templo.webp', 'capa-anime-onda.webp', 'fundo-anime-noite-sakura.webp', 'fundo-anime-toquio-neon.webp', 'fundo-anime-onda.webp', 'fundo-anime-templo.webp', 'barra-anime-sakura.webp', 'barra-anime-neon.webp', 'barra-anime-samurai.webp', 'barra-anime-fuji.webp', 'chama-real.webp', 'chama-curva.webp', 'efeito-flores-fundo.webp', 'efeito-flores-petalas.webp', 'efeito-flores-raras.webp', 'efeito-borboletas-reais.webp', 'final-video-chamaai.webp', 'musica-vinil-detalhado.webp', 'musica-pagina-design.webp', 'musica-ondas-neon-detalhado.webp', 'musica-fita-cassete-detalhado.webp', 'musica-palco-show-detalhado.webp', 'musica-equalizador-fogo-detalhado.webp', 'musica-galaxia-premium.webp', 'musica-dragao-missao.webp', 'musica-brasil-missao.webp', 'musica-carro-neon-missao.webp', 'sw.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', ...STICKERS.map((s) => s.file), ...PREMIUM_EMOJIS.map((e) => e.file)]) {
+  for (const file of ['index.html', 'app.js', 'style.css', 'splash.webp', 'tutorial-passo-1.webp', 'tutorial-passo-2.webp', 'tutorial-passo-3.webp', 'tutorial-passo-4.webp', 'tutorial-passo-5.webp', 'tutorial-passo-6.webp', 'fundo-carro-premium.webp', 'carro-neon-arte.webp', 'fundo-halloween.webp', 'borda-halloween.webp', 'barra-halloween.webp', 'fundo-natal.webp', 'borda-natal.webp', 'barra-natal.webp', 'fundo-ano-novo.webp', 'borda-ano-novo.webp', 'barra-ano-novo.webp', 'borda-galaxia.webp', 'barra-galaxia.webp', 'capa-galaxia.webp', 'borda-primavera.webp', 'barra-primavera.webp', 'fundo-primavera.webp', 'musica-primavera-missao.webp', 'efeito-dragao-premium.webp', 'efeito-rosto-cachorro.webp', 'efeito-rosto-gato.webp', 'efeito-rosto-dragao.webp', 'efeito-rosto-sapo.webp', 'efeito-rosto-raposa.webp', 'efeito-rosto-urso.webp', 'efeito-rosto-panda.webp', 'efeito-rosto-leao.webp', 'efeito-rosto-coelho.webp', 'efeito-rosto-halloween.webp', 'efeito-rosto-mascara.webp', 'efeito-mascara-veneziana.webp', 'efeito-mascara-caveira-mexicana.webp', 'efeito-mascara-raposa.webp', 'efeito-mascara-neon.webp', 'efeito-mascara-leao-dourado.webp', 'efeito-rosto-papai-noel.webp', 'efeito-anjo-angelical.webp', 'efeito-anjo-dourado.webp', 'efeito-anjo-celeste.webp', 'som-bateria.mp3', 'som-risada.mp3', 'som-aplauso.mp3', 'som-buzina.mp3', 'som-suspense.mp3', 'som-apito.mp3', 'som-campainha.mp3', 'som-explosao.mp3', 'som-moeda.mp3', 'som-trombeta.mp3', 'som-sirene.mp3', 'efeito-galaxia-lua.webp', 'efeito-galaxia-saturno.webp', 'efeito-anime-sakura.webp', 'borda-anime-sakura.webp', 'borda-anime-neon-toquio.webp', 'borda-anime-samurai.webp', 'borda-anime-fuji.webp', 'capa-anime-toquio.webp', 'capa-anime-fuji.webp', 'capa-anime-templo.webp', 'capa-anime-onda.webp', 'fundo-anime-noite-sakura.webp', 'fundo-anime-toquio-neon.webp', 'fundo-anime-onda.webp', 'fundo-anime-templo.webp', 'barra-anime-sakura.webp', 'barra-anime-neon.webp', 'barra-anime-samurai.webp', 'barra-anime-fuji.webp', 'chama-real.webp', 'chama-curva.webp', 'efeito-flores-fundo.webp', 'efeito-flores-petalas.webp', 'efeito-flores-raras.webp', 'efeito-borboletas-reais.webp', 'final-video-chamaai.webp', 'musica-vinil-detalhado.webp', 'musica-pagina-design.webp', 'musica-ondas-neon-detalhado.webp', 'musica-fita-cassete-detalhado.webp', 'musica-palco-show-detalhado.webp', 'musica-equalizador-fogo-detalhado.webp', 'musica-galaxia-premium.webp', 'musica-dragao-missao.webp', 'musica-brasil-missao.webp', 'musica-carro-neon-missao.webp', 'sw.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', ...STICKERS.map((s) => s.file), ...PREMIUM_EMOJIS.map((e) => e.file)]) {
     try { hash.update(fs.readFileSync(path.join(__dirname, file))); } catch { /* arquivo ausente */ }
   }
   frontendVersionCache = hash.digest('hex').slice(0, 12);
@@ -4983,6 +5005,11 @@ app.get('/efeito-rosto-leao.webp', (req, res) => sendCached(req, res, 'efeito-ro
 app.get('/efeito-rosto-coelho.webp', (req, res) => sendCached(req, res, 'efeito-rosto-coelho.webp')); // rosto de verdade coelho (2026-12-22)
 app.get('/efeito-rosto-halloween.webp', (req, res) => sendCached(req, res, 'efeito-rosto-halloween.webp')); // caveira aterrorizante Halloween (2026-12-22)
 app.get('/efeito-rosto-mascara.webp', (req, res) => sendCached(req, res, 'efeito-rosto-mascara.webp')); // máscara preta/dourada + chapéu (2026-12-23)
+app.get('/efeito-mascara-veneziana.webp', (req, res) => sendCached(req, res, 'efeito-mascara-veneziana.webp')); // Pasta Máscaras (2026-12-26)
+app.get('/efeito-mascara-caveira-mexicana.webp', (req, res) => sendCached(req, res, 'efeito-mascara-caveira-mexicana.webp')); // Pasta Máscaras (2026-12-26)
+app.get('/efeito-mascara-raposa.webp', (req, res) => sendCached(req, res, 'efeito-mascara-raposa.webp')); // Pasta Máscaras (2026-12-26)
+app.get('/efeito-mascara-neon.webp', (req, res) => sendCached(req, res, 'efeito-mascara-neon.webp')); // Pasta Máscaras (2026-12-26)
+app.get('/efeito-mascara-leao-dourado.webp', (req, res) => sendCached(req, res, 'efeito-mascara-leao-dourado.webp')); // Pasta Máscaras (2026-12-26)
 app.get('/efeito-rosto-papai-noel.webp', (req, res) => sendCached(req, res, 'efeito-rosto-papai-noel.webp')); // cara do Papai Noel 🎅 (2026-12-25)
 app.get('/efeito-anjo-angelical.webp', (req, res) => sendCached(req, res, 'efeito-anjo-angelical.webp')); // asas brancas + aureola dourada (2026-12-25)
 app.get('/efeito-anjo-dourado.webp', (req, res) => sendCached(req, res, 'efeito-anjo-dourado.webp')); // asas de ouro + duas aureolas + brilho radiante (2026-12-25)

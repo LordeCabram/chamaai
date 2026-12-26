@@ -718,10 +718,17 @@ const CALL_EFFECTS = [
   // da foto/câmera do álbum. Cara de dragão colada no rosto,
   // estilo TikTok (sensor inteligente no aparelho).
   { id: 'premium-dragao', label: 'Dragão Premium', short: 'Dragão', icon: '🐉', draw: 'premium-dragao', group: 'premium', price: 'R$ 4,99' },
-  // Máscara 🎭 (wilton, 2026-12-23): preta brilhante com dourado
-  // + chapéu de aba larga, igual à amostra aprovada. Premium
-  // R$ 4,99 varejo; wilton/Ana/VIPs liberados.
-  { id: 'premium-mascara', label: 'Máscara Premium', short: 'Máscara', icon: '🎭', draw: 'premium-mascara', group: 'premium', price: 'R$ 4,99' },
+  // Pasta Máscaras 🎭 (leão, 2026-12-26): a preta/dourada de
+  // 2026-12-23 + 5 novas das amostras aprovadas (veneziana,
+  // caveira mexicana, raposa, neon e leão dourado). Pasta
+  // R$ 14,99 com as 6 ou avulsa R$ 4,99; leão/Ana/VIPs liberados,
+  // Jó não entra. Live, videochamada e foto, olhos vivos.
+  { id: 'premium-mascara', label: 'Máscara Premium', short: 'Máscara', icon: '🎭', draw: 'premium-mascara', group: 'face-folder', folder: 'mascaras', folderLabel: '🎭 Pasta Máscaras', folderPrice: 'R$ 14,99', price: 'R$ 4,99' },
+  { id: 'mascara-veneziana', label: 'Máscara Veneziana', short: 'Veneziana', icon: '🎭', draw: 'mascara-veneziana', group: 'face-folder', folder: 'mascaras', folderLabel: '🎭 Pasta Máscaras', folderPrice: 'R$ 14,99', price: 'R$ 4,99' },
+  { id: 'mascara-caveira-mexicana', label: 'Máscara Caveira Mexicana', short: 'Caveira MX', icon: '🌹', draw: 'mascara-caveira-mexicana', group: 'face-folder', folder: 'mascaras', folderLabel: '🎭 Pasta Máscaras', folderPrice: 'R$ 14,99', price: 'R$ 4,99' },
+  { id: 'mascara-raposa', label: 'Máscara Raposa', short: 'Raposa', icon: '🦊', draw: 'mascara-raposa', group: 'face-folder', folder: 'mascaras', folderLabel: '🎭 Pasta Máscaras', folderPrice: 'R$ 14,99', price: 'R$ 4,99' },
+  { id: 'mascara-neon', label: 'Máscara Neon', short: 'Neon', icon: '💜', draw: 'mascara-neon', group: 'face-folder', folder: 'mascaras', folderLabel: '🎭 Pasta Máscaras', folderPrice: 'R$ 14,99', price: 'R$ 4,99' },
+  { id: 'mascara-leao-dourado', label: 'Máscara Leão Dourado', short: 'Leão ouro', icon: '🦁', draw: 'mascara-leao-dourado', group: 'face-folder', folder: 'mascaras', folderLabel: '🎭 Pasta Máscaras', folderPrice: 'R$ 14,99', price: 'R$ 4,99' },
   // TODOS os efeitos da foto também na videochamada e na live
   // (wilton, 2026-12-20: "tem que ter os efeitos pra colocar na
   // live e botar na chamada, não é só o dragão"). Mesma regra da
@@ -813,8 +820,12 @@ function callEffectLock(effect) {
     suffix: ' 👑', title: `${effect.label} ${effect.price} na Loja`,
     toast: `🔒 ${effect.icon} ${effect.label} é premium (${effect.price} na 🛒 Loja). Carrinho, Pix e recibo pro dono aprovar.` };
   if (effect.group === 'face-folder') return {
-    suffix: ' 👑', title: `${effect.folderLabel} ${effect.folderPrice} na Loja`,
-    toast: `🔒 ${effect.icon} ${effect.label} é da ${effect.folderLabel} (${effect.folderPrice} na 🛒 Loja, pasta completa). Carrinho, Pix e recibo pro dono aprovar.` };
+    suffix: ' 👑', title: effect.price
+      ? `${effect.label} ${effect.price} avulsa ou ${effect.folderLabel} ${effect.folderPrice} na Loja`
+      : `${effect.folderLabel} ${effect.folderPrice} na Loja`,
+    toast: effect.price
+      ? `🔒 ${effect.icon} ${effect.label} é da ${effect.folderLabel}: ${effect.price} avulsa ou ${effect.folderPrice} a pasta completa na 🛒 Loja. Carrinho, Pix e recibo pro dono aprovar.`
+      : `🔒 ${effect.icon} ${effect.label} é da ${effect.folderLabel} (${effect.folderPrice} na 🛒 Loja, pasta completa). Carrinho, Pix e recibo pro dono aprovar.` };
   if (effect.group === 'animal') {
     const info = animalEffectInfo(effect.id);
     const progress = info ? `${info.progress}/${info.goal}` : `0/${effect.goal}`;
@@ -5326,7 +5337,9 @@ async function setCameraEffect(effectId) {
     (state.me && state.me.ownedPhotoEffects) || [], hasFullAccess())) {
     const e = photoEffectById(effectId);
     if (e && e.seasonal) toast(seasonalPhotoEffectLockedNote(e));
-    else if (e && e.faceFolder) toast(`👑 O efeito ${e.label} é da ${e.folderLabel} (${e.folderPrice} na 🛒 Loja, pasta completa). Na Loja: carrinho, Pix e recibo pro dono aprovar.`);
+    else if (e && e.faceFolder) toast(e.retail
+      ? `👑 O efeito ${e.label} é da ${e.folderLabel}: ${e.price} avulsa ou ${e.folderPrice} a pasta completa na 🛒 Loja. Na Loja: carrinho, Pix e recibo pro dono aprovar.`
+      : `👑 O efeito ${e.label} é da ${e.folderLabel} (${e.folderPrice} na 🛒 Loja, pasta completa). Na Loja: carrinho, Pix e recibo pro dono aprovar.`);
     else if (e && e.premium) toast(`👑 O efeito ${e.label} é Premium: ${e.price} na 🛒 Loja, por unidade. Na Loja: carrinho, Pix e recibo pro dono aprovar.`);
     else if (e) toast(`🔒 O efeito ${e.label} desbloqueia no nível ${e.minLevel} (${LEVEL_NAMES[e.minLevel]}). Faça missões pra subir! 🎯`);
     return;
@@ -7143,6 +7156,7 @@ const SHOP_CARD_ART = {
   'pacote:perfil-lenda': 'premium-coroa-dourada.webp',
   'pacote:carros-premium': 'fundo-carro-premium.webp',
   'pacote:anjo-angelical': 'efeito-anjo-angelical.webp',
+  'pacote:mascaras': 'efeito-mascara-leao-dourado.webp',
   'pacote:halloween-rosto': 'fundo-halloween.webp',
   'pacote:natal': 'fundo-natal.webp',
   'pacote:ano-novo': 'fundo-ano-novo.webp',
@@ -7153,6 +7167,11 @@ const SHOP_CARD_ART = {
   'efeito:rosto-anjo-celeste': 'efeito-anjo-celeste.webp',
   'efeito:rosto-caveira': 'efeito-rosto-halloween.webp',
   'efeito:premium-mascara': 'efeito-rosto-mascara.webp',
+  'efeito:mascara-veneziana': 'efeito-mascara-veneziana.webp',
+  'efeito:mascara-caveira-mexicana': 'efeito-mascara-caveira-mexicana.webp',
+  'efeito:mascara-raposa': 'efeito-mascara-raposa.webp',
+  'efeito:mascara-neon': 'efeito-mascara-neon.webp',
+  'efeito:mascara-leao-dourado': 'efeito-mascara-leao-dourado.webp',
   'efeito:premium-dragao': 'efeito-dragao-premium.webp',
   'efeito:premium-galaxia': 'efeito-galaxia-saturno.webp',
   'efeito:premium-galaxia-real': 'capa-galaxia.webp',
@@ -7228,7 +7247,9 @@ const SHOP_CARD_ART = {
 };
 const SHOP_CARD_BACKDROPS = ['capa-galaxia.webp', 'fundo-anime-toquio-neon.webp',
   'premium-chama-viva.webp', 'fundo-carro-premium.webp', 'fundo-anime-noite-sakura.webp'];
-const SHOP_CARD_NEW = new Set(['pacote:anime', 'pacote:anjo-angelical',
+const SHOP_CARD_NEW = new Set(['pacote:anime', 'pacote:anjo-angelical', 'pacote:mascaras',
+  'efeito:mascara-veneziana', 'efeito:mascara-caveira-mexicana',
+  'efeito:mascara-raposa', 'efeito:mascara-neon', 'efeito:mascara-leao-dourado',
   'efeito:rosto-anjo', 'efeito:rosto-anjo-dourado', 'efeito:rosto-anjo-celeste',
   'efeito:premium-mascara', 'efeito:premium-galaxia-real', 'efeito:natal-gorro',
   'figurinhas:anime']);
@@ -7872,6 +7893,8 @@ function shopPreviewHtml(key) {
       return shopPreviewHead(e.folderLabel,
         halloweenFolder
           ? 'Pasta Halloween 🎃: borda + fundo + barra do nome das imagens aprovadas + efeito caveira grudado no rosto · vende a pasta completa ou cada item no varejo'
+          : e.retail
+          ? `Pasta com ${folder.length} máscaras grudadas no rosto · live, videochamada e foto · avulsa ${e.price} ou pasta completa ${e.folderPrice}`
           : `Pasta com ${folder.length} efeito${folder.length > 1 ? 's' : ''} grudado${folder.length > 1 ? 's' : ''} no rosto · videochamada, câmera e foto · vende só a pasta`,
         liberado && !owned
           ? '<span class="shop-badge liberado">✅ Liberado</span>'
@@ -7882,6 +7905,8 @@ function shopPreviewHtml(key) {
           <p class="muted">O efeito agarra no rosto e acompanha quando você vira a cara. ` +
           (halloweenFolder
             ? 'A borda, o fundo e a barra do nome são as imagens aprovadas, igualzinhas. Toque pra ver cada um. 🎃</p>'
+            : e.retail
+            ? 'Toque numa máscara da pasta pra ver ela na foto de exemplo. Os olhos da pessoa ficam vivos pelos buracos. 🎭</p>'
             : 'Toque num efeito da pasta pra ver ele na foto de exemplo. 👼</p>')
           + `<h3 class="shop-preview-inside">🎁 O que vem na pasta</h3>
           <div class="shop-preview-grid">${halloweenFolder
@@ -7891,6 +7916,9 @@ function shopPreviewHtml(key) {
             : ''}${grid}</div>`
         + (liberado
           ? '<button type="button" class="btn primary shop-buy" data-shop-photos="1">📷 Usar em Fotos</button>'
+          : e.retail
+          ? shopBuyButton(`efeito:${e.id}`, `efeito ${e.label}`, e.price)
+            + shopBuyButton(`pacote:${e.faceFolder}`, e.folderLabel, e.folderPrice)
           : shopBuyButton(`pacote:${e.faceFolder}`, e.folderLabel, e.folderPrice));
     }
     if (e.premium) {
@@ -8389,7 +8417,9 @@ function renderShop() {
         : e.callLiveOnly
         ? '🐉 Cara de dragão colada no rosto · só videochamada e live'
         : e.faceFolder
-        ? `${esc(e.folderLabel)} · efeito grudado no rosto, chamada e foto`
+        ? (e.retail
+          ? `${esc(e.folderLabel)} · avulsa ou pasta completa · live, chamada e foto`
+          : `${esc(e.folderLabel)} · efeito grudado no rosto, chamada e foto`)
         : 'Efeito Premium de câmera · unidade'}</span>
       ${liberado && !owned
         ? '<span class="shop-badge liberado">✅ Liberado</span>'
@@ -8397,14 +8427,14 @@ function renderShop() {
           ? '<span class="shop-badge comprado">✅ Comprado</span>'
           : (e.packOnly
             ? shopPackOnlyBadge()
-            : `<span class="shop-badge preco">🔒 👑 ${esc(e.faceFolder ? e.folderPrice : e.price)}</span>`))}
+            : `<span class="shop-badge preco">🔒 👑 ${esc(e.faceFolder && !e.retail ? e.folderPrice : e.price)}</span>`))}
       ${liberado
         ? (e.callLiveOnly
           ? '<button type="button" class="btn primary shop-buy" disabled>🎥 Usar na chamada/live</button>'
           : `<button type="button" class="btn primary shop-buy" data-shop-photos="1">📷 Usar em Fotos</button>`)
         : (e.packOnly
           ? shopPackOnlyBuyButton()
-          : (e.faceFolder
+          : (e.faceFolder && !e.retail
             ? shopBuyButton(`pacote:${e.faceFolder}`, e.folderLabel, e.folderPrice)
             : shopBuyButton(`efeito:${e.id}`, `efeito ${e.label}`, e.price)))}
     </article>`;
@@ -10084,7 +10114,12 @@ const PHOTO_EFFECTS = [
   // Dragão: fica no catálogo só pra Loja vender; callLiveOnly tira
   // da câmera/foto (wilton, 2026-12-20: só videochamada e live).
   { id: 'premium-dragao', label: 'Dragão Premium', short: 'Dragão', icon: '🐉', premium: true, price: 'R$ 4,99', callLiveOnly: true },
-  { id: 'premium-mascara', label: 'Máscara Premium', short: 'Máscara', icon: '🎭', premium: true, price: 'R$ 4,99', fullAccessOnly: true },
+  { id: 'premium-mascara', label: 'Máscara Premium', short: 'Máscara', icon: '🎭', premium: true, price: 'R$ 4,99', faceFolder: 'mascaras', folderLabel: '🎭 Pasta Máscaras', folderPrice: 'R$ 14,99', retail: true },
+  { id: 'mascara-veneziana', label: 'Máscara Veneziana', short: 'Veneziana', icon: '🎭', premium: true, price: 'R$ 4,99', faceFolder: 'mascaras', folderLabel: '🎭 Pasta Máscaras', folderPrice: 'R$ 14,99', retail: true },
+  { id: 'mascara-caveira-mexicana', label: 'Máscara Caveira Mexicana', short: 'Caveira MX', icon: '🌹', premium: true, price: 'R$ 4,99', faceFolder: 'mascaras', folderLabel: '🎭 Pasta Máscaras', folderPrice: 'R$ 14,99', retail: true },
+  { id: 'mascara-raposa', label: 'Máscara Raposa', short: 'Raposa', icon: '🦊', premium: true, price: 'R$ 4,99', faceFolder: 'mascaras', folderLabel: '🎭 Pasta Máscaras', folderPrice: 'R$ 14,99', retail: true },
+  { id: 'mascara-neon', label: 'Máscara Neon', short: 'Neon', icon: '💜', premium: true, price: 'R$ 4,99', faceFolder: 'mascaras', folderLabel: '🎭 Pasta Máscaras', folderPrice: 'R$ 14,99', retail: true },
+  { id: 'mascara-leao-dourado', label: 'Máscara Leão Dourado', short: 'Leão ouro', icon: '🦁', premium: true, price: 'R$ 4,99', faceFolder: 'mascaras', folderLabel: '🎭 Pasta Máscaras', folderPrice: 'R$ 14,99', retail: true },
   { id: 'premium-coroa-ouro', label: 'Coroa de ouro Premium', short: 'Coroa ouro', icon: '👑', premium: true, price: 'R$ 4,99' },
   { id: 'premium-neon-cyber', label: 'Neon cyber Premium', short: 'Neon cyber', icon: '🤖', premium: true, price: 'R$ 4,99' },
   { id: 'premium-cristal-gelo', label: 'Cristal gelo Premium', short: 'Cristal', icon: '🧊', premium: true, price: 'R$ 4,99' },
@@ -10170,6 +10205,11 @@ const PHOTO_EFFECT_BASE = {
   'premium-galaxia-real': 'saturate(1.35) contrast(1.18) brightness(0.9) hue-rotate(-14deg)',
   'premium-dragao': 'saturate(1.4) contrast(1.14) brightness(1.02) hue-rotate(-8deg)',
   'premium-mascara': 'grayscale(0.85) contrast(1.22) brightness(0.98)',
+  'mascara-veneziana': 'saturate(1.35) contrast(1.12) brightness(1.02)',
+  'mascara-caveira-mexicana': 'saturate(1.4) contrast(1.1) brightness(1.04)',
+  'mascara-raposa': 'saturate(1.3) contrast(1.08) brightness(1.05)',
+  'mascara-neon': 'saturate(1.45) contrast(1.2) brightness(0.98)',
+  'mascara-leao-dourado': 'sepia(0.22) saturate(1.4) contrast(1.1) brightness(1.03)',
   'premium-coroa-ouro': 'sepia(0.26) saturate(1.4) brightness(1.07)',
   'premium-neon-cyber': 'saturate(1.75) contrast(1.28) brightness(0.96) hue-rotate(-10deg)',
   'premium-cristal-gelo': 'saturate(0.9) hue-rotate(16deg) brightness(1.14) contrast(1.04)',
@@ -10411,6 +10451,9 @@ const FACE_EFFECT_IDS = new Set([
   // Pastas pagas de rosto (wilton, 2026-12-11): anjo + Halloween.
   'rosto-anjo', 'rosto-anjo-dourado', 'rosto-anjo-celeste',
   'rosto-caveira',
+  // Pasta Máscaras (leão, 2026-12-26).
+  'mascara-veneziana', 'mascara-caveira-mexicana', 'mascara-raposa',
+  'mascara-neon', 'mascara-leao-dourado',
 ]);
 function isFaceEffect(effectId) {
   return !!effectId && (FACE_EFFECT_IDS.has(effectId) || effectId.startsWith('animal-'));
@@ -10928,6 +10971,14 @@ const REAL_FACE_ART = {
   // Máscara preta/dourada + chapéu (wilton, 2026-12-23): arte
   // larga (aba do chapéu), escala maior pra máscara cobrir a cara.
   mascara: { file: 'efeito-rosto-mascara.webp', eye: 0.5, scale: 2.3 },
+  // Pasta Máscaras (leão, 2026-12-26): artes isoladas das amostras
+  // aprovadas, fundo recortado e buracos dos olhos transparentes —
+  // olhos da pessoa vivos, sem boca nova desenhada.
+  'mascara-veneziana': { file: 'efeito-mascara-veneziana.webp', eye: 0.747, scale: 1.55 },
+  'mascara-caveira-mexicana': { file: 'efeito-mascara-caveira-mexicana.webp', eye: 0.486, scale: 1.18 },
+  'mascara-raposa': { file: 'efeito-mascara-raposa.webp', eye: 0.637, scale: 1.5 },
+  'mascara-neon': { file: 'efeito-mascara-neon.webp', eye: 0.54, scale: 1.3 },
+  'mascara-leao-dourado': { file: 'efeito-mascara-leao-dourado.webp', eye: 0.539, scale: 1.85 },
   // Papai Noel (leão, 2026-12-25): cara de verdade no lugar do
   // gorro sozinho que caía na cara. Arte recortada da amostra
   // aprovada: gorro em cima, barba/bigode/bochechas rosadas e
@@ -13094,13 +13145,14 @@ function drawPhotoEffect(ctx, w, h, effectId, opts = {}) {
         // fogo — laterais e chao subindo, brasas e chama nos
         // chifres, igual a amostra aprovada.
         drawDragonFire(ctx, w, h, u, face, t, phase, rnd);
-      } else if (effectId === 'premium-mascara') {
-        // Máscara igual à amostra (wilton, 2026-12-23): clima
-        // preto e branco urbano + arte realista colada no rosto.
+      } else if (effectId === 'premium-mascara' || effectId.startsWith('mascara-')) {
+        // Pasta Máscaras (leão, 2026-12-26): vinheta leve + arte
+        // realista agarrada/proporcional no rosto, olhos vivos
+        // pelos buracos da arte. A preta mantém o clima urbano.
         const vig = ctx.createRadialGradient(face.cx, face.cy, face.w * 0.4, face.cx, face.cy, Math.max(w, h) * 0.8);
         vig.addColorStop(0, 'rgba(0,0,0,0)'); vig.addColorStop(1, 'rgba(0,0,0,.55)');
         ctx.fillStyle = vig; ctx.fillRect(0, 0, w, h);
-        drawRealFace(ctx, w, h, 'mascara', face);
+        drawRealFace(ctx, w, h, effectId === 'premium-mascara' ? 'mascara' : effectId, face);
       } else if (effectId === 'premium-coroa-ouro') {
         frame('#8a5a00', '#ffe082', 'rgba(255,200,0,.85)', 0.02);
         ctx.save(); ctx.translate(face.cx, face.cy - face.h * 0.54); ctx.rotate(face.angle);
@@ -13956,7 +14008,9 @@ function photoEffectLockedMessage(e) {
     : (e.packOnly
       ? `O efeito ${e.label} só vem no 🌌 Pacote Galáxia Premium completo (tema + borda + barra + capa + efeito). Na Loja: carrinho, Pix e recibo pro dono aprovar. Não vende separado! 🛒`
       : (e.faceFolder
-      ? `O efeito ${e.label} é da ${e.folderLabel} (${e.folderPrice} na Loja, pasta completa). Na Loja: carrinho, Pix e recibo pro dono aprovar. 🛒`
+      ? (e.retail
+        ? `O efeito ${e.label} é da ${e.folderLabel}: ${e.price} avulsa ou ${e.folderPrice} a pasta completa na Loja. Na Loja: carrinho, Pix e recibo pro dono aprovar. 🛒`
+        : `O efeito ${e.label} é da ${e.folderLabel} (${e.folderPrice} na Loja, pasta completa). Na Loja: carrinho, Pix e recibo pro dono aprovar. 🛒`)
       : (e.premium
         ? `O efeito ${e.label} é Premium (${e.price} na Loja, por unidade). Na Loja: carrinho, Pix e recibo pro dono aprovar. 🛒`
         : e.primavera
@@ -13969,6 +14023,7 @@ async function loadPhotoEffectAssets(effectId) {
   if (effectId.startsWith('animal-')) await loadRealFace(effectId.slice(7));
   if (effectId === 'rosto-caveira') await loadRealFace('halloween');
   if (effectId === 'premium-mascara') await loadRealFace('mascara');
+  if (effectId.startsWith('mascara-')) await loadRealFace(effectId);
   if (effectId === 'natal-gorro') await loadRealFace('papai-noel');
   if (effectId === 'rosto-anjo') await loadRealFace('anjo-angelical');
   if (effectId === 'rosto-anjo-dourado') await loadRealFace('anjo-dourado');
