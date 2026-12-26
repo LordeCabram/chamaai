@@ -10936,26 +10936,32 @@ function acceptFaceSample(tr, sample, now) {
     tr.pending = null;
     // Suavizacao adaptativa por tempo (independe do fps): parado =
     // firme (zona morta anti-tremedeira); movendo = acompanha.
-    const tau = dist < 0.008 ? 260 : dist < 0.03 ? 150 : 85;
+    const tau = dist < 0.008 ? 300 : dist < 0.03 ? 160 : 90;
     let a = 1 - Math.exp(-dt / tau);
-    if (dist < 0.004) a *= 0.35;
+    if (dist < 0.006) a *= 0.25; // parado: firme, sem balancar pros lados
     if (!trusted) a *= 0.75;
     const nx = tr.smooth.cx + dx * a;
     const ny = tr.smooth.cy + dy * a;
-    const vCap = 0.0012;
+    const vCap = 0.00045; // projecao curta, sem overshoot lateral
     tr.vel.x = clampNum(tr.vel.x * 0.6 + ((nx - tr.smooth.cx) / dt) * 0.4, -vCap, vCap);
     tr.vel.y = clampNum(tr.vel.y * 0.6 + ((ny - tr.smooth.cy) / dt) * 0.4, -vCap, vCap);
-    if (dist < 0.005) { tr.vel.x *= 0.45; tr.vel.y *= 0.45; }
+    if (dist < 0.008) { tr.vel.x *= 0.3; tr.vel.y *= 0.3; }
     tr.smooth.cx = nx; tr.smooth.cy = ny;
-    // Tamanho: muda devagar, teto de 4% por amostra (sem pulsar).
-    const sizeA = 1 - Math.exp(-dt / 240);
-    const clampStep = (cur, target) => cur + clampNum(target - cur, -cur * 0.04, cur * 0.04);
+    // Tamanho (leao, 2026-12-26): ajusta ao zoom/distancia do
+    // telefone — mudanca grande (aproximou/afastou) acompanha
+    // rapido; variacaozinha de deteccao e ignorada (sem pulsar
+    // nem ficar desproporcional longe/perto).
+    const relW = Math.abs(sample.w - tr.smooth.w) / Math.max(0.01, tr.smooth.w);
+    const sizeTau = relW > 0.12 ? 80 : relW > 0.04 ? 130 : 260;
+    const sizeA = relW < 0.015 ? 0 : 1 - Math.exp(-dt / sizeTau);
+    const stepCap = relW > 0.12 ? 0.13 : 0.07;
+    const clampStep = (cur, target) => cur + clampNum(target - cur, -cur * stepCap, cur * stepCap);
     tr.smooth.w = clampStep(tr.smooth.w, tr.smooth.w + (sample.w - tr.smooth.w) * sizeA);
     tr.smooth.h = clampStep(tr.smooth.h, tr.smooth.h + (sample.h - tr.smooth.h) * sizeA);
     let da = (sample.angle || 0) - tr.smooth.angle;
     while (da > Math.PI) da -= Math.PI * 2;
     while (da < -Math.PI) da += Math.PI * 2;
-    if (Math.abs(da) > 0.018) tr.smooth.angle += da * (1 - Math.exp(-dt / 160));
+    if (Math.abs(da) > 0.014) tr.smooth.angle += da * (1 - Math.exp(-dt / (tr.smooth.w < 0.18 ? 230 : 130)));
     // Pontos do rosto (olhos/nariz/boca) suavizados junto: sao a
     // ancora fina do focinho, das manchinhas e da caveira.
     if (sample.landmarks) {
@@ -10963,7 +10969,7 @@ function acceptFaceSample(tr, sample, now) {
       else {
         for (const k of ['eyeL', 'eyeR', 'nose', 'mouth']) {
           const from = tr.smooth.lm[k], to = sample.landmarks[k];
-          if (from && to) { from.x += (to.x - from.x) * a; from.y += (to.y - from.y) * a; }
+          if (from && to) { const la = 1 - Math.exp(-dt / 170); from.x += (to.x - from.x) * la; from.y += (to.y - from.y) * la; }
           else if (to) tr.smooth.lm[k] = { x: to.x, y: to.y };
         }
       }
@@ -11131,7 +11137,7 @@ function currentFaceGeometry(video, cw, ch, mirrored) {
   const scale = Math.max(cw / vw, ch / vh); // object-fit: cover
   const dw = vw * scale, dh = vh * scale;
   const ox = (cw - dw) / 2, oy = (ch - dh) / 2;
-  const ahead = Math.min(age, 60);
+  const ahead = Math.min(age, 35);
   let cx = ox + (tr.smooth.cx + tr.vel.x * ahead) * dw;
   const cy = oy + (tr.smooth.cy + tr.vel.y * ahead) * dh;
   let angle = tr.smooth.angle;
@@ -11139,8 +11145,8 @@ function currentFaceGeometry(video, cw, ch, mirrored) {
   const geo = {
     cx: clampNum(cx, cw * 0.06, cw * 0.94),
     cy: clampNum(cy, ch * 0.06, ch * 0.94),
-    w: clampNum(tr.smooth.w * dw, 24, cw * 0.72),
-    h: clampNum(tr.smooth.h * dh, 30, ch * 0.72),
+    w: clampNum(tr.smooth.w * dw, 24, cw * 0.92),
+    h: clampNum(tr.smooth.h * dh, 30, ch * 0.88),
     angle, confidence: tr.face ? tr.face.confidence : 0.5, fallback: false,
     // Perdeu o rosto: segura a ultima posicao ~0,9s e some com
     // elegancia (fade) em vez de pular pro centro ou vagar.
@@ -11157,6 +11163,15 @@ function currentFaceGeometry(video, cw, ch, mirrored) {
       eyeL: conv(tr.smooth.lm.eyeL), eyeR: conv(tr.smooth.lm.eyeR),
       nose: conv(tr.smooth.lm.nose), mouth: conv(tr.smooth.lm.mouth),
     };
+    if (geo.landmarks.eyeL && geo.landmarks.eyeR) {
+      // Encaixe perfeito (leao, 2026-12-26): centro ancorado no
+      // meio dos olhos (foco da camera), nao so na caixa — mascara
+      // e juba alinham olho a olho, perto ou longe.
+      const midX = (geo.landmarks.eyeL.x + geo.landmarks.eyeR.x) / 2;
+      geo.cx = clampNum(geo.cx * 0.3 + midX * 0.7, cw * 0.04, cw * 0.96);
+      geo.eyeDist = Math.hypot(geo.landmarks.eyeL.x - geo.landmarks.eyeR.x,
+        geo.landmarks.eyeL.y - geo.landmarks.eyeR.y);
+    }
   }
   return geo;
 }
@@ -11244,7 +11259,7 @@ const REAL_FACE_ART = {
   halloween: { file: 'efeito-rosto-halloween.webp', eye: 0.42, scale: 1.8 },
   // Máscara preta/dourada + chapéu (wilton, 2026-12-23): arte
   // larga (aba do chapéu), escala maior pra máscara cobrir a cara.
-  mascara: { file: 'efeito-rosto-mascara.webp', eye: 0.522, scale: 2.15 },
+  mascara: { file: 'efeito-rosto-mascara.webp', eye: 0.522, scale: 1.95 },
   // Pasta Máscaras (leão, 2026-12-26): artes isoladas das amostras
   // aprovadas, fundo recortado e buracos dos olhos transparentes —
   // olhos da pessoa vivos, sem boca nova desenhada.
@@ -11252,16 +11267,16 @@ const REAL_FACE_ART = {
   // Veneziana com arte nova de penas inteiras (sem corte quadrado)
   // e mascara centrada; furos dos olhos transparentes na preta,
   // Caveira MX e Raposa; ancora/escala recalibradas olho a olho.
-  'mascara-veneziana': { file: 'efeito-mascara-veneziana.webp', eye: 0.732, scale: 1.8 },
+  'mascara-veneziana': { file: 'efeito-mascara-veneziana.webp', eye: 0.72, scale: 1.42, cx: 0.475 },
   'mascara-caveira-mexicana': { file: 'efeito-mascara-caveira-mexicana.webp', eye: 0.412, scale: 1.32 },
-  'mascara-raposa': { file: 'efeito-mascara-raposa.webp', eye: 0.623, scale: 1.55 },
-  'mascara-neon': { file: 'efeito-mascara-neon.webp', eye: 0.54, scale: 1.35 },
-  'mascara-leao-dourado': { file: 'efeito-mascara-leao-dourado.webp', eye: 0.539, scale: 1.8 },
+  'mascara-raposa': { file: 'efeito-mascara-raposa.webp', eye: 0.623, scale: 1.45 },
+  'mascara-neon': { file: 'efeito-mascara-neon.webp', eye: 0.54, scale: 1.3 },
+  'mascara-leao-dourado': { file: 'efeito-mascara-leao-dourado.webp', eye: 0.539, scale: 1.65 },
   // Juba de Leão (leão, 2026-12-26): arte isolada da amostra
   // aprovada, oval central transparente pros olhos/rosto vivos,
   // focinho abaixo dos olhos, sem boca nova. Olhos ~0,37 da arte.
   // Arte nova com focinho perto do nariz (antes descia pra boca).
-  'juba-leao': { file: 'efeito-juba-leao.webp', eye: 0.33, scale: 1.9 },
+  'juba-leao': { file: 'efeito-juba-leao.webp', eye: 0.4, scale: 1.6 },
   // Papai Noel (leão, 2026-12-25): cara de verdade no lugar do
   // gorro sozinho que caía na cara. Arte recortada da amostra
   // aprovada: gorro em cima, barba/bigode/bochechas rosadas e
@@ -11347,10 +11362,18 @@ function drawRealFace(ctx, w, h, kind, face) {
   const lm = face.landmarks || null;
   const eyeY = lm && lm.eyeL && lm.eyeR
     ? (lm.eyeL.y + lm.eyeR.y) / 2 : face.cy - face.h * 0.08;
-  const ow = Math.min(face.w * cfg.scale, w * 0.98);
+  // Escala derivada do rosto detectado: caixa + distancia entre
+  // os olhos (zoom/distancia), blend que mata o jitter da caixa
+  // sem mudar a calibracao aprovada de cada arte.
+  let faceW = face.w;
+  if (face.eyeDist) {
+    const ratio = clampNum((face.eyeDist / 0.4) / face.w, 0.85, 1.18);
+    faceW = face.w * (0.7 + 0.3 * ratio);
+  }
+  const ow = Math.min(faceW * cfg.scale, w * 1.7);
   const oh = ow * (img.naturalHeight / img.naturalWidth);
   ctx.save();
-  ctx.translate(face.cx, eyeY);
+  ctx.translate(face.cx + (0.5 - (cfg.cx || 0.5)) * ow, eyeY);
   ctx.rotate(face.angle || 0);
   if (!cfg.noShadow) {
     ctx.shadowColor = 'rgba(0,0,0,.35)';
