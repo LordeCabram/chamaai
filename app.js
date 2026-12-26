@@ -4920,7 +4920,17 @@ $('flame-alert').addEventListener('click', () => {
 });
 // Carrinho 🛒 no topo, do lado do sininho: abre a Loja. Fica em cima
 // pra não apertar a barra de baixo (5 itens com o fogo no meio).
+
 $('btn-shop').addEventListener('click', () => switchTab('shop'));
+document.addEventListener('click', (ev) => {
+  const opt = ev.target.closest('[data-shop-theme]');
+  if (!opt || opt.disabled) return;
+  try { localStorage.setItem('chamaai-shop-theme', opt.dataset.shopTheme); } catch { /* sem storage, vale o maior */ }
+  applyShopTheme();
+});
+document.addEventListener('input', (ev) => {
+  if (ev.target && ev.target.id === 'shop-search') applyShopSearch();
+});
 // Botão 👑 Base no canto (só o dono vê): abre a base do aplicativo.
 $('btn-base').addEventListener('click', () => switchTab('base'));
 // Atalho no painel de figurinhas: pasta paga mora na Loja.
@@ -5767,7 +5777,7 @@ function missionNoticeToasts(notice) {
       { tag: 'chamaai-animal', data: { kind: 'mission' } });
   }
   if (notice.leveledUp) {
-    queueToast(`🎉 Você subiu para o nível ${notice.leveledUp.name}!`);
+    queueToast(`🎉 Você subiu para o nível ${notice.leveledUp.name}! A Loja despertou pra um tema novo 🎨`);
     sounds.wink();
     notifyIfBackground('ChamaAí 📣', `🎉 Você subiu para o nível ${notice.leveledUp.name}!`,
       { tag: 'chamaai-nivel', data: { kind: 'mission' } });
@@ -6922,7 +6932,108 @@ function shopOrderHtml(order, ownerView = false) {
     ${note}${decision}${receipt}${actions}
   </article>`;
 }
+
+// Loja despertando por níveis (leão, 2026-12-26): temas das
+// amostras aprovadas. Nv1 Iniciante=Cara do ChamaAí, Nv2
+// Bronze=Neon de live, Nv3 Prata=Vitrine de oferta, Nv4
+// Ouro=Perfil da Loja Oficial, Nv5 Diamante e Nv6 Lenda=
+// tema brabo nível 5, VIP (inclui dono/Ana/VIPs liberados)=
+// Premium dourado automático. Catálogo/preços reais intactos.
+const SHOP_THEMES = [
+  { id: 1, name: 'Cara do ChamaAí', icon: '🔥', unlock: 'Nv 1 · Iniciante' },
+  { id: 2, name: 'Neon de live', icon: '💜', unlock: 'Nv 2 · Bronze' },
+  { id: 3, name: 'Vitrine de oferta', icon: '🛍️', unlock: 'Nv 3 · Prata' },
+  { id: 4, name: 'Loja Oficial', icon: '🏪', unlock: 'Nv 4 · Ouro' },
+  { id: 5, name: 'Nível 5 Lenda', icon: '👑', unlock: 'Nv 5 · Diamante' },
+  { id: 6, name: 'Premium dourado', icon: '🌟', unlock: 'VIP 👑' },
+];
+function shopThemeMax() {
+  if (isVipMe()) return 6;
+  return Math.min(levelOf(state.me), 5);
+}
+function shopThemeCurrent() {
+  const max = shopThemeMax();
+  let chosen = 0;
+  try { chosen = Number(localStorage.getItem('chamaai-shop-theme')) || 0; } catch { chosen = 0; }
+  return chosen >= 1 && chosen <= max ? chosen : max;
+}
+function shopThemeHeadHtml(theme) {
+  const me = state.me || {};
+  const flames = Number(me.flames) || 0;
+  const lvl = levelOf(me);
+  const chip = theme === 6
+    ? '<span class="shop-theme-chip gold">👑 VIP · Premium dourado</span>'
+    : `<span class="shop-theme-chip">Nv ${lvl} · ${esc(levelNameOf(me))} · tema ${theme} de 5</span>`;
+  const flameBox = `<span class="shop-flame-box">🔥 <strong>${flames}</strong><small>${flames === 1 ? 'chama' : 'chamas'}</small></span>`;
+  if (theme === 4 || theme === 5) {
+    const cover = theme === 5 ? 'capa-galaxia.webp' : 'fundo-anime-toquio-neon.webp';
+    return `<div class="shop-profile-head theme-${theme}">
+      ${artImg(cover, 'Capa da Loja Oficial ChamaAí', 'shop-profile-cover')}
+      <div class="shop-profile-main">
+        ${artImg('premium-chama-viva.webp', 'Chama do ChamaAí', 'shop-profile-avatar')}
+        <div class="shop-profile-info">
+          <strong>Loja Oficial ChamaAí <span class="shop-verified" title="Loja oficial">✔️</span></strong>
+          <span>${theme === 5 ? '👑 Nível 5 Lenda · luxo digital' : 'Itens digitais exclusivos do ChamaAí 🔥'}</span>
+          ${chip}
+        </div>${flameBox}
+      </div>
+      <div class="shop-profile-actions">
+        <button type="button" class="btn primary" data-shop-cat="shop-sec-packs">🎁 Ver pacotes</button>
+        <button type="button" class="btn" data-shop-cat="shop-sec-orders">🧾 Meus pedidos</button>
+      </div>
+      ${theme === 5 ? `<div class="shop-vitrine">${artImg('efeito-anjo-angelical.webp', 'Asas de anjo', 'shop-vitrine-art')}<div><strong>👼 Vitrine em destaque</strong><span>Anjos com asas mexendo e penas caindo — veja em ✨ Efeitos</span></div><button type="button" class="btn small primary" data-shop-cat="shop-sec-effects">Ver item</button></div>` : ''}
+    </div>`;
+  }
+  if (theme === 6) {
+    const anime = ((shopState && shopState.packs) || []).find((p) => /anime/i.test(p.label || ''));
+    return `<div class="shop-gold-head">
+      <div class="shop-gold-top"><span class="shop-gold-logo">🔥 ChamaAí</span>${flameBox}</div>
+      <strong class="shop-gold-title">Loja <span>Premium</span></strong>
+      ${chip}
+      <div class="shop-vitrine gold">${artImg('fundo-anime-noite-sakura.webp', 'Pacote Anime Sakura', 'shop-vitrine-art')}
+        <div><small>👑 DESTAQUE VIP</small><strong>🎌 Pacote Anime</strong><span>Bordas, capas, fundos, barras e 36 figurinhas${anime ? ` · ${esc(anime.price)}` : ''}</span></div>
+        <button type="button" class="btn small shop-gold-btn" data-shop-cat="shop-sec-packs">Comprar agora</button>
+      </div>
+    </div>`;
+  }
+  const titles = {
+    1: ['Loja <span>ChamaAí</span>', 'Efeitos, pastas, bordas e capas pra você se destacar 🔥'],
+    2: ['Loja <span>Neon</span>', 'Efeitos que fazem sua live brilhar mais 💜'],
+    3: ['Vitrine <span>ChamaAí</span>', 'Pacotes e destaques da Loja — preço real em cada item 🔥'],
+  };
+  const t = titles[theme] || titles[1];
+  return `<div class="shop-basic-head theme-${theme}">
+    ${artImg('premium-chama-viva.webp', 'Mascote chama do ChamaAí', 'shop-mascot')}
+    <div class="shop-basic-info"><strong>${t[0]}</strong><span>${t[1]}</span>${chip}</div>
+    ${flameBox}
+  </div>`;
+}
+function applyShopTheme() {
+  const tab = $('tab-shop');
+  if (!tab || !state.me) return;
+  const theme = shopThemeCurrent();
+  tab.className = tab.className.replace(/\bshop-theme-\d\b/g, '').trim() + ' shop-theme-' + theme;
+  const head = $('shop-theme-head');
+  if (head) head.innerHTML = shopThemeHeadHtml(theme);
+  const picker = $('shop-theme-picker');
+  if (picker) {
+    const max = shopThemeMax();
+    picker.innerHTML = '<span class="shop-theme-picker-label">🎨 Tema da Loja</span>' + SHOP_THEMES.map((t) => {
+      const unlocked = t.id <= max;
+      return `<button type="button" class="shop-theme-option${t.id === theme ? ' active' : ''}" data-shop-theme="${t.id}" ${unlocked ? '' : 'disabled'} title="${unlocked ? esc(t.name) : 'Desbloqueia em ' + esc(t.unlock)}">${unlocked ? t.icon : '🔒'} ${t.id === 6 ? 'VIP' : 'Nv ' + t.id}</button>`;
+    }).join('') + (max < 6 ? `<small class="shop-theme-next">Suba de nível nas missões pra Loja despertar ✨${max < 5 ? '' : ' · dourado é do VIP 👑'}</small>` : '<small class="shop-theme-next">👑 Dourado automático do VIP</small>');
+  }
+  applyShopSearch();
+}
+function applyShopSearch() {
+  const input = $('shop-search');
+  const q = input ? input.value.trim().toLowerCase() : '';
+  document.querySelectorAll('#tab-shop .shop-card').forEach((card) => {
+    card.classList.toggle('hidden', !!q && !card.textContent.toLowerCase().includes(q));
+  });
+}
 function renderShopTop() {
+  applyShopTheme();
   const packsBox = $('shop-packs');
   if (!packsBox || !shopState) return;
   const cartCount = $('shop-cart-count');
@@ -7776,6 +7887,7 @@ function shopPreviewBack() {
 }
 
 function renderShop() {
+  applyShopTheme();
   renderShopTop();
   const stickersBox = $('shop-stickers');
   if (!stickersBox) return;
