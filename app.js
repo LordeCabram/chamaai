@@ -13251,8 +13251,10 @@ function drawPhotoEffect(ctx, w, h, effectId, opts = {}) {
         drawSparkle(ctx, w / 2, h * 0.82 + Math.sin(t * 3) * u * 0.01, u * 0.05, '#ffe082', 0.95);
         sparkles(14, '#fff3b0');
       }
-    } else if (effectId.startsWith('premium-')) {
-      // Efeitos PREMIUM (desenho original animado, wilton 2026-12-10).
+    } else if (effectId.startsWith('premium-') || effectId.startsWith('mascara-')) {
+      // Efeitos PREMIUM (desenho original animado, wilton 2026-12-10)
+      // + Pasta Máscaras novas (leão, 2026-12-26): id mascara-* nao
+      // comeca com premium-, sem isto caia fora e nao desenhava nada.
       const frame = (c1, c2, glow, lw = 0.038) => {
         const g = ctx.createLinearGradient(0, 0, w, h);
         g.addColorStop(0, c1); g.addColorStop(0.5, c2); g.addColorStop(1, c1);
