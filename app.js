@@ -9906,9 +9906,9 @@ const PHOTO_EFFECT_BASE = {
   'animal-sapo': 'saturate(1.35) hue-rotate(8deg) brightness(1.05)',
   'animal-panda': 'saturate(1.15) brightness(1.07) contrast(1.05)',
   // Bases das pastas de rosto (anjo clareia, Halloween escurece).
-  'rosto-anjo': 'saturate(1.1) brightness(1.14) contrast(1.02)',
-  'rosto-anjo-dourado': 'sepia(0.24) saturate(1.35) brightness(1.1)',
-  'rosto-anjo-celeste': 'saturate(1.08) brightness(1.13) hue-rotate(6deg)',
+  'rosto-anjo': 'saturate(1.1) brightness(1.18) contrast(1.02)',
+  'rosto-anjo-dourado': 'sepia(0.16) saturate(1.3) brightness(1.16)',
+  'rosto-anjo-celeste': 'saturate(1.08) brightness(1.17) hue-rotate(6deg)',
   'rosto-caveira': 'saturate(0.72) contrast(1.22) brightness(1.02)',
 };
 function photoBaseFilter(filter, effectId) {
@@ -10642,12 +10642,15 @@ const REAL_FACE_ART = {
   // abertura central pros olhos/nariz da pessoa seguirem vivos.
   'papai-noel': { file: 'efeito-rosto-papai-noel.webp', eye: 0.4, scale: 1.9 },
   // Anjos de verdade (leão, 2026-12-25): asas grandes detalhadas
-  // atras dos ombros + aureola(s) em cima da cabeca, centro vazio
-  // pro rosto da pessoa seguir vivo. Dourado: duas aureolas
-  // empilhadas + brilho radiante na propria arte.
-  'anjo-angelical': { file: 'efeito-anjo-angelical.webp', eye: 0.5, scale: 2.65 },
-  'anjo-dourado': { file: 'efeito-anjo-dourado.webp', eye: 0.52, scale: 2.65 },
-  'anjo-celeste': { file: 'efeito-anjo-celeste.webp', eye: 0.5, scale: 2.65 },
+  // atras dos ombros + aureola(s) em cima da cabeca. Correcao da
+  // mesma noite (print dele: "meu rosto ficou atras das asas"):
+  // arte refeita com canvas bem mais largo, asas afastadas pras
+  // laterais e centro totalmente transparente — pessoa/rosto
+  // VIVO na frente, asa atras/lateral, sem veu nem sombra no
+  // centro. Dourado: duas aureolas empilhadas + brilho radiante.
+  'anjo-angelical': { file: 'efeito-anjo-angelical.webp', eye: 0.5, scale: 3.6, noShadow: true },
+  'anjo-dourado': { file: 'efeito-anjo-dourado.webp', eye: 0.52, scale: 3.6, noShadow: true },
+  'anjo-celeste': { file: 'efeito-anjo-celeste.webp', eye: 0.5, scale: 3.6, noShadow: true },
 };
 const realFaceImgs = {};
 const realFaceLoading = {};
@@ -10680,8 +10683,10 @@ function drawRealFace(ctx, w, h, kind, face) {
   ctx.save();
   ctx.translate(face.cx, eyeY);
   ctx.rotate(face.angle || 0);
-  ctx.shadowColor = 'rgba(0,0,0,.35)';
-  ctx.shadowBlur = Math.max(6, face.w * 0.05);
+  if (!cfg.noShadow) {
+    ctx.shadowColor = 'rgba(0,0,0,.35)';
+    ctx.shadowBlur = Math.max(6, face.w * 0.05);
+  }
   ctx.drawImage(img, -ow / 2, -oh * cfg.eye, ow, oh);
   ctx.shadowBlur = 0;
   // Bichos piscando: palpebra na cor do bicho descendo sobre o
@@ -13166,8 +13171,12 @@ function drawFaceFolderEffect(ctx, w, h, effectId, u, t, rnd, face) {
   const mouthY = (lm && lm.mouth ? lm.mouth.y : cy + fh * 0.28) + bob;
   const topY = cy - fh * 0.5 + bob;
   const isAngel = effectId.startsWith('rosto-anjo');
-  // Ambiente: anjo = luz suave; Halloween = noite roxa + lua.
-  if (isAngel) {
+  const ANGEL_ART = { 'rosto-anjo': 'anjo-angelical', 'rosto-anjo-dourado': 'anjo-dourado', 'rosto-anjo-celeste': 'anjo-celeste' };
+  const angelArtLoaded = isAngel && !!realFaceImgs[ANGEL_ART[effectId]];
+  // Ambiente: anjo = luz suave SO no desenho de reserva; com a
+  // arte real das asas, nenhum veu sobre o rosto (correcao
+  // 2026-12-25: pessoa na frente, asas atras/laterais).
+  if (isAngel && !angelArtLoaded) {
     const glow = ctx.createRadialGradient(cx, topY, u * 0.04, cx, topY, fw * 1.25);
     glow.addColorStop(0, effectId === 'rosto-anjo-dourado'
       ? 'rgba(255,213,79,.5)' : 'rgba(255,248,225,.48)');
@@ -13210,7 +13219,6 @@ function drawFaceFolderEffect(ctx, w, h, effectId, u, t, rnd, face) {
     && drawRealFace(ctx, w, h, 'halloween', face);
   // Anjos de verdade (leão, 2026-12-25): arte de asas/aureola(s)
   // agarrada no rosto; sem arte, vale o desenho antigo de reserva.
-  const ANGEL_ART = { 'rosto-anjo': 'anjo-angelical', 'rosto-anjo-dourado': 'anjo-dourado', 'rosto-anjo-celeste': 'anjo-celeste' };
   const realAngel = isAngel && drawRealFace(ctx, w, h, ANGEL_ART[effectId], face);
   ctx.save();
   ctx.translate(cx, cy); ctx.rotate(face.angle); ctx.translate(-cx, -cy);
@@ -13287,9 +13295,8 @@ function drawFaceFolderEffect(ctx, w, h, effectId, u, t, rnd, face) {
     }
     ctx.restore();
     if (effectId === 'rosto-anjo-celeste') {
-      drawCloud(ctx, cx - fw * 0.62, cy + fh * 0.58 + bob, fw * 0.42, 0.92);
-      drawCloud(ctx, cx + fw * 0.62, cy + fh * 0.58 + bob, fw * 0.42, 0.92);
-      drawCloud(ctx, cx, cy + fh * 0.72 + bob, fw * 0.5, 0.88);
+      drawCloud(ctx, cx - fw * 1.05, cy + fh * 0.82 + bob, fw * 0.36, 0.9);
+      drawCloud(ctx, cx + fw * 1.05, cy + fh * 0.82 + bob, fw * 0.36, 0.9);
     }
     if (effectId === 'rosto-anjo-dourado') { // raios suaves atrás
       ctx.save();
@@ -13306,9 +13313,8 @@ function drawFaceFolderEffect(ctx, w, h, effectId, u, t, rnd, face) {
       ctx.restore();
     }
   } else if (effectId === 'rosto-anjo-celeste' && realAngel) {
-    drawCloud(ctx, cx - fw * 0.62, cy + fh * 0.58 + bob, fw * 0.42, 0.92);
-    drawCloud(ctx, cx + fw * 0.62, cy + fh * 0.58 + bob, fw * 0.42, 0.92);
-    drawCloud(ctx, cx, cy + fh * 0.72 + bob, fw * 0.5, 0.88);
+    drawCloud(ctx, cx - fw * 1.05, cy + fh * 0.82 + bob, fw * 0.36, 0.9);
+    drawCloud(ctx, cx + fw * 1.05, cy + fh * 0.82 + bob, fw * 0.36, 0.9);
   } else if (effectId === 'rosto-caveira' && !realSkull) {
     // Máscara de caveira sobre o rosto, com os olhos aparecendo
     // pelos buracos (destination-out apaga só a camada do efeito).
