@@ -4798,10 +4798,23 @@ async function applyBackgroundChoice(bg) {
     return;
   }
   try {
-    const data = await api('/api/me', { method: 'PATCH', body: { background: bg.id } });
+    // Última escolha vence (leão, 2026-12-26): o tema Galáxia
+    // Premium cobre o app todo e escondia qualquer fundo novo —
+    // escolher um fundo sai do modo Galáxia na mesma gravação
+    // (player volta ao vinil grátis), senão o fundo nunca aparece
+    // e parece agarrado. Pra voltar, é só ativar a Galáxia de novo
+    // nos temas de música/Loja. Nada é perdido: pacote e fundo
+    // continuam da pessoa.
+    const sairDaGalaxia = currentMusicTheme().id === 'galaxia-premium';
+    const body = sairDaGalaxia
+      ? { background: bg.id, musicTheme: 'vinil' }
+      : { background: bg.id };
+    const data = await api('/api/me', { method: 'PATCH', body });
     state.me = { ...state.me, ...data.user };
     renderMe(); // aplica o fundo e marca o selecionado
-    toast(`Fundo ${bg.label} em uso! 🎨`);
+    toast(sairDaGalaxia
+      ? `Fundo ${bg.label} em uso! 🎨 Saiu do modo Galáxia 🌌`
+      : `Fundo ${bg.label} em uso! 🎨`);
   } catch (ex) {
     toast(ex.message);
   }
