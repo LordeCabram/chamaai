@@ -775,7 +775,7 @@ const CALL_EFFECTS = [
   { id: 'premium-cristal-gelo', label: 'Cristal gelo Premium', short: 'Cristal', icon: '🧊', draw: 'premium-cristal-gelo', group: 'premium', price: 'R$ 4,99' },
   { id: 'premium-brasil-luxo', label: 'Brasil luxo Premium', short: 'Brasil luxo', icon: '🇧🇷', draw: 'premium-brasil-luxo', group: 'premium', price: 'R$ 4,99' },
   { id: 'natal-arvore', label: 'Natal Árvore', short: 'Árvore', icon: '🎄', draw: 'natal-arvore', group: 'photo', minLevel: 1, seasonal: 'natal' },
-  { id: 'natal-gorro', label: 'Natal Papai Noel', short: 'Papai Noel', icon: '🎅', draw: 'natal-gorro', group: 'photo', minLevel: 1, seasonal: 'natal' },
+  { id: 'natal-gorro', label: 'Natal Papai Noel', short: 'Papai Noel', icon: '🎅', draw: 'natal-gorro', group: 'photo', minLevel: 1, seasonal: 'natal', vipOnlyOutsideSeason: true },
   { id: 'natal-luzinhas', label: 'Natal Luzinhas', short: 'Luzinhas', icon: '🌟', draw: 'natal-luzinhas', group: 'photo', minLevel: 1, seasonal: 'natal' },
   { id: 'ano-novo-fogos', label: 'Ano Novo Fogos', short: 'Fogos', icon: '🎆', draw: 'ano-novo-fogos', group: 'photo', minLevel: 1, seasonal: 'ano-novo' },
   { id: 'ano-novo-confete-dourado', label: 'Ano Novo Confete dourado', short: 'Confete ouro', icon: '🎊', draw: 'ano-novo-confete-dourado', group: 'photo', minLevel: 1, seasonal: 'ano-novo' },
@@ -805,6 +805,12 @@ function canUseCallEffect(effect) {
     return owned.includes(effect.id);
   }
   if (effect.group === 'photo') {
+    // Papai Noel (leão, 2026-12-28): janela própria 24–27 dez pra
+    // geral; fora dela só VIP (fullAccess) — liberação antiga de
+    // foto (Jó) não cobre. Vale live e videochamada.
+    if (effect.vipOnlyOutsideSeason) {
+      return hasFullAccess() || seasonalPhotoEffectOpen(photoEffectById(effect.id));
+    }
     // Mesma regra da foto: dono/Ana/Jó liberados; Primavera por
     // missão; sazonal só na janela; resto por nível.
     if (state.me && (state.me.fullAccessUnlocked || state.me.photoEffectsUnlocked)) return true;
@@ -5574,6 +5580,13 @@ function openCamera(target, galleryInput) {
 function openShopTryOn(effectId) {
   const e = photoEffectById(effectId) || callEffectById(effectId);
   if (!e) return;
+  // Papai Noel fora da época não experimenta: só VIP usa (leão,
+  // 2026-12-28). Dentro da janela, experimentar segue normal.
+  if (e.vipOnlyOutsideSeason && !hasFullAccess()
+      && !seasonalPhotoEffectOpen(photoEffectById(e.id))) {
+    toast(seasonalPhotoEffectLockedNote(photoEffectById(e.id)));
+    return;
+  }
   if (state.inCall) {
     toast('Termine a chamada pra experimentar o efeito na câmera. 📷');
     return;
@@ -8119,18 +8132,22 @@ function shopPreviewHtml(key) {
         aria-label="Prévia do efeito na foto"></canvas>`;
     if (e.seasonal) {
       const win = seasonalPhotoEffectWindow(e);
-      const liberado = effectsUnlocked || seasonalPhotoEffectOpen(e);
+      const liberado = e.vipOnlyOutsideSeason
+        ? (hasFullAccess() || seasonalPhotoEffectOpen(e))
+        : (effectsUnlocked || seasonalPhotoEffectOpen(e));
       sub = `Efeito sazonal · grátis de ${win.seasonLabel} · na foto e na câmera`;
       badge = liberado
         ? '<span class="shop-badge liberado">✅ Liberado na época</span>'
         : `<span class="shop-badge preco">🔒 Libera ${esc(win.opensLabel)}</span>`;
-      note = 'É assim que o efeito fica por cima da foto. Fora da época ele tranca de novo — cada evento só nos seus dias. 🎄';
+      note = e.vipOnlyOutsideSeason
+        ? 'É assim que o efeito fica por cima da foto. Fora da época ele tranca pra geral e só VIP 👑 usa — cada evento só nos seus dias. 🎅'
+        : 'É assim que o efeito fica por cima da foto. Fora da época ele tranca de novo — cada evento só nos seus dias. 🎄';
       actions = liberado
         ? '<button type="button" class="btn primary shop-buy" data-shop-photos="1">📷 Usar em Fotos</button>'
         : `<button type="button" class="btn shop-buy" disabled>🔒 ${esc(win.shortLabel)}</button>`;
       return shopPreviewHead(`${e.icon} ${e.label}`, sub, badge)
         + `<div class="shop-preview-stage">${canvas(e.id)}</div><p class="muted">${note}</p>`
-        + shopTryButton(e.id, e.label) + actions;
+        + (e.vipOnlyOutsideSeason && !liberado ? '' : shopTryButton(e.id, e.label)) + actions;
     }
     if (e.premium && e.faceFolder) {
       const folder = PHOTO_EFFECTS.filter((x) => x.faceFolder === e.faceFolder);
@@ -8647,7 +8664,9 @@ function renderShop() {
   $('shop-effects').innerHTML = PHOTO_EFFECTS.map((e) => {
     if (e.seasonal) {
       const win = seasonalPhotoEffectWindow(e);
-      const liberado = effectsUnlocked || seasonalPhotoEffectOpen(e);
+      const liberado = e.vipOnlyOutsideSeason
+        ? (hasFullAccess() || seasonalPhotoEffectOpen(e))
+        : (effectsUnlocked || seasonalPhotoEffectOpen(e));
       return `<article class="shop-card" data-shop-preview="efeito:${e.id}" tabindex="0" role="button" aria-label="Ver prévia do efeito ${esc(e.label)}">
       <div class="shop-big-icon" aria-hidden="true">${e.icon}</div>
       <div class="shop-name">${esc(e.label)}</div>
@@ -10414,7 +10433,8 @@ const PHOTO_EFFECTS = [
   // com a data. Dono/Ana/Jo: sempre aberto.
   { id: 'natal-neve', label: 'Natal Neve', short: 'Neve', icon: '❄️', minLevel: 1, seasonal: 'natal' },
   { id: 'natal-arvore', label: 'Natal Árvore', short: 'Árvore', icon: '🎄', minLevel: 1, seasonal: 'natal' },
-  { id: 'natal-gorro', label: 'Natal Papai Noel', short: 'Papai Noel', icon: '🎅', minLevel: 1, seasonal: 'natal' },
+  { id: 'natal-gorro', label: 'Natal Papai Noel', short: 'Papai Noel', icon: '🎅', minLevel: 1, seasonal: 'natal', vipOnlyOutsideSeason: true,
+    seasonalWindow: { label: '🎅 Natal Papai Noel', start: [12, 24], end: [12, 27], seasonLabel: '24 a 27 de dezembro', shortLabel: '24–27 dez', opensLabel: '24 de dezembro' } },
   { id: 'natal-luzinhas', label: 'Natal Luzinhas', short: 'Luzinhas', icon: '🌟', minLevel: 1, seasonal: 'natal' },
   { id: 'ano-novo-fogos', label: 'Ano Novo Fogos', short: 'Fogos', icon: '🎆', minLevel: 1, seasonal: 'ano-novo' },
   { id: 'ano-novo-confete-dourado', label: 'Ano Novo Confete dourado', short: 'Confete ouro', icon: '🎊', minLevel: 1, seasonal: 'ano-novo' },
@@ -10426,7 +10446,9 @@ const SEASONAL_PHOTO_EFFECT_WINDOWS = {
   'ano-novo': { label: '🥂 Ano Novo', start: [12, 31], end: [1, 2], seasonLabel: '31 de dezembro a 2 de janeiro', shortLabel: '31 dez–2 jan', opensLabel: '31 de dezembro' },
 };
 function seasonalPhotoEffectWindow(effect) {
-  return (effect && effect.seasonal && SEASONAL_PHOTO_EFFECT_WINDOWS[effect.seasonal]) || null;
+  // Janela própria do efeito (Papai Noel 24–27) vence a do kit.
+  return (effect && (effect.seasonalWindow
+    || (effect.seasonal && SEASONAL_PHOTO_EFFECT_WINDOWS[effect.seasonal]))) || null;
 }
 function seasonalPhotoEffectOpen(effect, at = new Date()) {
   const win = seasonalPhotoEffectWindow(effect);
@@ -10442,7 +10464,7 @@ function seasonalPhotoEffectOpen(effect, at = new Date()) {
 }
 function seasonalPhotoEffectLockedNote(effect) {
   const win = seasonalPhotoEffectWindow(effect);
-  return win ? `🔒 O efeito ${effect.label} é de época: libera dia ${win.opensLabel} (grátis de ${win.seasonLabel})!` : '';
+  return win ? `🔒 O efeito ${effect.label} é de época: libera dia ${win.opensLabel} (grátis de ${win.seasonLabel})!${effect.vipOnlyOutsideSeason ? ' Fora da época, só VIP 👑 usa.' : ''}` : '';
 }
 function photoEffectById(id) { return PHOTO_EFFECTS.find((e) => e.id === id) || null; }
 // Alguns efeitos mexem na base da foto (filtro CSS do canvas), combinável
@@ -14274,6 +14296,8 @@ function canUsePhotoEffect(level, effectId, unlockedAll = false, ownedEffects = 
     // total — liberação antiga de efeitos de foto não cobre.
     return !!fullAccess || (Array.isArray(ownedEffects) && ownedEffects.includes(e.id));
   }
+  // Papai Noel fora da janela: só VIP (fullAccess), Jó fora.
+  if (e.vipOnlyOutsideSeason) return !!fullAccess || seasonalPhotoEffectOpen(e);
   if (unlockedAll) return true; // dono/Ana/Jo: sazonal sempre aberto
   if (e.primavera && primaveraUnlocked()) return true; // Pacote Primavera por missão 🌸
   if (e.seasonal) return seasonalPhotoEffectOpen(e);

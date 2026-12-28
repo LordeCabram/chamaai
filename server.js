@@ -644,15 +644,22 @@ const SEASONAL_STICKER_KITS = {
 function seasonalKitOf(sticker) {
   return (sticker && sticker.seasonal && SEASONAL_STICKER_KITS[sticker.kit]) || null;
 }
-function seasonalKitOpen(kitId, at = new Date()) {
+function seasonalKitOpen(kitId, at = new Date(), endOverride = null) {
   const season = SEASONAL_STICKER_KITS[kitId];
   if (!season) return false;
   // Dia de hoje em America/Sao_Paulo (mesma virada das missões).
   const [, month, day] = todayKey(at).split('-').map(Number);
   const today = month * 100 + day;
   const start = season.start.month * 100 + season.start.day;
-  const end = season.end.month * 100 + season.end.day;
+  const endDate = endOverride || season.end;
+  const end = endDate.month * 100 + endDate.day;
   return start <= end ? (today >= start && today <= end) : (today >= start || today <= end);
+}
+// Papai Noel (leão, 2026-12-28): janela própria 24–27 dez pra
+// geral; fora dela só VIP (fullAccess: leão, Ana, divulgadores e
+// VIP pago ativo) — liberação antiga de foto (Jó) não cobre.
+function seasonalEffectOpen(effect, at = new Date()) {
+  return !!effect && seasonalKitOpen(effect.seasonal, at, effect.seasonalEnd || null);
 }
 function seasonalLockedError(sticker) {
   const season = seasonalKitOf(sticker);
@@ -1099,7 +1106,7 @@ const PHOTO_EFFECTS = [
   // Fora da janela, 403 com a data. Dono/Ana/Jo: sempre aberto.
   { id: 'natal-neve', label: 'Natal Neve', minLevel: 1, seasonal: 'natal' },
   { id: 'natal-arvore', label: 'Natal Árvore', minLevel: 1, seasonal: 'natal' },
-  { id: 'natal-gorro', label: 'Natal Gorro', minLevel: 1, seasonal: 'natal' },
+  { id: 'natal-gorro', label: 'Natal Papai Noel', minLevel: 1, seasonal: 'natal', vipOnlyOutsideSeason: true, seasonalEnd: { month: 12, day: 27 } },
   { id: 'natal-luzinhas', label: 'Natal Luzinhas', minLevel: 1, seasonal: 'natal' },
   { id: 'ano-novo-fogos', label: 'Ano Novo Fogos', minLevel: 1, seasonal: 'ano-novo' },
   { id: 'ano-novo-confete-dourado', label: 'Ano Novo Confete dourado', minLevel: 1, seasonal: 'ano-novo' },
@@ -1372,6 +1379,9 @@ function canUsePhotoEffect(user, effect) {
     // packOnly (Galáxia Real): só pacote completo ou liberação
     // total — liberação antiga de efeitos (Jó) não cobre.
     return hasFullAccess(user) || ownedPhotoEffectsOf(user).includes(effect.id);
+  }
+  if (effect.vipOnlyOutsideSeason) {
+    return hasFullAccess(user) || seasonalEffectOpen(effect);
   }
   if (hasAllPhotoEffects(user)) return true; // dono, Ana e Jó: tudo liberado, sempre
   if (effect.primavera && primaveraUnlocked(user)) return true; // Pacote Primavera por missão 🌸
@@ -6722,7 +6732,9 @@ app.post('/api/photos', auth, (req, res) => {
   if (effect && !canUsePhotoEffect(me, effect)) {
     return res.status(403).json({
       error: effect.seasonal
-        ? `🔒 O efeito ${effect.label} é de época: libera dia ${SEASONAL_STICKER_KITS[effect.seasonal].opensLabel} (grátis de ${SEASONAL_STICKER_KITS[effect.seasonal].seasonLabel})!`
+        ? (effect.vipOnlyOutsideSeason
+          ? `🔒 O efeito ${effect.label} é de época: grátis de 24 a 27 de dezembro. Fora da época, só VIP 👑 usa!`
+          : `🔒 O efeito ${effect.label} é de época: libera dia ${SEASONAL_STICKER_KITS[effect.seasonal].opensLabel} (grátis de ${SEASONAL_STICKER_KITS[effect.seasonal].seasonLabel})!`)
         : (effect.faceFolder
           ? `O efeito ${effect.label} é de pasta paga de rosto na Loja (pasta completa). Carrinho, Pix e recibo pro dono aprovar. 🛒`
           : (effect.premium
