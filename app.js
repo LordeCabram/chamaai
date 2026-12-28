@@ -780,6 +780,10 @@ const CALL_EFFECTS = [
   { id: 'ano-novo-fogos', label: 'Ano Novo Fogos', short: 'Fogos', icon: '🎆', draw: 'ano-novo-fogos', group: 'photo', minLevel: 1, seasonal: 'ano-novo' },
   { id: 'ano-novo-confete-dourado', label: 'Ano Novo Confete dourado', short: 'Confete ouro', icon: '🎊', draw: 'ano-novo-confete-dourado', group: 'photo', minLevel: 1, seasonal: 'ano-novo' },
   { id: 'ano-novo-champanhe', label: 'Ano Novo Champanhe', short: 'Champanhe', icon: '🥂', draw: 'ano-novo-champanhe', group: 'photo', minLevel: 1, seasonal: 'ano-novo' },
+  // Virada Dourada (leão, 2026-12-28): coroa dourada da amostra
+  // aprovada + fogos/confete; item NOVO, Fogos/Confete/Champanhe
+  // existentes ficam. Janela 31 dez–2 jan, fora só VIP.
+  { id: 'ano-novo-virada-dourada', label: 'Ano Novo Virada Dourada', short: 'Virada ouro', icon: '👑', draw: 'ano-novo-virada-dourada', group: 'photo', minLevel: 1, seasonal: 'ano-novo', vipOnlyOutsideSeason: true },
 ];
 function callEffectById(id) { return CALL_EFFECTS.find((e) => e.id === id) || null; }
 // Progresso/missão de cada bicho vem do servidor (state.me.animalEffects,
@@ -5611,6 +5615,7 @@ function openShopTryOn(effectId) {
   if (e.id === 'anime') loadSakuraBranch();
   if (e.id === 'borboleta') loadButterflies();
   if (e.id === 'coroa-flores') loadFlowerEffect();
+  if (e.id === 'ano-novo-virada-dourada') loadRealFace('virada-dourada');
   startCamera();
 }
 function closeCamera() {
@@ -7400,6 +7405,7 @@ const SHOP_CARD_ART = {
   'efeito:ano-novo-fogos': 'fundo-ano-novo.webp',
   'efeito:ano-novo-confete-dourado': 'fundo-ano-novo.webp',
   'efeito:ano-novo-champanhe': 'fundo-ano-novo.webp',
+  'efeito:ano-novo-virada-dourada': 'capa-loja-virada-dourada.webp',
   'efeito:chamas': 'premium-chama-viva.webp',
   'efeito:premium-fogo-realista': 'premium-chama-viva.webp',
   'efeito:coracoes': 'premium-coracao-neon.webp',
@@ -7464,7 +7470,7 @@ const SHOP_CARD_NEW = new Set(['pacote:anime', 'pacote:anjo-angelical', 'pacote:
   'efeito:mascara-veneziana', 'efeito:mascara-caveira-mexicana',
   'efeito:mascara-raposa', 'efeito:mascara-neon', 'efeito:mascara-leao-dourado',
   'efeito:rosto-anjo', 'efeito:rosto-anjo-dourado', 'efeito:rosto-anjo-celeste',
-  'efeito:premium-mascara', 'efeito:premium-galaxia-real', 'efeito:natal-gorro', 'efeito:premium-juba-leao',
+  'efeito:premium-mascara', 'efeito:premium-galaxia-real', 'efeito:natal-gorro', 'efeito:premium-juba-leao', 'efeito:ano-novo-virada-dourada',
   'figurinhas:anime']);
 function shopCardArtFile(key) {
   if (SHOP_CARD_ART[key]) return SHOP_CARD_ART[key];
@@ -8140,7 +8146,7 @@ function shopPreviewHtml(key) {
         ? '<span class="shop-badge liberado">✅ Liberado na época</span>'
         : `<span class="shop-badge preco">🔒 Libera ${esc(win.opensLabel)}</span>`;
       note = e.vipOnlyOutsideSeason
-        ? 'É assim que o efeito fica por cima da foto. Fora da época ele tranca pra geral e só VIP 👑 usa — cada evento só nos seus dias. 🎅'
+        ? 'É assim que o efeito fica por cima da foto. Fora da época ele tranca pra geral e só VIP 👑 usa — cada evento só nos seus dias. 🎆'
         : 'É assim que o efeito fica por cima da foto. Fora da época ele tranca de novo — cada evento só nos seus dias. 🎄';
       actions = liberado
         ? '<button type="button" class="btn primary shop-buy" data-shop-photos="1">📷 Usar em Fotos</button>'
@@ -10439,6 +10445,7 @@ const PHOTO_EFFECTS = [
   { id: 'ano-novo-fogos', label: 'Ano Novo Fogos', short: 'Fogos', icon: '🎆', minLevel: 1, seasonal: 'ano-novo' },
   { id: 'ano-novo-confete-dourado', label: 'Ano Novo Confete dourado', short: 'Confete ouro', icon: '🎊', minLevel: 1, seasonal: 'ano-novo' },
   { id: 'ano-novo-champanhe', label: 'Ano Novo Champanhe', short: 'Champanhe', icon: '🥂', minLevel: 1, seasonal: 'ano-novo' },
+  { id: 'ano-novo-virada-dourada', label: 'Ano Novo Virada Dourada', short: 'Virada ouro', icon: '👑', minLevel: 1, seasonal: 'ano-novo', vipOnlyOutsideSeason: true },
 ];
 // Janelas dos efeitos sazonais (mesmas das figurinhas, America/Sao_Paulo).
 const SEASONAL_PHOTO_EFFECT_WINDOWS = {
@@ -10515,6 +10522,7 @@ const PHOTO_EFFECT_BASE = {
   'ano-novo-fogos': 'saturate(1.45) contrast(1.18) brightness(0.97)',
   'ano-novo-confete-dourado': 'sepia(0.2) saturate(1.45) brightness(1.08) contrast(1.08)',
   'ano-novo-champanhe': 'sepia(0.16) saturate(1.3) brightness(1.09) contrast(1.05)',
+  'ano-novo-virada-dourada': 'sepia(0.18) saturate(1.45) brightness(1.06) contrast(1.1)',
   // Bases dos efeitos de desenho/animal da videochamada (grátis/missão).
   'desenho-animado': 'saturate(1.7) contrast(1.2) brightness(1.05)',
   quadrinhos: 'saturate(1.5) contrast(1.35) brightness(1.03)',
@@ -10750,6 +10758,8 @@ const FACE_EFFECT_IDS = new Set([
   'mascara-neon', 'mascara-leao-dourado',
   // Juba de Leão (leão, 2026-12-26): agarra no rosto igual máscara.
   'premium-juba-leao',
+  // Virada Dourada (leão, 2026-12-28): coroa agarra acima da testa.
+  'ano-novo-virada-dourada',
 ]);
 function isFaceEffect(effectId) {
   return !!effectId && (FACE_EFFECT_IDS.has(effectId) || effectId.startsWith('animal-'));
@@ -11309,6 +11319,12 @@ const REAL_FACE_ART = {
   // aprovada: gorro em cima, barba/bigode/bochechas rosadas e
   // abertura central pros olhos/nariz da pessoa seguirem vivos.
   'papai-noel': { file: 'efeito-rosto-papai-noel.webp', eye: 0.4, scale: 1.9 },
+  // Virada Dourada (leão, 2026-12-28): coroa isolada da amostra
+  // aprovada (900x720, coroa y 10–560, base em 0,778 do canvas).
+  // eye 1,10 põe a base da coroa ~0,75x distância dos olhos acima
+  // da linha dos olhos (acima da testa, centro livre); eyeW 2,9
+  // dimensiona pela distância real dos olhos, perto ou longe.
+  'virada-dourada': { file: 'efeito-virada-dourada.webp', eye: 1.1, scale: 1.16, eyeW: 2.9 },
   // Anjos de verdade (leão, 2026-12-25): asas grandes detalhadas
   // atras dos ombros + aureola(s) em cima da cabeca. Correcao da
   // mesma noite (print dele: "meu rosto ficou atras das asas"):
@@ -13241,6 +13257,58 @@ function drawPhotoEffect(ctx, w, h, effectId, opts = {}) {
         lightsRow(h * 0.1, u * 0.04, 11, 2);
         lightsRow(h * 0.86, u * 0.035, 12, 4);
         snow(16); sparkles(10, '#fff9c4');
+      } else if (effectId === 'ano-novo-virada-dourada') {
+        // Virada Dourada (leão, 2026-12-28): fogos dourados/brancos
+        // atrás + confete dourado caindo + coroa real agarrada
+        // acima da testa (centro livre). Leve: 4 fogos, 42 confetes.
+        // Reduced-motion: quadro parado (fase fixa).
+        const still = reducedMotion();
+        const fp = still ? 0.35 : phase;
+        const ft = still ? 0 : t;
+        const vig = ctx.createRadialGradient(w / 2, h / 2, u * 0.26, w / 2, h / 2, Math.max(w, h) * 0.76);
+        vig.addColorStop(0, 'rgba(10,0,35,0)'); vig.addColorStop(1, 'rgba(10,0,45,.55)');
+        ctx.fillStyle = vig; ctx.fillRect(0, 0, w, h);
+        frame('#ffd700', '#fff3b0', 'rgba(255,215,0,.9)', 0.03);
+        const bursts = [
+          [0.18, 0.16, '#ffd740', 0], [0.82, 0.14, '#ffffff', 0.4],
+          [0.5, 0.3, '#ffb300', 0.7], [0.9, 0.46, '#ffe082', 0.2],
+        ];
+        bursts.forEach(([fx, fy, color, off]) => {
+          const p = (fp + off) % 1;
+          const cx = w * fx, cy = h * fy, R = u * (0.05 + p * 0.17);
+          ctx.strokeStyle = color; ctx.lineCap = 'round';
+          ctx.shadowColor = color; ctx.shadowBlur = u * 0.025;
+          for (let i = 0; i < 16; i++) {
+            const a = (i / 16) * Math.PI * 2 + off * 3;
+            ctx.globalAlpha = Math.max(0.12, 1 - p * 0.85);
+            ctx.lineWidth = Math.max(1.6, u * 0.007 * (1 - p * 0.5));
+            ctx.beginPath();
+            ctx.moveTo(cx + Math.cos(a) * R * 0.45, cy + Math.sin(a) * R * 0.45);
+            ctx.lineTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R);
+            ctx.stroke();
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(cx + Math.cos(a) * R, cy + Math.sin(a) * R, u * 0.007, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        });
+        ctx.globalAlpha = 1; ctx.shadowBlur = 0;
+        // Confete dourado caindo (mesmo desenho do Confete ouro,
+        // com fase própria pra respeitar reduced-motion).
+        const cols = ['#ffd700', '#fff3b0', '#d4af37', '#ffffff', '#ffb300'];
+        for (let i = 0; i < 42; i++) {
+          const y = ((rnd() + fp * (0.16 + rnd() * 0.26)) % 1) * (h + u * 0.08) - u * 0.04;
+          ctx.save();
+          ctx.translate(rnd() * w + Math.sin(ft * 2.2 + i * 2.1) * u * 0.025, y);
+          ctx.rotate(rnd() * Math.PI + ft * (0.7 + rnd()));
+          ctx.globalAlpha = 0.75 + rnd() * 0.25; ctx.fillStyle = cols[i % cols.length];
+          if (i % 4 === 0) { ctx.beginPath(); ctx.arc(0, 0, u * 0.011, 0, Math.PI * 2); ctx.fill(); }
+          else ctx.fillRect(-u * 0.018, -u * 0.007, u * 0.036, u * 0.014);
+          ctx.restore();
+        }
+        ctx.globalAlpha = 1;
+        drawRealFace(ctx, w, h, 'virada-dourada', face);
+        sparkles(12, '#ffe082');
       } else if (effectId === 'ano-novo-fogos') {
         const vig = ctx.createRadialGradient(w / 2, h / 2, u * 0.26, w / 2, h / 2, Math.max(w, h) * 0.76);
         vig.addColorStop(0, 'rgba(5,0,35,0)'); vig.addColorStop(1, 'rgba(5,0,45,.62)');
@@ -14375,6 +14443,7 @@ async function loadPhotoEffectAssets(effectId) {
   if (effectId.startsWith('mascara-')) await loadRealFace(effectId);
   if (effectId === 'premium-juba-leao') await loadRealFace('juba-leao');
   if (effectId === 'natal-gorro') await loadRealFace('papai-noel');
+  if (effectId === 'ano-novo-virada-dourada') await loadRealFace('virada-dourada');
   if (effectId === 'rosto-anjo') await loadRealFace('anjo-angelical');
   if (effectId === 'rosto-anjo-dourado') await loadRealFace('anjo-dourado');
   if (effectId === 'rosto-anjo-celeste') await loadRealFace('anjo-celeste');
