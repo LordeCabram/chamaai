@@ -743,6 +743,12 @@ const CALL_EFFECTS = [
   // liberados, Jó fora. Live, videochamada e foto, vivo:
   // pisca no furo do olho e balança olhando pros lados.
   { id: 'bicho-tigre', label: 'Tigre', short: 'Tigre', icon: '🐯', draw: 'bicho-tigre', group: 'premium', price: 'R$ 4,99' },
+  // Onça-pintada 🐆 (leão, 2026-12-28): segundo animal novo,
+  // um por vez (tigre aprovado na live). Avulso R$ 4,99, pasta
+  // dos 8 só quando os outros entrarem; leão/Ana/VIPs
+  // liberados, Jó fora. Live, videochamada e foto, vivo:
+  // pisca no furo do olho e balança olhando pros lados.
+  { id: 'bicho-onca', label: 'Onça', short: 'Onça', icon: '🐆', draw: 'bicho-onca', group: 'premium', price: 'R$ 4,99' },
   // TODOS os efeitos da foto também na videochamada e na live
   // (wilton, 2026-12-20: "tem que ter os efeitos pra colocar na
   // live e botar na chamada, não é só o dragão"). Mesma regra da
@@ -5372,7 +5378,7 @@ function drawCameraEffectOverlay(now) {
     face = currentFaceGeometry(video, cw, ch, cameraState.facing === 'user');
   }
   drawPhotoEffect(ctx, cw, ch, cameraState.effect,
-    { phase, megaphoneImg: megaphoneStickerImg, face });
+    { phase, megaphoneImg: megaphoneStickerImg, face, surface: 'photo' });
 }
 function stopCameraEffectLoop() {
   if (cameraState.effectRaf) cancelAnimationFrame(cameraState.effectRaf);
@@ -5720,7 +5726,7 @@ async function snapCameraPhoto() {
         ? currentFaceGeometry(video, canvas.width, canvas.height, mirrored)
         : null;
       drawPhotoEffect(ctx, canvas.width, canvas.height, effect,
-        { phase, megaphoneImg: megaphoneStickerImg, face });
+        { phase, megaphoneImg: megaphoneStickerImg, face, surface: 'photo' });
     }
   }
   if (snapSeq !== cameraState.seq
@@ -7370,6 +7376,7 @@ const SHOP_CARD_ART = {
   'efeito:mascara-leao-dourado': 'efeito-mascara-leao-dourado.webp',
   'efeito:premium-juba-leao': 'capa-loja-juba-leao.webp',
   'efeito:bicho-tigre': 'capa-loja-bicho-tigre.webp',
+  'efeito:bicho-onca': 'capa-loja-bicho-onca.webp',
   'efeito:premium-dragao': 'efeito-dragao-premium.webp',
   'efeito:premium-galaxia': 'efeito-galaxia-saturno.webp',
   'efeito:premium-galaxia-real': 'capa-galaxia.webp',
@@ -7477,7 +7484,7 @@ const SHOP_CARD_NEW = new Set(['pacote:anime', 'pacote:anjo-angelical', 'pacote:
   'efeito:mascara-veneziana', 'efeito:mascara-caveira-mexicana',
   'efeito:mascara-raposa', 'efeito:mascara-neon', 'efeito:mascara-leao-dourado',
   'efeito:rosto-anjo', 'efeito:rosto-anjo-dourado', 'efeito:rosto-anjo-celeste',
-  'efeito:premium-mascara', 'efeito:premium-galaxia-real', 'efeito:natal-gorro', 'efeito:premium-juba-leao', 'efeito:ano-novo-virada-dourada', 'efeito:bicho-tigre',
+  'efeito:premium-mascara', 'efeito:premium-galaxia-real', 'efeito:natal-gorro', 'efeito:premium-juba-leao', 'efeito:ano-novo-virada-dourada', 'efeito:bicho-tigre', 'efeito:bicho-onca',
   'figurinhas:anime']);
 function shopCardArtFile(key) {
   if (SHOP_CARD_ART[key]) return SHOP_CARD_ART[key];
@@ -10427,6 +10434,10 @@ const PHOTO_EFFECTS = [
   // liberação antiga de foto (Jó) não cobre; leão/Ana/VIPs ou
   // compra avulsa R$ 4,99.
   { id: 'bicho-tigre', label: 'Tigre', short: 'Tigre', icon: '🐯', premium: true, price: 'R$ 4,99', fullAccessOnly: true },
+  // Onça-pintada (leão, 2026-12-28): fullAccessOnly igual ao
+  // tigre — liberação antiga de foto (Jó) não cobre;
+  // leão/Ana/VIPs ou compra avulsa R$ 4,99.
+  { id: 'bicho-onca', label: 'Onça', short: 'Onça', icon: '🐆', premium: true, price: 'R$ 4,99', fullAccessOnly: true },
   { id: 'premium-coroa-ouro', label: 'Coroa de ouro Premium', short: 'Coroa ouro', icon: '👑', premium: true, price: 'R$ 4,99' },
   { id: 'premium-neon-cyber', label: 'Neon cyber Premium', short: 'Neon cyber', icon: '🤖', premium: true, price: 'R$ 4,99' },
   { id: 'premium-cristal-gelo', label: 'Cristal gelo Premium', short: 'Cristal', icon: '🧊', premium: true, price: 'R$ 4,99' },
@@ -10523,6 +10534,7 @@ const PHOTO_EFFECT_BASE = {
   'mascara-leao-dourado': 'sepia(0.22) saturate(1.4) contrast(1.1) brightness(1.03)',
   'premium-juba-leao': 'sepia(0.2) saturate(1.35) contrast(1.08) brightness(1.03)',
   'bicho-tigre': 'sepia(0.18) saturate(1.4) contrast(1.08) brightness(1.03)',
+  'bicho-onca': 'sepia(0.16) saturate(1.42) contrast(1.09) brightness(1.03)',
   'premium-coroa-ouro': 'sepia(0.26) saturate(1.4) brightness(1.07)',
   'premium-neon-cyber': 'saturate(1.75) contrast(1.28) brightness(0.96) hue-rotate(-10deg)',
   'premium-cristal-gelo': 'saturate(0.9) hue-rotate(16deg) brightness(1.14) contrast(1.04)',
@@ -10774,6 +10786,8 @@ const FACE_EFFECT_IDS = new Set([
   'ano-novo-virada-dourada',
   // Tigre (leão, 2026-12-28): agarra no rosto igual máscara.
   'bicho-tigre',
+  // Onça-pintada (leão, 2026-12-28): idem.
+  'bicho-onca',
 ]);
 function isFaceEffect(effectId) {
   return !!effectId && (FACE_EFFECT_IDS.has(effectId) || effectId.startsWith('animal-'));
@@ -11335,6 +11349,26 @@ const REAL_FACE_ART = {
   // da pelagem piscando sobre o furo + balanço leve olhando pros
   // lados (sway), sem pupila desenhada sobre o olho da pessoa.
   tigre: { file: 'efeito-bicho-tigre.webp', eye: 0.468, scale: 1.9, eyeW: 4.28, sway: true, blink: { dx: 0.117, dy: 0, r: 0.04, ry: 0.028, lid: '#c47a2e', line: '#6e3f14' } },
+  // Onça-pintada (leão, 2026-12-28): arte isolada da amostra
+  // aprovada (960x900), furos dos olhos transparentes medidos
+  // x 370/700 (dist 330 = 0,344 da largura, eyeW 2,91), centro
+  // dos furos x 535 (cx 0,557), y 575 (0,639 da altura). Boca
+  // da amostra cortada fora (máscara fecha acima dos lábios).
+  // Vivo igual ao tigre: pálpebra na cor da pelagem piscando
+  // sobre o furo + balanço leve olhando pros lados (sway).
+  onca: { file: 'efeito-bicho-onca.webp', eye: 0.639, scale: 1.2, cx: 0.557, eyeW: 2.91, sway: true, blink: { dx: 0.172, dy: 0, r: 0.055, ry: 0.04, lid: '#c98a34', line: '#5e3c12' } },
+  // FOTO idêntica à amostra (leão, 2026-12-28 23:24): na live
+  // o tigre ficou perfeito sem reclamar, mas foto tem que ser
+  // homem-bicho completo — cabeça + boca/queixo + pescoço
+  // camuflado descendo (fade na base). Arte separada só pra
+  // foto/câmera/Experimentar; live/chamada seguem a arte de
+  // cima. Sem piscar/balançar (foto parada, olho aberto).
+  // Tigre foto (1000x1280): furos x 310/670 (dist 360, eyeW
+  // 2,78), centro x 490 (cx 0,49), y 558 (eye 0,436).
+  'tigre-foto': { file: 'efeito-bicho-tigre-foto.webp', eye: 0.436, scale: 1.15, cx: 0.49, eyeW: 2.78 },
+  // Onça foto (960x1280): mesmos furos da live x 370/700
+  // (eyeW 2,91, cx 0,557), y 575 (eye 0,449).
+  'onca-foto': { file: 'efeito-bicho-onca-foto.webp', eye: 0.449, scale: 1.2, cx: 0.557, eyeW: 2.91 },
   // Papai Noel (leão, 2026-12-25): cara de verdade no lugar do
   // gorro sozinho que caía na cara. Arte recortada da amostra
   // aprovada: gorro em cima, barba/bigode/bochechas rosadas e
@@ -13599,7 +13633,9 @@ function drawPhotoEffect(ctx, w, h, effectId, opts = {}) {
         ctx.fillStyle = vig; ctx.fillRect(0, 0, w, h);
         drawRealFace(ctx, w, h, effectId === 'premium-mascara' ? 'mascara'
           : effectId === 'premium-juba-leao' ? 'juba-leao'
-          : effectId.startsWith('bicho-') ? effectId.slice(6) : effectId, face);
+          : effectId.startsWith('bicho-')
+            ? effectId.slice(6) + (opts.surface === 'photo' ? '-foto' : '')
+            : effectId, face);
       } else if (effectId === 'premium-coroa-ouro') {
         frame('#8a5a00', '#ffe082', 'rgba(255,200,0,.85)', 0.02);
         ctx.save(); ctx.translate(face.cx, face.cy - face.h * 0.54); ctx.rotate(face.angle);
@@ -14352,7 +14388,7 @@ function renderPhotoToCanvas(canvas, img, filter, effectId, opts = {}) {
   }
   const face = opts.face || (isFaceEffect(effectId)
     ? faceGeometryForImage(img, canvas.width, canvas.height) : null);
-  drawPhotoEffect(ctx, canvas.width, canvas.height, effectId, { ...opts, face });
+  drawPhotoEffect(ctx, canvas.width, canvas.height, effectId, { ...opts, face, surface: 'photo' });
   return canvas;
 }
 // Botões do seletor (Sem efeito + efeitos; bloqueado mostra 🔒 + nível).
@@ -14473,7 +14509,7 @@ async function loadPhotoEffectAssets(effectId) {
   if (effectId === 'rosto-caveira') await loadRealFace('halloween');
   if (effectId === 'premium-mascara') await loadRealFace('mascara');
   if (effectId.startsWith('mascara-')) await loadRealFace(effectId);
-  if (effectId.startsWith('bicho-')) await loadRealFace(effectId.slice(6));
+  if (effectId.startsWith('bicho-')) { await loadRealFace(effectId.slice(6)); await loadRealFace(effectId.slice(6) + '-foto'); }
   if (effectId === 'premium-juba-leao') await loadRealFace('juba-leao');
   if (effectId === 'natal-gorro') await loadRealFace('papai-noel');
   if (effectId === 'ano-novo-virada-dourada') await loadRealFace('virada-dourada');
